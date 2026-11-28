@@ -4582,9 +4582,15 @@ function _subGenLangChoices() {
 }
 
 function _askSubtitleLang(anchorEl) {
-  // 押したボタンの下に出す。AI のメニューから呼ばれたときは AI ボタンの下（v53.024）。
-  // 以前は共通の窓（_flowWin）が開いていればその中に出したが、その窓の持ち主から字幕を作らなくなったので外した
-  // （残すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう）
+  // 共通の窓（_flowWin）の持ち主が答えを待っているとき（onAsked があるとき）は、その窓の中に出す（v52.955・v53.086 で戻した）。
+  // onAsked が無いとき（AI のメニューから字幕生成を押した等）は、押したボタンの下（v53.024）。
+  // 窓が開いているだけで窓に出すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう。
+  // 窓の持ち主は onAsked で「答えた」ことを知る（字幕は窓の持ち主を知らない）
+  if (_flowWin.el && _flowWin.onAsked) {
+    return _flowWinChoose(_subGenLangChoices().map(([c, l]) => ({
+      v: c, label: l, sub: c === 'orig' ? '話されている言語で文字起こし' : 'この言語に翻訳して字幕にする' })), false)
+      .then(v => { const f = _flowWin.onAsked; _flowWin.onAsked = null; if (v && f) f(v); return v; });
+  }
   return new Promise(resolve => {
     document.getElementById('vp-subgen-menu')?.remove();
     const r = anchorEl?.getBoundingClientRect();
@@ -5484,7 +5490,7 @@ function _chapImgToBase64(file) {
 // 長い作業は「閉じて続ける」で窓を隠せる。隠している間は左下の帯（_chapChipSync）と 📑 ボタンに経過を出し、
 // 終わったら帯が「確認する」に変わる。勝手にブックマークへ入れない（確認画面は窓を開いたときに出す）。
 // 作業の状態は画面の中だけで持つ（保存しない）。アプリを閉じる・再読み込みすると止まる（作り終わった字幕は残る）。
-const _flowWin = { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null };
+const _flowWin = { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null, onAsked: null };
 
 function _flowWinOpen(title) {
   _flowWinClose();
@@ -5510,14 +5516,14 @@ function _flowWinOpen(title) {
   Object.assign(_flowWin, {
     el: bg, box: bg.querySelector('.vp-flow-box'), sub: bg.querySelector('.vp-flow-sub'),
     crumbs: bg.querySelector('.vp-flow-crumbs'), note: bg.querySelector('.vp-flow-note'),
-    body: bg.querySelector('.vp-flow-body'), visible: true, onX: null,
+    body: bg.querySelector('.vp-flow-body'), visible: true, onX: null, onAsked: null,
   });
   bg.querySelector('.vp-flow-x').addEventListener('click', () => _flowWin.onX?.());
   bg.addEventListener('mousedown', e => { if (e.target === bg) _flowWin.onX?.(); });
 }
 function _flowWinClose() {
   _flowWin.el?.remove();
-  Object.assign(_flowWin, { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null });
+  Object.assign(_flowWin, { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null, onAsked: null });
   _chapChipSync();
 }
 function _flowWinShow() {
@@ -5917,10 +5923,10 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
       ? { v: 'yt', label: 'YouTubeのチャプターを取得', sub: 'この動画にはYouTubeのチャプターがありません', disabled: true }
       : { v: 'yt', label: Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
           sub: '動画に付いているチャプターをそのまま取り込む（無料・最も正確）' });
-    // 字幕が無いと進めないので、無いときは選べない（v53.024・オーナー指示。以前はここから字幕を作ってから検出していた）
-    items.push(hasSubs
-      ? { v: 'sub', label: '字幕から検出', sub: 'AIが字幕から内容を判断してチャプターを作る' }
-      : { v: 'sub', label: '字幕から検出', sub: '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください', disabled: true });
+    // 字幕が無ければ、先に字幕を作ってから検出する（v53.086 で戻した。v53.024 で押せなくしていた＝オーナー「前はそれできてたはず」）
+    items.push({ v: 'sub', label: '字幕から検出', sub: hasSubs
+      ? 'AIが字幕から内容を判断してチャプターを作る'
+      : 'この動画には字幕がまだ無いので、先に字幕を作ってから検出します（数分）' });
     items.push({ v: 'list', label: '自分で一括入力', sub: 'チャプター名と時間をまとめて貼り付け・手入力する' });
     return _flowWinChoose(items, false);
   }
@@ -5944,8 +5950,8 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
                 ? item('yt', 'YouTubeのチャプターを取得', 'この動画にはYouTubeのチャプターがありません', true)
                 : item('yt', Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
                        '動画に付いているチャプターをそのまま取り込む（無料・最も正確）', false)) : '')
-      + item('sub', '字幕から検出', hasSubs ? 'AI が字幕から内容を判断してチャプターを作成'
-             : '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください', !hasSubs)
+      + item('sub', '字幕から検出',
+             'AI が字幕から内容を判断してチャプターを作成。字幕がない場合は先に「字幕生成」を実行。', false)
       + item('list', '自分で一括入力', 'チャプター名と時間をまとめて貼り付け・手入力する', false);
     document.body.appendChild(menu);
     _fitPopup(menu, anchorEl);
@@ -6382,12 +6388,12 @@ window.vpGenChapters = async function(id, preset) {
   // 窓で進めるときは、長い作業の段を窓・帯・ボタンに出す（_chapRun）。一括処理は今までどおりボタンだけ
   const setBtn = txt => { if (job) { head('作成しています…', '作成中'); _chapRun(txt); return; } if (btn) { btn.disabled = true; btn.style.opacity = '.6'; btn.textContent = txt; } };
   const endBtn = () => { if (job) return; if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = orig; } };
-  // 今どこにいるかの目印（作り方 › 件数 › 作成中 › 確認）
+  // 今どこにいるかの目印（作り方 › 件数 › 字幕の言語（字幕が無いとき） › 作成中 › 確認）
   let curVia = null, subs = [];
   const head = (sub, name) => {
     if (!job) return;
     const list = ['作り方',
-      ...(curVia === 'list' ? ['貼り付け'] : curVia === 'sub' ? ['件数'] : []),
+      ...(curVia === 'list' ? ['貼り付け'] : curVia === 'sub' ? ['件数', ...(subs.length ? [] : ['字幕の言語'])] : []),
       '作成中', '確認'];
     _flowWinHead(sub, list, Math.max(0, list.indexOf(name)));
   };
@@ -6454,9 +6460,39 @@ window.vpGenChapters = async function(id, preset) {
       : { source: 'youtube', ytId: _vYtId(v), durationSec: duration || 0 };
 
 
-    // 字幕が無いまま「字幕から検出」には進まない（v53.024・オーナー「字幕がないと進めないものは、字幕がない時点では選べないようにする」）。
-    // 作り方の画面で選べなくしてある。以前はここで字幕生成を呼んでから検出へ進んでいた（字幕は AI の「字幕生成」から作る）
-    if (via === 'sub' && !subs.length) return fail('字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください');
+    // 字幕が無いまま「字幕から検出」を選んだら、ここで字幕を作ってから検出へ進む。
+    //
+    // 【変更禁止1】vpGenSubtitle は引数なしで呼ぶこと。
+    // 以前ここで preset を渡したところ、preset は一括処理(bulk)の契約なので、
+    // 言語メニューも確認ダイアログも「既存の別言語から翻訳で済ませる」判断も
+    // まとめて一括用の挙動に差し替わり、「💬 字幕生成」を押した時と違う結果に
+    // なった。そこから連鎖して字幕そのものを壊した。
+    // 引数なし＝ボタンを押したのと完全に同じ処理。ここは薄い入口に徹する。
+    // 一括実行(preset)は従来どおり字幕が無ければ video へ倒すので、ここには来ない。
+    //
+    // 【変更禁止2】この位置（＝聞くことを全部聞き終えたあと）から動かさないこと。
+    // 以前は「元／細かさ」を聞く前にここで字幕を作っていた。すると
+    //   源を選ぶ → 数分待つ → やっと細かさを聞かれる
+    // となり、待たされた先でまた操作を求められる。しかも細かさでキャンセルすると、
+    // 作った字幕の料金だけ払って何も残らない。
+    // 質問は全部先、長い処理は全部あとにする。
+    if (via === 'sub' && !subs.length && !preset) {
+      // 窓では、字幕生成が聞く「何語で作るか」も同じ窓の中に出る（_askSubtitleLang）。答えたら作成中の表示へ
+      head('字幕を何語で作りますか？', '字幕の言語');
+      _flowWinNote('この動画には字幕がまだありません。先に字幕を作ってから、チャプターを検出します。');
+      _flowWin.onAsked = () => setBtn('⏳ 字幕を作成中…');
+      const g = await window.vpGenSubtitle(id);
+      _flowWin.onAsked = null;
+      endBtn();
+      if (job.cancelled) return { ok: false, skipped: true };
+      // 中止・失敗の知らせは vpGenSubtitle 側が出している（二重に出さない）
+      if (!g || !g.ok) return { ok: false, skipped: !!g?.skipped, error: g?.error };
+      // Driveは作った直後の検索に出てこないことがあるので、空なら一度だけ待って引き直す。
+      // それでも出なければ「失敗」ではない。字幕は保存できているので、そう伝える。
+      subs = await findSubs();
+      if (!subs.length) { await new Promise(r => setTimeout(r, 1500)); subs = await findSubs(); }
+      if (!subs.length) return fail('字幕は作成できました。一覧にまだ出てこないので、もう一度「自動チャプター」を押してください');
+    }
 
     // 2. 検出
     setBtn('⏳ 検出中…');

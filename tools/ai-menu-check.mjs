@@ -86,7 +86,7 @@ ck('② 字幕生成 → 自動チャプター → 要約 の順・それぞれ�
   && await pg.evaluate(() => [...document.querySelectorAll('#vp-ai-menu .vp-ai-ds')].every(e => e.textContent.trim().length > 5)), m);
 const sum0 = m.find(r => r.k === 'sum'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
 ck('② 字幕が無い: 要約は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
-ck('② 字幕が無い: 自動チャプターは押せる（YouTube の取得・一括入力は字幕が要らない）・「字幕から検出は選べません」と書く', !chap0.dis && /字幕から検出」は選べません/.test(chap0.st), chap0);
+ck('② 字幕が無い: 自動チャプターは押せる・「字幕を作ってからチャプターを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからチャプターを検出します/.test(chap0.st), chap0);
 ck('② 字幕が無い: 字幕生成は押せる・上書きの注意は出ない', !sub0.dis && !/上書き/.test(sub0.st), sub0);
 
 console.log('── ③ 字幕があるとき ──');
@@ -95,7 +95,7 @@ await openMenu(); m = await menu();
 const sub1 = m.find(r => r.k === 'sub'), sum1 = m.find(r => r.k === 'sum'), chap1 = m.find(r => r.k === 'chap');
 ck('③ 字幕がある: 字幕生成に「日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。」', !sub1.dis && /日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。/.test(sub1.st), sub1);
 ck('③ 字幕がある: 要約は押せる・状態の行は出さない（説明と同じことを2回言わない）', !sum1.dis && !sum1.st, sum1);
-ck('③ 字幕がある: 自動チャプターに「選べません」は出ない', !/選べません/.test(chap1.st), chap1);
+ck('③ 字幕がある: 自動チャプターに「字幕を作ってから」は出ない', !/字幕を作ってから/.test(chap1.st), chap1);
 
 console.log('── ④ 確かめられないとき・ログインしていないとき・オーナーでないとき ──');
 await pg.evaluate(() => { window.__subsSave = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); });

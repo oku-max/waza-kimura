@@ -263,7 +263,7 @@
     // AI ボタン（v53.024）
     '音声を文字起こしして字幕を作ります。':'Transcribes the audio to make subtitles.','自動チャプター':'Auto chapters','話の区切りを見つけて、ブックマークにします。':'Finds where the topic changes and turns them into bookmarks.',
     '選んだ部分の字幕を要約して、メモに入れます。':'Summarizes the subtitles of the part you pick and adds it to the memo.','先に字幕生成が必要です':'Generate subtitles first',
-    '字幕が無いので「字幕から検出」は選べません':'No subtitles, so “Detect from subtitles” is unavailable','字幕を確かめています…':'Checking for subtitles...','字幕の有無を確かめられませんでした':'Could not check for subtitles',
+    '字幕が無いので「字幕から検出」は選べません':'No subtitles, so “Detect from subtitles” is unavailable','字幕が無いときは、字幕を作ってからチャプターを検出します':'With no subtitles, subtitles are made first, then chapters are detected','字幕を確かめています…':'Checking for subtitles...','字幕の有無を確かめられませんでした':'Could not check for subtitles',
     'Googleにログインしてください':'Please sign in with Google','Google Drive の認証が必要です（動画の「Googleで認証して再生」を押してください）':'Google Drive sign-in is required (press “Sign in with Google and play” on the video)',
     '字幕を作成中':'Making subtitles','字幕ができました':'Subtitles ready','字幕を作れませんでした':'Could not make subtitles','チャプター作成中':'Making chapters','チャプターができました':'Chapters ready',
     '要約を作成中':'Summarizing','要約をメモに入れました':'Summary added to the memo','確認する':'Review','実行':'Run',
