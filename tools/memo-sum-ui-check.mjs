@@ -419,6 +419,32 @@ await shot('14-sp-pop');
 ck('⑭ スマホ幅: 見出しが1行に収まり（⛶ も同じ行）・▾ のメニューが画面の中・横にはみ出さない', sp14.pop && sp14.head && sp14.w, sp14);
 await pg.evaluate(() => document.getElementById('memo-fol-pop')?.remove());
 await pg.evaluate(() => { localStorage.removeItem('wk_memoFollow'); delete window.videos[0].bmDividers; });
+console.log('── ⑮ 「▶ 再生に合わせる」は、メモに時刻のリンクがあれば出る（v53.087・オーナー「そんなあやふやな条件で決めんな。タイムスタンプがあるときとか、もっと確実なものに」）──');
+// 前は ✂️ 要約の題（.memo-sum-t）があるときだけ出ていた。題は消されることがある（前の形式の「✨ AI要約」のメモにも出なかった）
+await pg.evaluate((ID) => {
+  const ts = s => `<a class="ts-link" contenteditable="false" data-sec="${s}">▶ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</a>`;
+  window.closeVPanel?.();
+  window.videos[0].memo = '<div>── ✨ AI要約 (2026-07-04) ──</div><div>■ 一言まとめ</div><div>ラッソーとシャローラッソーの使い方</div>'
+    + `<div>${ts(100)}&nbsp;手で書いた行1</div><div>${ts(200)}&nbsp;手で書いた行2</div><div>おわり</div>`;
+  window.openVPanel(ID);
+}, ID);
+await pg.waitForSelector(M); await pg.waitForTimeout(800);
+const folBtn = () => pg.evaluate((ID) => !!document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`), ID);
+ck('⑮ 要約の題が無くても、時刻のリンクがあれば「▶ 再生に合わせる」が出る', await folBtn());
+await pg.evaluate(() => { window.__T = 150; window._vpSumKit.nowSec = () => window.__T; });
+let L15 = await at(150);
+ck('⑮ 手で書いた ⏱ の行にも、ブックマークと同じ印（1:40 の行・2:30 は次の行の手前まで）', JSON.stringify(L15) === JSON.stringify(['手で書いた行1']), L15);
+L15 = await at(250);
+ck('⑮ 再生が進むと次の行へ移る', JSON.stringify(L15) === JSON.stringify(['手で書いた行2']), L15);
+// 時刻のリンクを消すとボタンも消える（打てば出る）
+await pg.evaluate((M) => { document.querySelectorAll(M + ' a.ts-link').forEach(a => a.remove()); window.wkMemoSumNow(); }, M);
+await pg.waitForTimeout(100);
+ck('⑮ 時刻のリンクが1つも無ければ出さない', !(await folBtn()));
+await pg.evaluate((M) => { const d = document.createElement('div'); d.innerHTML = '<a class="ts-link" contenteditable="false" data-sec="30">▶ 0:30</a>&nbsp;足した'; document.querySelector(M).appendChild(d); window.wkMemoSumNow(); }, M);
+await pg.waitForTimeout(150);
+ck('⑮ 時刻のリンクを足すと出る', await folBtn());
+await pg.evaluate((M) => document.querySelector(M).lastElementChild.remove(), M);
+
 ck('ページのエラーが無い', errs.length === 0, errs);
 console.log(fail ? `✗ ${fail} 件` : '✓ すべて通過');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

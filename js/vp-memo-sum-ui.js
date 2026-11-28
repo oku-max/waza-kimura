@@ -18,7 +18,7 @@
 //
 // 【仕切りの開閉】（v53.030・オーナー決定 mock-memo-fold-auto.html）仕切りは最初は閉じている（後から入った要約の仕切りは開いて出る）。
 //   帯の右の「すべて開く」で仕切りと中のブックマークを全部開く。全部開いていれば「すべて閉じる」（中のブックマークを閉じる・仕切りは開いたまま）。
-// 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（要約があるときだけ出る）。オンの間、再生中の所を開く。
+// 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（v53.087 から、メモに時刻のリンクがあるときに出る）。オンの間、再生中の所を開く。
 //   右の ▾ で どこまで開くか（仕切りだけ／再生中のブックマークだけ／ブックマークごと）と、次へ移ったら前の所を閉じるか残すか。
 //   閉じるのはオートで開いた所だけ（手で開いた所は閉じない）。再生中の所を手で閉じたら、次のブックマークへ移るまで開き直さない。
 //   好みはこの端末だけ（localStorage wk_memoFollow）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
@@ -170,12 +170,24 @@
   // 同じ区間の要約が2つあれば両方に付く（今の位置を含むものは全部）。
   // 【データ】印は別の <style>（#vp-memo-now-style）で「#vp-memo-ID > :nth-child(n)」に付けるだけ。メモの要素には何も付けない＝保存されない。
   let nowKey = '', lastUser = 0;
+  function nextTimed(kids, i, a) {
+    for (let j = i + 1; j < kids.length; j++) { const s = secOf(kids[j]); if (s != null && s > a) return s; }
+    const v = videoOf(), bm = (v?.bookmarks || []).map(b => toS(b.time)).filter(t => isFinite(t) && t > a + 0.5).sort((x, y) => x - y)[0];
+    if (bm != null) return bm;
+    const dur = durOf(v); return dur > a + 1 ? dur : a + 60;
+  }
   function rangesOf(kids) {
+    // メモの中で時刻のリンクが増えた・減った・行が増えたら数え直す（文字を打つだけでは数え直さない）
+    const sig = cur.el.querySelectorAll('a.ts-link[data-sec]').length + '|' + kids.length;
+    if (sig !== cur.rsig) { cur.rsig = sig; cur.ranges = null; }
     if (cur.ranges) return cur.ranges;
     const out = [];
     kids.forEach((e, i) => {
       const k = kind(e);
       if (k === 'C' || k === 'I') { const r = rangeOf({ e, k }); if (r) out.push({ i, a: r.a, b: r.b }); }
+      // 要約でない行（手で書いた ⏱ の行・前の形式の要約など）も、時刻のリンクがあれば同じ見た目で印を付ける（v53.087）。
+      // 範囲はその行の時刻〜時刻のリンクがある次の行の時刻（無ければ次のブックマーク・動画の終わり）
+      else if (k === 'O') { const a = secOf(e); if (a != null) out.push({ i, a, b: nextTimed(kids, i, a) }); }
     });
     cur.ranges = out;
     return out;
@@ -244,10 +256,12 @@
     });
     return changed;
   }
-  // Memo の見出しの「▶ 再生に合わせる」と ▾（要約があるときだけ）
+  // Memo の見出しの「▶ 再生に合わせる」と ▾（メモに時刻のリンクがあるとき・v53.087）
   function renderFollow() {
     const box = cur && document.getElementById('vp-memo-follow-' + cur.id); if (!box) return;
-    const has = !!cur.el.querySelector(':scope > .memo-sum-t'), P = pref(), en = window.WK_LANG?.() === 'en';
+    // 出す条件は「メモに時刻のリンク（▶ 0:42）があるとき」（v53.087・オーナー「そんなあやふやな条件で決めんな。
+    // ユーザーが途中で消すことなんかいくらでもある。タイムスタンプがあるときとか、もっと確実なものに」。前は ✂️ 要約の題があるときだけ）
+    const has = !!cur.el.querySelector('a.ts-link[data-sec]'), P = pref(), en = window.WK_LANG?.() === 'en';
     const html = !has ? '' : `<button class="vp-memo-fol${P.on ? ' on' : ''}" data-f="toggle" title="${en ? 'Open the part being played' : '再生中の所を開く'}">▶ ${en ? 'Follow playback' : '再生に合わせる'}</button><button class="vp-memo-fol-opt" data-f="opt" title="${en ? 'How to open' : '開き方'}">▾</button>`;
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
@@ -291,7 +305,7 @@
   // 打っている最中（メモに入力中）と、手でスクロールした直後（4秒）は動かさない。画面全体（window）は動かさない
   function follow(kids, show) {
     if (document.activeElement === cur.el || Date.now() - lastUser < 4000) return;
-    const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I') ?? idx[0]];
+    const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I' || kind(kids[j]) === 'O') ?? idx[0]];
     if (!target) return;
     let box = cur.el.parentElement;
     while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
@@ -308,7 +322,7 @@
   }
   // 手でスクロールしたら、しばらく追いかけない（どこでスクロールしても拾えるよう、捕まえる段階で見る。登録は1回だけ）
   ['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { lastUser = Date.now(); }, { passive: true, capture: true }));
-  window.wkMemoSumNow = () => nowSync(false);
+  window.wkMemoSumNow = () => { if (cur) renderFollow(); nowSync(false); };   // 時刻のリンクを打った・消したらボタンも出し入れ（v53.087）
 
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
   function zone(ev) {
