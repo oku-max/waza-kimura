@@ -1174,7 +1174,7 @@ function _bmNowSync(force) {
   if (t != null) bms.forEach((b, i) => { if (Number(b.time) <= t && (bi < 0 || Number(b.time) >= Number(bms[bi].time))) bi = i; });
   const divs = _divSorted(id), k = t != null ? _divSecOf(divs, t) : -1, sdi = k >= 0 ? divs[k].di : -1;
   const key = `${id}|${bi}|${sdi}`;
-  if (!force && key === _bmNowKey) return;
+  if (!force && key === _bmNowKey) { if (_bmFollowOn()) _bmFollow(el); return; }   // 追いかけは毎回見る（v53.090）
   _bmNowKey = key;
   el.querySelectorAll('.vp-bm-now').forEach(e => e.classList.remove('vp-bm-now'));
   el.querySelectorAll('.vp-bm-div-now').forEach(e => e.classList.remove('vp-bm-div-now'));
@@ -1190,7 +1190,14 @@ function _bmNowSync(force) {
 // 好みはこの端末だけ（localStorage wk_bmFollow）。動画のデータには書かない・保存を呼ばない。
 const _BMF_KEY = 'wk_bmFollow';
 let _bmFolUser = 0;
+let _bmFolSelf = null;   // 自分で動かした欄と位置（その scroll を手の操作と数えない）
 ['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { _bmFolUser = Date.now(); }, { passive: true, capture: true }));
+// スクロールバーをつかんで動かすと wheel が来ないので、自分で動かしたのでない scroll も手の操作として数える（v53.090）
+document.addEventListener('scroll', e => {
+  const t = e.target; if (!t?.querySelector?.('[id^="vp-bm-list-"]')) return;
+  if (_bmFolSelf && _bmFolSelf.box === t && Math.abs(t.scrollTop - _bmFolSelf.top) < 2) return;
+  _bmFolUser = Date.now();
+}, { passive: true, capture: true });
 function _bmFollowOn() { try { return JSON.parse(localStorage.getItem(_BMF_KEY) || '{}')?.on === true; } catch (_) { return false; } }
 function _bmFollowSet(on) {
   try { localStorage.setItem(_BMF_KEY, JSON.stringify({ on: !!on })); } catch (_) {}
@@ -1204,14 +1211,15 @@ function _bmFollowBtnSync(id) {
   b.hidden = !_getBookmarks(id).length;
   b.classList.toggle('on', _bmFollowOn());
 }
-let _bmFolLast = '';
+// 0.5秒ごとに見る（v53.090・オーナー「ブックマークが追従してないけど」。v53.089 は再生中のブックマークが変わったときだけ動き、
+// しかも欄がまだスクロールできない時（パネルを開いた直後など）に一度試すと「済み」にしていたので、そのまま二度と動かなかった）。
+// 手でスクロールした直後（4秒）と、ブックマークの欄で入力中は動かさない。4秒たてば再生中の所へ戻す。
 function _bmFollow(el, force) {
   const row = [...el.querySelectorAll('.vp-bm-now, .vp-bm-div-now')].find(e => e.offsetParent !== null);
   if (!row) return;
-  const k = (row.dataset.bmIdx ?? 'd' + row.dataset.divIdx) + '|' + el.id;
-  if (!force && k === _bmFolLast) return;   // 今の行が変わったときだけ（同じ行の間に手で動かした所へ戻さない）
-  if (Date.now() - _bmFolUser < 4000 || el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  _bmFolLast = k;
+  if (!force && Date.now() - _bmFolUser < 4000) return;
+  const ae = document.activeElement;
+  if (ae && el.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
   let box = el.parentElement;
   while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
   if (!box || box === document.body) return;
@@ -1220,7 +1228,9 @@ function _bmFollow(el, force) {
   let top = br.top;
   box.querySelectorAll('.vp-memo-stickyhead').forEach(h => { const r = h.getBoundingClientRect(); if (r.bottom > br.top && r.top <= br.top + 2) top = Math.max(top, r.bottom); });
   if (tr.top >= top + 4 && tr.bottom <= br.bottom - 8) return;   // もう見えている
-  box.scrollTop += tr.top - top - Math.min(80, (br.bottom - top) / 3);
+  const zk = window.wkZoomK?.() || 1;   // 画面上の座標は表示の大きさで拡大された値。scrollTop は拡大前の値なので割り戻す（v53.034 と同じ）
+  box.scrollTop += (tr.top - top - Math.min(80, (br.bottom - top) / 3)) / zk;
+  _bmFolSelf = { box, top: box.scrollTop };
 }
 window.vpDivFold = function(id, di) {
   const v = (window.videos || []).find(x => x.id === id);

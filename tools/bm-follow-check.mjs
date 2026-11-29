@@ -82,8 +82,8 @@ await away(0); await at(35 * 60 + 5);
 ck('④ 再生が次のブックマークへ移ると、見えなければスクロールして見せる', await vis(35));
 const cls = await pg.evaluate((L) => document.querySelector(`${L} [data-bm-idx="35"]`).classList.contains('vp-bm-now'), L);
 ck('④ 再生中の行の色は今までどおり', cls);
-await away(2); await at(35 * 60 + 30);
-ck('⑤ 同じブックマークの間に手で動かした所へは戻さない', !(await vis(35)));
+await pg.evaluate((L) => document.querySelector(`${L} [data-bm-idx="2"]`).scrollIntoView({ block: 'start' }), L); await pg.waitForTimeout(150); await at(35 * 60 + 30);
+ck('⑤ 手で動かした直後（4秒）は戻さない', !(await vis(35)));
 await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).click(), ID); await pg.waitForTimeout(300);
 s = await st();
 ck('⑥ メモをオンにすると、ブックマークの方は自動でオフ', s.memo === true && s.bm === false && JSON.parse(await pg.evaluate(() => localStorage.getItem('wk_bmFollow'))).on === false, s);
@@ -97,6 +97,15 @@ const savesBefore = await pg.evaluate(() => window.__saves);   // 開き直し�
 await pg.evaluate((ID) => { window.closeVPanel?.(); window.openVPanel(ID); }, ID); await pg.waitForSelector(L); await pg.waitForTimeout(600);
 s = await st();
 ck('⑦ 開き直しても覚えている', s.bm === true && s.memo === false, s);
+// ⑩ オンのまま動画を開いた（途中から再生）とき、最初から再生中のブックマークを見せる（v53.090・オーナーの画面: 6:39 なのに一覧が先頭のまま）
+await pg.evaluate((ID) => { window.closeVPanel?.(); window.__T = 36 * 60 + 39; window.openVPanel(ID); }, ID); await pg.waitForSelector(L);
+for (let k = 0; k < 6; k++) { await pg.evaluate(async () => (await import('/js/vpanel.js'))._chapDivTest.nowSync()); await pg.waitForTimeout(300); }
+ck('⑩ オンのまま途中から開くと、再生中のブックマークまでスクロールしている', await vis(36));
+// ⑪ 手で動かしても、4秒たてば再生中の所へ戻る（同じブックマークの間でも）
+await away(0);
+for (let k = 0; k < 3; k++) { await pg.evaluate(async () => (await import('/js/vpanel.js'))._chapDivTest.nowSync()); await pg.waitForTimeout(200); }
+ck('⑪ 手でスクロールして4秒たつと、同じブックマークのままでも再生中の所へ戻る', await vis(36));
+await pg.mouse.wheel(0, -1); await pg.evaluate(async () => (await import('/js/vpanel.js'))._chapDivTest.nowSync());
 await shot('bm-follow');
 const after = await pg.evaluate(() => ({ bm: JSON.stringify(window.videos[0].bookmarks) })); after.saves = savesBefore;
 ck('⑧ 動画のデータ（ブックマーク）は1文字も変わらず、保存も呼ばない', after.bm === bm0 && after.saves === 0, after);
