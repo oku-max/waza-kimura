@@ -83,9 +83,9 @@
   function _writePositions(){ _nodes.forEach(n => { const p = _pos[n.id]; if (p){ n.x = Math.round(p.x); n.y = Math.round(p.y); } }); }
 
   // ── 元に戻す ──────────────────────────────────────────────
-  const snapState = () => JSON.stringify({ n: _nodes, e: _edges, s: _sel, bg: _bg });
+  const snapState = () => JSON.stringify({ n: _nodes, e: _edges, s: _sel, bg: _bg, ly: _layout });
   function snap(){ _past.push(snapState()); if (_past.length > 200) _past.shift(); _future = []; syncUndo(); }
-  function restore(s){ const o = JSON.parse(s); _nodes = o.n; _edges = o.e; _sel = o.s; _bg = o.bg || ''; _applyBg(); }
+  function restore(s){ const o = JSON.parse(s); _nodes = o.n; _edges = o.e; _sel = o.s; _bg = o.bg || ''; _applyBg(); if (o.ly && o.ly !== _layout){ _layout = o.ly; _syncLayoutBtns(); } }
   function undo(){ if (!_past.length) return; endEdit(true); _future.push(snapState()); restore(_past.pop()); changed(); render(); syncUndo(); }
   function redo(){ if (!_future.length) return; endEdit(true); _past.push(snapState()); restore(_future.pop()); changed(); render(); syncUndo(); }
   function syncUndo(){ const u = $('undo'), r = $('redo'); if (u) u.disabled = !_past.length; if (r) r.disabled = !_future.length; }
@@ -234,11 +234,12 @@
 
   function _syncLayoutBtns(){
     ['right', 'both', 'free'].forEach(l => $('ly-' + l).classList.toggle('on', l === _layout));
-    $('hint-drag').textContent = isFree() ? 'ドラッグで移動（ほかのノードの上に落とすと、その下へ付け替え）' : 'ドラッグで別のノードの下へ付け替え';
+    $('hint-drag').textContent = 'ドラッグで好きな位置へ（ほかのノードの上に落とすと、その下へ付け替え）・「右へ」「左右へ」で並べ直す';
     $('overlay').classList.toggle('mm-free', isFree());
   }
   function setLayout(l){
     if (l === _layout) return;
+    snap(); // 並べ方の切り替えも ↶ で戻せる（ドラッグで自由配置になったのを戻すため）
     // 自由配置に入るときは、いま見えている位置をそのまま置き場所にする（まだ置き場所の無いノードだけ）
     if (l === 'free') _nodes.forEach(n => { const p = _pos[n.id]; if (p && n.fx == null){ n.fx = Math.round(p.x); n.fy = Math.round(p.y); } });
     _layout = l; _syncLayoutBtns(); changed(); doLayout(); setTimeout(fit, 220);
@@ -611,12 +612,13 @@
       if (_editing) endEdit();
       _blurBody();
       const k = K(); const wasSel = _sel === id; const sx = e.clientX, sy = e.clientY; const p0 = _pos[id];
+      // ドラッグはいつも自由に動かす（v53.103・オーナー決定 A）。枝ごと動く。並べ直すのは上の「右へ」「左右へ」
       const free = isFree();
-      const group = free ? _subtree(id).filter(x => _els[x] && _pos[x]) : [id];
+      const group = _subtree(id).filter(x => _els[x] && _pos[x]);
       let drag = false, target = null;
       const move = ev => {
         const dx = (ev.clientX - sx) / k / _zoom, dy = (ev.clientY - sy) / k / _zoom;
-        if (!drag && Math.hypot(dx * _zoom, dy * _zoom) > 6 && p0 && (free || _tree.roots[0] !== id)){ drag = true; group.forEach(g => _els[g].classList.add('mm-dragging')); }
+        if (!drag && Math.hypot(dx * _zoom, dy * _zoom) > 6 && p0){ drag = true; group.forEach(g => _els[g].classList.add('mm-dragging')); }
         if (!drag) return;
         group.forEach(g => { _els[g].style.transform = `translate(${_pos[g].x + dx}px,${_pos[g].y + dy}px)`; });
         const under = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest?.('.mm-node')).find(x => x && !group.includes(x.dataset.id));
@@ -634,8 +636,13 @@
             snap();
             if (free) group.forEach(g => { const n = node(g); n.fx = Math.round(_pos[g].x + dx); n.fy = Math.round(_pos[g].y + dy); });
             if (reparent(id, target, true)) toast(`「${node(target)?.name || '無題'}」の下に移しました`); else { changed(); doLayout(); } }
-          else if (free && ev.type !== 'pointercancel'){
-            snap(); group.forEach(g => { const n = node(g); n.fx = Math.round(_pos[g].x + dx); n.fy = Math.round(_pos[g].y + dy); }); changed(); doLayout();
+          else if (ev.type !== 'pointercancel'){
+            snap();
+            if (!free){ // 自動の並びから: いま見えている位置をそのまま置き場所にして自由配置へ
+              _nodes.forEach(n => { const p = _pos[n.id]; if (p){ n.fx = Math.round(p.x); n.fy = Math.round(p.y); } });
+              _layout = 'free'; _syncLayoutBtns(); toast('自由配置にしました（「右へ」「左右へ」で並べ直せます）');
+            }
+            group.forEach(g => { const n = node(g); n.fx = Math.round(_pos[g].x + dx); n.fy = Math.round(_pos[g].y + dy); }); changed(); doLayout();
           } else doLayout();
           return;
         }
