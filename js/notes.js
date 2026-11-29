@@ -4101,6 +4101,7 @@ window._notesOpenMap = function(noteId, idx) {
     block.nodes   = updated.nodes;
     block.edges   = updated.edges;
     block.abState = updated.abState;
+    if (updated.layout) block.layout = updated.layout;   // マインドマップの並べ方（v53.094）
     r.note.updatedAt = Date.now();
     // デバウンス経由だと失われることがあるため直接保存
     window._firebaseSaveNotes?.({ folders: _data, root: _root });
@@ -4122,6 +4123,7 @@ window._notesColOpenMap = function(noteId, colIdx, slot, bIdx) {
     block.nodes   = updated.nodes;
     block.edges   = updated.edges;
     block.abState = updated.abState;
+    if (updated.layout) block.layout = updated.layout;   // マインドマップの並べ方（v53.094）
     r.note.updatedAt = Date.now();
     window._firebaseSaveNotes?.({ folders: _data, root: _root });
     if (!document.getElementById('fc-overlay')?.classList.contains('open')) {

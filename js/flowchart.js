@@ -1454,11 +1454,16 @@
     html(nd){ return _nodeHTML(nd); },
     wire(el, nd){ _wireNode(el, nd); if(nd.content?.videoId && _getAb(nd.id).vidOpen===true) setTimeout(()=>_initVidNode(nd.id),100); },
     drop: _dropPlayer,
+    // 既存のマップと同じ画像の選び方（ファイル・貼り付け／動画のスナップショット）。選んだ画像 {type:'image', src} を cb に渡す（v53.094）
+    pickImage(cb){
+      _onImgInsert=()=>{ const c=_pendingContent; _pendingContent=null; if(c) cb(c); };
+      _openFcImgPicker();
+    },
     unbind(){
       // 待っている保存（ループ・ブックマークの変更）は捨てずにマインドマップへ知らせてから外す
       if(_autoSaveTimer){ clearTimeout(_autoSaveTimer); _autoSaveTimer=null; if(_onSave) _onSave(); }
       Object.keys({..._ytPlayers,..._ytTimers,..._vmPlayers,..._gdVideoEls}).forEach(_dropPlayer);
-      _nodes=[]; _edges=[]; _abState={}; _onSave=null; _editingBm=null;
+      _nodes=[]; _edges=[]; _abState={}; _onSave=null; _editingBm=null; _onImgInsert=null; _pendingContent=null;
     }
   };
 

@@ -111,7 +111,7 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
     window.uniOpenForNote=()=>setTimeout(()=>window._notesFcVideoCallback({videoId:'v1',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'動画1',channel:'',bookmarks:[{time:3,label:'b'}]}),10);
     window.__opened=null; window.openVPanel=id=>{window.__opened=id;};
     window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
-  await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-vid'); await page.waitForTimeout(300);
+  await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=動画（ライブラリから）'); await page.waitForTimeout(300);
   const vh=await page.evaluate(()=>{ const w=document.querySelector('.mm-node[data-id="n5"] .mm-vid-slot .fc-vid-hdr');
     return w && { thumb: w.querySelector('.n-vl-thumb img')?.getAttribute('src')||'', ttl: w.querySelector('.n-vl-ttl')?.textContent||'', play: !!w.querySelector('.fc-expand-btn') }; });
   ok('⑥ 動画のノードにサムネイルとタイトル（既存のマップと同じ部品）', vh && /img\.youtube\.com\/vi\/dQw4w9WgXcQ/.test(vh.thumb) && vh.ttl==='動画1' && vh.play, vh);
@@ -128,7 +128,7 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
   ok('⑥ 開いて大きくなっても、ほかのノードと重ならない（並べ直す）', ov===0, rv);
   await page.click('.mm-node[data-id="n5"] .mm-vid-slot .node-menu-btn'); await page.waitForTimeout(100);
   ok('⑥ ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
-  await page.click('#mm-menu [data-a="vp"]'); await page.waitForTimeout(50);
+  await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(50);
   ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル', await page.evaluate(()=>window.__opened)==='v1');
   await page.click('.mm-node[data-id="n5"] .fc-expand-btn'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
   ok('⑥ 動画の部分を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
@@ -165,6 +165,96 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   await ctx.close();
 }
 
+
+// ⑪ 既存のマップから足したもの（v53.094）
+{ const data={mode:'mind',name:'M',abState:{},nodes:[
+    {id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'A'},{id:'n3',x:0,y:0,name:'A1'},{id:'n4',x:0,y:0,name:'B'}],
+   edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n2',to:'n3',label:''},{id:'e3',from:'n1',to:'n4',label:''}]};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.evaluate(()=>{ window.videos=[{id:'v1',ytId:'dQw4w9WgXcQ',title:'動画1',pt:'youtube',bookmarks:[{time:3,label:'b'}]},{id:'v2',ytId:'aaaaaaaaaaa',title:'動画2',pt:'youtube',bookmarks:[]}];
+    window.__vbefore=JSON.stringify(window.videos); window.__opened=null; window.openVPanel=id=>{window.__opened=id;}; });
+  const att=async (id,label)=>{ await page.click(`.mm-node[data-id="${id}"] .mm-lbl`); await page.waitForTimeout(60); await page.click('#mm-k-att'); await page.click(`#mm-menu >> text=${label}`); await page.waitForTimeout(200); };
+  const reopen=async ()=>{ await closeEd(page); const s=await last(page); await page.evaluate(d=>{ window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, {...s, mode:'mind'}); await page.waitForTimeout(350); return s; };
+  // 1 URL
+  await att('n2','動画（URL で）');
+  await page.fill('#mm-url-in','https://youtu.be/aaaaaaaaaaa'); await page.click('#mm-url-ok'); await page.waitForTimeout(250);
+  ok('⑪1 URL で動画を付けられる（既存のマップと同じ YouTube の content・サムネとタイトルが出る）', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n2"] .fc-vid-hdr') && document.querySelector('.mm-node[data-id="n2"] .n-vl-ttl')?.textContent==='動画2'));
+  // 7 動画パネルの前後: n4 にも動画
+  await att('n4','動画（URL で）'); await page.fill('#mm-url-in','dQw4w9WgXcQ'); await page.press('#mm-url-in','Enter'); await page.waitForTimeout(250);
+  await page.click('.mm-node[data-id="n4"] .mm-vid-slot .node-menu-btn'); await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(80);
+  const vl=await page.evaluate(()=>({o:window.__opened, l:(window._noteVidList||[]).map(v=>v.id)}));
+  ok('⑪7 動画パネルで開くと、マップの動画を前後に送れる（_noteVidList にマップの動画）', vl.o==='v1' && JSON.stringify(vl.l.sort())==='["v1","v2"]', vl);
+  // 2・3 画像（既存のマップと同じ窓・ファイルから）→ ノードの中に表示
+  await att('n3','画像');
+  ok('⑪2 画像は既存のマップと同じ窓（ファイル／動画のスナップショット）', await page.$('#fc-img-sheet #fc-img-snap-btn'));
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==';
+  await page.setInputFiles('#fc-img-file',{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')}); await page.waitForTimeout(600);
+  ok('⑪3 画像がノードの中に出る（印だけではない）', await page.evaluate(()=>{ const i=document.querySelector('.mm-node[data-id="n3"] img.mm-img'); return !!i && i.getBoundingClientRect().height>5; }));
+  // 4 テキスト
+  await att('n1','テキスト'); await page.keyboard.type('本文です'); await page.mouse.click(30,400); await page.waitForTimeout(150);
+  // 5 メモ（動画でないノード）
+  await att('n3','メモ'); await page.keyboard.type('メモです'); await page.mouse.click(30,400); await page.waitForTimeout(150);
+  ok('⑪4 テキストの本文をノードの中に書ける', await page.evaluate(()=>document.querySelector('.mm-node[data-id="n1"] .mm-text')?.textContent==='本文です'));
+  ok('⑪5 📝 メモを動画でないノードにも書ける', await page.evaluate(()=>document.querySelector('.mm-node[data-id="n3"] .mm-memo-txt')?.textContent==='メモです'));
+  // 6 ズーム
+  const z0=await page.textContent('#mm-zlbl'); await page.click('#mm-zin'); const z1=await page.textContent('#mm-zlbl');
+  ok('⑪6 ズームの ＋／− と % 表示', parseInt(z1)>parseInt(z0), [z0,z1]);
+  await page.click('#mm-fit');
+  // 8 関係線
+  await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.click('#mm-k-link'); await page.waitForTimeout(60);
+  ok('⑪8 「↗ つなぐ」でつなぐ先を聞く', await page.evaluate(()=>document.getElementById('mm-banner').classList.contains('open')));
+  await page.click('.mm-node[data-id="n4"] .mm-lbl'); await page.waitForTimeout(150);
+  await page.keyboard.type('つながり'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  ok('⑪8 関係線は点線と文字で出る', await page.evaluate(()=>document.querySelectorAll('#mm-edges .mm-rel').length===1 && document.querySelector('.mm-rel-lbl')?.textContent==='つながり'));
+  ok('⑪8 関係線は木の形を変えない（B の親は中心のまま）', await page.evaluate(()=>{ const r=document.querySelector('.mm-node[data-id="n4"]').getBoundingClientRect(), c=document.querySelector('.mm-node[data-id="n1"]').getBoundingClientRect(); return r.left>c.right; }));
+  // 幅
+  await page.click('.mm-node[data-id="n4"] .mm-lbl'); await page.waitForTimeout(60);
+  const rs=await page.locator('.mm-node[data-id="n4"] .mm-rs').boundingBox(); const w0=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n4"]').offsetWidth);
+  await page.mouse.move(rs.x+5,rs.y+5); await page.mouse.down(); await page.mouse.move(rs.x+120,rs.y+5,{steps:6}); await page.mouse.up(); await page.waitForTimeout(150);
+  const w1=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n4"]').offsetWidth);
+  ok('⑪9 右下のつまみでノードの幅を変えられる', w1>w0+50, [w0,w1]);
+  if(process.env.SHOT){ await page.click('#mm-fit'); await page.waitForTimeout(250); await page.screenshot({path:`${process.env.SHOT}/mm-all.png`}); }
+  let s=await reopen();
+  const n=id=>s.nodes.find(x=>x.id===id);
+  ok('⑪ 保存: テキストは content.text・メモは comment（今のマップと同じ欄）・幅は w', n('n1').content?.text==='本文です' && n('n3').comment==='メモです' && n('n4').w>w0+50, [n('n1'),n('n3').comment,n('n4').w]);
+  ok('⑪ 保存: 画像は content.src（縮めた画像）・URL の動画は youtube の content', /^data:image\/jpeg/.test(n('n3').content?.src||'') && n('n2').content?.videoId==='aaaaaaaaaaa' && n('n2').content?.platform==='youtube');
+  ok('⑪ 保存: 関係線は rel:true の線（ほかの線はそのまま）', s.edges.filter(e=>e.rel).length===1 && s.edges.filter(e=>e.rel)[0].label==='つながり' && ['e1','e2','e3'].every(id=>s.edges.some(e=>e.id===id&&!e.rel)), s.edges);
+  ok('⑪ 画面の中だけの印（_memoOpen）は保存しない', !JSON.stringify(s).includes('_memoOpen'));
+  ok('⑪ 開き直してもテキスト・メモ・画像・関係線・幅が出る', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n1"] .mm-text') && !!document.querySelector('.mm-node[data-id="n3"] .mm-memo-txt') && !!document.querySelector('.mm-node[data-id="n3"] .mm-img') && document.querySelectorAll('#mm-edges .mm-rel').length===1 && document.querySelector('.mm-node[data-id="n4"]').offsetWidth>100));
+  // 関係線を消す
+  await page.click('.mm-rel-lbl'); await page.click('#mm-menu >> text=この線を消す'); await page.waitForTimeout(100);
+  ok('⑪8 関係線は文字を押して消せる', await page.evaluate(()=>document.querySelectorAll('#mm-edges .mm-rel').length===0));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(100);
+  ok('⑪8 ↶ で関係線が戻る', await page.evaluate(()=>document.querySelectorAll('#mm-edges .mm-rel').length===1));
+  // 9 自由配置
+  await page.click('#mm-ly-free'); await page.waitForTimeout(300);
+  const before=await page.evaluate(()=>['n2','n3'].map(id=>{const r=document.querySelector(`.mm-node[data-id="${id}"]`).getBoundingClientRect(); return [r.left,r.top];}));
+  const b2=await page.locator('.mm-node[data-id="n2"] .mm-lbl').boundingBox();
+  await page.mouse.move(b2.x+5,b2.y+5); await page.mouse.down(); await page.mouse.move(b2.x+40,b2.y+60,{steps:4}); await page.mouse.move(b2.x+5,b2.y+240,{steps:8}); await page.mouse.up(); await page.waitForTimeout(300);
+  const after=await page.evaluate(()=>['n2','n3'].map(id=>{const r=document.querySelector(`.mm-node[data-id="${id}"]`).getBoundingClientRect(); return [r.left,r.top];}));
+  ok('⑪9 自由配置: 空いた所にドラッグすると、その枝ごと動く（親子はそのまま）', after[0][1]-before[0][1]>150 && Math.abs((after[1][1]-before[1][1])-(after[0][1]-before[0][1]))<3, {before,after});
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.keyboard.press('Escape'); await page.keyboard.press('Tab'); await page.keyboard.type('A2'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  const rv=await page.$$eval('.mm-node',e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
+  let ov=0; for(let i=0;i<rv.length;i++)for(let j=i+1;j<rv.length;j++){const a=rv[i],c=rv[j]; if(a[0]<c[2]&&c[0]<a[2]&&a[1]<c[3]&&c[1]<a[3]) ov++;}
+  ok('⑪9 自由配置で足した子は親の右の空いた所に出る（重ならない）', ov===0, rv);
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-free.png`});
+  s=await reopen();
+  ok('⑪9 並べ方（layout:free）と位置（fx, fy）を保存し、開き直すと同じ所', s.layout==='free' && s.nodes.every(x=>x.fx!=null&&x.fy!=null) && await page.evaluate(()=>document.getElementById('mm-ly-free').classList.contains('on')));
+  const pos2=await page.evaluate(()=>{const r=document.querySelector('.mm-node[data-id="n2"]').getBoundingClientRect(), c=document.querySelector('.mm-node[data-id="n1"]').getBoundingClientRect(); return r.top-c.top;});
+  ok('⑪9 開き直しても動かした位置のまま', pos2>150, pos2);
+  await page.click('#mm-ly-right'); await page.waitForTimeout(300);
+  const back=await page.evaluate(()=>{const r=document.querySelector('.mm-node[data-id="n2"]').getBoundingClientRect(), c=document.querySelector('.mm-node[data-id="n1"]').getBoundingClientRect(); return Math.abs((r.top+r.bottom)/2-(c.top+c.bottom)/2);});
+  ok('⑪9 「右へ」に戻すと自動で並ぶ（自由配置の位置は消さずに持つ）', back<150, back);
+  s=await reopen();
+  ok('⑪9 「右へ」に戻しても fx, fy は消えない', s.layout==='right' && s.nodes.find(x=>x.id==='n2').fx!=null);
+  ok('⑪ 動画のデータ（window.videos）を1文字も変えない', await page.evaluate(()=>JSON.stringify(window.videos)===window.__vbefore));
+  // 前の版（mode なし）で開いても、関係線を含めて全部のノードが出る
+  const old={...s}; delete old.mode;
+  await page.evaluate(d=>{ window.fcOpenEditor(d, ()=>{}); }, old); await page.waitForTimeout(300);
+  ok('⑪ 前の版のマップのエディタで開いても全部のノードと線がある', await page.evaluate(n=>document.querySelectorAll('#fc-overlay .fc-node').length===n, s.nodes.length));
+  if(process.env.SHOT){ await page.evaluate(()=>document.getElementById('fc-back-btn').click()); }
+  await ctx.close();
+}
 // ⑩ 入口
 { const src=fs.readFileSync(ROOT+'/js/notes.js','utf8');
   ok('⑩ ノートの3つの入口（下の追加・間の追加・カラム）に「マインドマップ」', src.includes(`_notesAddMapBlock('\${id}','mind')`)&&src.includes(`_notesInsertMapAt('\${noteId}',\${afterIdx},'mind')`)&&src.includes(`_notesColAddMap('\${noteId}',\${idx},\${slot},'mind')`));

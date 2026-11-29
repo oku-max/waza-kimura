@@ -195,6 +195,12 @@
 
   const STATIC_AUTO = {
     'クリックしてタイトルを編集':'Click to edit the title',
+    'YouTube の URL を入れてください':'Enter a YouTube URL','↗ つなぐ':'↗ Link','✏ 文字を直す':'✏ Edit text','つなぐ先のノードを押してください':'Press the node to link to',
+    'ドラッグで移動（ほかのノードの上に落とすと、その下へ付け替え）':'Drag to move (drop onto another node to move it under that node)','📎 付ける':'📎 Attach','付ける':'Attach',
+    '画像の選択画面を開けませんでした':'Couldn’t open the image picker','自由配置':'Free layout','🎬 動画（ライブラリから）':'🎬 Video (from library)',
+    '🔗 動画を URL で付ける':'🔗 Attach a video by URL','🔗 動画（URL で）':'🔗 Video (by URL)','🖼 画像（ファイル・スナップショット）':'🖼 Image (file or snapshot)',
+    '🗑 この線を消す':'🗑 Delete this line','💬 テキスト':'💬 Text','📝 メモ':'📝 Memo','もうつながっています':'Already linked','ノードを好きな位置に置く':'Place nodes anywhere',
+    'ドラッグで幅を変える':'Drag to change the width','押すと大きく表示':'Press to enlarge','テキストを入力…':'Type text…','メモを追加…':'Add a memo…','縮小':'Zoom out','拡大':'Zoom in',
     '▶ 動画パネルで開く':'▶ Open in video panel','🔄 ほかの動画に変える':'🔄 Change to another video',
     // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
@@ -2445,6 +2451,7 @@
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
     // マインドマップ（v53.091）。ノードの名前はユーザーが付けたもの（訳さない）
+    [/^(\S+) 付けたものを外す$/, (m, a) => `${a} Remove the attachment`],
     [/^「(.+)」の下に移しました$/, (m, a) => `Moved under “${a}”`],
     // フィルターの窓の「選択中」（v53.051）。グループ名はユーザーが付けたもの（訳さない）
     [/^(.+): タグなし$/, (m, a) => `${a}: No tags`],
