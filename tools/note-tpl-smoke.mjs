@@ -89,6 +89,27 @@ await page.waitForTimeout(250);
 check('プレビューが出る', await page.locator('#nt-make').count() === 1);
 check('見出しが並ぶ', await page.locator('.nt-h2').count() >= 3);
 check('動画リストの説明が出る', (await page.locator('#nt-bd').textContent()).includes('自動で並びます'));
+// v53.099: プレビューの欄は本物の入力欄（前は入力欄に見えるだけの表示で、押しても打てなかった）
+{ await page.locator('#nt-name').click(); await page.keyboard.press('Control+A'); await page.keyboard.type('打った名前');
+  const tas = page.locator('#nt-bd textarea.nt-in');
+  check('本文の欄が見出しの数だけある（押して打てる）', await tas.count() >= 3, String(await tas.count()));
+  await tas.nth(1).click(); await page.keyboard.type('打った本文');
+  await page.locator('#nt-make').click(); await page.waitForTimeout(250);
+  const typed = await page.evaluate(() => window.__notes[window.__notes.length - 1]);
+  const texts = typed.blocks.filter(b => b.type === 'text').map(b => b.content);
+  check('プレビューで打った名前がノートの名前になる', typed.name === '打った名前', typed.name);
+  check('プレビューで打った本文が、その見出しの下に入る（ほかは空のまま）', texts[1] === '打った本文' && texts[0] === '' , JSON.stringify(texts));
+  await page.evaluate(() => window.openNoteTemplatePicker());
+  await page.waitForTimeout(200);
+  await page.locator('#nt-bd [data-nt]').first().click(); await page.waitForTimeout(250);
+  await page.locator('#nt-name').fill('');
+  await page.locator('#nt-make').click(); await page.waitForTimeout(250);
+  const noNm = await page.evaluate(() => window.__notes[window.__notes.length - 1]);
+  check('名前を空にしても、テンプレートの名前で作れる', !!noNm.name, noNm.name);
+  await page.evaluate(() => window.openNoteTemplatePicker());
+  await page.waitForTimeout(200);
+  await page.locator('#nt-bd [data-nt]').first().click(); await page.waitForTimeout(250);
+  await page.evaluate(() => { window.__notes.splice(-2, 2); }); }   // この検査で足した2件は数えない
 await page.locator('#nt-back').click();
 await page.waitForTimeout(200);
 check('選び直せる', await page.locator('#nt-bd [data-nt]').count() === 6);
@@ -183,7 +204,10 @@ await page.locator(`[data-nt="${uk}"]`).click();
 await page.waitForTimeout(250);
 const pv = await page.locator('#nt-bd').textContent();
 check('保存した見出しが復元される', pv.includes('狙い') && pv.includes('試すこと'));
-check('中身は空欄（見出しだけを選んだため）', pv.includes('空欄のままで大丈夫です'));
+check('中身は空欄（見出しだけを選んだため）',
+  await page.locator('#nt-bd textarea.nt-in').count() >= 1 &&
+  await page.locator('#nt-bd textarea.nt-in').evaluateAll(a => a.some(t => !t.value && t.placeholder === '空欄のままで大丈夫です')),
+  JSON.stringify(await page.locator('#nt-bd textarea.nt-in').evaluateAll(a => a.map(t => [t.value, t.placeholder]))));
 await page.locator('#nt-make').click();
 await page.waitForTimeout(250);
 const fromMine = await page.evaluate(() => window.__notes[window.__notes.length - 1]);
