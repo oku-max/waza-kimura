@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.108）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
 //  ⑮ 枝ごとの並べ方（v53.102）
@@ -496,6 +497,30 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑰ 新しい親の右・今いる子の下に並ぶ（孫もついてくる）', g.n5.x>g.n3.r && g.n5.y>=g.n4.b-1 && g.n6.x>g.n5.r-1, g);
   await page.keyboard.press('Control+z'); await page.waitForTimeout(250);
   const back=await bx('n5'); ok('⑰ ↶ で元の親・元の位置に戻る', Math.abs(back.y-f.y)<2 && Math.abs(back.x-f.x)<2, {f,back});
+  await ctx.close();
+}
+// ⑱ 自由配置でも、並べ方を選ぶとその枝だけ並べ直す（v53.108・オーナー「自由配置でもその枝だけ並べ直して」）
+{ const data={mode:'mind',name:'F',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'n2',x:0,y:0,fx:200,fy:-40,name:'ガード'},
+    {id:'a',x:0,y:0,fx:520,fy:-200,name:'クローズド'},{id:'b',x:0,y:0,fx:300,fy:180,name:'ハーフ'},{id:'c',x:0,y:0,fx:600,fy:60,name:'デラヒーバ'},
+    {id:'a1',x:0,y:0,fx:700,fy:-260,name:'三角'},{id:'n3',x:0,y:0,fx:-300,fy:120,name:'パス'}],
+   edges:[['n1','n2'],['n2','a'],['n2','b'],['n2','c'],['a','a1'],['n1','n3']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  const geo=()=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mm-node')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.id,{x:r.left,y:r.top,w:r.width,h:r.height,b:r.bottom}]})));
+  const g0=await geo();
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.click('#mm-set-btn'); await page.waitForTimeout(80);
+  ok('⑱ 自由配置のときの説明は「選ぶとこの枝だけ並べ直します」', await page.evaluate(()=>document.getElementById('mm-set').textContent.includes('この枝だけ並べ直します')));
+  await page.click('#mm-set [data-f="ly"][data-v="down"]'); await page.waitForTimeout(350);
+  const g=await geo();
+  ok('⑱ 自由配置のまま、その枝の子が親の下に横一列に並ぶ', [g.a,g.b,g.c].every(k=>k.y>g.n2.b) && Math.abs(g.a.y-g.b.y)<2 && Math.abs(g.b.y-g.c.y)<2 && g.a.x<g.b.x && g.b.x<g.c.x && g.a1.y>g.a.b, g);
+  ok('⑱ 選んだノード自身とほかの枝（中心・パス）は動かない', ['n1','n2','n3'].every(k=>Math.abs(g[k].x-g0[k].x)<2&&Math.abs(g[k].y-g0[k].y)<2), {g0,g});
+  ok('⑱ 線は縦向き（組織図の形）', await page.evaluate(()=>document.querySelector('#mm-tree-g [data-to="a"]').dataset.lk==='down'));
+  ok('⑱ 並べ方は自由配置のまま', await page.evaluate(()=>document.getElementById('mm-ly-free').classList.contains('on')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  const g2=await geo(); ok('⑱ ↶ で元の位置に戻る', ['a','b','c'].every(k=>Math.abs(g2[k].x-g0[k].x)<2&&Math.abs(g2[k].y-g0[k].y)<2), {g0,g2});
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(250);
+  await closeEd(page); const s=await last(page);
+  ok('⑱ 保存は ly と、その枝の fx, fy だけ（ほかのノードの fx, fy は元のまま）', s.layout==='free' && s.nodes.find(n=>n.id==='n2').ly==='down' && ['n1','n3'].every(id=>{const a=s.nodes.find(n=>n.id===id), o=data.nodes.find(n=>n.id===id); return a.fx===o.fx&&a.fy===o.fy;}), s.nodes);
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す

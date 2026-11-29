@@ -228,7 +228,7 @@
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',
     '☰ 表で見る':'☰ Table view','🧠 マップで見る':'🧠 Map view','ノードを1行ずつの表で見る':'Show nodes as a table, one per row','付けたもの':'Attachment',
     'この枝の並べ方':'Branch layout','受け継ぐ':'Inherit','横へ':'Sideways','組織図':'Org chart','タイムライン':'Timeline','ツリー表':'Tree list','マトリックス':'Matrix',
-    '自由配置では使いません（「右へ」「左右へ」で効きます）':'Not used in free layout (works with Right / Both sides)',
+    '自由配置では、選ぶとこの枝だけ並べ直します':'In free layout, choosing one re-arranges just this branch',
     'ドラッグで好きな位置へ（ほかのノードの上に落とすと、その下へ付け替え）・「右へ」「左右へ」で並べ直す':'Drag anywhere (drop on another node to move under it) · Right / Both sides to re-arrange',
     '自由配置にしました（「右へ」「左右へ」で並べ直せます）':'Switched to free layout (Right / Both sides re-arranges)',
     '⚙ 設定':'⚙ Settings','ノードとマップの見た目・操作':'Node and map appearance and actions','ノード':'Node','マップ':'Map','ノードを選んでください':'Select a node',

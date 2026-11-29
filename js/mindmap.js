@@ -410,7 +410,8 @@
     });
     // 子が親より左にあれば左側の線
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
-      pos[id].side = (pos[id].x + sz[id].w / 2) >= (pos[pid].x + sz[pid].w / 2) ? 1 : -1; });
+      pos[id].side = (pos[id].x + sz[id].w / 2) >= (pos[pid].x + sz[pid].w / 2) ? 1 : -1;
+      const pm = modeOf(pid); if (pm && pm !== 'right') pos[id].lk = (pm === 'matrix') ? 'down' : pm; }); // 線の形は親の並べ方（自動の並びと同じ）
     return pos;
   }
   function doLayout(){
@@ -746,7 +747,18 @@
     if (String(cur) === String(v == null ? '' : v)) return;
     snap();
     if (v == null || v === '' || v === false) delete n[f]; else n[f] = v;
+    if (f === 'ly' && isFree()) _rearrangeBranch(id); // 自由配置でも、選んだ枝だけその並べ方で置き直す（v53.108）
     changed(); render();
+  }
+  // 自由配置で枝の並べ方を選んだとき: 自分の位置はそのまま、見えている子孫を並べ方どおりに置き直す（fx, fy を書く）。ほかの枝は動かさない
+  function _rearrangeBranch(id){
+    const p = _pos[id], s = _sz[id]; if (!p || !s) return;
+    const m = modeOf(id) || 'right';
+    const b = _box(id, m, _sz, parentOf(id) != null);
+    const dir = (p.side || 0) < 0 ? -1 : 1;
+    const x0 = dir > 0 ? p.x - b.nx : p.x - b.w + b.nx + s.w, y0 = p.y - b.ny;
+    b.items.forEach(([i, x, y]) => { const n = node(i), z = _sz[i]; if (!n || !z) return;
+      n.fx = Math.round(dir > 0 ? x0 + x : x0 + (b.w - x - z.w)); n.fy = Math.round(y0 + y); });
   }
   function setBg(v){ if ((_bg || '') === (v || '')) return; snap(); _bg = v || ''; _applyBg(); changed(); _setSync(); }
   function foldAll(close){
@@ -809,7 +821,7 @@
 <div class="mm-set-row"><label>塗り</label>${_sw(FILLS, n.fill, 'fill', true)}</div>
 <div class="mm-set-row"><label>枝の色<small>（下の枝にも受け継ぐ）</small></label>${_sw(LINES, n.bc, 'bc', true)}</div>
 <div class="mm-set-row"><label>枝の太さ</label>${_seg('bw', n.bw, [['', '標準'], [1, '細い'], [3, '太い'], [5, 'とても太い']])}</div>
-<div class="mm-set-row"><label>この枝の並べ方<small>（下の枝にも受け継ぐ）</small></label>${_seg('ly', n.ly, [['', '受け継ぐ'], ['right', '横へ'], ['down', '組織図'], ['timeline', 'タイムライン'], ['list', 'ツリー表'], ['matrix', 'マトリックス']])}${isFree() ? '<p class="mm-set-note">自由配置では使いません（「右へ」「左右へ」で効きます）</p>' : ''}</div>
+<div class="mm-set-row"><label>この枝の並べ方<small>（下の枝にも受け継ぐ）</small></label>${_seg('ly', n.ly, [['', '受け継ぐ'], ['right', '横へ'], ['down', '組織図'], ['timeline', 'タイムライン'], ['list', 'ツリー表'], ['matrix', 'マトリックス']])}${isFree() ? '<p class="mm-set-note">自由配置では、選ぶとこの枝だけ並べ直します</p>' : ''}</div>
 <div class="mm-set-row mm-set-acts"><button data-act="copy">枝をコピー</button><button data-act="paste"${_clip() ? '' : ' disabled'}>子として貼り付け</button></div>`;
     } else {
       h = `<div class="mm-set-row"><label>背景</label>${_sw(BGS, _bg, 'bg', true)}</div>
