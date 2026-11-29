@@ -747,7 +747,7 @@
     if (String(cur) === String(v == null ? '' : v)) return;
     snap();
     if (v == null || v === '' || v === false) delete n[f]; else n[f] = v;
-    if (f === 'ly' && isFree()) _rearrangeBranch(id); // 自由配置でも、選んだ枝だけその並べ方で置き直す（v53.108）
+    if (f === 'ly' && isFree()) _rearrangeBranch(id); // 自由配置でも、選んだ枝だけその並べ方で置き直す（v53.109）
     changed(); render();
   }
   // 自由配置で枝の並べ方を選んだとき: 自分の位置はそのまま、見えている子孫を並べ方どおりに置き直す（fx, fy を書く）。ほかの枝は動かさない
