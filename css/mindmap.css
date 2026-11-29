@@ -175,3 +175,4 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 .mm-tm:focus{background:var(--surface2,#f1f1ef)}
 #mm-overlay .mm-ta{font-size:11px;padding:2px 8px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:560px){#mm-table .mm-tc-name{min-width:140px}#mm-table{padding:8px 6px 40px}}
+#mm-set .mm-seg{flex-wrap:wrap;row-gap:4px}

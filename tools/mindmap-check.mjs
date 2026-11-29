@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑮ 枝ごとの並べ方（v53.102）
 //  ⑭ 表で見る（v53.101）
 //  ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード
 // 使い方: node tools/mindmap-check.mjs
@@ -399,6 +400,54 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await page.evaluate(d=>window.fcOpenEditor(d,()=>{}), data); await page.waitForTimeout(200);
   await page.click('#mm-tbl-btn'); await page.waitForTimeout(120);
   ok('⑭ スマホ幅: 表は画面の中（横にはみ出しても表の中で動くだけ）', await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.getElementById('mm-table').getBoundingClientRect().right<=innerWidth));
+  await ctx.close();
+}
+// ⑮ 枝ごとの並べ方（v53.102）: ly = right / down / timeline / list / matrix。下の枝に受け継ぐ・重ならない
+{ const mk=(ly)=>({mode:'mind',name:'L',abState:{},nodes:[
+    {id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'ガード',...(ly?{ly}:{})},
+    {id:'a',x:0,y:0,name:'クローズド'},{id:'b',x:0,y:0,name:'ハーフ'},{id:'c',x:0,y:0,name:'デラヒーバ'},
+    {id:'a1',x:0,y:0,name:'三角絞め'},{id:'a2',x:0,y:0,name:'腕十字'},{id:'b1',x:0,y:0,name:'スイープ'},{id:'n3',x:0,y:0,name:'パス'}],
+   edges:[['n1','n2'],['n2','a'],['n2','b'],['n2','c'],['a','a1'],['a','a2'],['b','b1'],['n1','n3']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
+  const geo=p=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mm-node')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.id,{x:r.left,y:r.top,w:r.width,h:r.height,cx:r.left+r.width/2,cy:r.top+r.height/2}]})));
+  const overlap=g=>{const v=Object.entries(g);let n=0;for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const A=v[i][1],B=v[j][1];if(A.x<B.x+B.w-1&&B.x<A.x+A.w-1&&A.y<B.y+B.h-1&&B.y<A.y+A.h-1)n++;}return n;};
+  const res={};
+  for (const ly of ['down','timeline','list','matrix']){
+    const {ctx,page}=await open({width:1280,height:820},mk(ly)); await page.waitForTimeout(300);
+    const g=await geo(page); res[ly]=g;
+    ok(`⑮ ${ly}: ノードが重ならない`, overlap(g)===0, g);
+    if (ly==='down'){
+      ok('⑮ 組織図: 子は親の下に横に並ぶ（横から入る枝は左に寄せ、親からの線が子の上を横切らない）', [g.a,g.b,g.c].every(k=>k.y>g.n2.y+g.n2.h) && g.a.x<g.b.x && g.b.x<g.c.x && Math.abs(g.n2.x-Math.min(g.a.x,g.a1.x))<3, g);
+      ok('⑮ 組織図は孫にも受け継ぐ（三角絞め・腕十字はクローズドの下に横）', g.a1.y>g.a.y+g.a.h && Math.abs(g.a1.y-g.a2.y)<2 && g.a1.x<g.a2.x, g);
+      ok('⑮ 組織図の線は縦向き（親の下から子の上へ）', await page.evaluate(()=>document.querySelector('#mm-tree-g [data-to="a"]').dataset.lk==='down'));
+    }
+    if (ly==='timeline'){
+      ok('⑮ タイムライン: 子は親の右に1列（中心の高さがそろう）', Math.abs(g.a.cy-g.n2.cy)<2 && Math.abs(g.b.cy-g.n2.cy)<2 && g.a.x>g.n2.x+g.n2.w && g.b.x>g.a.x+g.a.w && g.c.x>g.b.x, g);
+      ok('⑮ タイムラインの孫は、その下にツリー表で垂れる', g.a1.y>g.a.y+g.a.h && g.a2.y>g.a1.y && g.a1.x>g.a.x && g.a1.x<g.a.x+40, g);
+    }
+    if (ly==='list'){
+      ok('⑮ ツリー表: 子は親の下に縦に並び、字下げ', g.a.y>g.n2.y && g.a.x>g.n2.x+10 && Math.abs(g.a.x-g.b.x)<2 && g.b.y>g.a2.y && g.c.y>g.b1.y, g);
+      ok('⑮ ツリー表の線はかぎ形', await page.evaluate(()=>/L/.test(document.querySelector('#mm-tree-g [data-to="b"]').getAttribute('d'))));
+    }
+    if (ly==='matrix'){
+      ok('⑮ マトリックス: 子は親の下に同じ幅の列、孫は列の中で縦に並ぶ', [g.a,g.b,g.c].every(k=>Math.abs(k.y-g.a.y)<2 && k.y>g.n2.y+g.n2.h) && Math.abs((g.b.x-g.a.x)-(g.c.x-g.b.x))<2 && Math.abs(g.a1.x-g.a2.x)<2 && g.a2.y>g.a1.y, g);
+    }
+    ok(`⑮ ${ly}: 並べ方の無い枝（パス）は今までどおり中心の右`, g.n3.x>g.n1.x+g.n1.w, g);
+    if (ly==='down'){ await page.evaluate(()=>{ document.body.style.zoom='1'; }); }
+    await closeEd(page);
+    ok(`⑮ ${ly}: 開いて閉じるだけでは書かない（並べ方で保存しない）`, await page.evaluate(()=>window.__saves.length===0));
+    await ctx.close();
+  }
+  // 設定パネルから変えられる・左右へでも左側で重ならない・↶ で戻る
+  const {ctx,page}=await open({width:1280,height:820},{...mk(''),layout:'both'});
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.click('#mm-set-btn'); await page.waitForTimeout(60);
+  await page.click('#mm-set [data-f="ly"][data-v="down"]'); await page.waitForTimeout(300);
+  let g=await geo(page);
+  ok('⑮ 設定パネルの「組織図」で並べ方が変わる', [g.a,g.b,g.c].every(k=>k.y>g.n2.y+g.n2.h), g);
+  ok('⑮ 左右へでもノードが重ならない', overlap(g)===0, g);
+  await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.waitForTimeout(40); await page.click('#mm-set [data-f="ly"][data-v="list"]'); await page.waitForTimeout(250);
+  g=await geo(page); ok('⑮ 左側の枝でも重ならない', overlap(g)===0, g);
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  g=await geo(page); ok('⑮ ↶ で今までの並びに戻る', g.a.x>g.n2.x+g.n2.w, g);
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す

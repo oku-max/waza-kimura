@@ -299,30 +299,90 @@
     if (_dockId){ const dn = node(_dockId); if (!dn || dn.content?.type !== 'video' || String(dn.content.videoId) !== $('dock').dataset.vid) _closeDock(true); }
     doLayout();
   }
+  // 枝ごとの並べ方（v53.102・mukuri から）: ノードの ly（right 横へ／down 組織図／timeline タイムライン／list ツリー表／matrix マトリックス）。
+  // 上へたどって最初の指定がその枝の並べ方（受け継ぐ）。タイムライン・マトリックスの下は、指定が無ければツリー表で垂らす
+  const LYS = ['right', 'down', 'timeline', 'list', 'matrix'];
+  const lyOf = id => { const v = node(id)?.ly; return LYS.includes(v) ? v : null; };
+  const modeOf = id => { for (let c = id; c != null; c = parentOf(c)){ const v = lyOf(c); if (v) return (c !== id && (v === 'timeline' || v === 'matrix')) ? 'list' : v; } return null; };
+  const childMode = (c, m) => lyOf(c) || ((m === 'timeline' || m === 'matrix') ? 'list' : m);
+  const DV = 34, DH = 16, IND = 26;
+  function _kidsShown(id, sz){ const n = node(id); return n?.collapsed ? [] : kidsOf(id).filter(k => sz[k]); }
+  // 箱: 枝ぜんぶを左上 (0,0) の箱に並べる。items = [[id, x, y, lk(親からの線の形)]]、nx, ny = 自分の位置
+  function _box(id, m, sz, edge){ // edge: 横から入る枝の頭（親の線が左から来るので、自分を左に寄せて子の上を線が横切らないようにする）
+    const s = sz[id], ks = _kidsShown(id, sz);
+    if (!ks.length) return { w: s.w, h: s.h, nx: 0, ny: 0, items: [[id, 0, 0, null]] };
+    const cb = ks.map(k => ({ k, b: _box(k, childMode(k, m), sz) }));
+    const items = [];
+    const put = (b, x0, y0, lk, k) => b.items.forEach(([i, x, y, l]) => items.push([i, x0 + x, y0 + y, i === k ? lk : l]));
+    let w, h, nx = 0, ny = 0;
+    if (m === 'down' || m === 'matrix'){
+      const cw = m === 'matrix' ? Math.max(...cb.map(c => c.b.w)) : 0;
+      const rowW = cb.reduce((a, c) => a + (cw || c.b.w), 0) + DH * (cb.length - 1);
+      w = Math.max(s.w, rowW); nx = edge ? 0 : (w - s.w) / 2;
+      let x = edge ? 0 : (w - rowW) / 2, y = s.h + DV; h = 0;
+      cb.forEach(c => { put(c.b, x + (cw ? 0 : 0), y, 'down', c.k); x += (cw || c.b.w) + DH; h = Math.max(h, y + c.b.h); });
+    } else if (m === 'list'){
+      let y = s.h + VG; w = s.w;
+      cb.forEach(c => { put(c.b, IND, y, 'list', c.k); y += c.b.h + VG; w = Math.max(w, IND + c.b.w); });
+      h = y - VG;
+    } else if (m === 'timeline'){
+      const C = Math.max(s.h / 2, ...cb.map(c => c.b.ny + sz[c.k].h / 2));
+      ny = C - s.h / 2; let x = s.w + HG; h = ny + s.h;
+      cb.forEach(c => { const y0 = C - (c.b.ny + sz[c.k].h / 2); put(c.b, x, y0, 'timeline', c.k); x += c.b.w + HG; h = Math.max(h, y0 + c.b.h); });
+      w = x - HG;
+    } else { // right（箱の中で横へ）
+      const colH = cb.reduce((a, c) => a + c.b.h, 0) + VG * (cb.length - 1);
+      h = Math.max(s.h, colH); ny = (h - s.h) / 2;
+      let y = (h - colH) / 2; w = s.w;
+      cb.forEach(c => { put(c.b, s.w + HG, y, 'right', c.k); y += c.b.h + VG; w = Math.max(w, s.w + HG + c.b.w); });
+    }
+    items.unshift([id, nx, ny, null]);
+    return { w, h, nx, ny, items };
+  }
+  // 箱を置く。dir < 0（左側）は左右を反転する
+  function _placeBox(pos, b, x0, y0, dir, sz, ownLk){
+    b.items.forEach(([i, x, y, lk], idx) => {
+      const xx = dir < 0 ? x0 + (b.w - x - sz[i].w) : x0 + x;
+      pos[i] = { x: xx, y: y0 + y, side: dir < 0 ? -1 : 1, lk: idx === 0 ? ownLk : lk };
+    });
+  }
   function _autoPositions(sz){
     const memo = {};
-    const subH = id => { if (memo[id] != null) return memo[id]; const n = node(id); let h = sz[id]?.h || 30;
-      const ks = n?.collapsed ? [] : kidsOf(id).filter(k => sz[k]);
-      if (ks.length){ const c = ks.reduce((a, k) => a + subH(k), 0) + VG * (ks.length - 1); h = Math.max(h, c); }
-      return memo[id] = h; };
+    // ext: 自分の中心から上 u・下 d にどれだけ広がるか（箱は自分が上にあることが多いので上下で違う）
+    const ext = id => { if (memo[id]) return memo[id]; const s = sz[id] || { w: 0, h: 30 };
+      const m = modeOf(id);
+      if (m && m !== 'right'){ const b = _box(id, m, sz, !_tree.roots.includes(id)); const u = b.ny + s.h / 2; return memo[id] = { u, d: b.h - u, b, m }; }
+      const ks = _kidsShown(id, sz);
+      let u = s.h / 2, d = s.h / 2;
+      if (ks.length){ const es = ks.map(ext); const tot = es.reduce((a, e) => a + e.u + e.d, 0) + VG * (ks.length - 1);
+        // 子の並びは自分の中心にそろえる（今までどおり）
+        u = Math.max(u, tot / 2); d = Math.max(d, tot / 2); }
+      return memo[id] = { u, d }; };
     const pos = {};
-    const place = (id, ax, cy, dir) => { const s = sz[id]; const x = dir > 0 ? ax : ax - s.w; pos[id] = { x, y: cy - s.h / 2, side: dir };
-      const n = node(id); if (n.collapsed) return; const ks = kidsOf(id).filter(k => sz[k]); if (ks.length) kids(ks, dir > 0 ? x + s.w + HG : x - HG, cy, dir); };
-    const kids = (list, ax, cy, dir) => { const tot = list.reduce((a, k) => a + subH(k), 0) + VG * (list.length - 1); let y = cy - tot / 2;
-      list.forEach(k => { const h = subH(k); place(k, ax, y + h / 2, dir); y += h + VG; }); };
+    const place = (id, ax, cy, dir, lk) => { const s = sz[id]; const e = ext(id);
+      if (e.b){ _placeBox(pos, e.b, dir > 0 ? ax : ax - e.b.w, cy - e.u, dir, sz, lk); return; } // 箱ごと親の横の空いた所へ（箱が親の側へはみ出さない）
+      const x = dir > 0 ? ax : ax - s.w; pos[id] = { x, y: cy - s.h / 2, side: dir, lk };
+      const ks = _kidsShown(id, sz); if (ks.length) kids(ks, dir > 0 ? x + s.w + HG : x - HG, cy, dir); };
+    const kids = (list, ax, cy, dir) => { const es = list.map(ext); const tot = es.reduce((a, e) => a + e.u + e.d, 0) + VG * (list.length - 1); let y = cy - tot / 2;
+      list.forEach((k, i) => { place(k, ax, y + es[i].u, dir, null); y += es[i].u + es[i].d + VG; }); };
     let baseY = 0;
     _tree.roots.forEach((rid, ri) => {
       if (!sz[rid]) return;
-      const r = sz[rid]; const n = node(rid);
-      const ks = n.collapsed ? [] : kidsOf(rid).filter(k => sz[k]);
+      const r = sz[rid]; const re = ext(rid);
+      if (re.b){ // 中心のテーマから箱の並べ方
+        const cy = ri === 0 ? 0 : baseY + re.u;
+        _placeBox(pos, re.b, -re.b.nx - r.w / 2, cy - re.u, 1, sz, null); pos[rid].side = 0;
+        baseY = cy + re.d + ROOT_GAP; return;
+      }
+      const ks = _kidsShown(rid, sz);
       let R = ks, L = [];
       if (_layout === 'both' && ri === 0){
-        const tot = ks.reduce((a, k) => a + subH(k), 0); let acc = 0; R = []; L = [];
-        ks.forEach(k => { if (acc < tot / 2 || !R.length){ R.push(k); acc += subH(k); } else L.push(k); });
+        const sub = k => { const e = ext(k); return e.u + e.d; };
+        const tot = ks.reduce((a, k) => a + sub(k), 0); let acc = 0; R = []; L = [];
+        ks.forEach(k => { if (acc < tot / 2 || !R.length){ R.push(k); acc += sub(k); } else L.push(k); });
       }
-      const hR = R.reduce((a, k) => a + subH(k), 0) + VG * Math.max(0, R.length - 1);
-      const hL = L.reduce((a, k) => a + subH(k), 0) + VG * Math.max(0, L.length - 1);
-      const half = Math.max(r.h, hR, hL) / 2;
+      const hOf = list => list.reduce((a, k) => { const e = ext(k); return a + e.u + e.d; }, 0) + VG * Math.max(0, list.length - 1);
+      const half = Math.max(r.h, hOf(R), hOf(L)) / 2;
       const cy = ri === 0 ? 0 : baseY + half;
       pos[rid] = { x: -r.w / 2, y: cy - r.h / 2, side: 0 };
       if (R.length) kids(R, r.w / 2 + HG, cy, 1);
@@ -371,9 +431,13 @@
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
       const p = pos[pid], c = pos[id], ps = sz[pid], cs = sz[id], right = c.side > 0;
       const x1 = right ? p.x + ps.w : p.x, y1 = p.y + ps.h / 2, x2 = right ? c.x : c.x + cs.w, y2 = c.y + cs.h / 2, mx = (x1 + x2) / 2;
+      let pd = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      if (c.lk === 'down'){ const a1 = p.x + ps.w / 2, b1 = p.y + ps.h, a2 = c.x + cs.w / 2, b2 = c.y, my = (b1 + b2) / 2; pd = `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`; }
+      else if (c.lk === 'list'){ const a1 = right ? p.x + 12 : p.x + ps.w - 12, b1 = p.y + ps.h; pd = `M${a1},${b1} L${a1},${y2} L${x2},${y2}`; }
+      else if (c.lk === 'timeline') pd = `M${x1},${y1} L${x2},${y2}`;
       const col = _inh(id, 'bc'), w = _inh(id, 'bw');
       const st = (col ? `stroke:${esc(col)};stroke-opacity:1;` : '') + (w ? `stroke-width:${+w};` : '');
-      d += `<path class="mm-tp" data-to="${esc(id)}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"${st ? ` style="${st}"` : ''}/>`; });
+      d += `<path class="mm-tp" data-to="${esc(id)}" data-lk="${c.lk || ''}" d="${pd}"${st ? ` style="${st}"` : ''}/>`; });
     $('tree-g').innerHTML = d;
     // 関係線（点線・文字付き）。両端が見えているものだけ
     let rd = '', lbl = '';
@@ -722,6 +786,7 @@
 <div class="mm-set-row"><label>塗り</label>${_sw(FILLS, n.fill, 'fill', true)}</div>
 <div class="mm-set-row"><label>枝の色<small>（下の枝にも受け継ぐ）</small></label>${_sw(LINES, n.bc, 'bc', true)}</div>
 <div class="mm-set-row"><label>枝の太さ</label>${_seg('bw', n.bw, [['', '標準'], [1, '細い'], [3, '太い'], [5, 'とても太い']])}</div>
+<div class="mm-set-row"><label>この枝の並べ方<small>（下の枝にも受け継ぐ）</small></label>${_seg('ly', n.ly, [['', '受け継ぐ'], ['right', '横へ'], ['down', '組織図'], ['timeline', 'タイムライン'], ['list', 'ツリー表'], ['matrix', 'マトリックス']])}${isFree() ? '<p class="mm-set-note">自由配置では使いません（「右へ」「左右へ」で効きます）</p>' : ''}</div>
 <div class="mm-set-row mm-set-acts"><button data-act="copy">枝をコピー</button><button data-act="paste"${_clip() ? '' : ' disabled'}>子として貼り付け</button></div>`;
     } else {
       h = `<div class="mm-set-row"><label>背景</label>${_sw(BGS, _bg, 'bg', true)}</div>

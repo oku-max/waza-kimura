@@ -227,6 +227,8 @@
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',
     '☰ 表で見る':'☰ Table view','🧠 マップで見る':'🧠 Map view','ノードを1行ずつの表で見る':'Show nodes as a table, one per row','付けたもの':'Attachment',
+    'この枝の並べ方':'Branch layout','受け継ぐ':'Inherit','横へ':'Sideways','組織図':'Org chart','タイムライン':'Timeline','ツリー表':'Tree list','マトリックス':'Matrix',
+    '自由配置では使いません（「右へ」「左右へ」で効きます）':'Not used in free layout (works with Right / Both sides)',
     '⚙ 設定':'⚙ Settings','ノードとマップの見た目・操作':'Node and map appearance and actions','ノード':'Node','マップ':'Map','ノードを選んでください':'Select a node',
     '文字の大きさ':'Text size','標準':'Default','小':'Small','大':'Large','特大':'Extra large','文字':'Text','太字':'Bold','左':'Left','中央':'Center','右':'Right',
     '形':'Shape','四角':'Box','丸':'Rounded','枠なし':'No border','塗り':'Fill','枝の色':'Branch color','（下の枝にも受け継ぐ）':'(inherited by sub-branches)',
