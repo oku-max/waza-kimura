@@ -160,7 +160,7 @@
     if (!ans) return false;
     const before = targets.map(v => _snap(v, gids));
     const optsBefore = optGids.map(gid => ({ gid, before: _opts(R().group(gid)).slice() }));
-    // 中のタググループの振り分けと手で並べた順（v53.068）。名前を変えたら、新しい名前が前の名前の場所を引き継ぐ
+    // 中のタググループの振り分けと手で並べた順（v53.095）。名前を変えたら、新しい名前が前の名前の場所を引き継ぐ
     const secBefore = optGids.map(gid => ({ gid, st: R().sectionState ? R().sectionState(gid) : null }));
     targets.forEach(v => op.apply(v));
     if (op.optsChange) op.optsChange();

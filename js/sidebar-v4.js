@@ -214,7 +214,7 @@
         else arr.sort((a,b) => b.cnt - a.cnt);
         const _row = r =>
           `<div class="v4-row${r.sel?' on':''}${r.cnt===0&&!r.sel?' zero':''}" data-k="${c.key}" data-n="${_esc(r.name)}"><span>${_esc(r.name)}</span><span class="v4-cnt">${r.cnt}本</span></div>`;
-        // 中のタググループがあれば、その名前の見出しで区切る（v53.068。並べ方はグループの中で効く）
+        // 中のタググループがあれば、その名前の見出しで区切る（v53.095。並べ方はグループの中で効く）
         const _parts = window.tagRegistry?.sectionize ? window.tagRegistry.sectionize(c.gid, arr.map(r => r.name)) : null;
         const rows = !arr.length ? '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>'
           : (_parts && !(_parts.length === 1 && _parts[0].id == null))

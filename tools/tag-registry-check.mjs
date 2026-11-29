@@ -272,7 +272,7 @@ ck('⑥ settings doc には一覧を入れない（古いタブが丸ごと .set
   ck('⑨ 新しいグループの選択肢を足す・外す（重複・空は足さない）', R.addOption('t_m', 'b') && !R.addOption('t_m', 'b') && !R.addOption('t_m', ' ') && R.removeOption('t_m', 'a') && J(R.group('t_m').options) === J(['b']));
   const nid = R.createGroup('練習', 1);
   ck('⑨ 新しく作る → その枠に入る（空いていた枠）', !!nid && ids()[1] === nid && R.group(nid).name === '練習' && R.group(nid).store === 'map');
-  ck('⑨ 名前が空なら既定の名前', R.group(R.createGroup('  ')).name === '新しいタグ');   // v53.068 から中の分けを「タググループ」と呼ぶので、外側は「タグ」
+  ck('⑨ 名前が空なら既定の名前', R.group(R.createGroup('  ')).name === '新しいタグ');   // v53.095 から中の分けを「タググループ」と呼ぶので、外側は「タグ」
   const fut = R.raw(); fut.v = 99; R.applyRemote(fut);
   ck('⑨ 自分より新しい形の一覧は編集しない', !R.setSlot('f_tb', 1) && !R.setSearch('f_tb', false) && R.createGroup('x') === null);
   const code = REG_SRC.replace(/\/\/.*$/gm, '');

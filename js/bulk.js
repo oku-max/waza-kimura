@@ -92,7 +92,7 @@ export function buildBulkDrawerHTML() {
     let inner;
     if (_TGR.displayMode(g.options.length) === 'chips') {
       const shown = g.options.concat(common.filter(t => !g.options.includes(t)));
-      inner = _TGR.sectionChips(g, shown, t => `<span class="vp-chip${common.includes(t) ? ' ' + cls : ''}" style="cursor:pointer" ${da(t)} onclick="bvpTagChip(this)">${_esc(t)}</span>`);   // 中のタググループで区切る（v53.068）
+      inner = _TGR.sectionChips(g, shown, t => `<span class="vp-chip${common.includes(t) ? ' ' + cls : ''}" style="cursor:pointer" ${da(t)} onclick="bvpTagChip(this)">${_esc(t)}</span>`);   // 中のタググループで区切る（v53.095）
       inner += _bvpDdHTML(g, da);   // 並べて押す形でも新しい値を打ち込める（v52.947）
     } else {
       inner = common.map(t => `<span class="vp-chip ${cls}" style="cursor:pointer" ${da(t)} onclick="bvpTagRemove(this)">${_esc(t)} ×</span>`).join('') + _bvpDdHTML(g, da);

@@ -101,7 +101,7 @@
     if (_R().displayMode(g.options.length) === 'chips') {
       // 並べて押す。選択肢に無いのに付いている値も出す（外せるように。黙って隠さない）
       const shown = g.options.concat(vals.filter(x => !g.options.includes(x)));
-      // 中のタググループがあれば、その名前の細い線で区切って並べる（v53.068）
+      // 中のタググループがあれば、その名前の細い線で区切って並べる（v53.095）
       inner = _R().sectionChips(g, shown, t => {
         const on = vals.includes(t);
         return `<span class="vp-chip${on ? ' ' + cls : ''}" style="cursor:pointer" ${_dAttr(id, g, t)} onclick="vpV4Chip(this)">${_esc(_lbl(g, t))}</span>`;
@@ -221,7 +221,7 @@
       if (!ql) return true;
       return String(t).toLowerCase().includes(ql) || (posDict && (posDict.get(t) || '').toLowerCase().includes(ql));
     });
-    // 中のタググループがあれば、見出し付きで分けて並べる（見出しを押すと畳める。探しているときは全部開く。v53.068）
+    // 中のタググループがあれば、見出し付きで分けて並べる（見出しを押すと畳める。探しているときは全部開く。v53.095）
     list.innerHTML = items.length
       ? _R().sectionList(g, items, t => {
           const sub = posDict ? (en ? '' : (posDict.get(t) || '')) : '';

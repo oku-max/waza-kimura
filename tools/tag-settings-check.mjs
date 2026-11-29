@@ -158,7 +158,7 @@ await ev(() => { document.getElementById('ts-add-f_tags').value = 'スパー'; }
 await click('[data-act="addopt"][data-gid="f_tags"]'); await tick();
 ck('出していないものを追加欄に打つと、出す（二重には足さない）', await ev(() => window.tagRegistry.group('f_tags').options.includes('スパー') && window.tagPresets('tags').filter(x => x === 'スパー').length === 1));
 
-console.log('\n── 選択肢の並べ替え（v53.068: ドラッグ。「表示順」のボタンは無い）──');
+console.log('\n── 選択肢の並べ替え（v53.095: ドラッグ。「表示順」のボタンは無い）──');
 {
   // オーナー「いちいち後ろへとか最後へとかボタンを押すのが全然スマートじゃない」→ ドラッグで並べ替える
   const dragTo = async (srcV, dstV, gid, side) => {

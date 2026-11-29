@@ -150,7 +150,7 @@
       h += `<div class="ts-warn">${_t('このタグは表示していません（今までの「表示しない」）。')} <button class="ts-mini" data-act="show" data-store="${g.store}">${_t('表示する')}</button></div>`;
     }
 
-    // 選択肢（v53.068: 中のタググループに分けて並べる・ドラッグで並べ替え・手動／名前順。オーナー決定 mock-tag-sections.html）
+    // 選択肢（v53.095: 中のタググループに分けて並べる・ドラッグで並べ替え・手動／名前順。オーナー決定 mock-tag-sections.html）
     h += `<div class="ts-lbl ts-mt">${_t('選択肢 ' + g.options.length + '個')}<span class="ts-right">${_t('タグを押すと、名前の変更・まとめる・消すができます')}</span></div>`;
     if (!ro) {
       const pick = S.pick === g.id;
@@ -223,7 +223,7 @@
     return h;
   }
 
-  // ── 中のタググループ（v53.068）──
+  // ── 中のタググループ（v53.095）──
   // 分けていなければ「すべてのタグ」1つ（並びの 手動／名前順 は付ける）。分けていれば各タググループ＋グループなし
   function _secs(g) {
     if (g.sections && g.sections.length) return g.sections;
@@ -318,7 +318,7 @@
       h += `<div class="ts-do"><label class="ts-lbl" for="ts-edit-${gid}">${_t('名前を変える')}</label>`
         + `<div class="ts-addrow ts-nomt"><input id="ts-edit-${gid}" value="${ev}" data-user-text="1" data-key="edit" data-gid="${gid}" aria-label="${_t('新しい名前')}">`
         + `<button class="ts-gold" data-act="editok" data-gid="${gid}">${_t('変える')}</button></div></div>`;
-      // 中のタググループ（v53.068）。並べ替えはドラッグ（「表示順」のボタンは無くした・オーナー「全然スマートじゃない」）
+      // 中のタググループ（v53.095）。並べ替えはドラッグ（「表示順」のボタンは無くした・オーナー「全然スマートじゃない」）
       if (g.sections && g.sections.length) {
         const cur = (g.sections.find(x => x.id != null && (x.allValues || x.values).includes(v)) || {}).id || '';
         h += `<div class="ts-do"><label class="ts-lbl" for="ts-tsec-${gid}">${_t('タググループ')}</label>`
@@ -423,7 +423,7 @@
         return;
       }
       case 'tagclose': S.tag = null; return render();
-      // ── 中のタググループ（v53.068）。どれも一覧だけを変える（動画には触らない）──
+      // ── 中のタググループ（v53.095）。どれも一覧だけを変える（動画には触らない）──
       case 'pick': S.pick = S.pick === gid ? null : gid; S.picked = new Set(); S.tag = null; return render();
       case 'pickone': { const v = el.dataset.v; S.picked.has(v) ? S.picked.delete(v) : S.picked.add(v); return render(); }
       case 'pickall': { const x = g && _secs(g).find(y => (y.id || '') === el.dataset.sid); if (x) x.values.forEach(v => S.picked.add(v)); return render(); }
@@ -566,7 +566,7 @@
     el.addEventListener('pointercancel', end);
   }
 
-  // ── ドラッグで並べ替え（タグ・中のタググループ。v53.068）──
+  // ── ドラッグで並べ替え（タグ・中のタググループ。v53.095）──
   // タグ: マウスは少し動かしたら、指は長押し（0.35秒）してから動く（それより前に動いたらスクロール）。
   // 中のタググループ: 見出しの ⠿ を押したら動く。動かしている間は見た目だけ動かし、離したときに1回だけ一覧へ書く。
   // ほかのタググループへ落とすと、そこへ移る。名前順のタググループでは、置いた場所ではなく名前の位置に入る。

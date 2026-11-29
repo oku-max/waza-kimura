@@ -188,7 +188,7 @@ function _renderGroups() {
       }).join('') + '</div>';
       var rest = _cands(g, sel).filter(function(t){ return sel.indexOf(t) < 0; }).sort(function(a, b){ return String(a).localeCompare(String(b), 'ja'); });
       var opt = function(t){ return '<option value="' + _esc(t) + '">' + _esc(t) + '</option>'; };
-      // 中のタググループがあれば、その名前で分けて並べる（v53.068。並びは設定の画面と同じ）
+      // 中のタググループがあれば、その名前で分けて並べる（v53.095。並びは設定の画面と同じ）
       var parts = _R().sectionize ? _R().sectionize(g, rest) : null;
       var body = parts && !(parts.length === 1 && parts[0].id == null)
         ? parts.map(function(p){ return '<optgroup label="' + _esc(p.id == null ? 'グループなし' : p.name) + '">' + p.values.map(opt).join('') + '</optgroup>'; }).join('')

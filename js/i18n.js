@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    // タグの中のタググループ（v53.068・js/tag-settings-ui.js ほか）
+    // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
     'タグを押すと、名前の変更・まとめる・消すができます':'Tap a tag to rename, merge or remove it','✓ まとめて選ぶ（終える）':'✓ Select several (done)','まとめて選ぶ':'Select several','すべて畳む':'Collapse all',
     '＋ タググループ':'＋ Group','タググループの並び':'Group order','タグを押して選び、下の欄からタググループへ移します。ドラッグでも動かせます。':'Tap tags to select them, then move them to a group from the bar below. You can also drag them.',
     'ドラッグ（スマホは長押ししてから）で並べ替え・ほかのタググループへ移せます。':'Drag (on phones, press and hold first) to reorder or to move a tag to another group.','入れる先':'Add to',
@@ -2154,7 +2154,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
-    // タグの中のタググループ（v53.068）
+    // タグの中のタググループ（v53.095）
     '未使用のタグ（#）':'Unused tags (#)','タグ#に使うタグを選んでください。':'Choose a tag for Tag #.','以前の「テクニックの見出し」が#つ残っています。':'# old “technique headings” remain. ',
     'もうほかのタググループに入っている#個は動かしません':'# already in another group stay where they are','選択肢に無い#個は入れません':'# not in the options are skipped','以前の見出しをタググループとして取り込みました（#個）':'Imported the old headings as groups (#)',
     '#個のノードを消しました（↶ で戻せます）':'Deleted # nodes (↶ to undo)',
@@ -2473,7 +2473,7 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
-    // タグの中のタググループ（v53.068）。名前はユーザーが付けたもの（訳さない）
+    // タグの中のタググループ（v53.095）。名前はユーザーが付けたもの（訳さない）
     [/^「(.+)」を作りました（タグの設定の「未使用のタグ」に入っています）$/, (m, a) => `Created “${a}” (it is under “Unused tags” in the tag settings)`],
     // マインドマップ（v53.091）。ノードの名前はユーザーが付けたもの（訳さない）
     [/^(\S+) 付けたものを外す$/, (m, a) => `${a} Remove the attachment`],

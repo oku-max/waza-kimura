@@ -297,7 +297,7 @@
 <input type="hidden" id="uni-save-name">`);
   }
 
-  // 中のタググループの見出し（v53.068）。畳んだ状態は画面の中だけ。_secRows は描いたときの各見出しの値（「全部」で使う）
+  // 中のタググループの見出し（v53.095）。畳んだ状態は画面の中だけ。_secRows は描いたときの各見出しの値（「全部」で使う）
   const _secFold = {};
   const _secRows = {};
   window.uniSecFold = function (el) { const fk = el.dataset.fk; _secFold[fk] = !_secFold[fk]; _render(); };
@@ -346,7 +346,7 @@
       arr.sort((a,b) => { const ai=_rec.indexOf(a.name), bi=_rec.indexOf(b.name); return (ai<0?9999:ai)-(bi<0?9999:bi); });
     } else if (sortMode === 'abc') arr.sort((a,b) => a.name.localeCompare(b.name,'ja'));
     else if (sortMode === 'cnt') arr.sort((a,b) => b.cnt - a.cnt);
-    // 中のタググループ（v53.068）: タグの列はタググループごとに見出しを付けて区切る。並べ方（名前順・件数順）はグループの中で効く。
+    // 中のタググループ（v53.095）: タグの列はタググループごとに見出しを付けて区切る。並べ方（名前順・件数順）はグループの中で効く。
     // 見出しを押すと畳める（画面の中だけ）。右の「全部」でそのグループのタグを全部選ぶ（全部選んでいれば全部外す）
     const _parts = opts.secGid && window.tagRegistry?.sectionize ? window.tagRegistry.sectionize(opts.secGid, arr.map(r => r.name)) : null;
     if (_parts && !(_parts.length === 1 && _parts[0].id == null)) {

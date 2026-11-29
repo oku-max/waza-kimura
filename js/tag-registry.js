@@ -361,7 +361,7 @@
     return id;
   }
 
-  // ── タグの中のタググループ（v53.068・オーナー決定 mock-tag-sections.html）──
+  // ── タグの中のタググループ（v53.095・オーナー決定 mock-tag-sections.html）──
   // 1つのタグ（例: タグ4「テクニック」）の選択肢を、中のタググループ（ボトム／トップ…）に分けて見せる。
   // 持つのはこの一覧のグループ（g）だけ:
   //   g.sec     = [{ id, name, sort:'manual'|'name' }]  … 中のタググループ（並びは手で並べた順）
@@ -594,7 +594,7 @@
     if (!g) return null;
     const slot = _reg.slots.indexOf(g.id);
     const manual = groupOptions(g), hide = _strs(g.hide);
-    // 並びは「タググループの順 → その中の順（手動／名前順）」（v53.068）。中の分けが無ければ今までどおり手で並べた順
+    // 並びは「タググループの順 → その中の順（手動／名前順）」（v53.095）。中の分けが無ければ今までどおり手で並べた順
     const lay = _layout(g, manual);
     const all = lay.order;
     const hidden = all.filter(x => hide.includes(x));

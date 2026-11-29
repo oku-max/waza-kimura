@@ -1,4 +1,4 @@
-// ═══ タグの中のタググループ（v53.068・オーナー決定 mock-tag-sections.html）の検査 ═══
+// ═══ タグの中のタググループ（v53.095・オーナー決定 mock-tag-sections.html）の検査 ═══
 // 使い方: node tools/tag-sections-check.mjs
 // 本物の index.html で:
 //   ・以前の「テクニックの見出し」（tagGroups）を取り込める（足すだけ・以前のデータは変えない・1回だけ聞く）

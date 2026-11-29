@@ -3234,7 +3234,7 @@ function itagRenderFields() {
     let inner;
     if (R.displayMode((g.options || []).length) === 'chips') {
       const shown = (g.options || []).concat(sel.filter(v => !(g.options || []).includes(v)));
-      inner = R.sectionChips(g, shown, v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`) + dd;   // 中のタググループで区切る（v53.068）
+      inner = R.sectionChips(g, shown, v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`) + dd;   // 中のタググループで区切る（v53.095）
     } else {
       inner = sel.map(v => `<span class="vp-chip ${cls}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))} ×</span>`).join('') + dd;
     }
