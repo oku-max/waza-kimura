@@ -13,9 +13,11 @@
 (function () {
   'use strict';
   // 試作の印はこの端末に覚える（v53.108。前はタブの中だけ＝sessionStorage で、開き直す・ホーム画面のアプリから開くと消えた）
-  const TRIAL = (() => { try { const q = new URLSearchParams(location.search).get('bmmirror'); if (q != null) localStorage.setItem('wk_bmmirrorTrial', q); return (q ?? localStorage.getItem('wk_bmmirrorTrial')) === '1'; } catch (e) { return false; } })();
+  const FLAG = (() => { try { const q = new URLSearchParams(location.search).get('bmmirror'); if (q != null) localStorage.setItem('wk_bmmirrorTrial', q); return (q ?? localStorage.getItem('wk_bmmirrorTrial')) === '1'; } catch (e) { return false; } })();
+  // オーナーでログインしていれば、URL を付けなくても出す（v53.110・オーナー「だからどこにあんだよ！」。URL の印が入らず2回ボタンが出なかった）
+  const TRIAL = () => FLAG || !!window.wkIsOwner?.();
   const KEY = 'wk_bmMirror';
-  const isOn = () => { if (!TRIAL) return false; try { return JSON.parse(localStorage.getItem(KEY) || '{}')?.on === true; } catch (e) { return false; } };
+  const isOn = () => { if (!TRIAL()) return false; try { return JSON.parse(localStorage.getItem(KEY) || '{}')?.on === true; } catch (e) { return false; } };
   const toS = t => typeof t === 'number' ? t : String(t ?? '').split(':').map(Number).reduce((p, q) => p * 60 + (q || 0), 0);
   const BLOCK = /^(DIV|P|UL|OL|H[1-6]|BLOCKQUOTE|TABLE|PRE)$/;
   const cls = (e, c) => !!e && e.nodeType === 1 && e.classList.contains(c);
@@ -123,7 +125,7 @@
   const TITLE = 'ブックマークの説明に、メモの同じ時刻の内容を表示する（メモは書き換えません）';
   const NONE = 'メモに、時刻（▶時刻・写真）の付いた行がありません';
   window.wkBmMirror = {
-    trial: TRIAL,
+    get trial() { return TRIAL(); },
     on: isOn,
     // その行に出す中身（オフ・映す行が無ければ ''）
     html(id, i, bms) {
@@ -133,13 +135,13 @@
     },
     // 見出しのボタン（試作のタブだけ）。映せる行が1つも無ければ出さない
     btnHTML(id, bms) {
-      if (!TRIAL) return '';
+      if (!TRIAL()) return '';
       const any = anyOf(id, bms);
       // 映せる行が無いときも隠さず、押せない形で出す（v53.108・オーナー「どこにメモボタンあるの」。隠すと、試作が効いていないのか行が無いのか見分けられない）
       return `<button id="vp-bm-mir-${id}" class="vp-bm-mirbtn${isOn() ? ' on' : ''}" onclick="wkBmMirror.toggle('${id}')" ${any ? '' : 'disabled'} title="${any ? TITLE : NONE}">📝 メモを表示</button>`;
     },
     sync(id, bms) {
-      if (!TRIAL) return;
+      if (!TRIAL()) return;
       const b = document.getElementById('vp-bm-mir-' + id); if (!b) return;
       const any = anyOf(id, bms);
       b.disabled = !any; b.title = any ? TITLE : NONE;
@@ -147,7 +149,7 @@
       if (isOn()) lastSig = [...build(id, bms).values()].join('\u0001');
     },
     toggle(id) {
-      if (!TRIAL) return;
+      if (!TRIAL()) return;
       try { localStorage.setItem(KEY, JSON.stringify({ on: !isOn() })); } catch (e) {}
       window._vpRefreshBmList?.(id);
     },

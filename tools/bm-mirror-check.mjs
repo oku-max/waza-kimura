@@ -48,6 +48,13 @@ const data=p=>p.evaluate(()=>JSON.stringify([window.videos[0].memo,window.videos
 // ① 試作でないタブ: ボタンが無く、今までと同じ
 { const p=await open(''); await p.evaluate(()=>vpBmNoteAll('bm1')); const s=await st(p);
   ck('① ?bmmirror を付けないタブではボタンが無く、説明は今までどおり',!s.btn&&s.notes[1]==='元の説明A'&&s.notes[2]==='元の説明B'&&!s.mir.some(Boolean)&&s.togs===3); await p.context().close(); }
+// ①b URL を付けなくても、オーナーでログインしていれば出る
+{ const o=await open(''); await o.evaluate(()=>{window.wkIsOwner=()=>true;window._vpRefreshBmList('bm1');});
+  const had=await o.evaluate(()=>!!document.getElementById('vp-bm-mir-bm1'));
+  // 見出しはパネルを開いたときに作るので、開き直して見る
+  await o.evaluate(()=>{window.__vp._openPanel('bm1','https://www.youtube.com/embed/x',null,'youtube')}); await o.waitForTimeout(600);
+  const r=await o.evaluate(()=>{const b=document.getElementById('vp-bm-mir-bm1');return b&&b.offsetParent!==null&&!b.disabled});
+  ck('①b URL 無しでも、オーナーなら見出しに「📝 メモを表示」',r===true); await o.context().close(); }
 // ② 試作のタブ
 const p=await open('?bmmirror=1'); await p.evaluate(()=>localStorage.removeItem('wk_bmMirror')); 
 const d0=await data(p);
