@@ -19,6 +19,7 @@
   const HG = 46, VG = 12, ROOT_GAP = 60;
   let _nodes = [], _edges = [], _abState = {}, _name = '', _onSave = null;
   let _sel = null, _editing = null, _newIds = new Set();
+  let _fresh = new Set(); // 自由配置で、置いたばかりのノード（重ならない所までずらす。画面の中だけ）
   let _layout = 'right';
   let _tableOn = false;         // 表で見る（v53.101・画面の中だけ）
   let _bg = '';                 // マップの背景色（ブロックの mapBg・v53.100）
@@ -104,7 +105,7 @@
     _tableOn = false; _syncTableBtn();
     _nc = Math.max(0, ..._nodes.map(n => parseInt(String(n.id).replace(/^n/, '')) || 0));
     _ec = Math.max(0, ..._edges.map(e => parseInt(String(e.id).replace(/^e/, '')) || 0));
-    _past = []; _future = []; _dirty = false; _newIds = new Set(); _editing = null; _linking = null;
+    _past = []; _future = []; _dirty = false; _newIds = new Set(); _fresh = new Set(); _editing = null; _linking = null;
     _dockId = null; $('dock-body').innerHTML = ''; $('overlay').classList.remove('mm-docked');
     let fresh = false;
     if (!_nodes.length){ _nodes.push({ id: 'n' + (++_nc), x: 0, y: 0, name: '中心のテーマ' }); fresh = true; }
@@ -453,7 +454,7 @@
           const below = sibs.reduce((m, k) => Math.max(m, pos[k].y + sz[k].h), -1e9);
           n.fx = Math.round(p.x + sz[pid].w + HG); n.fy = Math.round(below > -1e9 ? below + VG : p.y);
         } else { n.fx = 0; n.fy = 0; }
-        _dirty = true;
+        _dirty = true; _fresh.add(id);
       }
       pos[id] = { x: n.fx, y: n.fy, side: 0 };
     });
@@ -466,7 +467,32 @@
       for (let p = parentOf(id); p != null; p = parentOf(p)) if (lyOf(p) === 'matrix') return;
       const b = _box(id, 'matrix', sz); const q = pos[id];
       _placeBox(pos, b, q.x - b.nx, q.y - b.ny, 1, sz, q.lk); pos[id].side = q.side; });
+    _settleFresh(pos, sz);
     return pos;
+  }
+  // 置いたばかりのノード（とその枝）が、ほかのノードに重なっていたら、重ならない所まで下へずらす（v53.116・オーナー「新しいノードをつくるときは重ならないように」）。
+  // 動かすのは置いたばかりのものだけ（ほかのノードは動かさない）。マトリックスの中は格子が決めるので触らない
+  function _settleFresh(pos, sz){
+    if (!_fresh.size) return;
+    const inMatrix = id => { for (let p = parentOf(id); p != null; p = parentOf(p)) if (lyOf(p) === 'matrix') return true; return false; };
+    const roots = [..._fresh].filter(id => pos[id] && !_fresh.has(parentOf(id)) && !inMatrix(id));
+    _fresh = new Set();
+    const M = 10;
+    roots.forEach(rid => {
+      const grp = new Set(_subtree(rid).filter(g => pos[g] && sz[g]));
+      const box = () => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        grp.forEach(g => { const q = pos[g], z = sz[g]; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + z.w); y1 = Math.max(y1, q.y + z.h); });
+        return { x0, y0, x1, y1 }; };
+      for (let k = 0; k < 400; k++){
+        const b = box(); let hit = -1e9;
+        Object.keys(pos).forEach(o => { if (grp.has(o) || !sz[o]) return; const q = pos[o], z = sz[o];
+          if (q.x < b.x1 + M && q.x + z.w + M > b.x0 && q.y < b.y1 + M && q.y + z.h + M > b.y0) hit = Math.max(hit, q.y + z.h); });
+        if (hit === -1e9) break;
+        const dy = hit + VG - b.y0;
+        grp.forEach(g => { pos[g].y += dy; const n = node(g); if (n){ n.fx = Math.round(pos[g].x); n.fy = Math.round(pos[g].y); } });
+        _dirty = true;
+      }
+    });
   }
   function doLayout(){
     const sz = {};
@@ -564,7 +590,7 @@
     snap(); const n = _newNode(''); const e = treeEdge(pid, id);
     if (Number.isInteger(node(id)?.col) && node(id).col > 0) n.col = node(id).col; // マトリックスのマスは同じ列に
     _newEdge(pid, n.id, e ? _edges.indexOf(e) + 1 : null);
-    if (isFree() && _pos[id]){ const s = _sz[id] || { h: 30 }; n.fx = Math.round(_pos[id].x); n.fy = Math.round(_pos[id].y + s.h + VG); }
+    if (isFree() && _pos[id]){ const s = _sz[id] || { h: 30 }; n.fx = Math.round(_pos[id].x); n.fy = Math.round(_pos[id].y + s.h + VG);  _fresh.add(n.id); }
     _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
   }
   function _subtree(id){ const out = [id]; kidsOf(id).forEach(k => out.push(..._subtree(k))); return out; }
@@ -633,6 +659,7 @@
       }
       // 名前を空にした → 元の名前のまま
     } else if (txt !== n.name){ if (!wasNew) snap(); n.name = txt; changed(); }
+    if (wasNew && isFree()) _fresh.add(id); // 名前を打って幅が広がったぶん、もう一度だけ重なりを見る
     if (!silent) render();
     return id;
   }
@@ -833,7 +860,7 @@
   // 独立ノード（親の無いノード）。自由配置なら見えている所の真ん中、自動なら中心のテーマの下に並ぶ
   function addFloating(){
     snap(); const n = _newNode('');
-    if (isFree()){ const { W, top, bot } = _area(); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15); }
+    if (isFree()){ const { W, top, bot } = _area(); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15); _fresh.add(n.id); }
     _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
   }
   // 枝のコピー: ノードとその子孫・中の線（木の線と、両端が中にある関係線）・動画のループとブックマーク（abState）を写す。この端末だけ（localStorage）
@@ -858,7 +885,7 @@
     Object.keys(c.ab || {}).forEach(k => { if (map[k]) _abState[map[k]] = JSON.parse(JSON.stringify(c.ab[k])); });
     const r = map[c.root] || map[c.nodes[0].id];
     if (pid != null && node(pid)){ _newEdge(pid, r); delete node(pid).collapsed; }
-    else if (isFree()){ const { W, top, bot } = _area(); const n = node(r); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15); }
+    else if (isFree()){ const { W, top, bot } = _area(); const n = node(r); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15);  _fresh.add(r); }
     _sel = r; changed(); render();
     requestAnimationFrame(() => ensureVisible(r));
     toast(c.nodes.length > 1 ? `${c.nodes.length}個のノードを貼り付けました` : 'ノードを貼り付けました');

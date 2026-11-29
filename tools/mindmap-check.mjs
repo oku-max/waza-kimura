@@ -11,6 +11,8 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
+//  ㉑ 新しいノードは重ならない（v53.116）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
 //  ⑲ マトリックスは mukuri と同じ格子（v53.111）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
@@ -597,6 +599,69 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑳ リストから付けた動画はライブラリから付けたのと同じ形（YouTube の id・題・ブックマーク）', n('n2').content?.videoId==='abcdefghijk' && n('n2').content.title==='クローズドガード基礎' && s.abState.n2?.bookmarks?.[0]?.a===5, {c:n('n2').content, ab:s.abState.n2});
   ok('⑳ ドリルから付けると その動画・区間がループ（a,b）・名前は元のまま（空ならドリル名）', n('n3').content?.videoId==='zyxwvutsrqp' && s.abState.n3?.a===30 && s.abState.n3?.b===45 && s.abState.n3?.looping===true && n('n3').name==='既存', {c:n('n3'), ab:s.abState.n3});
   ok('⑳ 動画・リスト・ドリルのデータを1文字も変えない', await page.evaluate(()=>JSON.stringify(window.videos)===window.__vbefore && JSON.stringify(window._cvGetViews())===window.__vbefore2 && JSON.stringify(window.wkDrills.list())===window.__dbefore));
+  await ctx.close();
+}
+// ㉑ 新しいノードは重ならない（v53.116・オーナー「新しいノードをつくるときは重ならないように」）
+{ const ovl=async page=>{ const g=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mm-node')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.id,{x:r.left,y:r.top,r:r.right,b:r.bottom}]})));
+    const v=Object.entries(g), out=[]; for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const [a,A]=v[i],[c,B]=v[j]; if(A.x<B.r-1&&B.x<A.r-1&&A.y<B.b-1&&B.y<A.b-1) out.push(a+'×'+c);} return out; };
+  // 自由配置: 子・兄弟が置かれる所に、ほかの枝のノードがある
+  const data={mode:'mind',name:'O',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'n2',x:0,y:0,fx:160,fy:0,name:'子A'},
+    {id:'n3',x:0,y:0,fx:120,fy:60,name:'じゃまをしている長いノードです'},{id:'n4',x:0,y:0,fx:120,fy:110,name:'もう一つじゃま'},
+    {id:'n5',x:0,y:0,fx:-300,fy:200,name:'別の枝'}],
+   edges:[['n1','n2'],['n5','n3'],['n5','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  ok('㉑ 前提: 開いた時点では重なりなし', (await ovl(page)).length===0, await ovl(page));
+  await page.click('.mm-node[data-id="n1"]'); await page.waitForTimeout(80);
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150);
+  ok('㉑ 自由配置で Tab（子）を作った直後に重ならない', (await ovl(page)).length===0, await ovl(page));
+  await page.keyboard.type('とても長い名前のノードを打ってみる'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok('㉑ 名前を打って幅が広がっても重ならない', (await ovl(page)).length===0, await ovl(page));
+  await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(80);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(150); await page.keyboard.type('兄弟'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok('㉑ 自由配置で Enter（兄弟）を作っても重ならない', (await ovl(page)).length===0, await ovl(page));
+  for (let k=0;k<4;k++){ await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(60); await page.keyboard.press('Tab'); await page.waitForTimeout(100); await page.keyboard.type('孫'+k); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+  ok('㉑ 続けて子を4つ作っても重ならない', (await ovl(page)).length===0, await ovl(page));
+  const before=await page.evaluate(()=>['n3','n4','n5'].map(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return [Math.round(r.left),Math.round(r.top)]}).join());
+  await page.click('#mm-set-btn'); await page.waitForTimeout(80);
+  await page.click('#mm-set [data-tab="map"]'); await page.waitForTimeout(100);
+  const fl=await page.evaluate(()=>{const b=document.querySelector('#mm-set [data-act="float"]'); if(b) b.click(); return !!b;}); if (fl){ await page.waitForTimeout(150); await page.keyboard.type('独立'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+  ok('㉑ 独立したノードを作っても重ならない', !!fl && (await ovl(page)).length===0, await ovl(page));
+  const after=await page.evaluate(()=>['n3','n4','n5'].map(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return [Math.round(r.left),Math.round(r.top)]}).join());
+  ok('㉑ ずらすのは作ったノードだけ（もとからあるノードは動かさない）', before===after, {before,after});
+  await closeEd(page); const s=await last(page);
+  ok('㉑ ずらした位置が保存される（fx, fy）', s.nodes.filter(n=>!['n1','n2','n3','n4','n5'].includes(n.id)).every(n=>Number.isFinite(n.fx)&&Number.isFinite(n.fy)), s.nodes);
+  await ctx.close();
+  // 自動の並べ方（右へ・左右へ・枝ごとの並べ方）でも、作ったノードが重ならない
+  for (const [lay, ly] of [['right',null],['both',null],['right','down'],['right','list'],['right','timeline']]){
+    const d={mode:'mind',name:'A',layout:lay,abState:{},nodes:[{id:'n1',x:0,y:0,name:'中心',...(ly?{ly}:{})},{id:'n2',x:0,y:0,name:'子A'},{id:'n3',x:0,y:0,name:'子B'}],
+      edges:[['n1','n2'],['n1','n3']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+    const {ctx,page}=await open({width:1280,height:820},d);
+    for (const id of ['n2','n3','n2','n1']){ await page.click(`.mm-node[data-id="${id}"]`); await page.waitForTimeout(60); await page.keyboard.press('Tab'); await page.waitForTimeout(100); await page.keyboard.type('新しいノード'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    await page.click('.mm-node[data-id="n2"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(100); await page.keyboard.type('兄弟のノード'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    ok(`㉑ 自動の並べ方（${lay}${ly?'・'+ly:''}）で子・兄弟を作っても重ならない`, (await ovl(page)).length===0, await ovl(page));
+    await ctx.close();
+  }
+}
+// ㉒ ドリル（区間ループ）を付けた動画は、再生を始めると区間の頭から・終わりで頭へ戻る（v53.116・オーナー「ドリルからいれたのにループ再生されない」）
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',abState:{n2:{a:170,b:291,looping:true,activeTab:'a',bookmarks:[],abOpen:true}},
+    nodes:[{id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'ラッソー',content:{type:'video',videoId:'abcdefghijk',platform:'youtube',ytId:'abcdefghijk',title:'T'}}],
+    edges:[{id:'e1',from:'n1',to:'n2',label:''}]});
+  await page.evaluate(()=>{ window.__yt=[];
+    window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:function(el,opts){ const st={t:0,playing:false}; let last=performance.now();
+      setInterval(()=>{const n=performance.now(); if(st.playing) st.t+=(n-last)/1000*40; last=n;},50); // 40倍速で進む
+      const api={__st:st,getCurrentTime:()=>st.t,seekTo:t=>{st.t=t;},playVideo:()=>{st.playing=true;},pauseVideo:()=>{st.playing=false;},getDuration:()=>783,getPlayerState:()=>st.playing?1:2,destroy:()=>{}};
+      const px=new Proxy(api,{get:(o,k)=>k in o?o[k]:(()=>undefined)}); window.__yt.push(px); setTimeout(()=>opts?.events?.onReady?.({target:px}),30); return px; }}; });
+  await page.click('.mm-node[data-id="n2"] .mm-vrow'); await page.waitForTimeout(600);
+  const pl=()=>page.evaluate(()=>{const p=window.__yt[window.__yt.length-1]; return p?{t:p.__st.t,on:p.__st.playing}:null;});
+  ok('㉒ 前提: 再生の段のプレーヤーができる', !!(await pl()), await pl());
+  ok('㉒ 再生を押すまでは位置を動かさない（勝手に再生しない）', (await pl())?.t===0 && !(await pl())?.on, await pl());
+  await page.evaluate(()=>window.__yt[window.__yt.length-1].playVideo()); await page.waitForTimeout(700);
+  const p1=await pl(); ok('㉒ 再生を始めると区間（2:50〜4:51）の中から', p1.t>=170 && p1.t<291, p1);
+  await page.waitForTimeout(3200); const p2=await pl();
+  ok('㉒ 終わりを過ぎると頭へ戻り、区間の中を回り続ける', p2.t>=170 && p2.t<300, p2);
+  await page.evaluate(()=>window.__yt[window.__yt.length-1].seekTo(20)); await page.waitForTimeout(500);
+  ok('㉒ 再生中に手で区間の外へ動かしたのは戻さない（頭へ飛ぶのは始めた1回だけ）', (await pl()).t<170, await pl());
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す

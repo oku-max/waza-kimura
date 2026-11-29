@@ -71,7 +71,7 @@
     video.addEventListener('loadedmetadata',()=>_updateDurLabel(nodeId,video.duration));
     _gdVideoEls[nodeId]=video;
     div.innerHTML=''; div.appendChild(video);
-    _startNodeTimer(nodeId);
+    _loopKick[nodeId]=true; _startNodeTimer(nodeId);
   }
 
   function _initVidNode(nodeId){
@@ -85,7 +85,7 @@
         _ytPlayers[nodeId]=new YT.Player('fc-vid-'+nodeId,{
           videoId:rawId,
           playerVars:{rel:0,modestbranding:1,autoplay:0,playsinline:1},
-          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _startNodeTimer(nodeId); }}
+          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _loopKick[nodeId]=true; _startNodeTimer(nodeId); }}
         });
       };
       if(window.YT && window.YT.Player){
@@ -116,7 +116,7 @@
           _vmCurTimes[nodeId]=0;
           player.on('timeupdate',data=>{ _vmCurTimes[nodeId]=data.seconds||0; });
           player.getDuration().then(d=>_updateDurLabel(nodeId,d||0)).catch(()=>{});
-          _startNodeTimer(nodeId);
+          _loopKick[nodeId]=true; _startNodeTimer(nodeId);
         }catch(e){ console.warn('Vimeo player init:',e); }
       });
     }
@@ -130,9 +130,14 @@
       const disp=document.getElementById('fc-ab-disp-'+nodeId);
       const st=_getAb(nodeId);
       if(disp) disp.textContent=_fmt(st.activeTab==='a'?(st.a??t):(st.b??t));
+      // 新しく作ったプレーヤーで再生が始まったとき、区間ループが入っていて区間の外なら区間の頭へ（v53.116・オーナー「ドリルからいれたのにループ再生されない」。
+      // 前は終わりを過ぎたときだけ戻したので、0:00 から始まり終わりまで普通に流れていた）。1回だけ・その後に手で外へ動かしたのは戻さない
+      if(_loopKick[nodeId]&&t>0.3){ delete _loopKick[nodeId];
+        if(st.looping&&st.a!=null&&st.b!=null&&(t<st.a-1||t>=st.b)){ _seekTo(nodeId,st.a); return; } }
       if(st.looping&&st.a!=null&&st.b!=null&&t>=st.b) _seekTo(nodeId,st.a);
     },200);
   }
+  const _loopKick={};
   function _updateDurLabel(nodeId,dur){ const lbl=document.getElementById('fc-ab-dur-'+nodeId); if(lbl) lbl.textContent=_fmt(dur); }
   function _curTime(nid){
     if(_vmPlayers[nid]) return _vmCurTimes[nid]||0;
