@@ -141,10 +141,10 @@ ck('リスト: 開いているリスト（ライブラリ）は変えない', aw
 await A.evaluate(() => [...document.querySelectorAll('#uni-popup .uni-vc-row')].find(r => (r.getAttribute('onclick') || '').includes("'v6'")).click()); await A.waitForTimeout(600);
 ck('リスト: 押した動画がノードに付き、窓が閉じる', await A.evaluate(() => !!document.querySelector('.mm-node[data-id="n2"] .mm-vrow') && !document.getElementById('uni-popup').classList.contains('open')));
 // ── ドリル ──
-await attach('n3'); await A.click('#mm-menu >> text=DRILL ドリル'); await A.waitForTimeout(600);
+await attach('n3'); await A.click('#mm-menu >> text=LOOP ループ'); await A.waitForTimeout(600);
 ck('ドリル: Drill タブと同じフィルターの窓が開き、ドリルがサムネつきで並ぶ', await A.evaluate(() => document.getElementById('uni-popup').classList.contains('open') && [...document.querySelectorAll('#uni-popup .uni-vc-row')].some(r => r.innerText.includes('ベータのドリル')) && !!document.querySelector('#uni-popup .uni-vc-row .uni-vc-thumb')));
 if (SHOT) await A.screenshot({ path: SHOT + '/mm-pick-drill.png' });
-ck('ドリル: 列の見出しが「押したドリルを付けます」', await A.evaluate(() => document.getElementById('uni-popup').innerText.includes('押したドリルを付けます')));
+ck('ドリル: 列の見出しが「押したドリルを付けます」', await A.evaluate(() => document.getElementById('uni-popup').innerText.includes('押したループを付けます')));
 await A.evaluate(() => [...document.querySelectorAll('#uni-popup .uni-vc-row')].find(r => r.innerText.includes('ベータのドリル')).click()); await A.waitForTimeout(600);
 ck('ドリル: 押すと窓が閉じ、ドリルの回す画面は開かない', await A.evaluate(() => !document.getElementById('uni-popup').classList.contains('open') && !document.querySelector('#drr-ov, .drr-ov, #drill-run')?.offsetParent));
 // 保存して中身を見る
@@ -155,7 +155,7 @@ ck('保存: リストから付けた動画（ライブラリから付けたの�
 ck('保存: ドリルの動画・区間がループ・名前は空ならドリル名', nd('n3')?.content?.videoId === 'v4' && sv.abState?.n3?.a === 12 && sv.abState?.n3?.b === 34 && sv.abState?.n3?.looping === true && nd('n3')?.name === 'ベータのドリル', JSON.stringify({ n: nd('n3'), ab: sv?.abState?.n3 }));
 // 選ぶ状態が残らない: ふだんの窓に戻る
 await A.evaluate(() => window.uniOpen('src', 'drill')); await A.waitForTimeout(400);
-ck('後: Drill の窓をふだんどおり開くと「該当ドリル」（選ぶ状態は残らない）', await A.evaluate(() => document.getElementById('uni-popup').innerText.includes('該当ドリル') && !window._drillUni.pick));
+ck('後: Drill の窓をふだんどおり開くと「該当ドリル」（選ぶ状態は残らない）', await A.evaluate(() => document.getElementById('uni-popup').innerText.includes('該当ループ') && !window._drillUni.pick));
 await A.evaluate(() => window.uniClose()); await A.evaluate(() => window.cvOpenViewPicker()); await A.waitForTimeout(300);
 ck('後: リストの窓をふだんどおり開くとマスター・新しく作るが出る', await A.evaluate(() => document.getElementById('cv-picker-overlay').innerText.includes('マスター') && !!document.querySelector('#cv-picker-overlay .cv-picker-new')));
 await A.evaluate(() => window._closePicker());

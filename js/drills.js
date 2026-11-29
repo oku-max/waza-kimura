@@ -27,7 +27,7 @@
   const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const videoOf = vid => (window.videos || []).find(v => v.id === vid) || null;
   // ドリルの印（v52.991・オーナー決定 mock-drill2.html の③D「文字だけ DRILL」。絵文字はやめた）
-  const PILL = '<span class="drl-pill">DRILL</span>';
+  const PILL = '<span class="drl-pill">LOOP</span>';
   window.WK_DRILL_PILL = PILL;
 
   // ───────── 保存 ─────────
@@ -135,7 +135,7 @@
     return dur > t + 1 ? dur : t + 30;
   }
   function guard(vid) {
-    if (window._srVpOpen || !videoOf(vid)) { toast('ライブラリに追加した動画でドリルを作れます'); return false; }
+    if (window._srVpOpen || !videoOf(vid)) { toast('ライブラリに追加した動画でループを作れます'); return false; }
     if (!KIT()) { toast('動画パネルを開き直してください'); return false; }
     return true;
   }
@@ -159,7 +159,7 @@
     if (!ks.length || !btn) return mk();
     document.getElementById('drl-bm-pop')?.remove();
     const pop = document.createElement('div'); pop.id = 'drl-bm-pop'; pop.className = 'drl-bm-pop';
-    pop.innerHTML = `<div class="drl-bm-pop-h">この区間のドリル</div>${ks.map(d => `<div class="drl-bm-pop-r"><b data-user-text="1">${esc(d.title)}</b><small>${fmt(d.a)}–${fmt(d.b)}</small>
+    pop.innerHTML = `<div class="drl-bm-pop-h">この区間のループ</div>${ks.map(d => `<div class="drl-bm-pop-r"><b data-user-text="1">${esc(d.title)}</b><small>${fmt(d.a)}–${fmt(d.b)}</small>
       <button data-run="${esc(d.id)}" title="回す">▶</button><button data-edit="${esc(d.id)}">直す</button></div>`).join('')}
       <button class="drl-bm-pop-new" data-new="1">＋ この区間でもう1本</button>`;
     document.body.appendChild(pop);
@@ -200,7 +200,7 @@
     if (t == null || !TAP) return;
     const a = Math.max(0, TAP.t - 2), b = Math.max(t, a + 3), vid = TAP.vid;
     TAP = null;
-    openCard({ vid, title: trackName(vid, a), a, b, from: '2回押し' });
+    openCard({ vid, title: trackName(vid, a), a, b, from: '2回押し', hold: true });
   }
   // 2回押しで作ったドリルの名前（v52.990・オーナー「デフォルトはトラック名。同じトラックからつくった場合は番号をふってく」）。
   // トラック＝開始の時刻が入っているブックマーク（チャプター）。無ければ動画の名前。
@@ -225,7 +225,10 @@
     closeCard(true);
     const k = KIT();
     MK = { mir: false, sp: 1, ...m, prevRate: k.getRate(), prevMir: k.mirrored(), loops: 0 };
-    k.setRate(MK.sp); k.setMirror(MK.mir); k.seek(MK.a);
+    k.setRate(MK.sp); k.setMirror(MK.mir);
+    // 2回押しの「ここまで」から開いたときは頭へ飛ばさず、そのまま続きを再生する（v53.115・オーナー「終了ボタンおすとループの先頭にジャンプするのやめて」）。
+    // 再生位置が区間に入ったら（頭から・端を動かした・手で戻した）ふつうのループになる
+    if (!MK.hold) k.seek(MK.a);
     renderSlot(); startTimer();
     slot()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     document.getElementById('drl-bm-pop')?.remove();
@@ -249,6 +252,11 @@
       }
       if (TAP) { const el = document.getElementById('vp-drill-tapnow'); if (el) el.textContent = fmt(KIT().now() ?? 0); return; }
       const t = KIT().now(); if (t == null) return;
+      if (MK.hold) {
+        if (!(t >= MK.a && t < MK.b - 0.3)) return;
+        MK.hold = false;
+        const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = `🔁 ${MK.loops + 1}回目`;
+      }
       if (t >= MK.b || t < MK.a - 1.5) {
         if (t >= MK.b) MK.loops++;
         KIT().seek(MK.a);
@@ -263,11 +271,11 @@
         <button class="dr-tap-end" onclick="wkDrillTapEnd()">■ ここまで</button><button class="dr-x" onclick="wkDrillTapCancel()">やめる</button></div>`;
       const b = document.getElementById('vp-drill-tap-' + TAP.vid); if (b) b.innerHTML = '■ ここまで';
       // プレイヤーの上の DRILL（v53.025）も2回目の待ちを見せる
-      const h = document.getElementById('vp-drill-hd-' + TAP.vid); if (h) { h.classList.add('on'); h.innerHTML = '■'; h.title = 'ここまで（もう一度押すとドリルの区間が決まる）'; }
+      const h = document.getElementById('vp-drill-hd-' + TAP.vid); if (h) { h.classList.add('on'); h.innerHTML = '■'; h.title = 'ここまで（もう一度押すとループの区間が決まる）'; }
       return;
     }
     document.querySelectorAll('[id^="vp-drill-tap-"]').forEach(b => { b.innerHTML = PILL + ' ここから'; });
-    document.querySelectorAll('.vp-drill-hd.on').forEach(b => { b.classList.remove('on'); b.innerHTML = PILL; b.title = 'ドリルを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「DRILL ここから」と同じ）'; });
+    document.querySelectorAll('.vp-drill-hd.on').forEach(b => { b.classList.remove('on'); b.innerHTML = PILL; b.title = 'ループを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「LOOP ここから」と同じ）'; });
     if (!MK || MK.vid !== window.openVPanelId) { el.innerHTML = ''; return; }
     // 端の調整（v52.994・オーナー「1・3・10・30秒、1分。動画のスキップとおなじ」）: スキップの列と同じ部品（.ab-skip-bar / .ab-skip-btn）・同じ並び
     const STEPS = [[60, '1m'], [30, '30s'], [10, '10s'], [3, '3s'], [1, '1s']];
@@ -275,8 +283,8 @@
     const edge = (k, lab) => `<div class="dr-edge2"><div class="dr-edge-hd"><span class="dr-k">${lab}</span><span class="dr-v" id="vp-drill-${k}">${fmt(MK[k])}</span>
         <button class="dr-now" onclick="wkDrillSetNow('${k}')">今の位置</button></div>${skipRow(k)}</div>`;
     el.innerHTML = `<div class="dr-card">
-      <div class="dr-card-hd">${PILL} ${MK.id ? 'ドリルの区間を直す' : 'ドリルを作る'}<span id="vp-drill-loops">🔁 ${MK.loops + 1}回目</span></div>
-      <input class="dr-name" id="vp-drill-name" value="${esc(MK.title)}" maxlength="120" placeholder="ドリルの名前" oninput="wkDrillName(this.value)">
+      <div class="dr-card-hd">${PILL} ${MK.id ? 'ループの区間を直す' : 'ループを作る'}<span id="vp-drill-loops">${MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`}</span></div>
+      <input class="dr-name" id="vp-drill-name" value="${esc(MK.title)}" maxlength="120" placeholder="ループの名前" oninput="wkDrillName(this.value)">
       ${edge('a', '開始')}${edge('b', '終了')}
       <div class="dr-row">
         <button class="dr-mir${MK.mir ? ' on' : ''}" onclick="wkDrillMir()">⇋ 反転</button>
@@ -285,13 +293,14 @@
       <div class="dr-row">
         <button class="dr-x" onclick="wkDrillCancel()">やめる</button>
         <span class="dr-len" id="vp-drill-len">長さ ${fmt(MK.b - MK.a)}</span>
-        <button class="dr-save" onclick="wkDrillSave()">${MK.id ? '保存' : 'ドリルに保存'}</button>
+        <button class="dr-save" onclick="wkDrillSave()">${MK.id ? '保存' : 'ループに保存'}</button>
       </div>
     </div>`;
   }
   function syncEdge(k) {
     const ea = document.getElementById('vp-drill-a'), eb = document.getElementById('vp-drill-b'), ln = document.getElementById('vp-drill-len');
     if (ea) ea.textContent = fmt(MK.a); if (eb) eb.textContent = fmt(MK.b); if (ln) ln.textContent = '長さ ' + fmt(MK.b - MK.a);
+    MK.hold = false;
     KIT().seek(k === 'a' ? MK.a : Math.max(MK.a, MK.b - 3));   // 終わりを動かしたら、終わりの3秒前から見せる
   }
   window.wkDrillNudge = function (k, d) {
@@ -318,7 +327,7 @@
     const d = old ? { ...old } : { id: newId('dr'), created: Date.now(), log: [], n: 0 };
     Object.assign(d, { vid: MK.vid, title: title.slice(0, 120), a: Math.round(MK.a * 10) / 10, b: Math.round(MK.b * 10) / 10, mir: !!MK.mir, sp: MK.sp });
     put('items', d);
-    toast(old ? 'ドリルを直しました' : 'ドリルに保存しました（Drill タブで一覧）');
+    toast(old ? 'ループを直しました' : 'ループに保存しました（Loop タブで一覧）');
     closeCard(true);
     refreshBmButtons();
   };
@@ -354,7 +363,7 @@
   const F = { platform: new Set(), channel: new Set(), playlist: new Set(), videoIds: new Set() };   // タグの集合は tagFilter が足す
   const ST = { never: false, week: false, mir: false };
   if (!['card', 'table'].includes(prefs.view)) prefs.view = 'card';
-  const SORTS = [['menu', 'カスタムドリルの順'], ['last', '最後にやった日'], ['created', '作った日'], ['title', '名前'], ['n', '回数'], ['len', '長さ'], ['video', '元の動画'], ['channel', 'チャンネル'], ['playlist', 'プレイリスト']];
+  const SORTS = [['menu', 'カスタムループの順'], ['last', '最後にやった日'], ['created', '作った日'], ['title', '名前'], ['n', '回数'], ['len', '長さ'], ['video', '元の動画'], ['channel', 'チャンネル'], ['playlist', 'プレイリスト']];
   const sortOf = () => { const k = L.list === 'master' ? (prefs.msort || 'last') : (prefs.csort || 'menu'); return SORTS.some(x => x[0] === k) && !(k === 'menu' && L.list === 'master') ? k : 'last'; };
   const ascOf = () => L.list === 'master' ? (prefs.masc ?? true) : (prefs.casc ?? true);
   const curMenu = () => (L.list !== 'master' && S.menus[L.list] && !S.menus[L.list].del) ? S.menus[L.list] : null;
@@ -431,8 +440,8 @@
         return `<div class="uni-vc-row" onclick="${act}">
           <div class="uni-vc-thumb">${th ? `<img src="${esc(th)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : ''}</div>
           <div class="uni-vc-info"><div class="uni-vc-title">${esc(d.title)}</div><div class="uni-vc-meta">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</div></div></div>`; }).join('');
-      const notice = arr.length ? `<div class="uni-vc-notice uni-vc-notice-sm"><span>${arr.length}本</span></div>` : '<div class="uni-vc-notice">条件に一致するドリルがありません</div>';
-      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${window._drillUni.pick ? '押したドリルを付けます' : '該当ドリル'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
+      const notice = arr.length ? `<div class="uni-vc-notice uni-vc-notice-sm"><span>${arr.length}本</span></div>` : '<div class="uni-vc-notice">条件に一致するループがありません</div>';
+      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${window._drillUni.pick ? '押したループを付けます' : '該当ループ'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
     },
   };
   // ほかの画面から「ドリルを1つ選ぶ」（v53.114・マインドマップの「ドリル」）: 同じフィルターの窓を開き、押したドリルを fn に渡すだけ。
@@ -537,7 +546,7 @@
           <div class="cv-drag-handle" title="つかんで並べ替え"></div>
           <span class="drl-ord-no">${i + 1}</span>
           <span class="drl-ord-bd"><b data-user-text="1">${esc(d.title)}</b><small data-user-text="1">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</small></span></div>`; }).join('')
-        : '<div style="padding:10px 0;font-size:12px;color:var(--text3)">このカスタムドリルは空です</div>');
+        : '<div style="padding:10px 0;font-size:12px;color:var(--text3)">このカスタムループは空です</div>');
   }
   window.wkDrillOrderMenu = () => { if (curMenu()) sheet('drl-order-menu', orderHTML()); };
   window._wkSortGroups.drillorder = {
@@ -562,8 +571,8 @@
     <div id="drlSbOverlay" class="${L.sb ? 'vis' : ''}" onclick="wkDrillSb(false)"></div>
     <div class="lib-sidebar${L.sb ? ' open' : ''}" id="drlSidebar">
       <div class="lib-sb-hdr" style="display:flex;align-items:center;gap:8px">
-        <span class="lib-sb-hdr-title">↻ Drill</span>
-        <button onclick="wkDrillNewMenu()" style="display:block;margin-left:auto;padding:4px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">＋ カスタムドリル</button>
+        <span class="lib-sb-hdr-title">↻ Loop</span>
+        <button onclick="wkDrillNewMenu()" style="display:block;margin-left:auto;padding:4px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">＋ カスタムループ</button>
       </div>
       <div class="lib-sb-body">
         <div class="lib-sb-section">
@@ -571,7 +580,7 @@
           <div class="lib-sb-cv-box" style="display:flex;gap:4px;align-items:stretch">
             <button class="lvt-inner-btn" onclick="wkDrillPicker()" style="flex:1;min-width:0;display:flex;align-items:center;gap:6px">
               <span style="flex-shrink:0">${m ? '📌' : '🏠'}</span>
-              <span style="flex:1;min-width:0;overflow:hidden"><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;word-break:break-all;text-align:left;white-space:normal"${m ? ' data-user-text="1"' : ''}>${m ? esc(m.name) : 'マスタードリル'}</span></span>
+              <span style="flex:1;min-width:0;overflow:hidden"><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;word-break:break-all;text-align:left;white-space:normal"${m ? ' data-user-text="1"' : ''}>${m ? esc(m.name) : 'マスターループ'}</span></span>
               <span style="font-size:9px;opacity:.55;flex-shrink:0">▾</span>
             </button>
           </div>
@@ -610,9 +619,9 @@
             <span class="wk-vsep"></span><button class="wk-bulk-btn" onclick="wkDrillBulk(true)">${BULK_IC}<span class="hdr-full">一括編集</span><span class="hdr-short">一括</span></button>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
-            ${m ? `<button class="bulk-btn drl-tool-btn" onclick="wkDrillOrderMenu()" title="このカスタムドリルの順を、つかんで並べ替える">⇅<span class="drl-tl"> 並べ替え</span></button>` : ''}
+            ${m ? `<button class="bulk-btn drl-tool-btn" onclick="wkDrillOrderMenu()" title="このカスタムループの順を、つかんで並べ替える">⇅<span class="drl-tl"> 並べ替え</span></button>` : ''}
             ${prefs.view === 'table' ? `<button class="bulk-btn org-col-vis-btn org-settings-btn drl-tool-btn" onclick="wkDrillColMenu()" title="表示する列"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" style="vertical-align:-1px;margin-right:3px"><rect x="0" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="5" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="10" y="1" width="3" height="11" rx="1" fill="currentColor"/></svg><span class="drl-tl">列設定</span></button>` : ''}
-            <button class="drl-run-all" onclick="wkDrillRunShown()" title="今出ているドリルを順に回す">▶ 回す</button>
+            <button class="drl-run-all" onclick="wkDrillRunShown()" title="今出ているループを順に回す">▶ 回す</button>
             <select onchange="wkDrillSortKey(this.value)" style="font-size:11px;padding:4px 6px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:inherit;cursor:pointer">
               ${SORTS.filter(x => x[0] !== 'menu' || m).map(([k, l]) => `<option value="${k}"${sortOf() === k ? ' selected' : ''}>${l}</option>`).join('')}
             </select>
@@ -623,8 +632,8 @@
           <span class="bulk-inline-count" id="drl-bulk-count">${sel.size}本選択</span>
           <button class="bbt" onclick="wkDrillSelAll(true)">全選択</button>
           <button class="bbt" onclick="wkDrillSelAll(false)">解除</button>
-          <button class="bbt bulk-inline-edit${sel.size ? ' has-sel' : ''}" onclick="wkDrillToMenuPick()">カスタムドリルに入れる</button>
-          ${m ? `<button class="bbt bulk-inline-edit${sel.size ? ' has-sel' : ''}" onclick="wkDrillOutOfMenu()">このカスタムドリルから外す</button>` : ''}
+          <button class="bbt bulk-inline-edit${sel.size ? ' has-sel' : ''}" onclick="wkDrillToMenuPick()">カスタムループに入れる</button>
+          ${m ? `<button class="bbt bulk-inline-edit${sel.size ? ' has-sel' : ''}" onclick="wkDrillOutOfMenu()">このカスタムループから外す</button>` : ''}
           <button class="bbt bulk-inline-edit${sel.size ? ' has-sel' : ''}" onclick="wkDrillDeleteSel()">削除</button>
           <button class="bbt bulk-inline-close" onclick="wkDrillBulk(false)">✕</button>
         </div>
@@ -642,11 +651,11 @@
     const bc = document.getElementById('drl-bulk-count'); if (bc) bc.textContent = `${sel.size}本選択`;
     document.querySelectorAll('#drillsTab .bulk-inline-edit').forEach(b => b.classList.toggle('has-sel', sel.size > 0));
     if (!arr.length) {
-      body.innerHTML = !drills().length ? `<div class="drl-empty"><b>まだドリルがありません</b>
-          動画パネルのブックマークの行の ${PILL} を押すと、そのチャプターがそのままドリルになります。<br>
+      body.innerHTML = !drills().length ? `<div class="drl-empty"><b>まだループがありません</b>
+          動画パネルのブックマークの行の ${PILL} を押すと、そのチャプターがそのままループになります。<br>
           チャプターに無い所は、再生しながら見出しの「${PILL} ここから」を始まりと終わりで2回押します。</div>`
-        : curMenu() && !all.length ? `<div class="drl-empty"><b>このカスタムドリルは空です</b>マスタードリルで「一括編集」から選んで「カスタムドリルに入れる」、またはカードの ⋯ から入れます。</div>`
-        : `<div class="org-empty" style="display:block"><div style="font-size:28px;margin-bottom:8px">🔍</div><div>ドリルが見つかりませんでした</div></div>`;
+        : curMenu() && !all.length ? `<div class="drl-empty"><b>このカスタムループは空です</b>マスターループで「一括編集」から選んで「カスタムループに入れる」、またはカードの ⋯ から入れます。</div>`
+        : `<div class="org-empty" style="display:block"><div style="font-size:28px;margin-bottom:8px">🔍</div><div>ループが見つかりませんでした</div></div>`;
       return;
     }
     if (prefs.view === 'table') {
@@ -676,7 +685,7 @@
       const tableW = fixedW + wOf('title') + vis.reduce((n, k) => n + wOf(k), 0);
       body.innerHTML = `<div class="org-table-wrap drl-table-wrap"><table class="org-table" style="table-layout:fixed;width:${tableW}px"><thead><tr>
         ${man ? '<th class="org-th" style="width:28px"></th>' : ''}${L.bulk ? '<th class="org-th" style="width:40px"></th>' : ''}${tn0 ? '<th class="org-th" style="width:76px"></th>' : ''}
-        ${th('title', 'ドリル')}${vis.map(k => th(k, colLabel(k))).join('')}<th class="org-th" style="width:44px"></th></tr></thead><tbody>
+        ${th('title', 'ループ')}${vis.map(k => th(k, colLabel(k))).join('')}<th class="org-th" style="width:44px"></th></tr></thead><tbody>
         ${arr.map(d => { const v = videoOf(d.vid), tn = thumbOf(v);
           return `<tr class="org-tr"${man ? ` data-cv-sort="drillrows" data-cv-id="${esc(d.id)}"` : ''}>
             ${man ? '<td class="org-td" style="padding:0 2px"><div class="cv-drag-handle" title="つかんで並べ替え"></div></td>' : ''}
@@ -715,6 +724,7 @@
     window.loadGdriveCardThumbs?.();
   }
   function refreshAll() {
+    window.wkLoopsRefresh?.();
     if (document.getElementById('drillsTab')?.classList.contains('active')) {
       if (document.getElementById('drl-body')) renderMain(); else window.renderDrills();
     }
@@ -760,14 +770,14 @@
         <button onclick="wkDrillPickerClose()" style="border:none;background:var(--surface2);color:var(--text3);border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:14px">✕</button></div>
       <div class="cv-picker-body">
         <div class="cv-picker-item${isM ? ' active' : ''}" onclick="wkDrillPick('master')"><span class="cv-picker-icon">🏠</span>
-          <span class="cv-picker-info"><span class="cv-picker-name">マスタードリル</span><span class="cv-picker-meta">全部のドリル · ${drills().length}本</span></span>
+          <span class="cv-picker-info"><span class="cv-picker-name">マスターループ</span><span class="cv-picker-meta">全部のループ · ${drills().length}本</span></span>
           <span class="cv-picker-check">${isM ? '✓' : ''}</span></div>
         <div class="cv-picker-divider"></div>
-        <div style="display:flex;align-items:center;gap:6px;padding:8px 16px 4px"><span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">カスタムドリル</span></div>
-        ${items || '<div style="padding:10px 16px;font-size:12px;color:var(--text3)">カスタムドリルがありません</div>'}
+        <div style="display:flex;align-items:center;gap:6px;padding:8px 16px 4px"><span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">カスタムループ</span></div>
+        ${items || '<div style="padding:10px 16px;font-size:12px;color:var(--text3)">カスタムループがありません</div>'}
         <div class="cv-picker-item cv-picker-new" onclick="wkDrillPickerClose();wkDrillNewMenu()">
           <span class="cv-picker-icon" style="color:var(--accent);font-size:18px">＋</span>
-          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいカスタムドリルを作成</span><span class="cv-picker-meta">空で作って、あとから入れる</span></span></div>
+          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいカスタムループを作成</span><span class="cv-picker-meta">空で作って、あとから入れる</span></span></div>
       </div></div>`;
     ov.style.display = 'flex';
   };
@@ -791,18 +801,59 @@
     const act = await popMenu(btn, [['rename', '✏️ <span>名前を変える</span>'], ['del', '🗑 <span>削除</span>']], document.getElementById('drl-picker-overlay'));
     const m = S.menus[mid]; if (!m || m.del) return;
     if (act === 'rename') {
-      const name = prompt(tr('カスタムドリルの名前'), m.name); if (name == null) return;
+      const name = prompt(tr('カスタムループの名前'), m.name); if (name == null) return;
       const t = name.trim(); if (t && t !== m.name) put('menus', { ...m, name: t.slice(0, 80) });
     } else if (act === 'del') {
-      if (!confirm(tr(`カスタムドリル「${m.name}」を削除しますか？`) + '\n' + tr('（中のドリルは消えません）'))) return;
+      if (!confirm(tr(`カスタムループ「${m.name}」を削除しますか？`) + '\n' + tr('（中のループは消えません）'))) return;
       if (L.list === mid) L.list = 'master';
-      put('menus', { id: mid, del: true }); toast('カスタムドリルを削除しました'); window.renderDrills();
+      put('menus', { id: mid, del: true }); toast('カスタムループを削除しました'); window.renderDrills();
     }
+  };
+  // ── 動画パネルの「ループ」の枠（v53.115・オーナー決定 mock-vp-loops.html の A）──
+  // ブックマークの見出しの上に、この動画から作ったループだけを並べる。読むだけ（ループのデータも動画も書かない）。
+  // ↻ 時刻を押すと動画パネルの区間ループ（_vpDrillKit.loop＝ループ再生のバーと同じ _ab）でその区間をくり返す。もう一度押すと止める。
+  // 畳む／開くはこの端末だけ（wk_drillPrefs.vpFold）。ループが0本の動画では枠ごと出さない。
+  const vidLoops = vid => drills().filter(d => d.vid === vid).sort((x, y) => x.a - y.a || (x.created || 0) - (y.created || 0));
+  const loopOn = d => { const st = KIT()?.loopState?.(); return !!(st && st.on && Math.abs(st.a - d.a) < 0.6 && Math.abs(st.b - d.b) < 0.6); };
+  window.wkLoopsBoxHTML = function (vid) {
+    if (window._srVpOpen || !videoOf(vid)) return '';
+    const ls = vidLoops(vid); if (!ls.length) return '';
+    const fold = !!prefs.vpFold;
+    return `<div class="vp-loops">
+      <div class="vp-loops-hd"><span class="vp-loops-lbl">↻ ループ</span><span class="vp-loops-n">${ls.length}本</span>
+        <button class="vp-loops-fold" onclick="wkLoopsFold()">${fold ? '開く ▸' : '畳む ▾'}</button></div>
+      ${fold ? '' : ls.map(d => { const last = lastDone(d), on = loopOn(d);
+        return `<div class="vp-loop-row">
+          <button class="vp-loop-t${on ? ' on' : ''}" onclick="wkLoopPlay('${esc(d.id)}')" title="${on ? 'ループを止める' : 'この区間をくり返し再生'}">${fmt(d.a)}–${fmt(d.b)}</button>
+          <span class="vp-loop-nm"><b data-user-text="1">${esc(d.title)}</b><small>${fmt(d.b - d.a)} · ${Number(d.n) ? `計${Number(d.n)}回 · ${ago(last)}` : 'まだやっていない'}${d.mir ? '<span class="vp-loop-mir">⇋ 反転</span>' : ''}${d.sp && d.sp !== 1 ? ` · ×${d.sp}` : ''}</small></span>
+          <button class="vp-loop-more" onclick="wkLoopAct('${esc(d.id)}',this)" title="回す・直す・名前・削除">⋯</button></div>`; }).join('')}
+    </div>`;
+  };
+  window.wkLoopsRefresh = function () {
+    const vid = window.openVPanelId; if (!vid) return;
+    const el = document.getElementById('vp-loops-' + vid); if (el) el.innerHTML = window.wkLoopsBoxHTML(vid);
+  };
+  window.wkLoopsFold = () => { prefs.vpFold = !prefs.vpFold; savePrefs(); window.wkLoopsRefresh(); };
+  window.wkLoopPlay = function (id) {
+    const d = drill(id), k = KIT(); if (!d || !k?.loop) return;
+    if (window.openVPanelId !== d.vid) return;
+    if (loopOn(d)) k.loopStop(); else k.loop(d.a, d.b);
+    window.wkLoopsRefresh();
+  };
+  window.wkLoopAct = async function (id, btn) {
+    const ms = menus();
+    const act = await popMenu(btn, [['run', '▶ <span>回す画面で開く</span>'], ['edit', '✂️ <span>区間を直す</span>'], ['rename', '✏️ <span>名前を変える</span>'],
+      ...(ms.length ? [['menu', '📌 <span>カスタムループに入れる</span>']] : []), ['del', '🗑 <span>削除</span>']]);
+    if (act === 'run') window.wkDrillRun([id]);
+    else if (act === 'edit') window.wkDrillEdit(id);
+    else if (act === 'rename') window.wkDrillRename(id);
+    else if (act === 'menu') window.wkDrillToMenuPick(btn, [id]);
+    else if (act === 'del') window.wkDrillDelete(id);
   };
   window.wkDrillAct = async function (id, btn) {
     const ms = menus();
     const act = await popMenu(btn, [['edit', '✂️ <span>区間を直す</span>'], ['rename', '✏️ <span>名前を変える</span>'],
-      ...(ms.length ? [['menu', '📌 <span>カスタムドリルに入れる</span>']] : []), ...(curMenu() ? [['out', '↩ <span>このカスタムドリルから外す</span>']] : []), ['del', '🗑 <span>削除</span>']]);
+      ...(ms.length ? [['menu', '📌 <span>カスタムループに入れる</span>']] : []), ...(curMenu() ? [['out', '↩ <span>このカスタムループから外す</span>']] : []), ['del', '🗑 <span>削除</span>']]);
     if (act === 'edit') window.wkDrillEdit(id);
     else if (act === 'rename') window.wkDrillRename(id);
     else if (act === 'menu') window.wkDrillToMenuPick(btn, [id]);   // 一括の選択（sel）は使わない・変えない
@@ -811,30 +862,30 @@
   };
   window.wkDrillRename = function (id) {
     const d = drill(id); if (!d) return;
-    const name = prompt(tr('ドリルの名前'), d.title); if (name == null) return;
+    const name = prompt(tr('ループの名前'), d.title); if (name == null) return;
     const t = name.trim(); if (!t || t === d.title) return;
     put('items', { ...d, title: t.slice(0, 120) });
   };
   window.wkDrillDelete = function (id) {
     const d = drill(id); if (!d) return;
-    if (!confirm(tr(`ドリル「${d.title}」を削除しますか？`) + '\n' + tr('（動画とブックマークはそのまま残ります）'))) return;
+    if (!confirm(tr(`ループ「${d.title}」を削除しますか？`) + '\n' + tr('（動画とブックマークはそのまま残ります）'))) return;
     sel.delete(id);
     put('items', { id, del: true });
-    toast('ドリルを削除しました');
+    toast('ループを削除しました');
   };
   window.wkDrillDeleteSel = function () {
     const ids = window.wkDrillSelIds(); if (!ids.length) return;
-    if (!confirm(tr(`${ids.length}本のドリルを削除しますか？`) + '\n' + tr('（動画とブックマークはそのまま残ります）'))) return;
-    ids.forEach(id => put('items', { id, del: true })); sel.clear(); toast(`${ids.length}本のドリルを削除しました`); renderMain();
+    if (!confirm(tr(`${ids.length}本のループを削除しますか？`) + '\n' + tr('（動画とブックマークはそのまま残ります）'))) return;
+    ids.forEach(id => put('items', { id, del: true })); sel.clear(); toast(`${ids.length}本のループを削除しました`); renderMain();
   };
   // 選んだドリルをカスタムドリルに入れる（足すだけ・同じものは入れない）
   window.wkDrillToMenuPick = async function (btn, only) {
     const fromSel = !Array.isArray(only);
     const ids = (fromSel ? window.wkDrillSelIds() : only).filter(id => drill(id));
-    if (!ids.length) { toast('先にドリルを選んでください'); return; }
+    if (!ids.length) { toast('先にループを選んでください'); return; }
     const ms = menus().filter(m => m.id !== L.list);
     const anchor = btn || document.querySelector('#drillsTab .bulk-inline-edit') || document.body;
-    const act = await popMenu(anchor, [...ms.map(m => ['m:' + m.id, `📌 <span data-user-text="1">${esc(m.name)}</span>`]), ['new', '＋ <span>新しいカスタムドリルを作って入れる</span>']]);
+    const act = await popMenu(anchor, [...ms.map(m => ['m:' + m.id, `📌 <span data-user-text="1">${esc(m.name)}</span>`]), ['new', '＋ <span>新しいカスタムループを作って入れる</span>']]);
     if (act === 'new') return window.wkDrillNewMenu(ids);
     if (!act) return;
     const m = S.menus[act.slice(2)]; if (!m || m.del) return;
@@ -853,15 +904,15 @@
     const m = curMenu(); if (!m) return;
     const ids = new Set(Array.isArray(only) ? only : window.wkDrillSelIds()); if (!ids.size) return;
     put('menus', { ...m, ids: m.ids.filter(id => !ids.has(id)) });   // ドリル自体は消さない
-    toast(`${ids.size}本をこのカスタムドリルから外しました（ドリルは残ります）`); sel.clear(); renderMain();
+    toast(`${ids.size}本をこのカスタムループから外しました（ループは残ります）`); sel.clear(); renderMain();
   };
   window.wkDrillNewMenu = function (preIds) {
     const ids = Array.isArray(preIds) ? preIds : [];   // 空でも作れる（v52.990）
-    const name = prompt(tr('カスタムドリルの名前'), `${tr('カスタムドリル')} ${menus().length + 1}`); if (name == null) return;
+    const name = prompt(tr('カスタムループの名前'), `${tr('カスタムループ')} ${menus().length + 1}`); if (name == null) return;
     const id = newId('dm');
-    put('menus', { id, name: (name.trim() || `${tr('カスタムドリル')} ${menus().length + 1}`).slice(0, 80), ids, created: Date.now() });
+    put('menus', { id, name: (name.trim() || `${tr('カスタムループ')} ${menus().length + 1}`).slice(0, 80), ids, created: Date.now() });
     sel.clear(); L.bulk = false; L.list = id; window.renderDrills();
-    toast(ids.length ? 'カスタムドリルを作りました' : '空のカスタムドリルを作りました（ドリルの ⋯ から入れられます）');
+    toast(ids.length ? 'カスタムループを作りました' : '空のカスタムループを作りました（ループの ⋯ から入れられます）');
   };
   window.wkDrillRunMenu = mid => { const m = S.menus[mid]; if (m && !m.del) window.wkDrillRun(m.ids.filter(id => drill(id))); };
 
@@ -872,7 +923,7 @@
 
   window.wkDrillRun = function (ids) {
     ids = (ids || []).filter(id => drill(id));
-    if (!ids.length) { toast('回せるドリルがありません'); return; }
+    if (!ids.length) { toast('回せるループがありません'); return; }
     if (window.openVPanelId) window.closeVPanel?.();
     RUN = { ids, i: 0, reps: {}, done: false };
     sel.clear();
@@ -1050,7 +1101,7 @@
     if (!RUN) return;
     if (RUN.i >= RUN.ids.length - 1) { RUN.done = true; pause(); renderRun(); return; }
     RUN.i++; renderRun(); loadCur();
-    if (auto) toast('次のドリルへ');
+    if (auto) toast('次のループへ');
   }
   window.wkDrillNext = () => next(false);
   window.wkDrillGo = i => { if (!RUN || i === RUN.i) return; RUN.i = i; RUN.done = false; renderRun(); loadCur(); };
@@ -1066,7 +1117,7 @@
   window.wkDrillRunMir = function () {
     const d = cur(); if (!d) return;
     put('items', { ...d, mir: !d.mir });   // そのドリルに覚える
-    toast(!d.mir ? '⇋ 反転（このドリルに覚えました）' : '反転を外しました');
+    toast(!d.mir ? '⇋ 反転（このループに覚えました）' : '反転を外しました');
   };
   window.wkDrillRunSp = function (s) {
     const d = cur(); if (!d || d.sp === s) return;

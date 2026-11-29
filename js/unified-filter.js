@@ -590,7 +590,7 @@
         const sections = [];
         if (markRows) sections.push(markRows);
 
-        const colHdr   = D ? 'ドリル' : 'その他';
+        const colHdr   = D ? 'ループ' : 'その他';
 
         return `<div class="uni-col">
           <div class="uni-col-hdr"><span>${colHdr}</span></div>

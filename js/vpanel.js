@@ -545,6 +545,7 @@ function _abBarHTML() {
 function _abRefresh(id) {
   // ABバーを再描画
   const html = _abBarHTML();
+  window.wkLoopsRefresh?.();   // 動画パネルの「ループ」の枠の再生中の印（v53.115）
   // Search VP が開いている場合はそちらを優先
   const abArea = window._srVpOpen
     ? document.getElementById('yt-sr-vp-ab-area')
@@ -1058,7 +1059,7 @@ function _bmRowHTML(id, bm, i) {
         })()}
         ${hasDesc && !isExpanded ? `<button class="vp-bm-note-tog${noteOpen ? ' open' : ''}" onclick="event.stopPropagation();vpBmNoteToggle('${id}',${i})" title="${noteOpen ? '説明を隠す' : '説明を表示'}">⌄</button>` : ''}
         <span style="flex:1"></span>
-        ${isExpanded ? '' : `<button class="vp-bm-drill${window.wkDrillBmCount?.(id, i) ? ' on' : ''}" onclick="event.stopPropagation();wkDrillFromBm('${id}',${i},this)" title="この区間をドリルにする">${window.wkDrillBmLabel?.(id, i) || '<span class="drl-pill">DRILL</span>'}</button>`}
+        ${isExpanded ? '' : `<button class="vp-bm-drill${window.wkDrillBmCount?.(id, i) ? ' on' : ''}" onclick="event.stopPropagation();wkDrillFromBm('${id}',${i},this)" title="この区間をループにする">${window.wkDrillBmLabel?.(id, i) || '<span class="drl-pill">LOOP</span>'}</button>`}
         <button class="vp-bm-star${lv ? ' on' : ''}" data-lv="${lv}" onclick="event.stopPropagation();vpBmStar('${id}',${i})" aria-label="星 ${lv}" title="押すたびに星が増える（★★★の次は外れる）">${lv ? '★'.repeat(lv) : '☆'}</button>
         <button onclick="${isExpanded ? `vpBmSave('${id}',${i})` : `vpBmToggleEdit('${id}',${i})`}" style="padding:2px 7px;border-radius:5px;border:1px solid ${isExpanded ? 'var(--accent)' : 'var(--border)'};background:${isExpanded ? 'var(--accent)' : 'transparent'};color:${isExpanded ? '#fff' : 'var(--text3)'};font-size:9px;font-weight:${isExpanded ? '600' : 'normal'};cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap">${isExpanded ? '✔ 保存' : '編集'}</button>
       </div>
@@ -1600,6 +1601,7 @@ function _bookmarkSectionHTML(id) {
     : '';
   return `
     <div class="vp-row" id="vp-bm-section-${id}">
+      <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;margin-bottom:4px;flex-wrap:wrap">
         <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
         <span style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
@@ -1608,8 +1610,8 @@ function _bookmarkSectionHTML(id) {
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
           ${_divBtnHTML(id)}
-          <button onclick="wkDrillTap('${id}')" id="vp-drill-tap-${id}" title="再生しながら、ドリルにしたい所の始まりで1回・終わりでもう1回押す"
-            style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;"><span class="drl-pill">DRILL</span> ここから</button>
+          <button onclick="wkDrillTap('${id}')" id="vp-drill-tap-${id}" title="再生しながら、ループにしたい所の始まりで1回・終わりでもう1回押す"
+            style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;"><span class="drl-pill">LOOP</span> ここから</button>
           ${aiBtn}
           <button onclick="${bmBtnOnclick}" id="vp-bm-add-btn-${id}" style="${bmBtnStyle}">${bmBtnLabel}</button>
         </span>
@@ -2167,7 +2169,7 @@ export function openVPanel(id) {
           </div>
         </div>
         <button id="vp-more-btn" onclick="vpTogMoreMenu(event,'${id}')" title="字幕・再生・その他" style="${navBtn};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
-        <button id="vp-drill-hd-${id}" class="vp-drill-hd" onclick="wkDrillTap('${id}')" title="ドリルを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「DRILL ここから」と同じ）" style="${navBtn};padding:0"><span class="drl-pill">DRILL</span></button>
+        <button id="vp-drill-hd-${id}" class="vp-drill-hd" onclick="wkDrillTap('${id}')" title="ループを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「LOOP ここから」と同じ）" style="${navBtn};padding:0"><span class="drl-pill">LOOP</span></button>
         <button id="vp-list-btn" onclick="(window._srVpListAction || window.vpOpenNextList)?.()" title="リスト表示" style="${navBtn}"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></button>
         <button id="vp-journal-btn" onclick="window.vpJournalHere?.('${id}')" title="Journal に書く" style="${navBtn};display:inline-flex;align-items:center;justify-content:center"><span style="width:15px;height:15px;display:block">${window._murmursIcon || '+'}</span></button>
         <button id="vp-tut-btn" onclick="window.vpStartTutorial?.()" title="使い方" style="${navBtn}">?</button>
@@ -9553,6 +9555,22 @@ window._vpDrillKit = {
   },
   seek: (sec) => _seekTo(sec),
   duration: (id) => _getDurationSec(id),
+  // 保存したループ（ドリル）を動画パネルでくり返す（v53.115）。ループ再生のバー（_ab）と同じ仕組み・同じ止め方（バーの ✕）。
+  // 反転・速度は変えない（区間だけ）。動画のデータには書かない
+  loop(a, b) {
+    if (!(b > a)) return;
+    _ab.a = a; _ab.b = b; _ab.loop = true; _ab.setMode = null;
+    clearInterval(_ab.timer);
+    _seekTo(a);
+    _ab.timer = setInterval(() => {
+      if (!_ab.loop || _ab.a == null || _ab.b == null) return;
+      const cur = _getCurrentTime();
+      if (cur != null && cur >= _ab.b) _seekTo(_ab.a);
+    }, 200);
+    _abRefresh();
+  },
+  loopStop() { if (!_ab.loop) return; _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _abRefresh(); },
+  loopState: () => ({ on: !!_ab.loop, a: _ab.a, b: _ab.b }),
   getRate: () => _vpGetRate(),
   setRate: (r) => window.vpSetRate(r),
   mirrored: () => !!window._vpMirrored,

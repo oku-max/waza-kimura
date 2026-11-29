@@ -1078,7 +1078,7 @@
     _menu(btn, [
       { label: '🎬 動画（ライブラリから）', fn: () => pickVideo(id) },
       { label: '📋 動画（カスタムリストから）', fn: () => pickFromList(id) },
-      { label: 'DRILL ドリル', fn: () => pickFromDrill(id) },
+      { label: 'LOOP ループ', fn: () => pickFromDrill(id) },
       { label: '🔗 動画（URL で）', fn: () => pickVideoUrl(id) },
       { label: '🖼 画像（ファイル・スナップショット）', fn: () => pickImage(id) },
       { label: '💬 テキスト', fn: () => addText(id) },
@@ -1100,7 +1100,7 @@
     return { videoId: v.id, platform, ytId: ytId || undefined, vmHash: v.vmHash || undefined, title: v.title || '', channel: v.channel || v.ch || '', bookmarks: v.bookmarks || [] };
   }
   // 3つの入口（URL の窓の上にも出す）
-  const _srcTabs = (id, cur) => `<div class="mm-srcs">` + [['lib', '🎬 ライブラリ'], ['list', '📋 カスタムリスト'], ['drill', 'DRILL ドリル'], ['url', '🔗 URL']]
+  const _srcTabs = (id, cur) => `<div class="mm-srcs">` + [['lib', '🎬 ライブラリ'], ['list', '📋 カスタムリスト'], ['drill', 'LOOP ループ'], ['url', '🔗 URL']]
     .map(([k, l]) => `<button class="mm-src${k === cur ? ' on' : ''}" data-src="${k}">${l}</button>`).join('') + `</div>`;
   function _wireSrcTabs(id){
     $('sh-body').querySelectorAll('.mm-src').forEach(b => b.onclick = () => { const k = b.dataset.src;
@@ -1126,7 +1126,7 @@
   // そのドリルの動画を付け、区間をループの開始・終了に入れる（ドリルのデータには書かない）
   function pickFromDrill(id){
     if (!node(id)) return;
-    if (!window.wkDrillPickFor){ toast('ドリルの選択画面を開けませんでした'); return; }
+    if (!window.wkDrillPickFor){ toast('ループの選択画面を開けませんでした'); return; }
     window.wkDrillPickFor(d => {
       const v = (window.videos || []).find(x => x.id === d.vid);
       if (!v){ toast('この動画はライブラリにありません'); return; }

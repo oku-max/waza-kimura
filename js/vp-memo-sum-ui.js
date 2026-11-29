@@ -388,7 +388,7 @@
     pop.id = 'memo-act-pop'; pop.className = 'memo-act-pop';
     pop.innerHTML = `<button data-a="play">▶ ここから再生<small>${fmt(r.a)}</small></button>
       <button data-a="more">🔍 さらにくわしく<small>${fmt(r.a)}–${fmt(r.b)}</small></button>
-      <button data-a="drill"><span class="drl-pill">DRILL</span> ドリルにする<small>${fmt(r.a)}–${fmt(r.b)}</small></button>`;
+      <button data-a="drill"><span class="drl-pill">LOOP</span> ループにする<small>${fmt(r.a)}–${fmt(r.b)}</small></button>`;
     document.body.appendChild(pop);
     const w = pop.offsetWidth, h = pop.offsetHeight, k = window.wkZoomK?.() || 1;   // 表示の大きさで割り戻す（v53.034）
     const vw = window.innerWidth / k, vh = window.innerHeight / k, eT = er.top / k, eR = er.right / k, eH = er.height / k;

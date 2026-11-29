@@ -2184,6 +2184,8 @@
     // ドリル（v52.996）
     '字幕:':'Subtitles:',
 
+    // ループ（v53.115・オーナー「ループで統一」。ドリルの画面の呼び名をループにした分。上のドリルの訳から作った）
+    'ループに保存しました（Loop タブで一覧）':'Saved as a loop (see the Loop tab)','回す・直す・名前・削除':'Play, edit, rename, delete','ループの選択画面を開けませんでした':'Couldn’t open the loop picker','押したループを付けます':'Tap a loop to attach it','該当ループ':'Matching loops','条件に一致するループがありません':'No loops match','回す画面で開く':'Open in the play screen','▶ 続きを再生中':'▶ Playing on','↻ ループ':'↻ Loops','ループを止める':'Stop the loop','この区間をくり返し再生':'Repeat this section','開く ▸':'Open ▸','畳む ▾':'Fold ▾','LOOP ループ':'LOOP Loop','LOOP ループから付ける':'LOOP Attach from a loop','ループがありません（動画パネルの LOOP で作れます）':'No loops (create them with LOOP in the video panel)','ここまで（もう一度押すとループの区間が決まる）':'Until here (press again to set the loop range)','ループを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「LOOP ここから」と同じ）':'Make a loop: press once at the start and again at the end (same as “LOOP from here” in the bookmarks header)','ループにする':'Make a loop','空のメニューを作りました（ループの ⋯ から入れられます）':'Empty menu created (add loops from ⋯)','⇋ 反転（このループに覚えました）':'⇋ Mirrored (saved for this loop)','ループの名前':'Loop name','ループを削除しました':'Loop deleted','ライブラリに追加した動画でループを作れます':'You can make loops from videos in your library','先にループをチェックしてください':'Check some loops first','回せるループがありません':'No loops to play','次のループへ':'Next loop','🏋️ ループに保存しました（Drill タブで一覧）':'🏋️ Saved as a loop (see the Loop tab)','🏋️ ループを直しました':'🏋️ Loop updated','この区間をループにする':'Make this section a loop','（中のループは消えません）':'(The loops in it are not deleted)','🏋️ ループ':'🏋️ Loops','ループを作る':'Make a loop','ループの区間を直す':'Edit loop section','ループに保存':'Save as loop','まだループがありません':'No loops yet','再生しながら、ループにしたい所の始まりで1回・終わりでもう1回押す':'While playing, press once at the start of the part you want and once more at the end','を押すと、そのチャプターがそのままループになります。':'on a bookmark row to turn that chapter into a loop.','このカスタムループから外す':'Remove from this custom loop','このカスタムループは空です':'This custom loop is empty','この区間のループ':'Loops in this section','カスタムループ':'Custom loop','カスタムループに入れる':'Add to custom loop','カスタムループの名前':'Custom loop name','カスタムループの順':'Custom loop order','カスタムループを作りました':'Custom loop created','カスタムループを削除しました':'Custom loop deleted','ループが見つかりませんでした':'No loops found','ループに保存しました（Drill タブで一覧）':'Saved as a loop (see the Loop tab)','ループを直しました':'Loop updated','マスターループ':'Master loop','マスターループで「一括編集」から選んで「カスタムループに入れる」、またはカードの ⋯ から入れます。':'In Master loop, select loops with “Bulk edit” and choose “Add to custom loop”, or use ⋯ on a card.','先にループを選んでください':'Select loops first','新しいカスタムループを作って入れる':'Create a new custom loop and add','新しいカスタムループを作成':'Create a new custom loop','条件に一致するループがありません':'No loops match','空のカスタムループを作りました（ループの ⋯ から入れられます）':'Empty custom loop created (add loops from ⋯)','該当ループ':'Matching loops','＋ カスタムループ':'＋ Custom loop','全部のループ':'All loops','LOOP':'LOOP','📌 カスタムループに入れる':'📌 Add to custom loop','↩ このカスタムループから外す':'↩ Remove from this custom loop','このカスタムループの順を、つかんで並べ替える':'Drag to reorder this custom loop',
   };
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
@@ -2502,6 +2504,8 @@
     '#件のタグを消します。': 'Deleting # tags.',
     '#件を分類し、#件を禁止リストへ入れます。': 'Sorting #, blocking #.',
     'ほか#個': 'and # more',
+    // ループ（v53.115）
+    '計#回 · #':'# times · #','#本のループを削除しました':'Deleted # loops','#本のループを削除しますか？':'Delete # loops?','#本をこのカスタムループから外しました（ループは残ります）':'Removed # from this custom loop (the loops remain)','全部のループ · #本':'All loops · #',
   };
 
   // 「1時間6分」「54分」を英語表記へ。訳せない形はそのまま返す
@@ -2560,6 +2564,8 @@
     [/^「(.+)」に(\d+)本入れました$/, (m, n, k) => `Added ${k} to “${n}”`],
     // ── ドリル（v52.989・js/drills.js）。ユーザーが付けた名前が入る（名前は訳さない） ──
     [/^ドリル「(.+)」を削除しますか？$/, (m, n) => `Delete the drill “${n}”?`],
+    [/^ループ「(.+)」を削除しますか？$/, (m, n) => `Delete the loop “${n}”?`],
+    [/^カスタムループ「(.+)」を削除しますか？$/, (m, n) => `Delete the custom loop “${n}”?`],
     [/^「(.+)」に入れました$/, (m, n) => `Added to “${n}”`],
     [/^✓ (.+)  \+1$/, (m, n) => `✓ ${n}  +1`],
     [/^(.+) — (\d+)回$/, (m, n, k) => `${n} — ${k}×`],

@@ -571,7 +571,7 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
     const D=[{id:'d1',vid:'zyxwvutsrqp',title:'ハーフのドリル',a:30,b:45}]; window.wkDrills={list:()=>D}; window.__dbefore=JSON.stringify(D); });
   await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(60);
   await page.click('#mm-k-att'); await page.waitForTimeout(60);
-  ok('⑳ 📎 付けるに ライブラリ・カスタムリスト・ドリル・URL', await page.evaluate(()=>{const t=document.getElementById('mm-menu').innerText; return ['ライブラリから','カスタムリストから','DRILL ドリル','URL で'].every(x=>t.includes(x));}));
+  ok('⑳ 📎 付けるに ライブラリ・カスタムリスト・ドリル・URL', await page.evaluate(()=>{const t=document.getElementById('mm-menu').innerText; return ['ライブラリから','カスタムリストから','LOOP ループ','URL で'].every(x=>t.includes(x));}));
   // 既存の窓（v53.114）: リストの窓 → そのリストの動画だけのフィルターの窓／Drill のフィルターの窓。本物の窓は mm-pick-check で踏む。ここでは呼び方を見る
   await page.evaluate(()=>{ window.__calls=[];
     window.cvOpenViewPickerFor=fn=>{ window.__calls.push('list'); fn('cv1'); };
@@ -583,7 +583,7 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await page.evaluate(()=>window._notesFcVideoCallback({videoId:'abcdefghijk',platform:'youtube',ytId:'abcdefghijk',title:'クローズドガード基礎',channel:'ch1',bookmarks:[{label:'始め',time:5}]})); await page.waitForTimeout(250);
   ok('⑳ 動画を押すとノードに付く', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n2"] .mm-vrow')));
   // ドリル
-  await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.waitForTimeout(60); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=DRILL ドリル'); await page.waitForTimeout(150);
+  await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.waitForTimeout(60); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=LOOP ループ'); await page.waitForTimeout(150);
   ok('⑳ ドリルは Drill のフィルターの窓（wkDrillPickFor）で選ぶ', await page.evaluate(()=>window.__calls.includes('drill')));
   await page.evaluate(()=>window.__drillFn({id:'d1',vid:'zyxwvutsrqp',title:'ハーフのドリル',a:30,b:45})); await page.waitForTimeout(250);
   // URL の窓から切り替え

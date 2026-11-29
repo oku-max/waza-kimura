@@ -116,7 +116,7 @@ console.log('── ③ 見出しのドリル ──');
 await pg.evaluate(() => { const o = window.wkDrillFromBm; window.__fromBm = []; window.wkDrillFromBm = (...a) => { window.__fromBm.push([a[0], a[1]]); return o(...a); }; });
 await press(await idxOf('腕の角度', 'memo-sum-ch'), 'R');
 const menu = await pg.evaluate(() => [...document.querySelectorAll('#memo-act-pop button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-ck('③ 見出しの ⋯ でメニュー（再生・くわしく・ドリル。範囲はブックマークの区間 5:00–10:00）', menu.length === 3 && /ここから再生 ?5:00/.test(menu[0]) && /さらにくわしく ?5:00–10:00/.test(menu[1]) && /ドリルにする ?5:00–10:00/.test(menu[2]), menu);
+ck('③ 見出しの ⋯ でメニュー（再生・くわしく・ドリル。範囲はブックマークの区間 5:00–10:00）', menu.length === 3 && /ここから再生 ?5:00/.test(menu[0]) && /さらにくわしく ?5:00–10:00/.test(menu[1]) && /ループにする ?5:00–10:00/.test(menu[2]), menu);
 await shot('3-menu');
 await pg.click('#memo-act-pop button[data-a="drill"]');
 await pg.waitForTimeout(300);

@@ -113,7 +113,7 @@ const FAKE_YT = () => {
   await pg.click('#vp-drill-hd-AAAAAAAAAAA'); await wait(400);
   const s2 = await pg.evaluate(() => ({ hd: document.getElementById('vp-drill-hd-AAAAAAAAAAA').className + '|' + document.getElementById('vp-drill-hd-AAAAAAAAAAA').textContent,
     tap: document.getElementById('vp-drill-tap-AAAAAAAAAAA')?.textContent, slot: document.getElementById('vp-drill-slot')?.textContent.replace(/\s+/g, ' ') || '', name: [...document.querySelectorAll('#vp-drill-slot input')].map(i => i.value).join('|') }));
-  ck('② 2回目: ドリルのカードが開く（1:38〜2:10・名前はトラック名）・上の DRILL は元に戻る', !/\bon\b/.test(s2.hd) && /DRILL/.test(s2.hd) && /ここから/.test(s2.tap) && /イントロ/.test(s2.name) && /1:38/.test(s2.slot) && /2:10/.test(s2.slot), s2);
+  ck('② 2回目: ドリルのカードが開く（1:38〜2:10・名前はトラック名）・上の DRILL は元に戻る', !/\bon\b/.test(s2.hd) && /LOOP/.test(s2.hd) && /ここから/.test(s2.tap) && /イントロ/.test(s2.name) && /1:38/.test(s2.slot) && /2:10/.test(s2.slot), s2);
   await pg.evaluate(() => window.wkDrillCancel?.()); 
 
   console.log('── ③ 動画パネルから Journal に書くと、その動画と押した瞬間の位置が付く ──');
