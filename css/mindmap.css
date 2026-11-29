@@ -179,3 +179,22 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 /* 設定パネルの中で、並びのボタンと説明が横にはみ出さず折り返す（v53.107・オーナーの画面でマトリックスが切れて見えなかった） */
 #mm-set .mm-seg{max-width:100%;min-width:0}
 #mm-set .mm-set-row>.mm-set-note{flex:0 0 100%;margin-top:2px}
+/* マトリックスの格子（v53.111・mukuri と同じ作り） */
+#mm-grids{position:absolute;left:0;top:0}
+.mm-grid{position:absolute;border:1.5px solid var(--border,#e0e0dc);border-radius:8px;background:var(--surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06);box-sizing:border-box}
+.mm-gt{border-bottom:1px solid var(--border,#e0e0dc)}
+.mm-gl,.mm-grow{display:flex;border-bottom:1px solid var(--border,#e0e0dc)}
+.mm-grid>.mm-grow:last-of-type{border-bottom:none}
+.mm-gl>div,.mm-grow>div{flex:0 0 auto;box-sizing:border-box;border-right:1px solid var(--border,#e0e0dc)}
+.mm-gl>div:last-child,.mm-grow>div:last-child{border-right:none}
+.mm-gl>div{display:flex;align-items:center}
+#mm-overlay .mm-glab{width:100%;border:0;background:transparent;text-align:center;font-size:11px;color:var(--text3,#70706c);outline:none;font-family:inherit;padding:0 4px}
+#mm-overlay .mm-glab:focus{color:var(--text,#111)}
+.mm-grh,.mm-gc.empty{cursor:pointer}
+.mm-grh:hover,.mm-gc.empty:hover{background:var(--surface2,#f1f1ef)}
+#mm-overlay .mm-grid button{position:absolute;width:22px;height:22px;padding:0;border-radius:50%;font-size:12px;line-height:20px;text-align:center;color:var(--text3,#70706c)}
+#mm-overlay .mm-gadd-c{right:-30px}
+#mm-overlay .mm-gadd-r{bottom:-30px}
+.mm-node.mm-plain,.mm-node.mm-mroot{border-color:transparent;box-shadow:none;background:transparent}
+.mm-node.mm-plain.sel,.mm-node.mm-mroot.sel{border-color:#c8831a}
+.mm-node.mm-mrow .mm-fold{display:none}

@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
@@ -433,7 +434,8 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
       ok('⑮ ツリー表の線はかぎ形', await page.evaluate(()=>/L/.test(document.querySelector('#mm-tree-g [data-to="b"]').getAttribute('d'))));
     }
     if (ly==='matrix'){
-      ok('⑮ マトリックス: 子は親の下に同じ幅の列、孫は列の中で縦に並ぶ', [g.a,g.b,g.c].every(k=>Math.abs(k.y-g.a.y)<2 && k.y>g.n2.y+g.n2.h) && Math.abs((g.b.x-g.a.x)-(g.c.x-g.b.x))<2 && Math.abs(g.a1.x-g.a2.x)<2 && g.a2.y>g.a1.y, g);
+      ok('⑮ マトリックス（mukuri と同じ格子）: 子は左端の行の見出しとして縦に並び、孫はその行の右のマスに縦に積む', Math.abs(g.a.x-g.b.x)<2 && Math.abs(g.b.x-g.c.x)<2 && g.b.y>g.a.y && g.c.y>g.b.y && g.a1.x>g.a.x+g.a.w && Math.abs(g.a1.x-g.a2.x)<2 && g.a2.y>g.a1.y && Math.abs(g.b1.x-g.a1.x)<2, g);
+      ok('⑮ マトリックス: 格子（題・列の見出し・マス）が描かれ、行・マスへの線は出さない', await page.evaluate(()=>!!document.querySelector('.mm-grid[data-gid="n2"] .mm-glab') && document.querySelectorAll('.mm-grid[data-gid="n2"] .mm-grow').length===3 && !document.querySelector('#mm-tree-g [data-to="a"]') && !document.querySelector('#mm-tree-g [data-to="a1"]')));
     }
     ok(`⑮ ${ly}: 並べ方の無い枝（パス）は今までどおり中心の右`, g.n3.x>g.n1.x+g.n1.w, g);
     if (ly==='down'){ await page.evaluate(()=>{ document.body.style.zoom='1'; }); }
@@ -521,6 +523,40 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(250);
   await closeEd(page); const s=await last(page);
   ok('⑱ 保存は ly と、その枝の fx, fy だけ（ほかのノードの fx, fy は元のまま）', s.layout==='free' && s.nodes.find(n=>n.id==='n2').ly==='down' && ['n1','n3'].every(id=>{const a=s.nodes.find(n=>n.id===id), o=data.nodes.find(n=>n.id===id); return a.fx===o.fx&&a.fy===o.fy;}), s.nodes);
+  await ctx.close();
+}
+// ⑲ マトリックスの操作（v53.111・mukuri の MindmapEditor.tsx と同じ）: 列を足す・列の見出しを直す・空いたマスに書く・マスをドラッグで別の行×列へ・行を足す
+{ const data={mode:'mind',name:'X',abState:{},nodes:[
+    {id:'r',x:0,y:0,name:'ガード',ly:'matrix'},{id:'a',x:0,y:0,name:'クローズド'},{id:'b',x:0,y:0,name:'ハーフ'},
+    {id:'a1',x:0,y:0,name:'三角絞め'},{id:'a2',x:0,y:0,name:'腕十字'},{id:'b1',x:0,y:0,name:'スイープ'}],
+   edges:[['r','a'],['r','b'],['a','a1'],['a','a2'],['b','b1']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.click('.mm-grid .mm-gadd-c'); await page.waitForTimeout(250);
+  ok('⑲ 右の ＋ で列が増える（ラベル2）', await page.evaluate(()=>[...document.querySelectorAll('.mm-glab')].map(i=>i.value).join()==='ラベル1,ラベル2'));
+  await page.fill('.mm-glab[data-j="1"]','トップから'); await page.press('.mm-glab[data-j="1"]','Enter'); await page.waitForTimeout(250);
+  ok('⑲ 列の見出しをその場で直せる', await page.evaluate(()=>document.querySelector('.mm-glab[data-j="1"]').value==='トップから'));
+  const cell=await page.locator('.mm-grow').nth(1).locator('.mm-gc.empty[data-j="1"]').boundingBox();
+  await page.mouse.click(cell.x+cell.width/2, cell.y+cell.height/2); await page.waitForTimeout(150);
+  await page.keyboard.type('ニーシールド'); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+  const box=id=>page.evaluate(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return {x:r.left,y:r.top,cx:r.left+r.width/2,cy:r.top+r.height/2};},id);
+  const gb=await page.evaluate(()=>{const r=document.querySelectorAll('.mm-grow')[1].children[2].getBoundingClientRect();return {x:r.left,r:r.right,y:r.top,b:r.bottom};});
+  const kn=await page.evaluate(()=>[...document.querySelectorAll('.mm-node')].find(e=>e.innerText.includes('ニーシールド'))?.getBoundingClientRect().toJSON());
+  ok('⑲ 空いたマス（ハーフ×トップから）を押して書いたノードがそのマスに入る', kn && kn.left>=gb.x-1 && kn.right<=gb.r+1 && kn.top>=gb.y-1 && kn.bottom<=gb.b+1, {kn,gb});
+  // 腕十字を ハーフ×トップから のマスへドラッグ
+  const f=await box('a2'); const tc=await page.evaluate(()=>{const r=document.querySelectorAll('.mm-grow')[1].children[2].getBoundingClientRect();return {x:r.left+10,y:r.bottom-8};});
+  await page.mouse.move(f.cx,f.cy); await page.mouse.down(); await page.mouse.move(f.cx+20,f.cy+10,{steps:3}); await page.mouse.move(tc.x,tc.y,{steps:10}); await page.mouse.up(); await page.waitForTimeout(300);
+  await page.click('.mm-grid .mm-gadd-r'); await page.waitForTimeout(150); await page.keyboard.type('デラヒーバ'); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+  ok('⑲ 下の ＋ で行が増える', await page.evaluate(()=>document.querySelectorAll('.mm-grow').length===3));
+  await closeEd(page); const s=await last(page);
+  const n=id=>s.nodes.find(x=>x.id===id); const par=id=>s.edges.find(e=>!e.rel&&e.to===id)?.from;
+  ok('⑲ マスをドラッグすると行（親）と列（col）が変わる（腕十字 → ハーフ×2列目）', par('a2')==='b' && n('a2').col===1, n('a2'));
+  ok('⑲ 書いたマスは行の子で col:1・列の見出しは選んだノードの matrixCols', s.nodes.some(x=>x.name==='ニーシールド'&&x.col===1&&par(x.id)==='b') && JSON.stringify(n('r').matrixCols)===JSON.stringify(['ラベル1','トップから']), s.nodes);
+  ok('⑲ ほかのマス（三角絞め・スイープ）とその欄は変わらない', par('a1')==='a' && !('col' in n('a1')) && par('b1')==='b' && !('col' in n('b1')));
+  ok('⑲ 新しい行は選んだノードの子', s.nodes.some(x=>x.name==='デラヒーバ'&&par(x.id)==='r'));
+  // 自由配置でも格子に並ぶ
+  await page.evaluate(d=>window.fcOpenEditor(d,()=>{}), {...s, mode:'mind', layout:'free', nodes:s.nodes.map(x=>({...x, fx:Math.round(Math.random()*400), fy:Math.round(Math.random()*400)}))}); await page.waitForTimeout(350);
+  const a=await box('a'), a1=await box('a1'), b=await box('b');
+  ok('⑲ 自由配置でもマトリックスの中は格子に並ぶ（置き場所に関わらず）', Math.abs(a.x-b.x)<2 && b.y>a.y && a1.x>a.x, {a,a1,b});
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す

@@ -231,6 +231,7 @@
     '自由配置では、選ぶとこの枝だけ並べ直します':'In free layout, choosing one re-arranges just this branch',
     'ドラッグで好きな位置へ（ほかのノードの上に落とすと、その下へ付け替え）・「右へ」「左右へ」で並べ直す':'Drag anywhere (drop on another node to move under it) · Right / Both sides to re-arrange',
     '自由配置にしました（「右へ」「左右へ」で並べ直せます）':'Switched to free layout (Right / Both sides re-arranges)',
+    '列を追加':'Add column','行を追加':'Add row','押して書き込む':'Click to write','押して行の見出しを入力':'Click to enter the row header',
     '⚙ 設定':'⚙ Settings','ノードとマップの見た目・操作':'Node and map appearance and actions','ノード':'Node','マップ':'Map','ノードを選んでください':'Select a node',
     '文字の大きさ':'Text size','標準':'Default','小':'Small','大':'Large','特大':'Extra large','文字':'Text','太字':'Bold','左':'Left','中央':'Center','右':'Right',
     '形':'Shape','四角':'Box','丸':'Rounded','枠なし':'No border','塗り':'Fill','枝の色':'Branch color','（下の枝にも受け継ぐ）':'(inherited by sub-branches)',

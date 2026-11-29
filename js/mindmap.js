@@ -151,7 +151,7 @@
 </div>
 <div id="mm-set"></div>
 <div id="mm-table"></div>
-<div id="mm-wrap"><div id="mm-world"><svg id="mm-edges"><g id="mm-tree-g"></g><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
+<div id="mm-wrap"><div id="mm-world"><div id="mm-grids"></div><svg id="mm-edges"><g id="mm-tree-g"></g><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
 <div id="mm-banner"><span>つなぐ先のノードを押してください</span><button id="mm-banner-x">やめる</button></div>
 <div id="mm-hint"><span class="mm-pc"><b>Tab</b> 子を作る　<b>Enter</b> 兄弟を作る　<b>Shift+Enter</b> 改行　<b>Esc</b> 入力を終える　<b>矢印</b> 移動　<b>Space</b> 名前を直す　<b>Delete</b> 枝ごと消す</span><span class="mm-touch">押して選ぶ → もう一度押すと名前を直す</span>　<span id="mm-hint-drag"></span></div>
 <div id="mm-bar">
@@ -189,6 +189,7 @@
     _wireSet();
     $('tbl-btn').onclick = () => { if (_editing) endEdit(); _tableOn = !_tableOn; _syncTableBtn(); render(); if (!_tableOn) requestAnimationFrame(() => _sel && ensureVisible(_sel)); };
     _wireTable();
+    _wireGrids();
     $('dock-x').onclick = _closeDock;
     _wireDockGrip();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
@@ -204,7 +205,7 @@
 
     const wrap = $('wrap');
     wrap.addEventListener('pointerdown', e => {
-      if (e.target.closest('.mm-node,.mm-rel-lbl')) return;
+      if (e.target.closest('.mm-node,.mm-rel-lbl,.mm-grid input,.mm-grid button,.mm-gc.empty,.mm-grh')) return;
       if (_editing) endEdit();
       _blurBody();
       const k = K(); const sx = e.clientX / k - _panX, sy = e.clientY / k - _panY;
@@ -311,17 +312,18 @@
   // 箱: 枝ぜんぶを左上 (0,0) の箱に並べる。items = [[id, x, y, lk(親からの線の形)]]、nx, ny = 自分の位置
   function _box(id, m, sz, edge){ // edge: 横から入る枝の頭（親の線が左から来るので、自分を左に寄せて子の上を線が横切らないようにする）
     const s = sz[id], ks = _kidsShown(id, sz);
-    if (!ks.length) return { w: s.w, h: s.h, nx: 0, ny: 0, items: [[id, 0, 0, null]] };
+    if (m === 'matrix') return _matrixBox(id, sz);
+    if (!ks.length) return { w: s.w, h: s.h, nx: 0, ny: 0, items: [[id, 0, 0, null]], grids: [] };
     const cb = ks.map(k => ({ k, b: _box(k, childMode(k, m), sz) }));
-    const items = [];
-    const put = (b, x0, y0, lk, k) => b.items.forEach(([i, x, y, l]) => items.push([i, x0 + x, y0 + y, i === k ? lk : l]));
+    const items = [], grids = [];
+    const put = (b, x0, y0, lk, k) => { b.items.forEach(([i, x, y, l]) => items.push([i, x0 + x, y0 + y, i === k ? lk : l]));
+      (b.grids || []).forEach(g => grids.push({ ...g, x: g.x + x0, y: g.y + y0 })); };
     let w, h, nx = 0, ny = 0;
-    if (m === 'down' || m === 'matrix'){
-      const cw = m === 'matrix' ? Math.max(...cb.map(c => c.b.w)) : 0;
-      const rowW = cb.reduce((a, c) => a + (cw || c.b.w), 0) + DH * (cb.length - 1);
+    if (m === 'down'){
+      const rowW = cb.reduce((a, c) => a + c.b.w, 0) + DH * (cb.length - 1);
       w = Math.max(s.w, rowW); nx = edge ? 0 : (w - s.w) / 2;
       let x = edge ? 0 : (w - rowW) / 2, y = s.h + DV; h = 0;
-      cb.forEach(c => { put(c.b, x + (cw ? 0 : 0), y, 'down', c.k); x += (cw || c.b.w) + DH; h = Math.max(h, y + c.b.h); });
+      cb.forEach(c => { put(c.b, x, y, 'down', c.k); x += c.b.w + DH; h = Math.max(h, y + c.b.h); });
     } else if (m === 'list'){
       let y = s.h + VG; w = s.w;
       cb.forEach(c => { put(c.b, IND, y, 'list', c.k); y += c.b.h + VG; w = Math.max(w, IND + c.b.w); });
@@ -338,15 +340,62 @@
       cb.forEach(c => { put(c.b, s.w + HG, y, 'right', c.k); y += c.b.h + VG; w = Math.max(w, s.w + HG + c.b.w); });
     }
     items.unshift([id, nx, ny, null]);
-    return { w, h, nx, ny, items };
+    return { w, h, nx, ny, items, grids };
+  }
+  // マトリックス（v53.110・mukuri の mindmap-layout.ts の placeMatrix と同じ作り＝Xmind 方式の格子）:
+  // 選んだノードが格子全体（上に題、その下に列の見出し）、子が左端の行の見出し、孫がマス（node.col で列。無ければ1列目）。
+  // 同じマスのものは縦に積む。マスのノードの子は、マスの中で横に広がる小さな木。行・マスへの線は出さない
+  const M_COL = 90, M_ROW = 44, M_LAB = 32, M_PAD = 10, M_GAP = 8;
+  const colOf = c => { const v = node(c)?.col; return Number.isInteger(v) && v >= 0 ? v : 0; };
+  function _textW(t){ let w = 0; for (const ch of String(t)) w += ch.charCodeAt(0) < 256 ? 7 : 12; return w + 20; }
+  function _matrixBox(id, sz){
+    const s = sz[id], n = node(id);
+    const rows = _kidsShown(id, sz);
+    const base = Array.isArray(n.matrixCols) ? n.matrixCols : [];
+    let cols = Math.max(1, base.length);
+    const cellsOf = {};
+    rows.forEach(r => { cellsOf[r] = _kidsShown(r, sz).map(c => ({ c, j: colOf(c), b: _box(c, lyOf(c) || 'right', sz) }));
+      cellsOf[r].forEach(x => { cols = Math.max(cols, x.j + 1); }); });
+    const labels = Array.from({ length: cols }, (_, j) => (typeof base[j] === 'string' && base[j]) ? base[j] : `ラベル${j + 1}`);
+    const colW = labels.map(l => Math.max(M_COL, _textW(l)));
+    const rowH = {};
+    rows.forEach(r => { const st = new Array(cols).fill(0), cnt = new Array(cols).fill(0);
+      cellsOf[r].forEach(x => { colW[x.j] = Math.max(colW[x.j], x.b.w + M_PAD * 2); st[x.j] += x.b.h + (cnt[x.j] ? M_GAP : 0); cnt[x.j]++; });
+      rowH[r] = Math.max(M_ROW, sz[r].h + M_PAD, Math.max(0, ...st) + M_PAD * 2); });
+    let col0W = Math.max(M_COL, ...rows.map(r => sz[r].w + M_PAD * 2));
+    const titleH = Math.max(s.h + 12, 40);
+    const gw0 = col0W + colW.reduce((a, b) => a + b, 0);
+    if (s.w + 24 > gw0) col0W += s.w + 24 - gw0;
+    const w = col0W + colW.reduce((a, b) => a + b, 0);
+    const h = titleH + M_LAB + rows.reduce((a, r) => a + rowH[r], 0);
+    const nx = (w - s.w) / 2, ny = (titleH - s.h) / 2;
+    const items = [[id, nx, ny, null]], grids = [];
+    const colX = []; let ax = col0W; colW.forEach(cw => { colX.push(ax); ax += cw; });
+    let cy = titleH + M_LAB;
+    rows.forEach(r => { const rh = rowH[r];
+      items.push([r, M_PAD, cy + (rh - sz[r].h) / 2, 'none']);
+      const byCol = {}; cellsOf[r].forEach(x => (byCol[x.j] = byCol[x.j] || []).push(x));
+      Object.keys(byCol).forEach(j => { const list = byCol[j];
+        const tot = list.reduce((a, x) => a + x.b.h, 0) + M_GAP * (list.length - 1);
+        let yy = cy + (rh - tot) / 2;
+        list.forEach(x => { x.b.items.forEach(([i, xx, y, l]) => items.push([i, colX[j] + M_PAD + xx, yy + y, i === x.c ? 'none' : l]));
+          (x.b.grids || []).forEach(g => grids.push({ ...g, x: g.x + colX[j] + M_PAD, y: g.y + yy }));
+          yy += x.b.h + M_GAP; }); });
+      cy += rh; });
+    grids.unshift({ id, x: 0, y: 0, w, h, titleH, labelH: M_LAB, col0W, colW, labels,
+      rows: rows.map(r => ({ id: r, h: rowH[r], filled: labels.map((_, j) => cellsOf[r].some(x => x.j === j)) })) });
+    return { w, h, nx, ny, items, grids };
   }
   // 箱を置く。dir < 0（左側）は左右を反転する
   function _placeBox(pos, b, x0, y0, dir, sz, ownLk){
+    const flip = dir < 0 && !(b.grids && b.grids.length); // 格子は左右を反転しない（行の見出しはいつも左）
     b.items.forEach(([i, x, y, lk], idx) => {
-      const xx = dir < 0 ? x0 + (b.w - x - sz[i].w) : x0 + x;
+      const xx = flip ? x0 + (b.w - x - sz[i].w) : x0 + x;
       pos[i] = { x: xx, y: y0 + y, side: dir < 0 ? -1 : 1, lk: idx === 0 ? ownLk : lk };
     });
+    (b.grids || []).forEach(g => _gridAcc.push({ ...g, x: g.x + x0, y: g.y + y0 }));
   }
+  let _gridAcc = [], _grids = [];
   function _autoPositions(sz){
     const memo = {};
     // ext: 自分の中心から上 u・下 d にどれだけ広がるか（箱は自分が上にあることが多いので上下で違う）
@@ -411,16 +460,25 @@
     // 子が親より左にあれば左側の線
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
       pos[id].side = (pos[id].x + sz[id].w / 2) >= (pos[pid].x + sz[pid].w / 2) ? 1 : -1;
-      const pm = modeOf(pid); if (pm && pm !== 'right') pos[id].lk = (pm === 'matrix') ? 'down' : pm; }); // 線の形は親の並べ方（自動の並びと同じ）
+      const pm = modeOf(pid); if (pm && pm !== 'right' && pm !== 'matrix') pos[id].lk = pm; }); // 線の形は親の並べ方（自動の並びと同じ）
+    // マトリックスの中は自由配置でも格子に並べる（いちばん外側のマトリックスから）
+    Object.keys(pos).forEach(id => { if (lyOf(id) !== 'matrix') return;
+      for (let p = parentOf(id); p != null; p = parentOf(p)) if (lyOf(p) === 'matrix') return;
+      const b = _box(id, 'matrix', sz); const q = pos[id];
+      _placeBox(pos, b, q.x - b.nx, q.y - b.ny, 1, sz, q.lk); pos[id].side = q.side; });
     return pos;
   }
   function doLayout(){
     const sz = {};
     Object.keys(_els).forEach(id => { sz[id] = { w: _els[id].offsetWidth, h: _els[id].offsetHeight }; });
     _sz = sz;
+    _gridAcc = [];
     const pos = isFree() ? _freePositions(sz) : _autoPositions(sz);
-    _pos = pos;
+    _pos = pos; _grids = _gridAcc;
+    _drawGrids();
     Object.keys(_els).forEach(id => { const p = pos[id]; if (!p) return; const el = _els[id];
+      el.classList.toggle('mm-plain', p.lk === 'none'); el.classList.toggle('mm-mrow', p.lk === 'none' && lyOf(parentOf(id)) === 'matrix');
+      el.classList.toggle('mm-mroot', _grids.some(g => g.id === id));
       if (!el.classList.contains('mm-dragging')) el.style.transform = `translate(${p.x}px,${p.y}px)`;
       const f = el.querySelector('.mm-fold'); if (f){ f.classList.toggle('l', p.side < 0); f.classList.toggle('r', p.side >= 0); }
       requestAnimationFrame(() => el.classList.remove('mm-notrans')); });
@@ -432,6 +490,7 @@
     let d = '';
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
       const p = pos[pid], c = pos[id], ps = sz[pid], cs = sz[id], right = c.side > 0;
+      if (c.lk === 'none') return; // マトリックスの行・マスへの線は出さない（格子で分かる）
       const x1 = right ? p.x + ps.w : p.x, y1 = p.y + ps.h / 2, x2 = right ? c.x : c.x + cs.w, y2 = c.y + cs.h / 2, mx = (x1 + x2) / 2;
       let pd = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
       if (c.lk === 'down'){ const a1 = p.x + ps.w / 2, b1 = p.y + ps.h, a2 = c.x + cs.w / 2, b2 = c.y, my = (b1 + b2) / 2; pd = `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`; }
@@ -503,6 +562,7 @@
   function addSibling(id){
     const pid = parentOf(id); if (pid == null) return addChild(id);
     snap(); const n = _newNode(''); const e = treeEdge(pid, id);
+    if (Number.isInteger(node(id)?.col) && node(id).col > 0) n.col = node(id).col; // マトリックスのマスは同じ列に
     _newEdge(pid, n.id, e ? _edges.indexOf(e) + 1 : null);
     if (isFree() && _pos[id]){ const s = _sz[id] || { h: 30 }; n.fx = Math.round(_pos[id].x); n.fy = Math.round(_pos[id].y + s.h + VG); }
     _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
@@ -633,6 +693,7 @@
         if (drag){
           group.forEach(g => _els[g]?.classList.remove('mm-dragging'));
           const dx = (ev.clientX - sx) / k / _zoom, dy = (ev.clientY - sy) / k / _zoom;
+          if (_gridDrop(id, ev)){ if (target) _els[target]?.classList.remove('mm-drop'); return; } // マトリックスのマスは行×列へ
           if (target){ _els[target]?.classList.remove('mm-drop');
             snap();
             if (free) _placeUnder(id, target, group); // 落とした所に重ねず、新しい親の横（兄弟の下）へ枝ごと並べる（v53.106）
@@ -763,7 +824,7 @@
   function setBg(v){ if ((_bg || '') === (v || '')) return; snap(); _bg = v || ''; _applyBg(); changed(); _setSync(); }
   function foldAll(close){
     const hasKids = _nodes.filter(n => kidsOf(n.id).length);
-    const tgt = close ? hasKids.filter(n => !_tree.roots.includes(n.id) && !n.collapsed) : _nodes.filter(n => n.collapsed);
+    const tgt = close ? hasKids.filter(n => !_tree.roots.includes(n.id) && !n.collapsed && lyOf(parentOf(n.id)) !== 'matrix') : _nodes.filter(n => n.collapsed);
     if (!tgt.length) return;
     snap(); tgt.forEach(n => { if (close) n.collapsed = true; else delete n.collapsed; });
     if (close && !visible().includes(_sel)) _sel = _tree.roots[0];
@@ -898,6 +959,67 @@
     box.addEventListener('keydown', e => { if (!e.target.closest?.('.mm-tm')) return; if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape'){ e.preventDefault(); e.target.blur(); } e.stopPropagation(); });
     box.addEventListener('paste', e => { if (e.target.closest?.('.mm-tm')) _plainPaste(e); });
+  }
+
+  // ── マトリックスの格子（v53.111・mukuri の MindmapEditor.tsx と同じ操作）──
+  // 空いたマスを押すとそこに書き込む・行の見出しの欄を押すと行の名前を直す・列の見出しはその場で直す・右の ＋ で列、下の ＋ で行を足す
+  let _gridHTML = '';
+  function _drawGrids(){
+    const box = $('grids'); if (!box) return;
+    const ae = document.activeElement; if (ae && ae.classList?.contains('mm-glab') && box.contains(ae)) return; // 列の見出しを打っている間は作り直さない
+    const h = _grids.map(g => `<div class="mm-grid" data-gid="${esc(g.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px">` +
+      `<div class="mm-gt" style="height:${g.titleH}px"></div>` +
+      `<div class="mm-gl" style="height:${g.labelH}px"><div style="width:${g.col0W}px"></div>` +
+        g.colW.map((w, j) => `<div style="width:${w}px"><input class="mm-glab" data-j="${j}" value="${esc(g.labels[j])}" data-user-text spellcheck="false"></div>`).join('') + `</div>` +
+      g.rows.map(r => `<div class="mm-grow" style="height:${r.h}px"><div class="mm-grh" data-row="${esc(r.id)}" style="width:${g.col0W}px" title="押して行の見出しを入力"></div>` +
+        g.colW.map((w, j) => `<div class="mm-gc${r.filled[j] ? '' : ' empty'}" data-row="${esc(r.id)}" data-j="${j}" style="width:${w}px"${r.filled[j] ? '' : ' title="押して書き込む"'}></div>`).join('') + `</div>`).join('') +
+      `<button class="mm-gadd-c" title="列を追加" style="top:${g.titleH + g.labelH / 2 - 11}px">＋</button>` +
+      `<button class="mm-gadd-r" title="行を追加" style="left:${g.col0W / 2 - 11}px">＋</button></div>`).join('');
+    if (h !== _gridHTML){ box.innerHTML = h; _gridHTML = h; }
+  }
+  function addCell(rowId, j){
+    if (!node(rowId)) return;
+    snap(); const r = node(rowId); if (r.collapsed) delete r.collapsed;
+    const n = _newNode(''); if (j > 0) n.col = j;
+    _newEdge(rowId, n.id); _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
+  }
+  function _setLabel(gid, j, v){
+    const n = node(gid), g = _grids.find(x => x.id === gid); if (!n || !g) return;
+    const next = g.labels.slice(); next[j] = v.trim() || `ラベル${j + 1}`;
+    if (JSON.stringify(next) === JSON.stringify(g.labels)) return;
+    snap(); n.matrixCols = next; changed(); render();
+  }
+  function _wireGrids(){
+    const box = $('grids');
+    box.addEventListener('pointerdown', e => { if (e.target.closest('input,button,.mm-gc.empty,.mm-grh')){ e.stopPropagation(); if (_editing && !e.target.closest('input')) endEdit(); } });
+    box.addEventListener('click', e => {
+      const gEl = e.target.closest('.mm-grid'); if (!gEl) return; const gid = gEl.dataset.gid;
+      const c = e.target.closest('.mm-gc.empty'); if (c) return addCell(c.dataset.row, +c.dataset.j);
+      const rh = e.target.closest('.mm-grh'); if (rh && node(rh.dataset.row)){ select(rh.dataset.row); return startEdit(rh.dataset.row); }
+      if (e.target.closest('.mm-gadd-c')){ const n = node(gid), g = _grids.find(x => x.id === gid); if (!n || !g) return;
+        snap(); n.matrixCols = g.labels.concat(`ラベル${g.labels.length + 1}`); changed(); render(); return; }
+      if (e.target.closest('.mm-gadd-r')) return addChild(gid);
+    });
+    box.addEventListener('change', e => { const i = e.target.closest('.mm-glab'); if (i) _setLabel(i.closest('.mm-grid').dataset.gid, +i.dataset.j, i.value); });
+    box.addEventListener('keydown', e => { const i = e.target.closest('.mm-glab'); if (!i) return; e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); if (e.key === 'Escape') i.value = i.defaultValue; i.blur(); } });
+    box.addEventListener('focusout', e => { if (e.target.classList?.contains('mm-glab')) setTimeout(() => { _gridHTML = ''; _drawGrids(); }, 0); });
+  }
+  // マスのノードをドラッグで落とした所の行×列へ（mukuri の onNodeDragStop と同じ）。格子の外なら null（ふだんの動き）
+  function _gridDrop(id, ev){
+    const pid = parentOf(id), gid = pid != null ? parentOf(pid) : null;
+    if (gid == null || lyOf(gid) !== 'matrix') return false;
+    const g = _grids.find(x => x.id === gid); if (!g) return false;
+    const k = K(), wx = (ev.clientX / k - _panX) / _zoom, wy = (ev.clientY / k - _panY) / _zoom;
+    if (wx < g.x || wx > g.x + g.w || wy < g.y + g.titleH + g.labelH || wy > g.y + g.h) return false;
+    let j = 0, ax = g.x + g.col0W; g.colW.forEach((w, i) => { if (wx >= ax) j = i; ax += w; });
+    let row = g.rows[0]?.id, ay = g.y + g.titleH + g.labelH; g.rows.forEach(r => { if (wy >= ay) row = r.id; ay += r.h; });
+    if (!row) return false;
+    const n = node(id); if (row === pid && colOf(id) === j){ doLayout(); return true; } // 同じマス
+    snap();
+    if (row !== pid){ const e = treeEdge(pid, id); if (e) _edges.splice(_edges.indexOf(e), 1); _newEdge(row, id); }
+    if (j > 0) n.col = j; else delete n.col;
+    _sel = id; changed(); render(); return true;
   }
 
   // ── キー ──────────────────────────────────────────────────
