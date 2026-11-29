@@ -109,7 +109,7 @@ await page.evaluate(() => { window._cvPickerSetSort('manual'); });
 ok('⑥ 名前の横の ✏️ が無い', await page.evaluate(() => !document.querySelector('#cv-picker-overlay .cv-picker-rename-btn')));
 await page.click('#cv-picker-overlay .cv-picker-edit-btn >> nth=0');
 const menu = await page.evaluate(() => [...document.querySelectorAll('#cv-picker-edit-menu button')].map(b => b.textContent.trim()));
-ok('⑥ 「編集」でメニューが出る（名前を変える／動画を選び直す）', menu.join('|') === '✏️ 名前を変える|⚙️ 動画を選び直す', menu.join('|'));
+ok('⑥ 「編集」でメニューが出る（名前を変える／動画を選び直す／動画を追加 v53.037）', menu.join('|') === '✏️ 名前を変える|⚙️ 動画を選び直す|＋ 動画を追加', menu.join('|'));
 await page.click('#cv-picker-overlay .cv-picker-header');
 ok('⑥ 外を押すと閉じる', await page.evaluate(() => !document.getElementById('cv-picker-edit-menu')));
 await page.click('#cv-picker-overlay .cv-picker-edit-btn >> nth=0');
