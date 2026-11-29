@@ -9,7 +9,7 @@
 // 【決まり】メモの行のうち、時刻（▶時刻のリンク・写真の時刻）を持つ行を、その時刻を含むブックマーク
 //   （その時刻〜次のブックマークの手前）の説明欄に出す。✨要約の見出し（ブックマーク名）は出さない
 //   （ブックマークの題名と同じなので）。見出しの下の要点・くわしくは、その見出しのブックマークに出す。
-//   時刻の無いふつうの行は出さない。映す行が無いブックマークは、今までどおり自分の説明を出す。
+//   時刻の無いふつうの行は出さない。自分の説明は消さず、その下に出す（v53.105・オーナー「もとの説明が消えてるよ」）。
 (function () {
   'use strict';
   const TRIAL = (() => { try { const q = new URLSearchParams(location.search).get('bmmirror'); if (q != null) sessionStorage.setItem('wk_bmmirror', q); return (q ?? sessionStorage.getItem('wk_bmmirror')) === '1'; } catch (e) { return false; } })();

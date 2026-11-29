@@ -1062,7 +1062,7 @@ function _bmRowHTML(id, bm, i) {
         <button class="vp-bm-star${lv ? ' on' : ''}" data-lv="${lv}" onclick="event.stopPropagation();vpBmStar('${id}',${i})" aria-label="星 ${lv}" title="押すたびに星が増える（★★★の次は外れる）">${lv ? '★'.repeat(lv) : '☆'}</button>
         <button onclick="${isExpanded ? `vpBmSave('${id}',${i})` : `vpBmToggleEdit('${id}',${i})`}" style="padding:2px 7px;border-radius:5px;border:1px solid ${isExpanded ? 'var(--accent)' : 'var(--border)'};background:${isExpanded ? 'var(--accent)' : 'transparent'};color:${isExpanded ? '#fff' : 'var(--text3)'};font-size:9px;font-weight:${isExpanded ? '600' : 'normal'};cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap">${isExpanded ? '✔ 保存' : '編集'}</button>
       </div>
-      ${hasDesc && !isExpanded && noteOpen ? (mirHTML ? `<div class="vp-bm-note vp-bm-mir">${mirHTML}</div>` : `<div class="vp-bm-note">${_vpEsc(bm.note)}</div>`) : ''}
+      ${hasDesc && !isExpanded && noteOpen ? ((bm.note ? `<div class="vp-bm-note">${_vpEsc(bm.note)}</div>` : '') + (mirHTML ? `<div class="vp-bm-note vp-bm-mir">${mirHTML}</div>` : '')) : ''}
       ${editorHTML}
     </div>`;
   }

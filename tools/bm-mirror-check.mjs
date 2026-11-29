@@ -39,8 +39,8 @@ async function open(q,w){
 }
 const st=p=>p.evaluate(()=>{const L=document.getElementById('vp-bm-list-bm1');const row=i=>L.querySelector(`[data-bm-idx="${i}"]`);
   return {btn:!!document.getElementById('vp-bm-mir-bm1'),btnHidden:document.getElementById('vp-bm-mir-bm1')?.hidden,on:document.getElementById('vp-bm-mir-bm1')?.classList.contains('on'),
-   togs:L.querySelectorAll('.vp-bm-note-tog').length,notes:[0,1,2,3,4].map(i=>row(i)?.querySelector('.vp-bm-note')?.textContent.replace(/\s+/g,' ').trim()||''),
-   mir:[0,1,2,3,4].map(i=>!!row(i)?.querySelector('.vp-bm-mir')),imgs:L.querySelectorAll('.vp-bm-mir img.snap-ref').length,
+   togs:L.querySelectorAll('.vp-bm-note-tog').length,notes:[0,1,2,3,4].map(i=>[...(row(i)?.querySelectorAll('.vp-bm-note')||[])].map(e=>e.textContent).join(' ').replace(/\s+/g,' ').trim()),
+   mir:[0,1,2,3,4].map(i=>!!row(i)?.querySelector('.vp-bm-mir')),own:[0,1,2,3,4].map(i=>row(i)?.querySelector('.vp-bm-note:not(.vp-bm-mir)')?.textContent||''),imgs:L.querySelectorAll('.vp-bm-mir img.snap-ref').length,
    overflow:L.scrollWidth>L.clientWidth+1}});
 const C=[]; const ck=(n,ok)=>C.push([n,!!ok]);
 const data=p=>p.evaluate(()=>JSON.stringify([window.videos[0].memo,window.videos[0].bookmarks]));
@@ -57,7 +57,8 @@ await p.evaluate(()=>vpBmNoteAll('bm1')); s=await st(p);
 ck('② オフのあいだは自分の説明のまま',s.notes[2]==='元の説明B'&&!s.mir.some(Boolean));
 await p.evaluate(()=>vpBmNoteAll('bm1'));
 await p.click('#vp-bm-mir-bm1'); await p.evaluate(()=>vpBmNoteAll('bm1')); s=await st(p);
-ck('③ オンにすると、同じ時刻のメモの行がそのブックマークに出る（0:39 と 0:47 は「間合いを保つ姿勢」）',s.on&&s.mir[2]&&/体を地面につける/.test(s.notes[2])&&/腰を遠ざけて/.test(s.notes[2])&&/間合いを詰めさせない要点/.test(s.notes[2])&&!/元の説明B/.test(s.notes[2]));
+ck('③ オンにすると、同じ時刻のメモの行がそのブックマークに出る（0:39 と 0:47 は「間合いを保つ姿勢」）',s.on&&s.mir[2]&&/体を地面につける/.test(s.notes[2])&&/腰を遠ざけて/.test(s.notes[2])&&/間合いを詰めさせない要点/.test(s.notes[2]));
+ck('③ 自分の説明は消えず、その下にメモが出る',s.own[2]==='元の説明B'&&s.own[1]==='元の説明A'&&s.notes[2].indexOf('元の説明B')===0);
 ck('③ 要約の見出し（ブックマーク名）・題・全体の要約・時刻の無い行は出さない',!s.notes.some(t=>/ガードパスの共通概念|✂️|全体の要約|時刻の無い自分のメモ/.test(t)));
 ck('③ メモに行の無いブックマークは自分の説明のまま',!s.mir[3]&&s.notes[3]==='元の説明C');
 ck('③ 説明の無いブックマークにも、メモの行があれば出る（手で書いた 1:40 の行）',s.mir[4]&&/手で書いた行/.test(s.notes[4]));
