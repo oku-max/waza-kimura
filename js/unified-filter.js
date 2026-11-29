@@ -34,6 +34,7 @@
   }
   let _autoScrolled = false;
   let _noteMode = null; // null = 通常, noteId = ノートに追加モード
+  let _noteScope = null; // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
   let _vlBlockTarget = null; // null = 通常, { noteId, path } = vidlistブロック条件編集モード
   let _vlFilterBackup = null; // 編集前のフィルタ状態（保存・キャンセルで復元）
@@ -81,6 +82,7 @@
   // CV選択中（非選択モード）の場合はCVの動画のみをベースにする
   function _getCvBase() {
     if (_D()) return _D().base();   // ドリルがある動画だけ（今のリストの範囲）
+    if (_noteMode && _noteScope) return _noteScope;   // 選んだリストの動画だけ（読むだけ）
     // 開いているリストの範囲は、絞り込みを掛ける前のリストの中身から取る（掛けた後の
     // _cvVideoIds を使うと、1つ選ぶとほかのチャンネル・プレイリストが列から消える）
     const listV = !_cvMode && window._cvListVideos?.();
@@ -898,8 +900,9 @@
     }
     _q = _queries[t] || '';
   }
-  window.uniOpenForNote = function (noteId) {
+  window.uniOpenForNote = function (noteId, opt) {
     _noteMode = noteId;
+    _noteScope = opt && Array.isArray(opt.scope) ? opt.scope : null;
     _ctx = 'lib';
     _autoScrolled = false;
     _inject();
@@ -992,6 +995,7 @@
   };
   window.uniOpen = function (tab, ctx) {
     _noteMode = null;
+    _noteScope = null;
     _ctx = ctx || 'lib';
     _inject();
     if (tab && MAIN.some(m => m.k === tab)) _tab = tab;
@@ -1018,6 +1022,8 @@
       window._cvFilterBackup = null;
     }
     _noteMode = null;
+    _noteScope = null;
+    if (window._drillUni) window._drillUni.pick = null;
     _cvMode = null;
     document.getElementById('uni-bd')?.classList.remove('open');
     document.getElementById('uni-popup')?.classList.remove('open');

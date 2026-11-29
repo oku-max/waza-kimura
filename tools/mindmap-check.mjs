@@ -11,7 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
-//  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112）
+//  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
 //  ⑲ マトリックスは mukuri と同じ格子（v53.111）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
@@ -572,24 +572,27 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(60);
   await page.click('#mm-k-att'); await page.waitForTimeout(60);
   ok('⑳ 📎 付けるに ライブラリ・カスタムリスト・ドリル・URL', await page.evaluate(()=>{const t=document.getElementById('mm-menu').innerText; return ['ライブラリから','カスタムリストから','DRILL ドリル','URL で'].every(x=>t.includes(x));}));
+  // 既存の窓（v53.114）: リストの窓 → そのリストの動画だけのフィルターの窓／Drill のフィルターの窓。本物の窓は mm-pick-check で踏む。ここでは呼び方を見る
+  await page.evaluate(()=>{ window.__calls=[];
+    window.cvOpenViewPickerFor=fn=>{ window.__calls.push('list'); fn('cv1'); };
+    window.uniOpenForNote=(nid,opt)=>{ window.__calls.push('uni:'+nid+':'+(opt&&opt.scope?opt.scope.map(v=>v.id).join('|'):'')); };
+    window.uniClose=()=>{};
+    window.wkDrillPickFor=fn=>{ window.__calls.push('drill'); window.__drillFn=fn; }; });
   await page.click('#mm-menu >> text=カスタムリストから'); await page.waitForTimeout(150);
-  ok('⑳ カスタムリストの一覧（マスターは出さない・本数はアーカイブを数えない）', await page.evaluate(()=>{const r=[...document.querySelectorAll('#mm-sh-body .mm-pk-row')].map(b=>b.innerText); return r.length===1 && r[0].includes('ガードのリスト') && r[0].includes('2本');}));
-  await page.click('#mm-sh-body .mm-pk-row'); await page.waitForTimeout(150);
-  ok('⑳ リストを押すとその中の動画（アーカイブは出さない）', await page.evaluate(()=>[...document.querySelectorAll('#mm-sh-body .mm-pk-row')].map(b=>b.innerText.split('\n')[0]).join()==='クローズドガード基礎,ハーフガード'));
-  await page.fill('#mm-sh-body .mm-pk-q','ハーフ'); await page.waitForTimeout(60);
-  ok('⑳ 絞り込みの欄で絞れる', await page.evaluate(()=>[...document.querySelectorAll('#mm-sh-body .mm-pk-row')].filter(b=>b.style.display!=='none').length===1));
-  await page.fill('#mm-sh-body .mm-pk-q',''); await page.click('#mm-sh-body .mm-pk-row >> nth=0'); await page.waitForTimeout(250);
-  ok('⑳ 動画を押すとノードに付き、窓が閉じる', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n2"] .mm-vrow') && !document.getElementById('mm-sheet').classList.contains('open')));
+  ok('⑳ カスタムリストは既存のリストの窓で選び、そのリストの動画（アーカイブなし）だけのフィルターの窓を開く', await page.evaluate(()=>window.__calls.join()==='list,uni:__fc__:abcdefghijk|zyxwvutsrqp'), await page.evaluate(()=>window.__calls));
+  await page.evaluate(()=>window._notesFcVideoCallback({videoId:'abcdefghijk',platform:'youtube',ytId:'abcdefghijk',title:'クローズドガード基礎',channel:'ch1',bookmarks:[{label:'始め',time:5}]})); await page.waitForTimeout(250);
+  ok('⑳ 動画を押すとノードに付く', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n2"] .mm-vrow')));
   // ドリル
   await page.click('.mm-node[data-id="n3"] .mm-lbl'); await page.waitForTimeout(60); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=DRILL ドリル'); await page.waitForTimeout(150);
-  ok('⑳ ドリルの一覧（ドリルの名前・動画・区間）', await page.evaluate(()=>{const t=document.querySelector('#mm-sh-body .mm-pk-row')?.innerText||''; return t.includes('ハーフのドリル')&&t.includes('ハーフガード')&&t.includes('0:30–0:45');}));
-  await page.click('#mm-sh-body .mm-pk-row'); await page.waitForTimeout(250);
+  ok('⑳ ドリルは Drill のフィルターの窓（wkDrillPickFor）で選ぶ', await page.evaluate(()=>window.__calls.includes('drill')));
+  await page.evaluate(()=>window.__drillFn({id:'d1',vid:'zyxwvutsrqp',title:'ハーフのドリル',a:30,b:45})); await page.waitForTimeout(250);
   // URL の窓から切り替え
   await page.click('.mm-node[data-id="n1"] .mm-lbl'); await page.waitForTimeout(60); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=URL で'); await page.waitForTimeout(120);
   ok('⑳ URL の窓の上に ライブラリ・カスタムリスト・ドリル へ切り替えるボタン', await page.evaluate(()=>[...document.querySelectorAll('#mm-sh-body .mm-src')].map(b=>b.dataset.src).join()==='lib,list,drill,url'));
+  await page.evaluate(()=>{window.__calls=[]; window.cvOpenViewPickerFor=()=>window.__calls.push('list');});
   await page.click('#mm-sh-body .mm-src[data-src="list"]'); await page.waitForTimeout(120);
-  ok('⑳ URL の窓から カスタムリスト に切り替わる', await page.evaluate(()=>document.getElementById('mm-sh-title').textContent.includes('カスタムリスト')));
-  await page.click('#mm-sh-close'); await closeEd(page); const s=await last(page);
+  ok('⑳ URL の窓から カスタムリスト に切り替わる（URL の窓は閉じて、リストの窓を開く）', await page.evaluate(()=>window.__calls.join()==='list' && !document.getElementById('mm-sheet').classList.contains('open')));
+  await closeEd(page); const s=await last(page);
   const n=id=>s.nodes.find(x=>x.id===id);
   ok('⑳ リストから付けた動画はライブラリから付けたのと同じ形（YouTube の id・題・ブックマーク）', n('n2').content?.videoId==='abcdefghijk' && n('n2').content.title==='クローズドガード基礎' && s.abState.n2?.bookmarks?.[0]?.a===5, {c:n('n2').content, ab:s.abState.n2});
   ok('⑳ ドリルから付けると その動画・区間がループ（a,b）・名前は元のまま（空ならドリル名）', n('n3').content?.videoId==='zyxwvutsrqp' && s.abState.n3?.a===30 && s.abState.n3?.b===45 && s.abState.n3?.looping===true && n('n3').name==='既存', {c:n('n3'), ab:s.abState.n3});

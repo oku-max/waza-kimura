@@ -427,13 +427,18 @@
     colHtml() {
       const arr = shown();
       const rows = arr.slice(0, 50).map(d => { const v = videoOf(d.vid), th = thumbOf(v);
-        return `<div class="uni-vc-row" onclick="uniClose();wkDrillRun(['${esc(d.id)}'])">
+        const act = window._drillUni.pick ? `wkDrillPicked('${esc(d.id)}')` : `uniClose();wkDrillRun(['${esc(d.id)}'])`;
+        return `<div class="uni-vc-row" onclick="${act}">
           <div class="uni-vc-thumb">${th ? `<img src="${esc(th)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : ''}</div>
           <div class="uni-vc-info"><div class="uni-vc-title">${esc(d.title)}</div><div class="uni-vc-meta">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</div></div></div>`; }).join('');
       const notice = arr.length ? `<div class="uni-vc-notice uni-vc-notice-sm"><span>${arr.length}本</span></div>` : '<div class="uni-vc-notice">条件に一致するドリルがありません</div>';
-      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>該当ドリル</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
+      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${window._drillUni.pick ? '押したドリルを付けます' : '該当ドリル'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
     },
   };
+  // ほかの画面から「ドリルを1つ選ぶ」（v53.114・マインドマップの「ドリル」）: 同じフィルターの窓を開き、押したドリルを fn に渡すだけ。
+  // ドリルのデータには書かない。窓を閉じると選ぶ状態は消える（unified-filter.js の uniClose）
+  window.wkDrillPickFor = fn => { window._drillUni.pick = typeof fn === 'function' ? fn : null; window.uniOpen?.('src', 'drill'); };
+  window.wkDrillPicked = id => { const fn = window._drillUni.pick, d = drill(id); window.uniClose?.(); if (fn && d) fn({ ...d }); };
   function resetFilters() {
     Object.keys(F).forEach(k => F[k].clear?.()); ST.never = ST.week = ST.mir = false; L.q = '';
     const inp = document.getElementById('drl-si'); if (inp) inp.value = '';

@@ -961,7 +961,7 @@ function _buildPickerHTML() {
     const modeLbl = v.saveMode === 'dynamic' ? T('cv.dynamic','条件で自動選択') : T('cv.manual','手動選択');
     // 動画が未読込のときは 0 と嘘をつかず「—」を出す
     const cnt = _cvPickerCountLabel(v);
-    const isActive = v.id === _curId;
+    const isActive = v.id === _curId && !_cvPickFn;
 
     if (_cvPickerEditMode) {
       return `<div class="cv-picker-item cv-picker-edit-row" data-cv-sort="views" data-cv-id="${v.id}">
@@ -1012,6 +1012,22 @@ function _buildPickerHTML() {
       <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">${T('cv.new','新しいカスタムビューを作成')}</span><span class="cv-picker-meta">${T('cv.manual','手動選択')} / ${T('cv.dynamic','条件で自動選択')}</span></span>
     </div>`;
 
+  if (_cvPickFn) {   // 選ぶだけの窓（cvOpenViewPickerFor）
+    const pickItems = items.replace(/<button class="cv-picker-edit-btn"[\s\S]*?<\/button>/g, '');
+    return `<div class="cv-picker-modal">
+    <div class="cv-picker-header">
+      <span style="font-size:14px;font-weight:700">${T('cv.picker.pickTitle','リストを選ぶ')}</span>
+      <button onclick="window._closePicker()" style="border:none;background:var(--surface2);color:var(--text3);border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:14px">✕</button>
+    </div>
+    <div class="cv-picker-body">
+      <div style="display:flex;align-items:center;gap:6px;padding:8px 16px 4px">
+        <span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">${T('cv.section','カスタムビュー')}</span>
+        ${_views.length > 1 ? _cvPickerSortHTML() : ''}
+      </div>
+      ${pickItems || `<div style="padding:10px 16px;font-size:12px;color:var(--text3)">${T('cv.empty','カスタムビューがありません')}</div>`}
+    </div>
+  </div>`;
+  }
   return `<div class="cv-picker-modal">
     <div class="cv-picker-header">
       <span style="font-size:14px;font-weight:700">${T('cv.picker.title','リスト')}</span>
@@ -1092,7 +1108,17 @@ window.wkListScope = function () {
   return window._cvVideoIds || window._cvCardVideoIds || null;
 };
 
+// ── ほかの画面から「リストを1つ選ぶ」だけに使う（v53.114・マインドマップの「カスタムリストから」）──
+// 同じリストの窓（_buildPickerHTML）を開き、押したリストの id を fn に渡すだけ。開いているリスト・_views・動画には触らない。
+// この間は、マスター・新しく作る・整理・テンプレ・編集の行は出さない（選ぶだけの窓）。
+let _cvPickFn = null;
+window.cvOpenViewPickerFor = function(fn) {
+  _cvPickFn = typeof fn === 'function' ? fn : null;
+  _cvPickerEditMode = false;
+  window.cvOpenViewPicker();
+};
 window._cvPickerSelect = function(id, fromNote) {
+  if (_cvPickFn) { const fn = _cvPickFn; _closePicker(); fn(id); return; }
   _closePicker();
   if (!fromNote) window._cvHideReturnBanner?.();
   _showView(id);
@@ -1141,6 +1167,7 @@ window._cvClearSelection = function() {
 };
 
 window._closePicker = function() {
+  _cvPickFn = null;
   _cvCloseEditMenu();
   _cvPickerEditMode = false;
   const el = document.getElementById('cv-picker-overlay');
