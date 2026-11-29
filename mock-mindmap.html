@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>マインドマップ試作</title>
+<style>
+:root{--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--accent:#111;--on-accent:#fff;--sel:#c8831a;--line:#b9b9b3;--drop:#2d6a4f;--vid:#1a3a5c;--img:#3a3a7a}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--accent:#e5c47a;--on-accent:#1a1a1a;--line:#5a5a5e;--drop:#6bc490;--vid:#7ab8e0;--img:#a090d0}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:13px;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.35;cursor:default}
+button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#top{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+#top .t{font-weight:700;margin-right:6px}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}.seg button+button{border-left:none}
+.lbl-s{color:var(--text3);font-size:11px;margin-left:4px}
+.sp{flex:1}
+#hint{position:fixed;left:12px;bottom:64px;z-index:4;color:var(--text3);font-size:11px;line-height:1.7;pointer-events:none;max-width:calc(100% - 24px)}
+#hint b{color:var(--text2);font-weight:600}
+#wrap{position:fixed;inset:0;touch-action:none;cursor:grab}
+#wrap.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+#edges path{fill:none;stroke:var(--line);stroke-width:1.6}
+.node{position:absolute;left:0;top:0;width:max-content;min-width:28px;max-width:240px;padding:6px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .18s ease}
+.node.root{font-size:15px;font-weight:700;padding:9px 16px;border-color:var(--text);border-width:2px}
+.node.sel{border-color:var(--sel);box-shadow:0 0 0 3px rgba(200,131,26,.25)}
+.node.drop{border-color:var(--drop);box-shadow:0 0 0 3px rgba(45,106,79,.3)}
+.node.dragging{transition:none;opacity:.75;pointer-events:none;z-index:3}
+.node.notrans{transition:none}
+.lbl{white-space:pre-wrap;word-break:break-word;outline:none;min-height:1.4em;line-height:1.4;display:block}
+.lbl[contenteditable=true]{cursor:text;user-select:text;-webkit-user-select:text}
+.lbl:empty::before{content:"\200b"}
+.fold{position:absolute;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:10px;line-height:16px;text-align:center;padding:0;cursor:pointer}
+.fold.r{right:-26px}.fold.l{left:-26px}
+.fold.closed{background:var(--accent);color:var(--on-accent);border-color:var(--accent);width:auto;min-width:18px;padding:0 5px}
+/* 添付 */
+.att{margin-top:6px;border-radius:6px;overflow:hidden;cursor:pointer;position:relative}
+.att.v{width:140px;height:78px;background:linear-gradient(135deg,#243b55,#141e30);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+.att.v .ab{position:absolute;left:5px;bottom:4px;font-size:10px;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:4px}
+.att.i{width:140px;height:78px;background:linear-gradient(135deg,#c9d6ff,#e2e2e2);color:#334;display:flex;align-items:center;justify-content:center;font-size:22px}
+.badges{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}
+.badge{font-size:10px;padding:1px 5px;border-radius:9px;cursor:pointer;border:1px solid}
+.badge.v{color:var(--vid);border-color:var(--vid)}.badge.i{color:var(--img);border-color:var(--img)}
+/* 下のボタン */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:6px;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);overflow-x:auto}
+#bar button{padding:8px 12px;font-size:13px;flex:0 0 auto}
+@media (max-width:560px){#bar{justify-content:flex-start;gap:5px}#bar button{padding:8px 9px}#bar .long{display:none}}
+/* 添付を開いたとき */
+#sheet{position:fixed;right:0;top:0;bottom:0;width:min(380px,100%);z-index:8;background:var(--surface);border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s;padding:16px;display:flex;flex-direction:column;gap:12px}
+#sheet.open{transform:none}
+#sheet .pv{height:190px;border-radius:8px;background:linear-gradient(135deg,#243b55,#141e30);color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px}
+#sheet .pv.i{background:linear-gradient(135deg,#c9d6ff,#e2e2e2);color:#334}
+#sheet .note{color:var(--text2);font-size:12px;line-height:1.7;background:var(--surface2);border-radius:8px;padding:10px}
+#toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:9;background:var(--accent);color:var(--on-accent);padding:7px 14px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media (max-width:560px){#hint .pc{display:none}#top .lbl-s{display:none}}
+@media (min-width:561px){#hint .sp-only{display:none}}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="t">マップ（試作）</span>
+  <span class="lbl-s">広げ方</span>
+  <span class="seg"><button id="ly-right" class="on">右へ</button><button id="ly-both">左右へ</button></span>
+  <span class="lbl-s">添付の見せ方</span>
+  <span class="seg"><button id="am-a" class="on">A サムネ</button><button id="am-b">B 印だけ</button></span>
+  <span class="sp"></span>
+  <button id="b-undo" title="元に戻す（⌘/Ctrl+Z）">↶</button>
+  <button id="b-redo" title="やり直す（⌘/Ctrl+Shift+Z）">↷</button>
+  <button id="b-fit">全体を表示</button>
+  <button id="b-sample">サンプル</button>
+  <button id="b-clear">白紙に</button>
+</div>
+
+<div id="wrap"><div id="world"><svg id="edges"></svg></div></div>
+
+<div id="hint">
+  <span class="pc"><b>Tab</b> 子を作る　<b>Enter</b> 兄弟を作る　<b>Shift+Enter</b> 改行　<b>Esc</b> 入力を終える<br>
+  <b>矢印</b> 移動　<b>Space / F2</b>・もう一度クリック 名前を直す　<b>Delete</b> 枝ごと消す　<b>ドラッグ</b> 別のノードの上に落とすと付け替え<br></span>
+  <span class="sp-only">ノードを押して選ぶ → もう一度押すと名前を直す　／　ドラッグで付け替え</span>
+  何も打たずに抜けたノードは消えます。保存はしません（試作）。
+</div>
+
+<div id="bar">
+  <button id="k-child">＋ 子</button>
+  <button id="k-sib">＋ 兄弟</button>
+  <button id="k-edit">✎ 名前</button>
+  <button id="k-vid">🎬 動画<span class="long">を付ける</span></button>
+  <button id="k-img">🖼 画像<span class="long">を付ける</span></button>
+  <button id="k-del">削除</button>
+</div>
+
+<div id="sheet">
+  <div style="display:flex;align-items:center;gap:8px"><b id="sh-title" style="flex:1"></b><button id="sh-close">閉じる</button></div>
+  <div class="pv" id="sh-pv">▶</div>
+  <div class="note" id="sh-note"></div>
+  <button id="sh-remove">このノードから外す</button>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const HG=46, VG=12;
+let N={}, ROOT='n0', seq=1;
+let sel=ROOT, editing=null, newIds=new Set();
+let layout='right', attMode='a';
+let past=[], future=[];
+let panX=0, panY=0, zoom=1;
+const els={}; let pos={};
+
+function reset(){ N={}; N[ROOT]={id:ROOT,text:'中心のテーマ',parent:null,children:[],collapsed:false,att:[]}; sel=ROOT; }
+function mk(parent,text){ const id='n'+(seq++); N[id]={id,text:text||'',parent,children:[],collapsed:false,att:[]}; return id; }
+function snap(){ past.push(JSON.stringify({N,sel,seq})); if(past.length>200) past.shift(); future=[]; syncUndo(); }
+function restore(s){ const o=JSON.parse(s); N=o.N; sel=N[o.sel]?o.sel:ROOT; seq=o.seq; }
+function undo(){ if(!past.length) return; endEdit(true); future.push(JSON.stringify({N,sel,seq})); restore(past.pop()); render(); syncUndo(); }
+function redo(){ if(!future.length) return; endEdit(true); past.push(JSON.stringify({N,sel,seq})); restore(future.pop()); render(); syncUndo(); }
+function syncUndo(){ $('b-undo').disabled=!past.length; $('b-redo').disabled=!future.length; }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1600); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function descCount(id){ return N[id].children.reduce((a,c)=>a+1+descCount(c),0); }
+function isDesc(a,b){ for(let p=N[a]?.parent;p;p=N[p].parent) if(p===b) return true; return false; } // a は b の子孫か
+
+// ── 描画 ──
+function visible(){ const out=[]; (function walk(id){ out.push(id); if(!N[id].collapsed) N[id].children.forEach(walk); })(ROOT); return out; }
+function render(){
+  const world=$('world');
+  Object.keys(els).forEach(id=>{ if(!N[id]){ els[id].remove(); delete els[id]; } });
+  const vis=new Set(visible());
+  Object.keys(els).forEach(id=>{ if(!vis.has(id)){ els[id].remove(); delete els[id]; } });
+  vis.forEach(id=>{
+    let el=els[id];
+    if(!el){ el=document.createElement('div'); el.className='node notrans'; el.dataset.id=id; world.appendChild(el); els[id]=el; wireNode(el); }
+    if(editing===id) return; // 入力中の要素は作り直さない
+    const n=N[id];
+    let h='<span class="lbl">'+esc(n.text)+'</span>';
+    if(n.att.length){
+      if(attMode==='a') h+=n.att.map((a,i)=>a.kind==='v'
+        ? `<div class="att v" data-att="${i}">▶<span class="ab">ABループ 0:42–1:10</span></div>`
+        : `<div class="att i" data-att="${i}">🖼</div>`).join('');
+      else h='<span class="lbl" style="display:inline">'+esc(n.text)+'</span><span class="badges">'+n.att.map((a,i)=>`<span class="badge ${a.kind}" data-att="${i}">${a.kind==='v'?'🎬':'🖼'}</span>`).join('')+'</span>';
+    }
+    if(n.children.length) h+=`<button class="fold${n.collapsed?' closed':''}" data-fold="1">${n.collapsed?'+'+descCount(id):'−'}</button>`;
+    el.innerHTML=h;
+    el.classList.toggle('root',id===ROOT);
+  });
+  Object.keys(els).forEach(id=>els[id].classList.toggle('sel',id===sel));
+  doLayout();
+}
+function doLayout(){
+  const sz={}; Object.keys(els).forEach(id=>{ sz[id]={w:els[id].offsetWidth,h:els[id].offsetHeight}; });
+  const memo={};
+  const subH=id=>{ if(memo[id]!=null) return memo[id]; const n=N[id]; let h=sz[id].h;
+    if(!n.collapsed&&n.children.length){ const c=n.children.reduce((a,k)=>a+subH(k),0)+VG*(n.children.length-1); h=Math.max(h,c); }
+    return memo[id]=h; };
+  pos={};
+  // ax: 親に近い側の端（右へ＝左端／左へ＝右端）
+  const place=(id,ax,cy,dir)=>{ const s=sz[id]; const x=dir>0?ax:ax-s.w; pos[id]={x,y:cy-s.h/2,side:dir};
+    const n=N[id]; if(n.collapsed||!n.children.length) return;
+    kids(n.children,dir>0?x+s.w+HG:x-HG,cy,dir); };
+  const kids=(list,ax,cy,dir)=>{ const tot=list.reduce((a,k)=>a+subH(k),0)+VG*(list.length-1); let y=cy-tot/2;
+    list.forEach(k=>{ const h=subH(k); place(k,ax,y+h/2,dir); y+=h+VG; }); };
+  const r=sz[ROOT]; pos[ROOT]={x:-r.w/2,y:-r.h/2,side:0};
+  const ch=N[ROOT].collapsed?[]:N[ROOT].children;
+  if(layout==='right'){ kids(ch,r.w/2+HG,0,1); ch.forEach(k=>{}); }
+  else{ const tot=ch.reduce((a,k)=>a+subH(k),0); let acc=0; const R=[],L=[];
+    ch.forEach(k=>{ if(acc<tot/2||!R.length){ R.push(k); acc+=subH(k);} else L.push(k); });
+    if(R.length) kids(R,r.w/2+HG,0,1); if(L.length) kids(L,-r.w/2-HG,0,-1); }
+  Object.keys(els).forEach(id=>{ const p=pos[id]; if(!p) return; const el=els[id];
+    el.style.transform=`translate(${p.x}px,${p.y}px)`;
+    const f=el.querySelector('.fold'); if(f){ f.classList.toggle('l',p.side<0); f.classList.toggle('r',p.side>=0); }
+    requestAnimationFrame(()=>el.classList.remove('notrans')); });
+  // 線
+  let d='';
+  Object.keys(pos).forEach(id=>{ const n=N[id]; if(!n.parent||!pos[n.parent]) return; const p=pos[n.parent], c=pos[id];
+    const ps=sz[n.parent], cs=sz[id];
+    const right=c.side>0;
+    const x1=right?p.x+ps.w:p.x, y1=p.y+ps.h/2, x2=right?c.x:c.x+cs.w, y2=c.y+cs.h/2, mx=(x1+x2)/2;
+    d+=`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} `; });
+  $('edges').innerHTML=`<path d="${d}"/>`;
+}
+function applyView(){ $('world').style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`; }
+function fit(){
+  const ids=Object.keys(pos); if(!ids.length) return;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  ids.forEach(id=>{ const p=pos[id], el=els[id]; x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x+el.offsetWidth); y1=Math.max(y1,p.y+el.offsetHeight); });
+  const top=$('top').offsetHeight, bot=$('bar').offsetHeight, W=innerWidth, H=innerHeight-top-bot;
+  zoom=Math.max(.35,Math.min(1.2,Math.min((W-60)/(x1-x0+60),(H-60)/(y1-y0+60))));
+  panX=W/2-(x0+x1)/2*zoom; panY=top+H/2-(y0+y1)/2*zoom; applyView();
+}
+function ensureVisible(id){ const el=els[id]; if(!el) return; const r=el.getBoundingClientRect(); const top=$('top').offsetHeight+8, bot=innerHeight-$('bar').offsetHeight-8;
+  let dx=0,dy=0; if(r.right>innerWidth-12) dx=innerWidth-12-r.right; if(r.left<12) dx=12-r.left; if(r.bottom>bot) dy=bot-r.bottom; if(r.top<top) dy=top-r.top;
+  if(dx||dy){ panX+=dx; panY+=dy; $('world').style.transition='transform .18s'; applyView(); setTimeout(()=>$('world').style.transition='',200); } }
+
+// ── 選ぶ・作る・消す ──
+function select(id){ sel=id; Object.keys(els).forEach(k=>els[k].classList.toggle('sel',k===sel)); }
+function addChild(pid){ snap(); if(N[pid].collapsed) N[pid].collapsed=false; const id=mk(pid,''); N[pid].children.push(id); newIds.add(id); sel=id; render(); startEdit(id); }
+function addSibling(id){ if(id===ROOT) return addChild(ROOT); snap(); const p=N[id].parent; const nid=mk(p,''); const arr=N[p].children; arr.splice(arr.indexOf(id)+1,0,nid); newIds.add(nid); sel=nid; render(); startEdit(nid); }
+function removeNode(id,noSnap){ if(id===ROOT){ toast('中心のテーマは消せません'); return; } if(!noSnap) snap();
+  const p=N[id].parent; const arr=N[p].children; const i=arr.indexOf(id); arr.splice(i,1);
+  (function del(k){ N[k].children.forEach(del); delete N[k]; })(id);
+  sel=arr[Math.min(i,arr.length-1)]||p; render(); }
+function reparent(id,to){ if(id===ROOT||id===to||isDesc(to,id)||N[id].parent===to) return false; snap();
+  const old=N[N[id].parent].children; old.splice(old.indexOf(id),1); N[to].children.push(id); N[id].parent=to; N[to].collapsed=false; sel=id; render(); return true; }
+
+// ── 名前の入力 ──
+function startEdit(id){
+  editing=id; const el=els[id]; if(!el) return; const lbl=el.querySelector('.lbl');
+  lbl.contentEditable='true'; lbl.focus();
+  const r=document.createRange(); r.selectNodeContents(lbl); if(newIds.has(id)) r.collapse(false);
+  const s=getSelection(); s.removeAllRanges(); s.addRange(r);
+  lbl.oninput=()=>doLayout();
+  lbl.onkeydown=e=>{
+    if(e.isComposing||e.keyCode===229) return; // 日本語の変換中は何もしない
+    if(e.key==='Escape'){ e.preventDefault(); endEdit(); }
+    else if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const k=endEdit(); if(k) addSibling(k); }
+    else if(e.key==='Tab'){ e.preventDefault(); const k=endEdit(); if(k) addChild(k); }
+    e.stopPropagation();
+  };
+  lbl.onblur=()=>{ if(editing===id) endEdit(); };
+  ensureVisible(id);
+}
+// 入力を終える。残ったノードの id を返す（空の新しいノードは消して null）
+function endEdit(silent){
+  const id=editing; if(!id) return null; editing=null;
+  const el=els[id]; const lbl=el&&el.querySelector('.lbl');
+  const txt=lbl?lbl.innerText.replace(/​/g,'').replace(/\n+$/,''):'';
+  if(lbl){ lbl.contentEditable='false'; lbl.onblur=null; }
+  const wasNew=newIds.has(id); newIds.delete(id);
+  if(!N[id]) return null;
+  if(!txt.trim()&&id!==ROOT){
+    if(wasNew){ past.pop(); removeNodeQuiet(id); syncUndo(); if(!silent) render(); return null; } // 作ってすぐ空で抜けた → 無かったことに
+    N[id].text=N[id].text; // 既存のノードを空にした → 元の名前のまま
+  } else if(txt!==N[id].text){ if(!wasNew) snap(); N[id].text=txt; }
+  if(!silent) render();
+  return id;
+}
+function removeNodeQuiet(id){ const p=N[id].parent; const arr=N[p].children; const i=arr.indexOf(id); arr.splice(i,1); delete N[id]; sel=arr[Math.max(0,i-1)]||p; if(!arr.length) sel=p; }
+
+// ── ノードの指の動き ──
+function wireNode(el){
+  el.addEventListener('pointerdown',e=>{
+    const id=el.dataset.id;
+    if(editing===id) return;
+    if(e.target.closest('[data-fold]')){ e.stopPropagation(); return; }
+    if(e.target.closest('[data-att]')){ e.stopPropagation(); return; }
+    e.stopPropagation();
+    if(editing) endEdit();
+    const wasSel=sel===id; const sx=e.clientX, sy=e.clientY; let drag=false, target=null; const p0=pos[id];
+    const move=ev=>{ const dx=ev.clientX-sx, dy=ev.clientY-sy;
+      if(!drag&&Math.hypot(dx,dy)>6&&id!==ROOT){ drag=true; el.classList.add('dragging'); }
+      if(!drag) return;
+      el.style.transform=`translate(${p0.x+dx/zoom}px,${p0.y+dy/zoom}px)`;
+      const under=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.node');
+      const t=under&&under!==el?under.dataset.id:null;
+      if(target&&els[target]) els[target].classList.remove('drop');
+      target=(t&&t!==id&&!isDesc(t,id))?t:null;
+      if(target) els[target].classList.add('drop'); };
+    const up=()=>{ removeEventListener('pointermove',move); removeEventListener('pointerup',up);
+      if(drag){ el.classList.remove('dragging'); if(target){ els[target]?.classList.remove('drop'); if(reparent(id,target)) toast('「'+(N[target].text||'無題')+'」の下に移しました'); else doLayout(); } else doLayout(); return; }
+      if(wasSel) startEdit(id); else select(id); };
+    addEventListener('pointermove',move); addEventListener('pointerup',up);
+  });
+  el.addEventListener('click',e=>{
+    const id=el.dataset.id;
+    if(e.target.closest('[data-fold]')){ snap(); N[id].collapsed=!N[id].collapsed; render(); return; }
+    const a=e.target.closest('[data-att]'); if(a){ select(id); openSheet(id,+a.dataset.att); }
+  });
+  el.addEventListener('dblclick',e=>{ const id=el.dataset.id; if(editing!==id&&!e.target.closest('[data-fold],[data-att]')) startEdit(id); });
+}
+
+// ── 画面を動かす ──
+const wrap=$('wrap');
+wrap.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.node')) return;
+  if(editing) endEdit();
+  const sx=e.clientX-panX, sy=e.clientY-panY; wrap.classList.add('panning');
+  const mv=ev=>{ panX=ev.clientX-sx; panY=ev.clientY-sy; applyView(); };
+  const up=()=>{ wrap.classList.remove('panning'); removeEventListener('pointermove',mv); removeEventListener('pointerup',up); };
+  addEventListener('pointermove',mv); addEventListener('pointerup',up);
+});
+wrap.addEventListener('wheel',e=>{ e.preventDefault();
+  if(e.ctrlKey||e.metaKey){ const z=Math.max(.3,Math.min(2,zoom*Math.exp(-e.deltaY*.01))); panX=e.clientX-(e.clientX-panX)*z/zoom; panY=e.clientY-(e.clientY-panY)*z/zoom; zoom=z; }
+  else{ panX-=e.deltaX; panY-=e.deltaY; } applyView(); },{passive:false});
+// 2本指で拡大縮小
+let pinch=null;
+wrap.addEventListener('touchstart',e=>{ if(e.touches.length===2){ const [a,b]=e.touches; pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:zoom,cx:(a.clientX+b.clientX)/2,cy:(a.clientY+b.clientY)/2,px:panX,py:panY}; } },{passive:true});
+wrap.addEventListener('touchmove',e=>{ if(pinch&&e.touches.length===2){ const [a,b]=e.touches; const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); const z=Math.max(.3,Math.min(2,pinch.z*d/pinch.d)); zoom=z; panX=pinch.cx-(pinch.cx-pinch.px)*z/pinch.z; panY=pinch.cy-(pinch.cy-pinch.py)*z/pinch.z; applyView(); } },{passive:true});
+wrap.addEventListener('touchend',()=>{ pinch=null; });
+
+// ── キー ──
+addEventListener('keydown',e=>{
+  if(editing) return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='y'){ e.preventDefault(); redo(); return; }
+  if(!N[sel]) return;
+  const n=N[sel], side=pos[sel]?.side||1;
+  const toChild=()=>{ if(sel===ROOT){ const c=N[ROOT].children.find(k=>(pos[k]?.side||1)===(e.key==='ArrowRight'?1:-1)); if(c) select(c); return; }
+    if(n.children.length){ if(n.collapsed){ n.collapsed=false; render(); } select(n.children[0]); } };
+  switch(e.key){
+    case 'Tab': e.preventDefault(); addChild(sel); break;
+    case 'Enter': e.preventDefault(); addSibling(sel); break;
+    case 'F2': case ' ': e.preventDefault(); startEdit(sel); break;
+    case 'Delete': case 'Backspace': e.preventDefault(); removeNode(sel); break;
+    case 'ArrowRight': e.preventDefault(); (sel===ROOT||side>0)?toChild():n.parent&&select(n.parent); break;
+    case 'ArrowLeft': e.preventDefault(); (sel===ROOT||side<0)?toChild():n.parent&&select(n.parent); break;
+    case 'ArrowUp': case 'ArrowDown': { e.preventDefault(); if(!n.parent) break; const arr=N[n.parent].children; const i=arr.indexOf(sel)+(e.key==='ArrowUp'?-1:1); if(arr[i]) select(arr[i]); break; }
+    default: return;
+  }
+  if(sel) ensureVisible(sel);
+});
+
+// ── 下のボタン（入力中でも押せる） ──
+function barBtn(id,fn){ const b=$(id); b.addEventListener('pointerdown',e=>e.preventDefault()); b.addEventListener('click',()=>{ const k=editing?endEdit():sel; if(k&&N[k]) fn(k); else if(N[sel]) fn(sel); }); }
+barBtn('k-child',addChild);
+barBtn('k-sib',addSibling);
+barBtn('k-edit',id=>startEdit(id));
+barBtn('k-del',id=>removeNode(id));
+barBtn('k-vid',id=>attach(id,'v'));
+barBtn('k-img',id=>attach(id,'i'));
+function attach(id,kind){ snap(); N[id].att.push({kind}); render(); toast(kind==='v'?'動画を付けました（本番ではライブラリから選ぶ）':'画像を付けました（本番では端末から選ぶ）'); }
+
+// ── 添付を開く ──
+let shTarget=null;
+function openSheet(id,i){ const a=N[id].att[i]; shTarget={id,i};
+  $('sh-title').textContent=(a.kind==='v'?'🎬 ':'🖼 ')+(N[id].text||'無題');
+  $('sh-pv').className='pv'+(a.kind==='i'?' i':''); $('sh-pv').textContent=a.kind==='v'?'▶':'🖼';
+  $('sh-note').innerHTML=a.kind==='v'
+    ? '本番ではここに<b>今のマップの動画ノードと同じプレーヤー</b>が出ます（ABループ・ブックマーク・ライブラリへの同期）。<br>マップの形を崩さないよう、プレーヤーはノードの中ではなくこの横の窓で開く想定です。'
+    : '本番ではここに画像を大きく表示します。';
+  $('sheet').classList.add('open'); }
+$('sh-close').onclick=()=>$('sheet').classList.remove('open');
+$('sh-remove').onclick=()=>{ if(!shTarget||!N[shTarget.id]) return; snap(); N[shTarget.id].att.splice(shTarget.i,1); $('sheet').classList.remove('open'); render(); };
+
+// ── 上のボタン ──
+function seg(a,b,on){ $(a).classList.toggle('on',on); $(b).classList.toggle('on',!on); }
+$('ly-right').onclick=()=>{ layout='right'; seg('ly-right','ly-both',true); render(); setTimeout(fit,220); };
+$('ly-both').onclick=()=>{ layout='both'; seg('ly-right','ly-both',false); render(); setTimeout(fit,220); };
+$('am-a').onclick=()=>{ attMode='a'; seg('am-a','am-b',true); render(); };
+$('am-b').onclick=()=>{ attMode='b'; seg('am-a','am-b',false); render(); };
+$('b-undo').onclick=undo; $('b-redo').onclick=redo; $('b-fit').onclick=fit;
+$('b-clear').onclick=()=>{ snap(); reset(); render(); setTimeout(fit,50); };
+$('b-sample').onclick=()=>{ snap(); reset(); N[ROOT].text='クローズドガード';
+  const add=(p,t,att)=>{ const id=mk(p,t); N[p].children.push(id); if(att) N[id].att.push({kind:att}); return id; };
+  const s=add(ROOT,'スイープ'); add(s,'シザースイープ'); add(s,'ヒップバンプ','i'); add(s,'フラワースイープ','v');
+  const sb=add(ROOT,'サブミッション'); const tri=add(sb,'三角絞め','v'); add(tri,'角度を切る'); add(tri,'足を組み替える'); add(sb,'アームロック'); add(sb,'ギロチン');
+  const k=add(ROOT,'崩し'); add(k,'襟と袖で引き付ける'); add(k,'腰を上げて姿勢を潰す');
+  const d=add(ROOT,'パスされそうなとき'); add(d,'足を戻す'); add(d,'フレームを作る');
+  render(); setTimeout(fit,50); };
+
+reset(); render(); syncUndo();
+panX=innerWidth/2; panY=innerHeight/2; applyView();
+setTimeout(()=>startEdit(ROOT),50);
+})();
+</script>
+</body>
+</html>

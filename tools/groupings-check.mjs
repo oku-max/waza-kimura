@@ -81,7 +81,7 @@ const INIT = seed => {
     getMetadata: async () => ({ size: 1, customMetadata: {} }),
     put: async blob => { await put(p, JSON.parse(await blob.text())); return {}; } });
   window.firebase = { initializeApp: () => {}, auth: authFn, firestore: fsFn, storage: () => ({ ref: p => sref(p || '') }), apps: [] };
-  localStorage.setItem('wk_lang','ja');
+  localStorage.setItem('wk_lang','ja'); try { sessionStorage.setItem('wk_grpui','old'); } catch (e) {}  // 前の見た目の操作で検査する（新しい見た目は grouping-newui-check）
 };
 
 
@@ -151,7 +151,7 @@ const dd = await pg.evaluate(() => { const col = [...document.querySelectorAll('
   const btn = col.querySelector('.svt-card .svt-cardx .svt-sm'); const label = btn.textContent; btn.click();
   const card = [...document.querySelectorAll('#svt-root .svt-col')].find(c => c.dataset.name === 'その他').querySelector('.svt-card');
   return { label, opts: [...card.querySelectorAll('.svt-o')].map(b => b.textContent) }; });
-ck('カードの ▾ はタググループの名前（「選んだタグ」ではない）で、押すと選んだタグが並ぶ（「なし」の列のカードでも）', dd.label.startsWith(tbName) && !dd.label.includes('選んだタグ') && dd.opts.length === 3, dd);
+ck('カードの ▾ は「列の編集」（タグの名前を並べない・v53.074）で、押すと選んだタグが並ぶ（「なし」の列のカードでも）', dd.label.startsWith('列の編集') && !dd.label.includes('選んだタグ') && dd.opts.length === 3, dd);
 await pg.evaluate(() => { const card = [...document.querySelectorAll('#svt-root .svt-col')].find(c => c.dataset.name === 'その他').querySelector('.svt-card'); [...card.querySelectorAll('.svt-o')].find(b => b.textContent === 'トップ').click(); });
 ck('並んだタグを押すとそのタグが付く', JSON.stringify(await vtb(pg, 'v4')) === '["トップ"]', await vtb(pg, 'v4'));
 await pg.evaluate(() => wkGroupings._undo());
@@ -270,7 +270,7 @@ await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt
 ck('1つ目を付けてもカードは「その他」の列に残り、▾ も開いたまま', await inOther(ovid) && await pg.evaluate(() => !!document.querySelector('#svt-root .svt-col[data-name="その他"] .svt-multi')));
 await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-o')].find(b => b.textContent.includes('使える')).click()); await pg.waitForTimeout(200);
 ck('続けて2つ目も付けられる（まだ「その他」の列にある）', await inOther(ovid) && await pg.evaluate(([v, id]) => { const t = (window.videos.find(x => x.id === v).tg || {})[id] || []; return t.includes('あとで足した') && t.includes('使える'); }, [ovid, ngid]));
-await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-sm')].find(b => b.textContent === '閉じる').click()); await pg.waitForTimeout(200);
+await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-sm')].find(b => b.textContent.includes('閉じる')).click()); await pg.waitForTimeout(200);
 ck('「閉じる」を押すと、付けた2つの列へ移る（「その他」からは消える）', !(await inOther(ovid)) && await pg.evaluate(v => ['あとで足した', '使える'].every(n => !!document.querySelector(`#svt-root .svt-col[data-name="${n}"] .svt-lc[data-vid="${v}"]`)), ovid));
 await pg.evaluate(() => { wkGroupings._undo(); wkGroupings._undo(); }); await pg.waitForTimeout(150);
 // ⑥d タグの名前を変える（設定の画面 → tag-ops.js）と、グルーピングの選んだタグも新しい名前になる（v53.063・オーナー「設定画面で変更したタグ名がグルーピングに反映されてない」）

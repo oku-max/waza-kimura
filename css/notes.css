@@ -796,7 +796,11 @@
 .n-page-title {
   font-size: 24px; font-weight: 800; color: var(--text);
   margin-bottom: 10px; line-height: 1.2;
+  outline: none; border-radius: 6px; margin-left: -6px; padding: 2px 6px; cursor: text;
+  word-break: break-word;
 }
+.n-page-title:hover { background: var(--surface2) }
+.n-page-title:focus { background: var(--surface2); box-shadow: 0 0 0 2px var(--border) }
 .n-tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 20px; align-items: center }
 .n-chip {
   display: inline-flex; align-items: center;

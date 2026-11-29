@@ -1174,12 +1174,63 @@ function _bmNowSync(force) {
   if (t != null) bms.forEach((b, i) => { if (Number(b.time) <= t && (bi < 0 || Number(b.time) >= Number(bms[bi].time))) bi = i; });
   const divs = _divSorted(id), k = t != null ? _divSecOf(divs, t) : -1, sdi = k >= 0 ? divs[k].di : -1;
   const key = `${id}|${bi}|${sdi}`;
-  if (!force && key === _bmNowKey) return;
+  if (!force && key === _bmNowKey) { if (_bmFollowOn()) _bmFollow(el); return; }   // 追いかけは毎回見る（v53.090）
   _bmNowKey = key;
   el.querySelectorAll('.vp-bm-now').forEach(e => e.classList.remove('vp-bm-now'));
   el.querySelectorAll('.vp-bm-div-now').forEach(e => e.classList.remove('vp-bm-div-now'));
   if (bi >= 0) el.querySelector(`[data-bm-idx="${bi}"]`)?.classList.add('vp-bm-now');
   if (sdi >= 0) el.querySelector(`.vp-bm-div-fold[data-div-idx="${sdi}"]`)?.classList.add('vp-bm-div-now');
+  _bmFollowBtnSync(id);
+  if (_bmFollowOn()) _bmFollow(el);
+}
+// ── ブックマークの「▶ 再生に合わせる」（v53.089・オーナー「ブックマークのほうも追従機能」「メモとぶつからないように、どっちかがオンのときは片方はオフに自動的に」）──
+// オンなら、再生中のブックマークの行（閉じた仕切りの中なら仕切りの行）が見えなくなったとき、ブックマークの入っている欄をスクロールして見せる。
+// 再生中の行の色は今までどおりいつも付ける（このボタンは追いかけるかどうかだけ）。
+// メモの「▶ 再生に合わせる」（js/vp-memo-sum-ui.js・wk_memoFollow）とは同時にオンにならない: 片方をオンにすると、もう片方をオフにする。
+// 好みはこの端末だけ（localStorage wk_bmFollow）。動画のデータには書かない・保存を呼ばない。
+const _BMF_KEY = 'wk_bmFollow';
+let _bmFolUser = 0;
+let _bmFolSelf = null;   // 自分で動かした欄と位置（その scroll を手の操作と数えない）
+['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { _bmFolUser = Date.now(); }, { passive: true, capture: true }));
+// スクロールバーをつかんで動かすと wheel が来ないので、自分で動かしたのでない scroll も手の操作として数える（v53.090）
+document.addEventListener('scroll', e => {
+  const t = e.target; if (!t?.querySelector?.('[id^="vp-bm-list-"]')) return;
+  if (_bmFolSelf && _bmFolSelf.box === t && Math.abs(t.scrollTop - _bmFolSelf.top) < 2) return;
+  _bmFolUser = Date.now();
+}, { passive: true, capture: true });
+function _bmFollowOn() { try { return JSON.parse(localStorage.getItem(_BMF_KEY) || '{}')?.on === true; } catch (_) { return false; } }
+function _bmFollowSet(on) {
+  try { localStorage.setItem(_BMF_KEY, JSON.stringify({ on: !!on })); } catch (_) {}
+  if (on) window.wkMemoFollowSet?.(false);   // メモの追いかけをオフに
+  const id = window.openVPanelId; if (id) { _bmFollowBtnSync(id); if (on) { const el = document.getElementById('vp-bm-list-' + id); if (el) _bmFollow(el, true); } }
+}
+window.wkBmFollowSet = on => _bmFollowSet(on);   // メモの側がオンにしたとき、こちらをオフにする
+window.vpBmFollowToggle = () => _bmFollowSet(!_bmFollowOn());
+function _bmFollowBtnSync(id) {
+  const b = document.getElementById('vp-bm-follow-' + id); if (!b) return;
+  b.hidden = !_getBookmarks(id).length;
+  b.classList.toggle('on', _bmFollowOn());
+}
+// 0.5秒ごとに見る（v53.090・オーナー「ブックマークが追従してないけど」。v53.089 は再生中のブックマークが変わったときだけ動き、
+// しかも欄がまだスクロールできない時（パネルを開いた直後など）に一度試すと「済み」にしていたので、そのまま二度と動かなかった）。
+// 手でスクロールした直後（4秒）と、ブックマークの欄で入力中は動かさない。4秒たてば再生中の所へ戻す。
+function _bmFollow(el, force) {
+  const row = [...el.querySelectorAll('.vp-bm-now, .vp-bm-div-now')].find(e => e.offsetParent !== null);
+  if (!row) return;
+  if (!force && Date.now() - _bmFolUser < 4000) return;
+  const ae = document.activeElement;
+  if (ae && el.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+  let box = el.parentElement;
+  while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
+  if (!box || box === document.body) return;
+  const br = box.getBoundingClientRect(), tr = row.getBoundingClientRect();
+  // 上に残る見出し（メモの見出し sticky）が欄の上に重なっていれば、その下を見える所の上の端にする
+  let top = br.top;
+  box.querySelectorAll('.vp-memo-stickyhead').forEach(h => { const r = h.getBoundingClientRect(); if (r.bottom > br.top && r.top <= br.top + 2) top = Math.max(top, r.bottom); });
+  if (tr.top >= top + 4 && tr.bottom <= br.bottom - 8) return;   // もう見えている
+  const zk = window.wkZoomK?.() || 1;   // 画面上の座標は表示の大きさで拡大された値。scrollTop は拡大前の値なので割り戻す（v53.034 と同じ）
+  box.scrollTop += (tr.top - top - Math.min(80, (br.bottom - top) / 3)) / zk;
+  _bmFolSelf = { box, top: box.scrollTop };
 }
 window.vpDivFold = function(id, di) {
   const v = (window.videos || []).find(x => x.id === id);
@@ -1547,6 +1598,7 @@ function _bookmarkSectionHTML(id) {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;margin-bottom:4px;flex-wrap:wrap">
         <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
         <span style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
+          <button id="vp-bm-follow-${id}" class="vp-memo-fol vp-bm-fol${_bmFollowOn() ? ' on' : ''}" onclick="vpBmFollowToggle()" ${_getBookmarks(id).length ? '' : 'hidden'} title="再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）">▶ 再生に合わせる</button>
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
           ${_divBtnHTML(id)}
@@ -4272,6 +4324,22 @@ async function _ytFetchTranscript(idToken, ytId, subLang) {
   return d;
 }
 
+// 測り直し用（オーナーだけ・コンソールから）: Worker から YouTube の字幕を直接取れるか試す。
+// 業者のAPIは呼ばない・字幕も動画のデータも書かない。結果を出すだけ。
+window.wkYtProbe = async function (ytId, lang) {
+  const user = window._firebaseCurrentUser?.();
+  if (!user) { console.warn('ログインが必要です'); return null; }
+  const idToken = await user.getIdToken();
+  const res = await fetch('/api/yt-transcript', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, ytId, lang: lang || '', probe: true }),
+  });
+  const d = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+  console.log('[ytprobe]', res.status, d.ok ? '取れた' : '取れない', d);
+  if (Array.isArray(d.diag)) console.table(d.diag.map(x => ({ 経路: x })));
+  return d;
+};
+
 // ── YouTube自身の字幕を、このパネルで扱える字幕として取り込む ────────
 // なぜ要るか: プレイヤーの字幕モジュール（公式ドキュメントに無いAPI）は返事が
 // 無いことがある。それだけに頼ると「YouTubeには字幕が出ているのに、こちらの
@@ -4566,9 +4634,15 @@ function _subGenLangChoices() {
 }
 
 function _askSubtitleLang(anchorEl) {
-  // 押したボタンの下に出す。AI のメニューから呼ばれたときは AI ボタンの下（v53.024）。
-  // 以前は共通の窓（_flowWin）が開いていればその中に出したが、その窓の持ち主から字幕を作らなくなったので外した
-  // （残すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう）
+  // 共通の窓（_flowWin）の持ち主が答えを待っているとき（onAsked があるとき）は、その窓の中に出す（v52.955・v53.086 で戻した）。
+  // onAsked が無いとき（AI のメニューから字幕生成を押した等）は、押したボタンの下（v53.024）。
+  // 窓が開いているだけで窓に出すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう。
+  // 窓の持ち主は onAsked で「答えた」ことを知る（字幕は窓の持ち主を知らない）
+  if (_flowWin.el && _flowWin.onAsked) {
+    return _flowWinChoose(_subGenLangChoices().map(([c, l]) => ({
+      v: c, label: l, sub: c === 'orig' ? '話されている言語で文字起こし' : 'この言語に翻訳して字幕にする' })), false)
+      .then(v => { const f = _flowWin.onAsked; _flowWin.onAsked = null; if (v && f) f(v); return v; });
+  }
   return new Promise(resolve => {
     document.getElementById('vp-subgen-menu')?.remove();
     const r = anchorEl?.getBoundingClientRect();
@@ -5468,7 +5542,7 @@ function _chapImgToBase64(file) {
 // 長い作業は「閉じて続ける」で窓を隠せる。隠している間は左下の帯（_chapChipSync）と 📑 ボタンに経過を出し、
 // 終わったら帯が「確認する」に変わる。勝手にブックマークへ入れない（確認画面は窓を開いたときに出す）。
 // 作業の状態は画面の中だけで持つ（保存しない）。アプリを閉じる・再読み込みすると止まる（作り終わった字幕は残る）。
-const _flowWin = { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null };
+const _flowWin = { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null, onAsked: null };
 
 function _flowWinOpen(title) {
   _flowWinClose();
@@ -5494,14 +5568,14 @@ function _flowWinOpen(title) {
   Object.assign(_flowWin, {
     el: bg, box: bg.querySelector('.vp-flow-box'), sub: bg.querySelector('.vp-flow-sub'),
     crumbs: bg.querySelector('.vp-flow-crumbs'), note: bg.querySelector('.vp-flow-note'),
-    body: bg.querySelector('.vp-flow-body'), visible: true, onX: null,
+    body: bg.querySelector('.vp-flow-body'), visible: true, onX: null, onAsked: null,
   });
   bg.querySelector('.vp-flow-x').addEventListener('click', () => _flowWin.onX?.());
   bg.addEventListener('mousedown', e => { if (e.target === bg) _flowWin.onX?.(); });
 }
 function _flowWinClose() {
   _flowWin.el?.remove();
-  Object.assign(_flowWin, { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null });
+  Object.assign(_flowWin, { el: null, box: null, sub: null, crumbs: null, note: null, body: null, visible: false, onX: null, onAsked: null });
   _chapChipSync();
 }
 function _flowWinShow() {
@@ -5901,10 +5975,10 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
       ? { v: 'yt', label: 'YouTubeのチャプターを取得', sub: 'この動画にはYouTubeのチャプターがありません', disabled: true }
       : { v: 'yt', label: Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
           sub: '動画に付いているチャプターをそのまま取り込む（無料・最も正確）' });
-    // 字幕が無いと進めないので、無いときは選べない（v53.024・オーナー指示。以前はここから字幕を作ってから検出していた）
-    items.push(hasSubs
-      ? { v: 'sub', label: '字幕から検出', sub: 'AIが字幕から内容を判断してチャプターを作る' }
-      : { v: 'sub', label: '字幕から検出', sub: '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください', disabled: true });
+    // 字幕が無ければ、先に字幕を作ってから検出する（v53.086 で戻した。v53.024 で押せなくしていた＝オーナー「前はそれできてたはず」）
+    items.push({ v: 'sub', label: '字幕から検出', sub: hasSubs
+      ? 'AIが字幕から内容を判断してチャプターを作る'
+      : 'この動画には字幕がまだ無いので、先に字幕を作ってから検出します（数分）' });
     items.push({ v: 'list', label: '自分で一括入力', sub: 'チャプター名と時間をまとめて貼り付け・手入力する' });
     return _flowWinChoose(items, false);
   }
@@ -5928,8 +6002,8 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
                 ? item('yt', 'YouTubeのチャプターを取得', 'この動画にはYouTubeのチャプターがありません', true)
                 : item('yt', Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
                        '動画に付いているチャプターをそのまま取り込む（無料・最も正確）', false)) : '')
-      + item('sub', '字幕から検出', hasSubs ? 'AI が字幕から内容を判断してチャプターを作成'
-             : '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください', !hasSubs)
+      + item('sub', '字幕から検出',
+             'AI が字幕から内容を判断してチャプターを作成。字幕がない場合は先に「字幕生成」を実行。', false)
       + item('list', '自分で一括入力', 'チャプター名と時間をまとめて貼り付け・手入力する', false);
     document.body.appendChild(menu);
     _fitPopup(menu, anchorEl);
@@ -6366,12 +6440,12 @@ window.vpGenChapters = async function(id, preset) {
   // 窓で進めるときは、長い作業の段を窓・帯・ボタンに出す（_chapRun）。一括処理は今までどおりボタンだけ
   const setBtn = txt => { if (job) { head('作成しています…', '作成中'); _chapRun(txt); return; } if (btn) { btn.disabled = true; btn.style.opacity = '.6'; btn.textContent = txt; } };
   const endBtn = () => { if (job) return; if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = orig; } };
-  // 今どこにいるかの目印（作り方 › 件数 › 作成中 › 確認）
+  // 今どこにいるかの目印（作り方 › 件数 › 字幕の言語（字幕が無いとき） › 作成中 › 確認）
   let curVia = null, subs = [];
   const head = (sub, name) => {
     if (!job) return;
     const list = ['作り方',
-      ...(curVia === 'list' ? ['貼り付け'] : curVia === 'sub' ? ['件数'] : []),
+      ...(curVia === 'list' ? ['貼り付け'] : curVia === 'sub' ? ['件数', ...(subs.length ? [] : ['字幕の言語'])] : []),
       '作成中', '確認'];
     _flowWinHead(sub, list, Math.max(0, list.indexOf(name)));
   };
@@ -6438,9 +6512,39 @@ window.vpGenChapters = async function(id, preset) {
       : { source: 'youtube', ytId: _vYtId(v), durationSec: duration || 0 };
 
 
-    // 字幕が無いまま「字幕から検出」には進まない（v53.024・オーナー「字幕がないと進めないものは、字幕がない時点では選べないようにする」）。
-    // 作り方の画面で選べなくしてある。以前はここで字幕生成を呼んでから検出へ進んでいた（字幕は AI の「字幕生成」から作る）
-    if (via === 'sub' && !subs.length) return fail('字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください');
+    // 字幕が無いまま「字幕から検出」を選んだら、ここで字幕を作ってから検出へ進む。
+    //
+    // 【変更禁止1】vpGenSubtitle は引数なしで呼ぶこと。
+    // 以前ここで preset を渡したところ、preset は一括処理(bulk)の契約なので、
+    // 言語メニューも確認ダイアログも「既存の別言語から翻訳で済ませる」判断も
+    // まとめて一括用の挙動に差し替わり、「💬 字幕生成」を押した時と違う結果に
+    // なった。そこから連鎖して字幕そのものを壊した。
+    // 引数なし＝ボタンを押したのと完全に同じ処理。ここは薄い入口に徹する。
+    // 一括実行(preset)は従来どおり字幕が無ければ video へ倒すので、ここには来ない。
+    //
+    // 【変更禁止2】この位置（＝聞くことを全部聞き終えたあと）から動かさないこと。
+    // 以前は「元／細かさ」を聞く前にここで字幕を作っていた。すると
+    //   源を選ぶ → 数分待つ → やっと細かさを聞かれる
+    // となり、待たされた先でまた操作を求められる。しかも細かさでキャンセルすると、
+    // 作った字幕の料金だけ払って何も残らない。
+    // 質問は全部先、長い処理は全部あとにする。
+    if (via === 'sub' && !subs.length && !preset) {
+      // 窓では、字幕生成が聞く「何語で作るか」も同じ窓の中に出る（_askSubtitleLang）。答えたら作成中の表示へ
+      head('字幕を何語で作りますか？', '字幕の言語');
+      _flowWinNote('この動画には字幕がまだありません。先に字幕を作ってから、チャプターを検出します。');
+      _flowWin.onAsked = () => setBtn('⏳ 字幕を作成中…');
+      const g = await window.vpGenSubtitle(id);
+      _flowWin.onAsked = null;
+      endBtn();
+      if (job.cancelled) return { ok: false, skipped: true };
+      // 中止・失敗の知らせは vpGenSubtitle 側が出している（二重に出さない）
+      if (!g || !g.ok) return { ok: false, skipped: !!g?.skipped, error: g?.error };
+      // Driveは作った直後の検索に出てこないことがあるので、空なら一度だけ待って引き直す。
+      // それでも出なければ「失敗」ではない。字幕は保存できているので、そう伝える。
+      subs = await findSubs();
+      if (!subs.length) { await new Promise(r => setTimeout(r, 1500)); subs = await findSubs(); }
+      if (!subs.length) return fail('字幕は作成できました。一覧にまだ出てこないので、もう一度「自動チャプター」を押してください');
+    }
 
     // 2. 検出
     setBtn('⏳ 検出中…');
@@ -7792,6 +7896,20 @@ function _vpOpenDd(dd) {
     list.style.maxHeight = 'none';
     list.style.overflowY = 'auto';
   }
+
+  // ── 画面の左右にはみ出していたら、中に収める（v53.076・オーナーのスマホで「動画を追加」のタグのメニューが左に見切れた）──
+  // 右の位置は「＋」の入っている枠の右端に合わせているが、動画を追加する画面ではその枠が「＋」のチップ1個ぶんの幅しかなく、
+  // 左寄りにあるので、メニュー（幅 360px まで）が画面の左へはみ出していた。出した後で実際の位置を測って直す
+  // （測った値は表示の大きさ zoom を掛けた後の値なので、倍率で割り戻す）。
+  const k = (window.wkZoomK && window.wkZoomK()) || 1;
+  const r = dd.getBoundingClientRect();
+  const M = 8;
+  let shift = 0;                                   // 右へ動かす量（画面上の px）
+  if (r.width > window.innerWidth - M * 2) dd.style.width = Math.floor((window.innerWidth - M * 2) / k) + 'px';
+  const r2 = dd.getBoundingClientRect();
+  if (r2.left < M) shift = M - r2.left;
+  else if (r2.right > window.innerWidth - M) shift = (window.innerWidth - M) - r2.right;
+  if (shift) dd.style.right = (parseFloat(dd.style.right) - shift / k) + 'px';
 }
 // vpanel-v4.js 等の非モジュールスクリプトから参照できるよう公開
 window._vpOpenDd = _vpOpenDd;

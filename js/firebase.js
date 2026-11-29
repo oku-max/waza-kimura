@@ -136,6 +136,7 @@ auth.onAuthStateChanged(async (user) => {
     _cvFiltStart(user.uid);           // リストごとの絞り込み（小さい文書）。待たない＝動画の読み込みと並んで走る
     _drillStart(user.uid);            // ドリル（data/drills・小さい文書）。待たない
     _grpStart(user.uid);              // グルーピング（data/groupings・小さい文書）。待たない
+    loadNotes(user.uid);              // ノート（v53.092）。待たない＝動画（10MB 超）の読み込みを待たずに届く。届くまでノートは保存しない（_notesReady）
     await loadUserData(user.uid);
     await loadCvStartup(user.uid);   // 起動設定(list/scope/共有直近ビュー)を settings より先に読む
     window.__pmark?.('cv_startup');
@@ -143,11 +144,11 @@ auth.onAuthStateChanged(async (user) => {
     window.__pmark?.('settings');
     await loadTagRegistry(user.uid);  // 設定（テンプレート含む）を読んだ後でないと、旧テンプレートを移せない
     _cvWatch(user.uid);               // 他端末のカスタムビュー変更を拾う（読むだけ）
-    await loadNotes(user.uid);
     await loadMurmurs(user.uid);
     await loadTagMasterAliases(user.uid);
     await loadTagRules(user.uid);
   } else {
+    _notesReady = false;
     window._notesClear?.();
     window._murmursClear?.();
     // 絞り込みの見張りを止めて、以後クラウドへ書かない（この端末の控えは消さない）
@@ -202,8 +203,12 @@ let _settingsReady = false; // loadUserSettings がクラウドの設定状態�
 // セッションID: このタブ/ページロードを一意に識別（メモリのみ、再起動で再生成）
 const _sessionId = Math.random().toString(36).slice(2);
 
+// クラウドのノートを読み終えた（または「無い」と分かった）ときだけ true（v53.092）。
+// それまでは保存しない。以前は読み込みの前にノートを作る・直すと、その中身だけでクラウドのノート全部を上書きしていた。
+let _notesReady = false;
 window._firebaseSaveNotes = async function(payload) {
   if (!currentUser) { console.warn('[notes] save skipped: not logged in'); return; }
+  if (!_notesReady) { console.warn('[notes] save held: cloud notes not loaded yet'); window._notesMarkUnsent?.(); return; }
   try {
     const uid = currentUser.uid;
     const updatedAt = new Date().toISOString();
@@ -220,11 +225,26 @@ window._firebaseSaveNotes = async function(payload) {
 
 async function loadNotes(uid) {
   if (_notesUnsubscribe) { _notesUnsubscribe(); _notesUnsubscribe = null; }
+  _notesReady = false;
   const docRef = db.collection('users').doc(uid).collection('data').doc('notes');
+  let first = true;
 
   _notesUnsubscribe = docRef.onSnapshot(async snap => {
     if (currentUser?.uid !== uid) return; // stale listener guard: 別ユーザーに切り替わっていたら無視
-    const snapData = snap.data();
+    const snapData = snap.exists ? snap.data() : null;
+    if (first) {
+      // 1回目＝クラウドの今の中身。ここで初めて保存してよくなる。読み込み前に作ったノートは notes.js が足し合わせて送る
+      first = false;
+      _notesReady = true;
+      if (window.__perf) { try { window.__perf.notes_kb = Math.round(JSON.stringify(snapData || {}).length / 1024); } catch (e) {} }
+      window.__pmark?.('notes');
+      const has = !!(snapData && (snapData.data?.length || snapData.root?.length));
+      window._notesCloudReady?.(has ? {
+        folders: _unpackNested(snapData.data || []),
+        root: snapData.root ? _unpackNested(snapData.root) : []
+      } : null);
+      return;
+    }
     if (!snap.exists) return;
     // フォルダが0件でもroot（フォルダ外）ノートがあれば読み込む
     if (!snapData?.data?.length && !snapData?.root?.length) return;
