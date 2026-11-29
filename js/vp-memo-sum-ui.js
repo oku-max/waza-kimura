@@ -21,7 +21,7 @@
 // 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（v53.087 から、メモに時刻のリンクがあるときに出る）。オンの間、再生中の所を開く。
 //   右の ▾ で どこまで開くか（仕切りだけ／再生中のブックマークだけ／ブックマークごと）と、次へ移ったら前の所を閉じるか残すか。
 //   閉じるのはオートで開いた所だけ（手で開いた所は閉じない）。再生中の所を手で閉じたら、次のブックマークへ移るまで開き直さない。
-//   好みはこの端末だけ（localStorage wk_memoFollow）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
+//   好みはこの端末だけ（localStorage wk_memoFollow）。v53.088 からボタンは印・追いかけも一緒に入り切り（既定オン）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
 // 【再生中】（v53.026）今の再生位置を含む行・見出しに、ブックマークの再生中と同じ色と左の線（nowSync）。閉じていれば見出し・仕切りに。自動で追いかける。
 (() => {
   const OPEN = new WeakMap();   // 見出しの要素 → 開いているか
@@ -194,6 +194,12 @@
   }
   function nowSync(force) {
     if (!cur || !cur.el.isConnected) return;
+    // 「▶ 再生に合わせる」がオフなら、印も追いかけも開閉もしない（v53.088・オーナー: ボタンで印と追いかけも入り切り）
+    if (!pref().on) {
+      if (cur.nowStyle && cur.nowStyle.textContent) cur.nowStyle.textContent = '';
+      cur.layer?.querySelectorAll('.memo-dv-now').forEach(d => d.classList.remove('memo-dv-now'));
+      nowKey = null; return;
+    }
     const t = window._vpSumKit?.nowSec?.();
     const kids = [...cur.el.children];
     const hit = new Set();
@@ -225,7 +231,7 @@
   // ── 再生に合わせて開く（v53.030）──
   // 今の所（再生位置を含むブックマークの見出し・くわしくの見出し）が変わったときだけ動く。
   // 同じ所にいる間は何もしない＝手で閉じた所は、次へ移るまで開き直さない。
-  const PREF_KEY = 'wk_memoFollow', PREF_DEF = { on: false, scope: 'bm', leave: 'close' };
+  const PREF_KEY = 'wk_memoFollow', PREF_DEF = { on: true, scope: 'bm', leave: 'close' };
   const pref = () => { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { ...PREF_DEF, ...(p && typeof p === 'object' ? p : {}) }; } catch (_) { return { ...PREF_DEF }; } };
   const setPref = p => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (_) {} };
   let AUTO = new Set(), AUTO_DV = [], autoCur = null;   // オートで開いた見出し・仕切り／前回の今の所
@@ -262,7 +268,7 @@
     // 出す条件は「メモに時刻のリンク（▶ 0:42）があるとき」（v53.087・オーナー「そんなあやふやな条件で決めんな。
     // ユーザーが途中で消すことなんかいくらでもある。タイムスタンプがあるときとか、もっと確実なものに」。前は ✂️ 要約の題があるときだけ）
     const has = !!cur.el.querySelector('a.ts-link[data-sec]'), P = pref(), en = window.WK_LANG?.() === 'en';
-    const html = !has ? '' : `<button class="vp-memo-fol${P.on ? ' on' : ''}" data-f="toggle" title="${en ? 'Open the part being played' : '再生中の所を開く'}">▶ ${en ? 'Follow playback' : '再生に合わせる'}</button><button class="vp-memo-fol-opt" data-f="opt" title="${en ? 'How to open' : '開き方'}">▾</button>`;
+    const html = !has ? '' : `<button class="vp-memo-fol${P.on ? ' on' : ''}" data-f="toggle" title="${en ? 'Highlight, follow and open the part being played' : '再生中の所に印を付け、追いかけて、開く'}">▶ ${en ? 'Follow playback' : '再生に合わせる'}</button><button class="vp-memo-fol-opt" data-f="opt" title="${en ? 'How to open' : '開き方'}">▾</button>`;
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
     box.onclick = ev => {
