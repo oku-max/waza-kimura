@@ -152,3 +152,26 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-overlay .mm-sw button{width:24px;height:24px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
 #mm-overlay .mm-sw button.on{box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 4px #c8831a}
 #mm-overlay .mm-sw .mm-sw0{font-size:11px;line-height:22px;color:var(--text3,#70706c)}
+/* 表で見る（v53.101） */
+#mm-table{display:none;position:absolute;left:0;right:0;top:calc(52px + env(safe-area-inset-top));bottom:calc(52px + env(safe-area-inset-bottom));z-index:3;overflow:auto;background:var(--bg,#f6f6f4);padding:10px 12px 40px}
+#mm-overlay.mm-tbl #mm-table{display:block}
+#mm-overlay.mm-tbl #mm-wrap,#mm-overlay.mm-tbl #mm-hint{visibility:hidden}
+#mm-table table{width:100%;border-collapse:collapse;background:var(--surface,#fff);border:1px solid var(--border,#e0e0dc);border-radius:8px;font-size:13px}
+#mm-table th{position:sticky;top:-10px;background:var(--surface2,#f1f1ef);text-align:left;font-size:11px;font-weight:600;color:var(--text2,#555);padding:6px 8px;border-bottom:1px solid var(--border,#e0e0dc);z-index:1}
+#mm-table td{padding:5px 8px;border-bottom:1px solid var(--border,#e0e0dc);vertical-align:top}
+#mm-table tr.sel td{background:rgba(200,131,26,.1)}
+#mm-table tr.root .mm-tn{font-weight:700}
+#mm-table .mm-tc-name{min-width:180px}
+#mm-table .mm-tc-att{width:1%;white-space:nowrap}
+#mm-table .mm-tc-memo{min-width:120px}
+.mm-tind{display:inline-block;height:1px}
+.mm-tk,.mm-tk0{display:inline-block;min-width:18px;margin-right:6px;font-size:10px;color:var(--text3,#70706c);text-align:center}
+.mm-tk{border:1px solid var(--border,#e0e0dc);border-radius:9px}
+.mm-tn{white-space:pre-wrap;word-break:break-word;outline:none;cursor:pointer}
+.mm-tn[contenteditable=true]{cursor:text;background:var(--surface2,#f1f1ef);border-radius:3px;padding:0 2px}
+.mm-tn:empty::before{content:"\200b"}
+.mm-tm{outline:none;white-space:pre-wrap;word-break:break-word;min-height:1.4em;font-size:12px;color:var(--text2,#555)}
+.mm-tm:empty::before{content:attr(data-ph);color:var(--text3,#b0b0aa)}
+.mm-tm:focus{background:var(--surface2,#f1f1ef)}
+#mm-overlay .mm-ta{font-size:11px;padding:2px 8px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){#mm-table .mm-tc-name{min-width:140px}#mm-table{padding:8px 6px 40px}}

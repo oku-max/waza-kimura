@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑭ 表で見る（v53.101）
 //  ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード
 // 使い方: node tools/mindmap-check.mjs
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process';
@@ -368,6 +369,36 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑬ ↶ で塗りが戻る', await page.evaluate(()=>getComputedStyle(document.querySelector('.mm-node[data-id="n2"]')).backgroundColor==='rgb(208, 235, 255)'));
   await page.setViewportSize({width:390,height:760}); await page.waitForTimeout(150);
   ok('⑬ スマホ幅でも設定パネルが画面に収まる', await page.evaluate(()=>{ const r=document.getElementById('mm-set').getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth; }));
+  await ctx.close();
+}
+// ⑭ 表で見る（v53.101）: 1ノード1行・字下げ・名前とメモを直す・Tab/Enter で作る・↑↓で選ぶ・画面の中だけ
+{ const data={mode:'mind',name:'T',abState:{},nodes:[
+    {id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'A',collapsed:true},{id:'n3',x:0,y:0,name:'A1'},{id:'n4',x:0,y:0,name:'B',content:{type:'text',text:'本文'}}],
+   edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n2',to:'n3',label:''},{id:'e3',from:'n1',to:'n4',label:''}]};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.click('#mm-tbl-btn'); await page.waitForTimeout(120);
+  const rows=()=>page.$$eval('#mm-table tr[data-id]',t=>t.map(r=>[r.dataset.id,r.querySelector('.mm-tn').innerText,r.querySelector('.mm-tind').offsetWidth]));
+  let r=await rows();
+  ok('⑭ 表: 全部のノードが木の順で1行ずつ（畳んだ枝の中も）・字下げで親子', JSON.stringify(r.map(x=>x[1]))===JSON.stringify(['中心','A','A1','B']) && r[0][2]===0 && r[1][2]===18 && r[2][2]===36, r);
+  ok('⑭ 表: 付けたもの（💬 本文）が出る', await page.evaluate(()=>document.querySelector('#mm-table tr[data-id="n4"] .mm-ta')?.innerText.includes('本文')));
+  await page.click('#mm-table tr[data-id="n2"] .mm-tn'); await page.click('#mm-table tr[data-id="n2"] .mm-tn'); await page.waitForTimeout(60);
+  await page.keyboard.press('Control+a'); await page.keyboard.type('Aの新名');
+  await page.keyboard.press('Tab'); await page.keyboard.type('A2'); await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+  r=await rows();
+  ok('⑭ 表: 名前を直し、Tab で子を作って名前を打てる', r.some(x=>x[1]==='Aの新名') && r.some(x=>x[1]==='A2' && x[2]===36), r);
+  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40);
+  ok('⑭ 表: ↑ で上の行を選ぶ', await page.evaluate(()=>document.querySelector('#mm-table tr.sel .mm-tn')?.innerText)==='A1');
+  await page.click('#mm-table tr[data-id="n3"] .mm-tm'); await page.keyboard.type('三角から'); await page.click('#mm-table tr[data-id="n1"] .mm-tc-name'); await page.waitForTimeout(60);
+  await page.click('#mm-tbl-btn'); await page.waitForTimeout(250);
+  ok('⑭ マップに戻ると表は隠れ、マップが出る', await page.evaluate(()=>getComputedStyle(document.getElementById('mm-table')).display==='none' && getComputedStyle(document.getElementById('mm-wrap')).visibility==='visible'));
+  await closeEd(page);
+  const s=await last(page); const n=id=>s.nodes.find(x=>x.id===id);
+  ok('⑭ 表で直した名前・メモ・作った子が保存される（新しい子は A の下）', n('n2').name==='Aの新名' && n('n3').comment==='三角から' && s.edges.some(e=>e.from==='n2' && s.nodes.find(x=>x.id===e.to)?.name==='A2'), s);
+  ok('⑭ 表は保存しない（画面の中だけ）・子を足した枝は開く（マップと同じ）', !JSON.stringify(s).includes('table') && !n('n2').collapsed);
+  await page.setViewportSize({width:390,height:760});
+  await page.evaluate(d=>window.fcOpenEditor(d,()=>{}), data); await page.waitForTimeout(200);
+  await page.click('#mm-tbl-btn'); await page.waitForTimeout(120);
+  ok('⑭ スマホ幅: 表は画面の中（横にはみ出しても表の中で動くだけ）', await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.getElementById('mm-table').getBoundingClientRect().right<=innerWidth));
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す

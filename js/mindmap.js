@@ -20,6 +20,7 @@
   let _nodes = [], _edges = [], _abState = {}, _name = '', _onSave = null;
   let _sel = null, _editing = null, _newIds = new Set();
   let _layout = 'right';
+  let _tableOn = false;         // 表で見る（v53.101・画面の中だけ）
   let _bg = '';                 // マップの背景色（ブロックの mapBg・v53.100）
   let _past = [], _future = [];
   let _panX = 0, _panY = 0, _zoom = 1;
@@ -100,6 +101,7 @@
     _layout = ['right', 'both', 'free'].includes(mapData.layout) ? mapData.layout : 'right';
     _bg = typeof mapData.mapBg === 'string' ? mapData.mapBg : ''; _applyBg();
     $('set').classList.remove('open');
+    _tableOn = false; _syncTableBtn();
     _nc = Math.max(0, ..._nodes.map(n => parseInt(String(n.id).replace(/^n/, '')) || 0));
     _ec = Math.max(0, ..._edges.map(e => parseInt(String(e.id).replace(/^e/, '')) || 0));
     _past = []; _future = []; _dirty = false; _newIds = new Set(); _editing = null; _linking = null;
@@ -144,9 +146,11 @@
   <button id="mm-redo" title="やり直す（⌘/Ctrl+Shift+Z）">↷</button>
   <span class="mm-zoom"><button id="mm-zout" title="縮小">−</button><span id="mm-zlbl">100%</span><button id="mm-zin" title="拡大">＋</button></span>
   <button id="mm-fit">全体を表示</button>
+  <button id="mm-tbl-btn" title="ノードを1行ずつの表で見る">☰ 表で見る</button>
   <button id="mm-set-btn" title="ノードとマップの見た目・操作">⚙ 設定</button>
 </div>
 <div id="mm-set"></div>
+<div id="mm-table"></div>
 <div id="mm-wrap"><div id="mm-world"><svg id="mm-edges"><g id="mm-tree-g"></g><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
 <div id="mm-banner"><span>つなぐ先のノードを押してください</span><button id="mm-banner-x">やめる</button></div>
 <div id="mm-hint"><span class="mm-pc"><b>Tab</b> 子を作る　<b>Enter</b> 兄弟を作る　<b>Shift+Enter</b> 改行　<b>Esc</b> 入力を終える　<b>矢印</b> 移動　<b>Space</b> 名前を直す　<b>Delete</b> 枝ごと消す</span><span class="mm-touch">押して選ぶ → もう一度押すと名前を直す</span>　<span id="mm-hint-drag"></span></div>
@@ -183,6 +187,8 @@
     $('banner-x').onclick = _endLink;
     $('set-btn').onclick = () => { const s = $('set'); s.classList.toggle('open'); $('set-btn').classList.toggle('on', s.classList.contains('open')); _setSync(); };
     _wireSet();
+    $('tbl-btn').onclick = () => { if (_editing) endEdit(); _tableOn = !_tableOn; _syncTableBtn(); render(); if (!_tableOn) requestAnimationFrame(() => _sel && ensureVisible(_sel)); };
+    _wireTable();
     $('dock-x').onclick = _closeDock;
     _wireDockGrip();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
@@ -288,6 +294,7 @@
     });
     Object.keys(_els).forEach(id => _els[id].classList.toggle('sel', id === _sel));
     _setSync();
+    if (_tableOn) _renderTable();
     // 再生中のノードが消えた・動画を外した・ほかの動画に変えたら段を閉じる
     if (_dockId){ const dn = node(_dockId); if (!dn || dn.content?.type !== 'video' || String(dn.content.videoId) !== $('dock').dataset.vid) _closeDock(true); }
     doLayout();
@@ -420,7 +427,7 @@
   }
 
   // ── 作る・消す・付け替える ────────────────────────────────
-  function select(id){ _sel = id; Object.keys(_els).forEach(k => _els[k].classList.toggle('sel', k === id)); _setSync(); }
+  function select(id){ _sel = id; Object.keys(_els).forEach(k => _els[k].classList.toggle('sel', k === id)); _setSync(); if (_tableOn) _tblSel(); }
   function _newNode(name){ const n = { id: 'n' + (++_nc), x: 0, y: 0, name: name || '' }; _nodes.push(n); return n; }
   function _newEdge(from, to, atIndex, extra){ const e = { id: 'e' + (++_ec), from, to, label: '', ...(extra || {}) }; if (atIndex == null) _edges.push(e); else _edges.splice(atIndex, 0, e); return e; }
   function addChild(pid){
@@ -459,14 +466,14 @@
 
   // ── 名前の入力 ────────────────────────────────────────────
   function startEdit(id){
-    const el = _els[id]; if (!el) return;
+    const el = _els[id]; if (!el && !_tableOn) return;
     if (_editing && _editing !== id) endEdit();
     _editing = id; select(id);
-    const lbl = el.querySelector('.mm-lbl');
+    const lbl = _lblOf(id); if (!lbl){ _editing = null; return; }
     lbl.contentEditable = 'true'; lbl.focus();
     const r = document.createRange(); r.selectNodeContents(lbl); if (_newIds.has(id)) r.collapse(false);
     const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    lbl.oninput = () => doLayout();
+    lbl.oninput = () => { if (!_tableOn) doLayout(); };
     lbl.onkeydown = e => {
       if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中は何もしない
       if (e.key === 'Escape'){ e.preventDefault(); endEdit(); }
@@ -476,13 +483,13 @@
     };
     lbl.onpaste = _plainPaste;
     lbl.onblur = () => { if (_editing === id) endEdit(); };
-    ensureVisible(id);
+    _tableOn ? lbl.scrollIntoView({ block: 'nearest' }) : ensureVisible(id);
   }
   function _plainPaste(e){ e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); }
   // 入力を終える。残ったノードの id を返す（作ったばかりで空のまま抜けたノードは消して null）
   function endEdit(silent){
     const id = _editing; if (!id) return null; _editing = null;
-    const el = _els[id]; const lbl = el?.querySelector('.mm-lbl');
+    const lbl = _lblOf(id);
     const txt = lbl ? lbl.innerText.replace(/​/g, '').replace(/\n+$/, '') : '';
     if (lbl){ lbl.contentEditable = 'false'; lbl.onblur = null; lbl.oninput = null; lbl.onkeydown = null; }
     const wasNew = _newIds.has(id); _newIds.delete(id);
@@ -746,6 +753,53 @@
     });
   }
 
+  // ── 表で見る（v53.101・mukuri から）: 1ノード1行・字下げで親子。名前とメモをその場で直す・作る・消す・付け替えはマップと同じ操作 ──
+  // 表は画面の中だけの見え方（保存しない）。畳んだ枝も全部出す
+  function _lblOf(id){
+    if (_tableOn) return $('table')?.querySelector(`tr[data-id="${CSS.escape(id)}"] .mm-tn`) || null;
+    return _els[id]?.querySelector('.mm-lbl') || null;
+  }
+  function _tblOrder(){ const out = [], seen = new Set(); const w = id => { if (seen.has(id)) return; seen.add(id); out.push(id); kidsOf(id).forEach(w); }; _tree.roots.forEach(w); return out; }
+  function _depth(id){ let d = 0; for (let p = parentOf(id); p != null; p = parentOf(p)) d++; return d; }
+  function _syncTableBtn(){
+    const b = $('tbl-btn'); if (!b) return;
+    b.textContent = _tableOn ? '🧠 マップで見る' : '☰ 表で見る'; b.classList.toggle('on', _tableOn);
+    $('overlay').classList.toggle('mm-tbl', _tableOn);
+  }
+  function _attIco(c){ return !c ? '' : c.type === 'video' ? '🎬' : c.type === 'image' ? '🖼' : c.type === 'text' ? '💬' : ''; }
+  function _renderTable(){
+    const box = $('table'); if (!box) return;
+    if (_editing || box.contains(document.activeElement) && document.activeElement.isContentEditable) return; // 打っている間は作り直さない
+    const rows = _tblOrder().map(id => { const n = node(id); const d = _depth(id); const c = n.content;
+      const att = c ? `<button class="mm-ta" data-att="1" title="開く">${_attIco(c)} <span data-user-text>${esc(c.type === 'video' ? (c.title || '動画') : c.type === 'text' ? String(c.text || '').slice(0, 40) : '画像')}</span></button>` : '';
+      const kc = kidsOf(id).length;
+      return `<tr data-id="${esc(id)}" class="${id === _sel ? 'sel' : ''}${d === 0 ? ' root' : ''}">` +
+        `<td class="mm-tc-name"><span class="mm-tind" style="width:${d * 18}px"></span>${kc ? `<span class="mm-tk">${kc}</span>` : '<span class="mm-tk0">・</span>'}<span class="mm-tn" data-user-text>${esc(n.name)}</span></td>` +
+        `<td class="mm-tc-att">${att}</td>` +
+        `<td class="mm-tc-memo"><div class="mm-tm" contenteditable="true" data-user-text data-ph="メモ">${esc(n.comment || '')}</div></td></tr>`; }).join('');
+    box.innerHTML = `<table><thead><tr><th>ノード</th><th>付けたもの</th><th>メモ</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function _tblSel(){ $('table')?.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === _sel)); }
+  function _wireTable(){
+    const box = $('table');
+    box.addEventListener('click', e => {
+      const tr = e.target.closest('tr[data-id]'); if (!tr) return; const id = tr.dataset.id; if (!node(id)) return;
+      if (e.target.closest('[data-att]')){ select(id); return openAttachment(id); }
+      if (e.target.closest('.mm-tm')){ select(id); return; }
+      if (e.target.closest('.mm-tn') && _sel === id && _editing !== id) return startEdit(id);
+      if (_editing && _editing !== id) endEdit();
+      select(id);
+    });
+    // メモ: 離れたときに書く（変わったときだけ・空にしたら欄を消す）
+    box.addEventListener('focusout', e => { const m = e.target.closest?.('.mm-tm'); if (!m) return;
+      const id = m.closest('tr').dataset.id, n = node(id); if (!n) return;
+      const v = m.innerText.replace(/\n+$/, ''); if (v === (n.comment || '')) return;
+      snap(); if (v.trim()) n.comment = v; else delete n.comment; changed(); });
+    box.addEventListener('keydown', e => { if (!e.target.closest?.('.mm-tm')) return; if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape'){ e.preventDefault(); e.target.blur(); } e.stopPropagation(); });
+    box.addEventListener('paste', e => { if (e.target.closest?.('.mm-tm')) _plainPaste(e); });
+  }
+
   // ── キー ──────────────────────────────────────────────────
   function _onKey(e){
     if (!isOpen() || _editing) return;
@@ -760,6 +814,9 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape'){ if ($('sheet').classList.contains('open')){ $('sheet').classList.remove('open'); e.preventDefault(); } else if (_dockId){ _closeDock(); e.preventDefault(); } return; }
     const n = node(_sel); if (!n) return;
+    if (_tableOn && /^Arrow/.test(e.key)){ e.preventDefault(); const o = _tblOrder(); const i = o.indexOf(_sel);
+      const to = e.key === 'ArrowUp' ? o[i - 1] : e.key === 'ArrowDown' ? o[i + 1] : e.key === 'ArrowLeft' ? parentOf(_sel) : kidsOf(_sel)[0];
+      if (to != null && node(to)){ select(to); $('table').querySelector(`tr[data-id="${CSS.escape(to)}"]`)?.scrollIntoView({ block: 'nearest' }); } return; }
     const side = _pos[_sel]?.side || 1, isRoot = parentOf(_sel) == null;
     const toChild = dir => { const n2 = node(_sel);
       const ks = kidsOf(_sel).filter(k => !isRoot || isFree() || ((_pos[k]?.side || 1) === dir) || n2.collapsed);
@@ -775,7 +832,7 @@
         const i = arr.indexOf(_sel) + (e.key === 'ArrowUp' ? -1 : 1); if (arr[i]) select(arr[i]); break; }
       default: return;
     }
-    if (_sel) ensureVisible(_sel);
+    if (_sel && !_tableOn) ensureVisible(_sel);
   }
 
   // ── 小さなメニュー ────────────────────────────────────────
