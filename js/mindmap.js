@@ -158,7 +158,7 @@
   <button id="mm-sh-remove">このノードから外す</button>
 </div>
 <div id="mm-menu"></div>
-<div id="mm-dock"><div class="mm-dock-hd"><span id="mm-dock-ttl" data-user-text></span><button id="mm-dock-x" title="閉じる">✕</button></div><div id="mm-dock-body"></div></div>`;
+<div id="mm-dock"><div class="mm-dock-grip" title="ドラッグで大きさを変える"></div><div class="mm-dock-hd"><span id="mm-dock-ttl" data-user-text></span><button id="mm-dock-x" title="閉じる">✕</button></div><div id="mm-dock-body"></div></div>`;
     document.body.appendChild(o);
     _wire();
   }
@@ -176,6 +176,8 @@
     $('zin').onclick = () => _zoomBy(1.25); $('zout').onclick = () => _zoomBy(1 / 1.25);
     $('banner-x').onclick = _endLink;
     $('dock-x').onclick = _closeDock;
+    _wireDockGrip();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
     // 段の中の ⋮ は、この画面のメニュー（動画パネルで開く・変える・外す）
     $('dock').addEventListener('click', e => { const b = e.target.closest('.node-menu-btn'); if (!b || !_dockId) return; e.stopPropagation(); e.preventDefault(); _vidMenu(_dockId, b); }, true);
     const bar = (id, fn) => { const b = $(id); b.addEventListener('pointerdown', e => e.preventDefault());
@@ -758,6 +760,7 @@
     const k = K(); const ov = $('overlay');
     ov.style.setProperty('--mm-top-h', ($('top').getBoundingClientRect().bottom / k) + 'px');
     ov.style.setProperty('--mm-bar-h', ($('bar').getBoundingClientRect().height / k) + 'px');
+    _applyDockSize();
     const v = _libVid(n.content.videoId);
     $('dock-ttl').textContent = n.name || v?.title || n.content.title || '';
     $('dock').dataset.vid = String(n.content.videoId);
@@ -765,6 +768,7 @@
     $('dock-body').innerHTML = ''; $('dock-body').appendChild(w); kit.wire(w, n);
     _dockId = id; ov.classList.add('mm-docked');
     render();
+    _fitDockVideo(); requestAnimationFrame(_fitDockVideo);
     setTimeout(() => { if (_dockId === id) _focusNode(id); }, 260);
   }
   function _closeDock(quiet){
@@ -775,6 +779,48 @@
     $('dock-body').innerHTML = ''; delete $('dock').dataset.vid;
     $('overlay').classList.remove('mm-docked');
     if (!quiet) render(); else _els[id]?.classList.remove('playing');
+  }
+  // 段の大きさ（スマホ＝高さ・PC＝幅）。この端末だけに覚える（表示の好み・マップのデータには書かない）
+  const DOCK_KEY = 'wk_mmDock';
+  function _dockPref(){ try { return JSON.parse(localStorage.getItem(DOCK_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function _dockLimits(){
+    const k = K(); const top = $('top').getBoundingClientRect().bottom / k, bar = $('bar').getBoundingClientRect().height / k, H = innerHeight / k, W = innerWidth / k;
+    return { hMin: 160, hMax: Math.max(160, H - top - bar - 90), wMin: 300, wMax: Math.max(300, W - 260) };
+  }
+  function _applyDockSize(){
+    const p = _dockPref(), L = _dockLimits(), ov = $('overlay');
+    const k = K(), avail = innerHeight / k - $('top').getBoundingClientRect().bottom / k - $('bar').getBoundingClientRect().height / k;
+    const h = Math.min(L.hMax, Math.max(L.hMin, p.h || Math.round(avail * 0.5)));
+    const w = Math.min(L.wMax, Math.max(L.wMin, p.w || 440));
+    ov.style.setProperty('--mm-dock-h', h + 'px'); ov.style.setProperty('--mm-dock-w', w + 'px');
+  }
+  // 動画の大きさは段の高さから決める（タイトル行・ループ・ブックマークの見出しを引いた残り）。横幅を超えるときだけ横幅に合わせる
+  function _fitDockVideo(){
+    const body = $('dock-body'); const wrap = body.querySelector('.node-yt-div'); if (!wrap) return;
+    const ratio = wrap.dataset.platform === 'gdrive' ? 4 / 3 : 16 / 9;
+    const dock = $('dock'); let used = 0;
+    if (!_dockSide()) used += dock.querySelector('.mm-dock-grip')?.offsetHeight || 0; // PC ではつまみは左の縁に重なるので高さを取らない
+    [dock.querySelector('.mm-dock-hd'), body.querySelector('.node-hdr'), body.querySelector('.ab-hdr'), body.querySelector('.bm-hdr')].forEach(e => { used += e ? e.offsetHeight : 0; });
+    const bw = body.clientWidth; const hMax = Math.max(90, dock.clientHeight - used - 8); // 区切りの線のぶん少し残す
+    const h = Math.min(hMax, bw / ratio), w = h * ratio;
+    wrap.style.aspectRatio = 'auto'; wrap.style.height = Math.floor(h) + 'px'; wrap.style.width = Math.floor(w) + 'px'; wrap.style.margin = '0 auto';
+  }
+  function _wireDockGrip(){
+    const g = $('dock').querySelector('.mm-dock-grip');
+    g.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const k = K(), side = _dockSide(), L = _dockLimits(), ov = $('overlay'), d = $('dock');
+      const s0 = side ? e.clientX : e.clientY, v0 = side ? d.offsetWidth : d.offsetHeight; let v = v0;
+      d.classList.add('mm-resizing');
+      const mv = ev => { const dlt = ((side ? ev.clientX : ev.clientY) - s0) / k; // 上（PC は左）へ動かすと大きくなる
+        v = Math.round(side ? Math.min(L.wMax, Math.max(L.wMin, v0 - dlt)) : Math.min(L.hMax, Math.max(L.hMin, v0 - dlt)));
+        ov.style.setProperty(side ? '--mm-dock-w' : '--mm-dock-h', v + 'px'); _fitDockVideo(); };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        d.classList.remove('mm-resizing');
+        if (v !== v0){ const p = _dockPref(); p[side ? 'w' : 'h'] = v; try { localStorage.setItem(DOCK_KEY, JSON.stringify(p)); } catch (err) {} }
+        if (_dockId) _focusNode(_dockId); };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
   }
   // そのノードが見える所（再生の段の外）の真ん中に来るように動かす
   function _focusNode(id){

@@ -266,19 +266,49 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   await ctx.close();
 }
 // ⑫ スマホでは再生の段が下に出て、押したノードはその上の見える所に来る（v53.096）
-{ const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
+//    動画は段の高さから大きさを決めて見切れない・つまみで段の大きさを変えられ、この端末に覚える（v53.097）
+const fitInfo=page=>page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), b=document.getElementById('mm-dock-body').getBoundingClientRect(),
+  bm=document.querySelector('#mm-dock .bm-hdr')?.getBoundingClientRect();
+  return { dTop:d.top, dBot:d.bottom, dH:d.height, dW:d.width, wTop:w.top, wBot:w.bottom, wH:w.height, wW:w.width, bTop:b.top, bmBot:bm?bm.bottom:0, ratio:w.width/w.height }; });
+for (const vp of [{width:390,height:800},{width:690,height:880}]){
+  const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
   ['グリップ','スイープ','なな','はは'].forEach((t,i)=>{ const id='n'+(i+2); nodes.push({id,x:0,y:0,name:t,...(i===0?{content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'押さえ込まれてからのカウボーイスイープ Cowboy Sweep Variation'}}:{})}); edges.push({id:'e'+(i+1),from:i===3?'n2':'n1',to:id,label:''}); });
-  const {ctx,page}=await open({width:390,height:800},{mode:'mind',name:'M',nodes,edges,abState:{}});
+  const {ctx,page}=await open(vp,{mode:'mind',name:'M',nodes,edges,abState:{n2:{a:null,b:null,bookmarks:[{a:3,label:'x'}],bmOpen:true}}});
+  const tag=vp.width+'px';
   const h0=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n2"]').offsetHeight);
   await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
   const r=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), n=document.querySelector('.mm-node[data-id="n2"]').getBoundingClientRect(), bar=document.getElementById('mm-bar').getBoundingClientRect();
     return { dTop:d.top, dBot:d.bottom, barTop:bar.top, nTop:n.top, nBot:n.bottom, nH:document.querySelector('.mm-node[data-id="n2"]').offsetHeight, over:document.documentElement.scrollWidth>innerWidth+1, w:d.width }; });
-  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-390.png`});
-  ok('⑫ 390px: 再生の段は下（下のボタンの上）・横幅いっぱい', Math.abs(r.dBot-r.barTop)<2 && r.w>=389 && r.dTop>200, r);
-  ok('⑫ 390px: 押したノードは段の上の見える所', r.nBot<=r.dTop && r.nTop>40, r);
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-${vp.width}.png`});
+  ok(`⑫ ${tag}: 再生の段は下（下のボタンの上）・横幅いっぱい`, Math.abs(r.dBot-r.barTop)<2 && r.w>=vp.width-1 && r.dTop>200, r);
+  ok(`⑫ ${tag}: 押したノードは段の上の見える所`, r.nBot<=r.dTop && r.nTop>40, r);
+  ok(`⑫ ${tag}: ノードの大きさは変わらない・横にはみ出さない`, r.nH===h0 && !r.over, r);
+  let f=await fitInfo(page);
+  ok(`⑫ ${tag}: 動画は段の中に全部見える（上も下も見切れない）・ループとブックマークの見出しも段の中`, f.wTop>=f.bTop-1 && f.wBot<=f.dBot+1 && f.bmBot<=f.dBot+1 && f.bmBot>0, f);
+  ok(`⑫ ${tag}: 動画は 16:9 のまま・段の高さから大きさを決める`, Math.abs(f.ratio-16/9)<0.03 && f.wW<=f.dW+1, f);
+  // つまみで高さを変える
+  const g=await page.locator('#mm-dock .mm-dock-grip').boundingBox();
+  await page.mouse.move(g.x+g.width/2,g.y+g.height/2); await page.mouse.down(); await page.mouse.move(g.x+g.width/2,g.y-120,{steps:8}); await page.mouse.up(); await page.waitForTimeout(400);
+  const f2=await fitInfo(page);
+  ok(`⑫ ${tag}: 上の縁のつまみを上へドラッグすると段が高くなり、動画も大きくなる（または横幅いっぱいで止まる）`, f2.dH>f.dH+100 && (f2.wH>f.wH+20 || f2.wW>=f2.dW-2) && f2.wBot<=f2.dBot+1, {f,f2});
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wk_mmDock')||'{}'));
+  ok(`⑫ ${tag}: 段の高さはこの端末に覚える（wk_mmDock）・マップのデータには書かない`, Math.abs(saved.h-f2.dH)<3 && !JSON.stringify(await page.evaluate(()=>window.__saves)).includes('mmDock'), saved);
+  await page.click('#mm-dock-x'); await page.waitForTimeout(300); await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  const f3=await fitInfo(page);
+  ok(`⑫ ${tag}: 閉じて開き直しても同じ高さ`, Math.abs(f3.dH-f2.dH)<3, {f2:f2.dH,f3:f3.dH});
   const pw=await page.evaluate(()=>({p:document.querySelector('#mm-dock .fc-node').getBoundingClientRect().width, d:document.getElementById('mm-dock').getBoundingClientRect().width}));
-  ok('⑫ 段の中のプレーヤーは段の幅いっぱい', pw.p>=pw.d-2, pw);
-  ok('⑫ 390px: ノードの大きさは変わらない・横にはみ出さない', r.nH===h0 && !r.over, r);
+  ok(`⑫ ${tag}: 段の中の部品は段の幅いっぱい`, pw.p>=pw.d-2, pw);
+  await ctx.close();
+}
+// PC: 左の縁のつまみで幅を変える
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'M',nodes:[{id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'V',content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ'}}],edges:[{id:'e1',from:'n1',to:'n2',label:''}],abState:{}});
+  await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  const f=await fitInfo(page);
+  const g=await page.locator('#mm-dock .mm-dock-grip').boundingBox();
+  await page.mouse.move(g.x+g.width/2,g.y+200); await page.mouse.down(); await page.mouse.move(g.x-150,g.y+200,{steps:8}); await page.mouse.up(); await page.waitForTimeout(400);
+  const f2=await fitInfo(page);
+  ok('⑫ PC: 左の縁のつまみで段の幅を変えられ、動画も広がる・見切れない', f2.dW>f.dW+120 && f2.wW>f.wW+100 && f2.wBot<=f2.dBot+1 && Math.abs(f2.ratio-16/9)<0.03, {f,f2});
+  ok('⑫ PC: 幅をこの端末に覚える', Math.abs((await page.evaluate(()=>JSON.parse(localStorage.getItem('wk_mmDock')||'{}').w))-f2.dW)<3);
   await ctx.close();
 }
 // ⑩ 入口

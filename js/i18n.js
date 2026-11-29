@@ -221,6 +221,7 @@
     '🔗 動画を URL で付ける':'🔗 Attach a video by URL','🔗 動画（URL で）':'🔗 Video (by URL)','🖼 画像（ファイル・スナップショット）':'🖼 Image (file or snapshot)',
     '🗑 この線を消す':'🗑 Delete this line','💬 テキスト':'💬 Text','📝 メモ':'📝 Memo','もうつながっています':'Already linked','ノードを好きな位置に置く':'Place nodes anywhere',
     'ドラッグで幅を変える':'Drag to change the width','押すと大きく表示':'Press to enlarge','テキストを入力…':'Type text…','メモを追加…':'Add a memo…','縮小':'Zoom out','拡大':'Zoom in',
+    'ドラッグで大きさを変える':'Drag to resize',
     '▶ 動画パネルで開く':'▶ Open in video panel','🔄 ほかの動画に変える':'🔄 Change to another video',
     // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',

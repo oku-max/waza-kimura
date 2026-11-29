@@ -106,10 +106,10 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-overlay .mm-vplay{width:26px;height:26px;border-radius:13px!important;border:none!important;background:var(--accent,#111)!important;color:var(--on-accent,#fff)!important;padding:0!important;font-size:11px!important;flex-shrink:0}
 #mm-overlay .mm-node.playing{border-color:#c8831a;box-shadow:0 0 0 3px rgba(200,131,26,.25)}
 #mm-overlay .mm-node.playing .mm-vplay{background:#c8831a!important}
-#mm-dock{position:absolute;left:0;right:0;bottom:var(--mm-bar-h,58px);max-height:56%;z-index:7;background:#111;color:#ddd;transform:translateY(110%);transition:transform .25s ease;box-shadow:0 -8px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;visibility:hidden}
+#mm-dock{position:absolute;left:0;right:0;bottom:var(--mm-bar-h,58px);height:var(--mm-dock-h,45%);z-index:7;background:#111;color:#ddd;transform:translateY(110%);transition:transform .25s ease;box-shadow:0 -8px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;visibility:hidden}
 #mm-overlay.mm-docked #mm-dock{transform:none;visibility:visible}
 @media (min-width:900px){
-  #mm-dock{left:auto;top:var(--mm-top-h,50px);bottom:var(--mm-bar-h,58px);width:440px;max-height:none;transform:translateX(110%);box-shadow:-8px 0 24px rgba(0,0,0,.25)}
+  #mm-dock{left:auto;top:var(--mm-top-h,50px);bottom:var(--mm-bar-h,58px);width:var(--mm-dock-w,440px);height:auto;transform:translateX(110%);box-shadow:-8px 0 24px rgba(0,0,0,.25)}
 }
 .mm-dock-hd{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:#1a1a1a;flex-shrink:0}
 #mm-dock-ttl{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -122,3 +122,13 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 @media (max-width:899px){#mm-overlay.mm-docked #mm-hint{display:none}}
 #mm-overlay .mm-node.has-vid.mm-w{max-width:none}
 #mm-overlay #mm-dock .fc-node.vid-node{width:100%!important;max-width:none}
+/* v53.097 段の大きさをつまみで変える（スマホ＝上の縁で高さ・PC＝左の縁で幅）。動画は段の高さから大きさを決める */
+.mm-dock-grip{flex-shrink:0;height:16px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;background:#1a1a1a}
+.mm-dock-grip::before{content:"";width:42px;height:4px;border-radius:2px;background:#666}
+#mm-dock.mm-resizing{transition:none}
+#mm-dock.mm-resizing .node-yt-div{pointer-events:none}
+#mm-dock .node-yt-div{max-width:100%}
+@media (min-width:900px){
+  .mm-dock-grip{position:absolute;left:-6px;top:0;bottom:0;width:12px;height:auto;cursor:ew-resize;background:transparent;z-index:2}
+  .mm-dock-grip::before{width:4px;height:42px}
+}
