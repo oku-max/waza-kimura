@@ -634,7 +634,7 @@
           const dx = (ev.clientX - sx) / k / _zoom, dy = (ev.clientY - sy) / k / _zoom;
           if (target){ _els[target]?.classList.remove('mm-drop');
             snap();
-            if (free) group.forEach(g => { const n = node(g); n.fx = Math.round(_pos[g].x + dx); n.fy = Math.round(_pos[g].y + dy); });
+            if (free) _placeUnder(id, target, group); // 落とした所に重ねず、新しい親の横（兄弟の下）へ枝ごと並べる（v53.106）
             if (reparent(id, target, true)) toast(`「${node(target)?.name || '無題'}」の下に移しました`); else { changed(); doLayout(); } }
           else if (ev.type !== 'pointercancel'){
             snap();
@@ -659,6 +659,22 @@
       if (e.target.closest('.mm-img')){ select(id); openAttachment(id); }
     });
     el.addEventListener('dblclick', e => { const id = el.dataset.id; if (_editing !== id && !e.target.closest('[data-fold],[data-att],.mm-vid-slot,.mm-body,.mm-rs')) startEdit(id); });
+  }
+  // 自由配置で付け替えたとき: 枝の形はそのまま、新しい親の横・今いる子の枝の下へ枝ごと置く（v53.106・オーナー「つながったら自動的に整列」）
+  function _placeUnder(id, to, group){
+    const P = _pos[to], ps = _sz[to], me = _pos[id]; if (!P || !ps || !me) return;
+    const gs = new Set(group);
+    const dir = (P.side || 0) < 0 ? -1 : 1;
+    // 今いる子の枝（動かしている枝は除く）の下の端
+    let below = -1e9;
+    kidsOf(to).filter(k => !gs.has(k)).forEach(k => _subtree(k).forEach(x => { const q = _pos[x], z = _sz[x]; if (q && z) below = Math.max(below, q.y + z.h); }));
+    // 動かす枝の範囲（自分の位置からのずれ）
+    let gx0 = 1e9, gx1 = -1e9, gy0 = 1e9;
+    group.forEach(g => { const q = _pos[g], z = _sz[g]; if (!q || !z) return; gx0 = Math.min(gx0, q.x); gx1 = Math.max(gx1, q.x + z.w); gy0 = Math.min(gy0, q.y); });
+    const nx = dir > 0 ? P.x + ps.w + HG + (me.x - gx0) : P.x - HG - (gx1 - me.x);
+    const ny = below > -1e9 ? below + VG + (me.y - gy0) : P.y + ps.h / 2 - (_sz[id]?.h || 30) / 2;
+    const ddx = nx - me.x, ddy = ny - me.y;
+    group.forEach(g => { const n = node(g), q = _pos[g]; if (n && q){ n.fx = Math.round(q.x + ddx); n.fy = Math.round(q.y + ddy); } });
   }
   // ノードの幅を変える（右下のつまみ）
   function _resize(id, el, e){

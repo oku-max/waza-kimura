@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
 //  ⑮ 枝ごとの並べ方（v53.102）
 //  ⑭ 表で見る（v53.101）
@@ -477,6 +478,23 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑯ 中心のテーマもドラッグで動かせる（下の枝も一緒）', c1.y-c0.y>50 && Math.abs((a1.y-a0.y)-(c1.y-c0.y))<3, {c0,c1,a0,a1});
   await closeEd(page); const s=await last(page);
   ok('⑯ 保存は layout:free と fx, fy（今までの自由配置と同じ形）', s.layout==='free' && s.nodes.every(n=>n.fx!=null&&n.fy!=null), s);
+  await ctx.close();
+}
+// ⑰ 自由配置で付け替えると、重ならずに新しい親の横（今いる子の下）へ枝ごと並ぶ（v53.106・オーナーの画面: 落とした所に重なって残っていた）
+{ const data={mode:'mind',name:'R',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'n2',x:0,y:0,fx:200,fy:-120,name:'くずし'},{id:'n3',x:0,y:0,fx:380,fy:-120,name:'右手：パンツグリップ'},
+    {id:'n4',x:0,y:0,fx:380,fy:-60,name:'既にいる子'},{id:'n5',x:0,y:0,fx:200,fy:160,name:'抑えこまれた'},{id:'n6',x:0,y:0,fx:380,fy:160,name:'孫'}],
+   edges:[['n1','n2'],['n2','n3'],['n3','n4'],['n1','n5'],['n5','n6']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  const bx=id=>page.evaluate(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return {x:r.left,y:r.top,r:r.right,b:r.bottom,cx:r.left+r.width/2,cy:r.top+r.height/2};},id);
+  const f=await bx('n5'), t=await bx('n3');
+  await page.mouse.move(f.cx,f.cy); await page.mouse.down(); await page.mouse.move(f.cx+20,f.cy-20,{steps:3}); await page.mouse.move(t.cx,t.cy,{steps:10}); await page.mouse.up(); await page.waitForTimeout(300);
+  const g=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.mm-node')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.id,{x:r.left,y:r.top,r:r.right,b:r.bottom}]})));
+  let ov=0; const v=Object.values(g); for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const A=v[i],B=v[j]; if(A.x<B.r-1&&B.x<A.r-1&&A.y<B.b-1&&B.y<A.b-1) ov++;}
+  ok('⑰ 付け替えた枝はどのノードとも重ならない', ov===0, g);
+  ok('⑰ 新しい親の右・今いる子の下に並ぶ（孫もついてくる）', g.n5.x>g.n3.r && g.n5.y>=g.n4.b-1 && g.n6.x>g.n5.r-1, g);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(250);
+  const back=await bx('n5'); ok('⑰ ↶ で元の親・元の位置に戻る', Math.abs(back.y-f.y)<2 && Math.abs(back.x-f.x)<2, {f,back});
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す
