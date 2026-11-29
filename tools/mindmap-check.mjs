@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑯ ドラッグはいつも自由に動かす（v53.103）
 //  ⑮ 枝ごとの並べ方（v53.102）
 //  ⑭ 表で見る（v53.101）
 //  ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード
@@ -448,6 +449,34 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   g=await geo(page); ok('⑮ 左側の枝でも重ならない', overlap(g)===0, g);
   await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
   g=await geo(page); ok('⑮ ↶ で今までの並びに戻る', g.a.x>g.n2.x+g.n2.w, g);
+  await ctx.close();
+}
+// ⑯ ドラッグはいつも自由に動かす（v53.103・オーナー決定 A）: 自動の並び（右へ）で空いた所に落とすと、その場で自由配置になり、
+//    ほかのノードは見えていた位置のまま・動かした枝だけ動く。↶ で並べ方も位置も戻る。「右へ」で並べ直せる
+{ const data={mode:'mind',name:'D',abState:{},nodes:[{id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'A'},{id:'n3',x:0,y:0,name:'A1'},{id:'n4',x:0,y:0,name:'B'}],
+   edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n2',to:'n3',label:''},{id:'e3',from:'n1',to:'n4',label:''}]};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  const box=id=>page.evaluate(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return {x:r.left,y:r.top,cx:r.left+r.width/2,cy:r.top+r.height/2};},id);
+  const b0={n1:await box('n1'),n2:await box('n2'),n3:await box('n3'),n4:await box('n4')};
+  await page.mouse.move(b0.n2.cx,b0.n2.cy); await page.mouse.down(); await page.mouse.move(b0.n2.cx+40,b0.n2.cy-60,{steps:5}); await page.mouse.move(b0.n2.cx+80,b0.n2.cy-180,{steps:8}); await page.mouse.up(); await page.waitForTimeout(300);
+  const b1={n1:await box('n1'),n2:await box('n2'),n3:await box('n3'),n4:await box('n4')};
+  ok('⑯ 右へのままでも、空いた所に落とすとその枝（A と A1）がそこへ動く', Math.abs((b1.n2.y-b0.n2.y)+180)<6 && Math.abs((b1.n3.y-b0.n3.y)-(b1.n2.y-b0.n2.y))<3, {b0,b1});
+  ok('⑯ ほかのノード（中心・B）は見えていた位置のまま', Math.abs(b1.n1.y-b0.n1.y)<2 && Math.abs(b1.n4.y-b0.n4.y)<2 && Math.abs(b1.n4.x-b0.n4.x)<2, {b0,b1});
+  ok('⑯ 並べ方が自由配置になる（ボタンも）', await page.evaluate(()=>document.getElementById('mm-ly-free').classList.contains('on')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  const b2={n2:await box('n2')};
+  ok('⑯ ↶ 1回で並べ方（右へ）も位置も戻る', Math.abs(b2.n2.y-b0.n2.y)<2 && await page.evaluate(()=>document.getElementById('mm-ly-right').classList.contains('on')), {b0:b0.n2,b2});
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(250);
+  await page.click('#mm-ly-right'); await page.waitForTimeout(300);
+  const b3={n2:await box('n2')};
+  ok('⑯ 「右へ」を押すと並べ直す', Math.abs(b3.n2.y-b0.n2.y)<2, {b0:b0.n2,b3});
+  // 中心のテーマもドラッグできる（地図ごと動く）
+  const c0=await box('n1'), a0=await box('n4');
+  await page.mouse.move(c0.cx,c0.cy); await page.mouse.down(); await page.mouse.move(c0.cx+60,c0.cy+60,{steps:8}); await page.mouse.up(); await page.waitForTimeout(250);
+  const c1=await box('n1'), a1=await box('n4');
+  ok('⑯ 中心のテーマもドラッグで動かせる（下の枝も一緒）', c1.y-c0.y>50 && Math.abs((a1.y-a0.y)-(c1.y-c0.y))<3, {c0,c1,a0,a1});
+  await closeEd(page); const s=await last(page);
+  ok('⑯ 保存は layout:free と fx, fy（今までの自由配置と同じ形）', s.layout==='free' && s.nodes.every(n=>n.fx!=null&&n.fy!=null), s);
   await ctx.close();
 }
 // notes.js が mapBg を保存に写す
