@@ -734,12 +734,25 @@ export function gduDdOpen(kind) {
   for (const k of Object.keys(DD)) if (k !== kind) { const o = _el(DD[k].dd); if (o) o.style.display = 'none'; }
   const dd = _el(c.dd);
   if (!dd) return;
-  if (dd.style.display !== 'none') { dd.style.display = 'none'; return; }
+  // 打って出た候補（検索欄なし）が開いているときは、閉じずに全部の一覧へ切り替える
+  if (dd.style.display !== 'none' && dd.dataset.mode !== 'type') { dd.style.display = 'none'; return; }
+  dd.dataset.mode = 'open';
+  const se = _el(c.search);
+  if (se) { se.style.display = ''; se.value = ''; }
   gduDdFilter(kind, '');
   dd.style.display = 'block';
-  // 設定欄は下の方にあるので、開いても画面外だと「押しても何も起きない」に見える。
-  // scrollIntoView は最小限しか動かないことがあるので、自分ではみ出し分を送る。
+  _ddReveal(dd);
   requestAnimationFrame(() => requestAnimationFrame(() => {
+    // タッチ端末では検索欄にフォーカスしない。キーボードが出て候補が隠れる。
+    if (!window.matchMedia?.('(pointer: coarse)').matches) _el(c.search)?.focus();
+  }));
+}
+
+// 設定欄は下の方にあるので、開いても画面外だと「押しても何も起きない」に見える。
+// scrollIntoView は最小限しか動かないことがあるので、自分ではみ出し分を送る。
+function _ddReveal(dd) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (dd.style.display === 'none') return;
     const sc = dd.closest('.gdu-scroll');
     if (sc) {
       const over = dd.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom;
@@ -747,15 +760,44 @@ export function gduDdOpen(kind) {
     } else {
       dd.scrollIntoView({ block: 'nearest' });
     }
-    // タッチ端末では検索欄にフォーカスしない。キーボードが出て候補が隠れる。
-    if (!window.matchMedia?.('(pointer: coarse)').matches) _el(c.search)?.focus();
   }));
 }
+
+// 名前の欄に打った文字で、その場に候補を出す（サジェスト）。
+// 以前は欄の oninput が gduDdFilter だけを呼んでいた。一覧の中身は作り直すが
+// 一覧そのもの（display:none）は開かないので、打っても何も出なかった。
+// 当たる候補が無い・欄が空なら閉じる（新しい名前を打つ邪魔をしない）。
+// 欄そのものが検索欄なので、一覧の中の検索欄は隠す。フォーカスは欄から動かさない。
+export function gduDdType(kind, q) {
+  const c = DD[kind];
+  const dd = c && _el(c.dd);
+  if (!dd) return;
+  for (const k of Object.keys(DD)) if (k !== kind) { const o = _el(DD[k].dd); if (o) o.style.display = 'none'; }
+  const ql = String(q || '').trim();
+  const n = ql ? gduDdFilter(kind, ql) : 0;
+  if (!n) { dd.style.display = 'none'; return; }
+  dd.dataset.mode = 'type';
+  const se = _el(c.search);
+  if (se) se.style.display = 'none';
+  const was = dd.style.display === 'none';
+  dd.style.display = 'block';
+  if (was) _ddReveal(dd);
+}
+
+// 一覧の外を押したら閉じる（欄と「▼ 既存」を包む枠の外）
+document.addEventListener('pointerdown', (e) => {
+  for (const k of Object.keys(DD)) {
+    const dd = _el(DD[k].dd);
+    if (!dd || dd.style.display === 'none') continue;
+    if (dd.parentElement && dd.parentElement.contains(e.target)) continue;
+    dd.style.display = 'none';
+  }
+}, true);
 
 export function gduDdFilter(kind, q) {
   const c = DD[kind];
   const listEl = c && _el(c.list);
-  if (!listEl) return;
+  if (!listEl) return 0;
   const counts = {};
   for (const v of (window.videos || [])) {
     const name = c.pick(v);
@@ -778,6 +820,7 @@ export function gduDdFilter(kind, q) {
       if (row) gduDdSelect(kind, row.dataset.v);
     });
   }
+  return names.length;
 }
 
 export function gduDdSelect(kind, val) {
@@ -811,4 +854,5 @@ window.gduIsRunning    = gduIsRunning;
 window.gduBackToSetup  = gduBackToSetup;
 window.gduDdOpen       = gduDdOpen;
 window.gduDdFilter     = gduDdFilter;
+window.gduDdType       = gduDdType;
 window.gduDdSelect     = gduDdSelect;
