@@ -92,7 +92,7 @@ export function buildBulkDrawerHTML() {
     let inner;
     if (_TGR.displayMode(g.options.length) === 'chips') {
       const shown = g.options.concat(common.filter(t => !g.options.includes(t)));
-      inner = shown.map(t => `<span class="vp-chip${common.includes(t) ? ' ' + cls : ''}" style="cursor:pointer" ${da(t)} onclick="bvpTagChip(this)">${_esc(t)}</span>`).join('');
+      inner = _TGR.sectionChips(g, shown, t => `<span class="vp-chip${common.includes(t) ? ' ' + cls : ''}" style="cursor:pointer" ${da(t)} onclick="bvpTagChip(this)">${_esc(t)}</span>`);   // 中のタググループで区切る（v53.095）
       inner += _bvpDdHTML(g, da);   // 並べて押す形でも新しい値を打ち込める（v52.947）
     } else {
       inner = common.map(t => `<span class="vp-chip ${cls}" style="cursor:pointer" ${da(t)} onclick="bvpTagRemove(this)">${_esc(t)} ×</span>`).join('') + _bvpDdHTML(g, da);
@@ -182,7 +182,7 @@ function _bvpRenderDd(g, q) {
   const ql = q.trim().toLowerCase();
   const items = cands.filter(t => !common.has(t)).filter(t => !ql || String(t).toLowerCase().includes(ql) || (posDict && (posDict.get(t) || '').toLowerCase().includes(ql)));
   list.innerHTML = items.length
-    ? items.map(t => `<div class="vp-dd-item" data-gid="${_bvpEsc(g.id)}" data-val="${_bvpEsc(t)}" onmousedown="bvpTagDdPick(this)">${_bvpEsc(t)}${posDict && posDict.get(t) ? `<span class="vp-dd-cnt">${_bvpEsc(posDict.get(t))}</span>` : ''}</div>`).join('')
+    ? R.sectionList(g, items, t => `<div class="vp-dd-item" data-gid="${_bvpEsc(g.id)}" data-val="${_bvpEsc(t)}" onmousedown="bvpTagDdPick(this)">${_bvpEsc(t)}${posDict && posDict.get(t) ? `<span class="vp-dd-cnt">${_bvpEsc(posDict.get(t))}</span>` : ''}</div>`, { q })
     : `<div style="padding:10px 12px;color:var(--text3);font-size:11px">候補なし</div>`;
 }
 export function bvpTagOpenDd(el) {

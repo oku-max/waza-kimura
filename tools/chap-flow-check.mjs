@@ -5,7 +5,8 @@
 //   ① 押すと真ん中に窓が1つ出て、作り方 → 細かさ が同じ窓・同じ位置・同じ大きさで進む（別の窓を出さない）
 //   ② 勝手に「おすすめ」を付けない
 //   ③ 「← 戻る」で作り方に戻れる
-//   ④ 字幕が無い動画: 「字幕から検出」は押せない（v53.024。以前は字幕の言語を聞いて字幕を作ってから検出していた）。件数を選ぶと作成中の表示
+//   ④ 字幕が無い動画: 「字幕から検出」→ 件数 → 字幕の言語（同じ窓）→ 字幕を作ってから検出（v53.024 で押せなくしたのを v53.086 で戻した）。
+//      チャプター作成中に別に字幕生成を押しても、言語の選択はチャプターの窓に入らない
 //   v53.024 から入口は AI のメニュー（ブックマークの見出しの「AI」）・帯は AI の帯 #vp-ai-dock の1本
 //   ⑤ 「閉じて続ける」→ 左下の帯に経過・AI ボタンに件数が出る・パネルを開き直しても消えない・帯を押すと窓が戻る
 //   ⑥ 「作成をやめる」→ 窓も帯も消え、ボタンが元に戻る・何も書かない
@@ -98,15 +99,32 @@ const until = async (fn, ms = 6000) => { for (let t = 0; t < ms; t += 100) { con
 // AI のメニューから自動チャプターを始める（v53.024。以前の「📑 自動チャプター」ボタンはこのメニューに入った）
 const startChap = async () => { await pg.click('#vp-ai-AAAAAAAAAAA'); await pg.waitForSelector('#vp-ai-menu [data-run="chap"]'); await pg.click('#vp-ai-menu [data-run="chap"]'); };
 
-// ④ 字幕が無い動画: 「字幕から検出」は押せない（v53.024・オーナー「字幕がないと進めないものは、字幕がない時点では選べないようにする」）
+// ④ 字幕が無い動画: 「字幕から検出」を押すと、字幕の言語を同じ窓で聞き、字幕を作ってから検出へ進む
+//    （v52.955 の形。v53.024 で押せなくしていたのを v53.086 で戻した＝オーナー「前はそれできてたはず」）
 await startChap();
 let s0 = await until(r => r.opts.length >= 3);
-ck('④ 字幕が無い動画では「字幕から検出」は押せず、AI の字幕生成を案内する（言語を聞いて字幕を作る道は無い）', s0.opts.some(t => /^-字幕から検出/.test(t) && /先に「AI」の「字幕生成」/.test(t)) && !/字幕の言語/.test(s0.crumbs), s0);
-await pg.click('#vp-flow-win .vp-flow-opt[data-v="sub"]', { force: true }).catch(() => {});
+ck('④ 字幕が無い動画でも「字幕から検出」は押せる・説明に「先に字幕を作ってから」', s0.opts.some(t => /^字幕から検出/.test(t) && /先に字幕を作ってから/.test(t)), s0);
+await pg.evaluate(() => { window.__ai.hang = true; });
+await pg.click('#vp-flow-win .vp-flow-opt[data-v="sub"]');
+let s0b = await until(r => /チャプターの数/.test(r.body));
+ck('④ 次は同じ窓でチャプターの数・目印に「字幕の言語」', /件数/.test(s0b.crumbs) && /字幕の言語/.test(s0b.crumbs) && JSON.stringify(s0b.rect) === JSON.stringify(s0.rect), s0b);
+await pg.click('#vp-flow-win .vp-chap-grain-opt[data-g="20"]');
+let s0c = await until(r => r.opts.some(t => /原語のまま/.test(t)));
+ck('④ 字幕の言語が同じ窓に出る（AI ボタンの下の小さなメニューには出ない）・「字幕がまだありません」', s0c.opts.some(t => /日本語/.test(t)) && !s0c.outside.length && await pg.evaluate(() => /字幕がまだありません/.test(document.querySelector('#vp-flow-win .vp-flow-note')?.textContent || '')), s0c);
+await pg.click('#vp-flow-win .vp-flow-opt[data-v="ja"]');
+let s0d = await until(r => /字幕を作っています/.test(r.body), 8000);
+ck('④ 答えると同じ窓が「字幕を作っています」（字幕を作ってからチャプターを検出する）', /字幕を作っています/.test(s0d.body) && /閉じて続ける/.test(s0d.body) && /作成中/.test(s0d.crumbs), s0d);
+// 作成中に、AI のメニューから別に字幕生成を押しても、言語の選択はチャプターの窓を乗っ取らない（AI ボタンの下に出る）
+await pg.click('#vp-flow-win [data-hide]'); await until(r => !r.visible);
+await pg.evaluate(() => { window.vpGenSubtitle('AAAAAAAAAAA'); });   // AI のメニューの「字幕生成」と同じ呼び方
+await pg.waitForTimeout(400);
+const hj = await st();
+ck('④ チャプター作成中に字幕生成を押しても、言語の選択はチャプターの窓に入らない（小さなメニューに出る）', hj.outside.includes('vp-subgen-menu') && !hj.visible, hj);
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+await pg.evaluate(() => window.vpGenChapters('AAAAAAAAAAA')); await until(r => r.visible);
+await pg.click('#vp-flow-win [data-stop]'); await until(r => !r.win);
+await pg.evaluate(() => { window.__ai.hang = false; window.wkAiJobs?.clear('sub'); });
 await pg.waitForTimeout(300);
-let s0b = await st();
-ck('④ 押しても次へ進まない（チャプターの数を聞かない）', !/チャプターの数/.test(s0b.body), s0b.body.slice(0, 80));
-await pg.click('#vp-flow-win .vp-flow-x'); await until(r => !r.win);
 
 // ここからは字幕のある動画
 await pg.evaluate(() => { window.__ytSubs = true; });

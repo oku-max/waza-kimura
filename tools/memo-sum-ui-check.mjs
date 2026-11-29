@@ -320,6 +320,13 @@ const before13 = await vis('手首を返すA');
 await at(330);
 const after13 = await vis('手首を返すA');
 ck('⑬ 自動で追いかける: 今の行が見えていなければ、メモの欄をスクロールして見せる', !before13 && after13, { before13, after13 });
+// 「▶ 再生に合わせる」をオフにすると追いかけない（v53.088・ボタンで印と追いかけも入り切り）
+await pg.evaluate(() => localStorage.setItem('wk_memoFollow', JSON.stringify({ on: false })));
+await pg.evaluate((M) => { const ks = [...document.querySelector(M).children].filter(e => e.textContent === 'あいだ'); ks[ks.length - 1].scrollIntoView({ block: 'end' }); }, M);
+await pg.waitForTimeout(4200);
+const offB = await vis('手首を返すA'); await at(700); const offL = await at(330); const offA = await vis('手首を返すA');
+ck('⑬ オフにすると追いかけず、印も付かない', !offB && !offA && offL.length === 0, { offB, offA, offL });
+await pg.evaluate(() => localStorage.removeItem('wk_memoFollow'));
 // 今の行が、上に残る MEMO の見出しの裏に隠れているときも追いかける（v53.032・オーナー「メモの追従がおかしい」。
 // 欄の上端で見ていたので、見出しの裏の行を「見えている」と判断して動かなかった）
 await at(330); await pg.waitForTimeout(100);
@@ -372,10 +379,13 @@ const at14 = async t => { await pg.evaluate(t => { window.__T = t; window.wkMemo
 const bar14 = (name, sel) => pg.evaluate(([n, sel]) => { [...document.querySelectorAll('.memo-dv')].find(d => d.textContent.includes(n)).querySelector(sel).click(); }, [name, sel]).then(() => pg.waitForTimeout(150));
 await pg.evaluate(() => localStorage.removeItem('wk_memoFollow'));
 await open14();
+ck('⑭ 何も選んでいなければ「▶ 再生に合わせる」はオン（v53.088・印と追いかけが今までどおり出る）', await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`)?.classList.contains('on'), ID));
+await pg.evaluate(() => localStorage.setItem('wk_memoFollow', JSON.stringify({ on: false })));
+await open14();
 const memo14 = await pg.evaluate(() => window.videos[0].memo);
 let s14 = await at14(150);
 const fol = await pg.evaluate((ID) => document.getElementById('vp-memo-follow-' + ID)?.textContent.replace(/\s+/g, ''), ID);
-ck('⑭ Memo の見出しに「▶ 再生に合わせる」と ▾（要約があるとき）・最初はオフで何も開かない', /再生に合わせる/.test(fol) && !(await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).classList.contains('on'), ID)) && !s14.姿勢 && s14.bars.every(b => /^▸/.test(b)), { fol, s14 });
+ck('⑭ Memo の見出しに「▶ 再生に合わせる」と ▾（要約があるとき）・オフなら何も開かない', /再生に合わせる/.test(fol) && !(await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).classList.contains('on'), ID)) && !s14.姿勢 && s14.bars.every(b => /^▸/.test(b)), { fol, s14 });
 await bar14('前半', '.memo-dv-all'); s14 = await S14();
 ck('⑭ 閉じた仕切りの「すべて開く」で仕切りと中のブックマークが全部開き、「すべて閉じる」になる', s14.姿勢 && s14.腕 && !s14.移行 && /^▾■前半すべて閉じる/.test(s14.bars[0]), s14);
 await bar14('前半', '.memo-dv-all'); s14 = await S14();
@@ -410,6 +420,8 @@ ck('⑭ 開いたまま残す: 「姿勢」は開いたまま「腕の角度」�
 await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).click(), ID); await pg.waitForTimeout(150);
 s14 = await at14(620);
 ck('⑭ オフにするとオートで開かない', !s14.移行, s14);
+const off14 = await pg.evaluate(() => ({ css: document.getElementById('vp-memo-now-style')?.textContent || '', dv: document.querySelectorAll('.memo-dv-now').length }));
+ck('⑭ オフにすると再生中の印も消える（v53.088・ボタンで印と追いかけも入り切り）', !off14.css && !off14.dv, off14);
 ck('⑭ メモの中身・v.memo は変わらず、保存も呼ばない', s14.memo === memo14 && s14.saves === 0 && !/memo-dv|vp-memo-fol|display\s*:\s*none/.test(s14.memo), { saves: s14.saves });
 await pg.setViewportSize({ width: 390, height: 844 }); await open14(); await at14(150);
 await pg.evaluate((ID) => { document.getElementById('vp-memo-follow-' + ID).scrollIntoView({ block: 'center' }); document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol-opt`).click(); }, ID); await pg.waitForTimeout(150);
@@ -419,6 +431,32 @@ await shot('14-sp-pop');
 ck('⑭ スマホ幅: 見出しが1行に収まり（⛶ も同じ行）・▾ のメニューが画面の中・横にはみ出さない', sp14.pop && sp14.head && sp14.w, sp14);
 await pg.evaluate(() => document.getElementById('memo-fol-pop')?.remove());
 await pg.evaluate(() => { localStorage.removeItem('wk_memoFollow'); delete window.videos[0].bmDividers; });
+console.log('── ⑮ 「▶ 再生に合わせる」は、メモに時刻のリンクがあれば出る（v53.087・オーナー「そんなあやふやな条件で決めんな。タイムスタンプがあるときとか、もっと確実なものに」）──');
+// 前は ✂️ 要約の題（.memo-sum-t）があるときだけ出ていた。題は消されることがある（前の形式の「✨ AI要約」のメモにも出なかった）
+await pg.evaluate((ID) => {
+  const ts = s => `<a class="ts-link" contenteditable="false" data-sec="${s}">▶ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</a>`;
+  window.closeVPanel?.();
+  window.videos[0].memo = '<div>── ✨ AI要約 (2026-07-04) ──</div><div>■ 一言まとめ</div><div>ラッソーとシャローラッソーの使い方</div>'
+    + `<div>${ts(100)}&nbsp;手で書いた行1</div><div>${ts(200)}&nbsp;手で書いた行2</div><div>おわり</div>`;
+  window.openVPanel(ID);
+}, ID);
+await pg.waitForSelector(M); await pg.waitForTimeout(800);
+const folBtn = () => pg.evaluate((ID) => !!document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`), ID);
+ck('⑮ 要約の題が無くても、時刻のリンクがあれば「▶ 再生に合わせる」が出る', await folBtn());
+await pg.evaluate(() => { window.__T = 150; window._vpSumKit.nowSec = () => window.__T; });
+let L15 = await at(150);
+ck('⑮ 手で書いた ⏱ の行にも、ブックマークと同じ印（1:40 の行・2:30 は次の行の手前まで）', JSON.stringify(L15) === JSON.stringify(['手で書いた行1']), L15);
+L15 = await at(250);
+ck('⑮ 再生が進むと次の行へ移る', JSON.stringify(L15) === JSON.stringify(['手で書いた行2']), L15);
+// 時刻のリンクを消すとボタンも消える（打てば出る）
+await pg.evaluate((M) => { document.querySelectorAll(M + ' a.ts-link').forEach(a => a.remove()); window.wkMemoSumNow(); }, M);
+await pg.waitForTimeout(100);
+ck('⑮ 時刻のリンクが1つも無ければ出さない', !(await folBtn()));
+await pg.evaluate((M) => { const d = document.createElement('div'); d.innerHTML = '<a class="ts-link" contenteditable="false" data-sec="30">▶ 0:30</a>&nbsp;足した'; document.querySelector(M).appendChild(d); window.wkMemoSumNow(); }, M);
+await pg.waitForTimeout(150);
+ck('⑮ 時刻のリンクを足すと出る', await folBtn());
+await pg.evaluate((M) => document.querySelector(M).lastElementChild.remove(), M);
+
 ck('ページのエラーが無い', errs.length === 0, errs);
 console.log(fail ? `✗ ${fail} 件` : '✓ すべて通過');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

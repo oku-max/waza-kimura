@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リストの中の見え方</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  見本の画面。本物のデータには一切書き込まない（localStorage も Firestore も触らない）。
+  中身は固定の見本データ。触った結果はこのページの中だけで、閉じれば消える。
+-->
+<style>
+/* レイアウト: 上にリスト名と「見え方」のタブ（Notion のビューと同じ並び）、右端にカード/テーブル。
+   その下に編集の欄（開いたときだけ）、本体はまとめ方の列（カード）か見出し付きの表（テーブル）。 */
+:root{--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--accent:#111;--on-accent:#fff;--gold:#c8831a;--gold-soft:#fdf8e8;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--ban-bg:#3a2f12;--ban-fg:#f3dc9f;--thumb:#d9d6cf;
+ --c1:#f6dcd6;--c2:#dbe7f5;--c3:#e3f0d9;--c4:#efe2f5;--c5:#f7ebcf;--c0:#ebebe8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--accent:#e5c47a;--on-accent:#1c1c1e;--gold:#e5a34a;--gold-soft:#2e2a1e;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--thumb:#48484a;--c1:#5a3530;--c2:#2e4059;--c3:#33482a;--c4:#46345a;--c5:#54452a;--c0:#3a3a3c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--accent:#e5c47a;--on-accent:#1c1c1e;--gold:#e5a34a;--gold-soft:#2e2a1e;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--thumb:#48484a;--c1:#5a3530;--c2:#2e4059;--c3:#33482a;--c4:#46345a;--c5:#54452a;--c0:#3a3a3c;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--text)}
+body{margin:0 auto;max-width:1180px;font-family:'DM Sans','Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;font-size:13px;padding-bottom:60px}
+button,select,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.banner{background:var(--ban-bg);color:var(--ban-fg);font-size:12px;line-height:1.7;padding-block:10px}
+h1{font-size:22px;margin:16px 0 4px;text-wrap:balance}
+.sub{font-size:11.5px;color:var(--text3);margin-bottom:10px}
+/* 見え方のタブ */
+.vbar{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border);padding-block:6px;flex-wrap:wrap}
+.vtabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.vt{flex-shrink:0;display:flex;align-items:center;gap:5px;font-size:12.5px;padding:6px 11px;border-radius:8px;border:none;background:none;color:var(--text2);white-space:nowrap}
+.vt.on{background:var(--surface2);color:var(--text);font-weight:700}
+.vt .ic{font-size:11px;color:var(--text3)}
+.vt.dirty::after{content:'●';color:var(--gold);font-size:8px}
+.vt.add{color:var(--text3)}
+.tools{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.seg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.seg button{border:none;background:var(--surface);font-size:11.5px;padding:5px 10px;color:var(--text2)}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.btn{font-size:11.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text2);white-space:nowrap}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.sm{font-size:10.5px;padding:3px 8px}
+/* 今の見え方の要約 */
+.sum{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-block:8px;font-size:11.5px;color:var(--text3)}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:11.5px}
+.pill b{color:var(--text);font-weight:600}
+.dirtybar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto;font-size:11.5px;color:var(--gold)}
+/* 編集の欄 */
+.ed{margin-block:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:12px}
+.ed .r{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start}
+.ed .k{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.04em;padding-top:5px}
+.ed input[type=text]{font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);width:100%;max-width:320px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.o{font-size:11.5px;padding:4px 10px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text2)}
+.o.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.o small{opacity:.7;margin-left:3px}
+.grpk{font-size:10px;color:var(--text3);width:100%;margin-top:4px}
+.setbox{border:1px dashed var(--border);border-radius:9px;padding:8px 10px;display:grid;gap:6px;margin-top:6px}
+.setbox .hd{font-size:11.5px;color:var(--text2)}
+.optrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tagc{font-size:11.5px;padding:2px 8px;border-radius:5px;color:var(--text)}
+.x{border:none;background:none;color:var(--text3);font-size:12px;padding:0 2px}
+.ed .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--border);padding-top:10px}
+.ed .foot .del{margin-right:auto;color:#b24a3a}
+/* ボード（カード） */
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory;align-items:flex-start}
+.col{flex:0 0 260px;scroll-snap-align:start;border-radius:10px;padding:6px;min-height:80px;transition:background .12s}
+.col.over{background:var(--gold-soft)}
+.colh{display:flex;align-items:center;gap:6px;padding:4px 4px 8px}
+.colh .n{font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums}
+.cards{display:grid;gap:8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:9px;overflow:hidden;cursor:grab}
+.card.drag{opacity:.4}
+.card .th{aspect-ratio:16/9;background:var(--thumb);position:relative;max-width:100%}
+.card .th span{position:absolute;right:4px;bottom:4px;font-size:9.5px;background:rgba(0,0,0,.65);color:#fff;padding:0 4px;border-radius:3px;font-variant-numeric:tabular-nums}
+.card .tt{padding:7px 9px 4px;font-size:12px;line-height:1.4}
+.card .mt{padding:0 9px 8px;font-size:10px;color:var(--text3);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card select{font-size:10px;padding:1px 3px;border-radius:4px;border:1px solid var(--border);background:var(--surface);margin-left:auto}
+.addcol{flex:0 0 160px;border:1px dashed var(--border);border-radius:10px;background:none;color:var(--text3);font-size:12px;padding:14px;align-self:flex-start}
+.flat{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+/* テーブル */
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:12px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{font-size:11px;color:var(--text3);font-weight:600;background:var(--surface2)}
+td.t{white-space:normal;min-width:200px}
+tr.gh td{background:var(--surface2);font-weight:700;font-size:12px;cursor:pointer}
+tr.gh .n{font-weight:400;color:var(--text3);margin-left:6px}
+td select{font-size:11px;padding:2px 4px;border-radius:5px;border:1px solid var(--border);background:var(--surface)}
+.data{margin-block:16px;padding:12px 14px;border:1px dashed var(--border);border-radius:10px;font-size:12px;line-height:1.8;color:var(--text2);max-width:760px}
+.data h3{margin:0 0 4px;font-size:12.5px;color:var(--text)}
+.data code{font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.data ul{margin:2px 0 8px;padding-left:18px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--on-accent);font-size:12px;padding:8px 14px;border-radius:8px;display:flex;gap:10px;align-items:center}
+.toast{width:max-content;max-width:calc(100% - 32px)}.toast button{white-space:nowrap;flex-shrink:0;border:none;background:none;color:inherit;text-decoration:underline;font-size:12px}
+@media (max-width:560px){.col{flex-basis:82%}.ed .r{grid-template-columns:minmax(0,1fr)}.ed .k{padding-top:0}h1{font-size:19px}}
+@media (prefers-reduced-motion: reduce){.col{transition:none}}
+</style>
+</head>
+<body>
+<div class="banner"><div class="wrap">見本の画面です。本物のデータには書き込みません。<br>上のタブで「見え方」を切り替え、カードは列のあいだをドラッグ（スマホはカード下の欄）で置き場所を変えられます。動かすと動画のタグそのものが変わります（見本の中だけ）。「✎ 見え方を編集」で絞り込みとまとめ方を変えられます。</div></div>
+<div class="wrap">
+  <h1>ラッソー・スパイダー・デラヒーバ</h1>
+  <div class="sub">カスタムリスト・14本（見本）</div>
+  <div class="vbar">
+    <div class="vtabs" id="vtabs" role="tablist"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="表示"><button id="m-card" onclick="mode='card';render()">カード</button><button id="m-table" onclick="mode='table';render()">テーブル</button></div>
+    </div>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="ed"></div>
+  <div id="body"></div>
+  <div class="data">
+    <h3>この形の考え方</h3>
+    <ul>
+      <li><b>リスト</b> … どの動画を入れるか（今までどおり。手で選ぶ／条件で作る）</li>
+      <li><b>見え方</b>（リストの中に何個でも・名前つき） … そのリストの動画を<b>どう絞って</b>、<b>どうまとめて</b>見せるか。Notion の「ビュー」と同じ</li>
+      <li><b>カード／テーブル</b> … 今までどおりボタンでいつでも切り替え。見え方には含めない</li>
+    </ul>
+    <h3>まとめ方は4種類（今ある情報だけ）</h3>
+    <ul>
+      <li><b>タグ</b>（タググループごと） … タグ1〜4の枠に入っていない<b>未使用のタググループ</b>も選べる。1本に複数付いていれば、その数だけ列に出る</li>
+      <li><b>プレイリスト</b>・<b>チャンネル</b> … 動画の出どころなので動かせない</li>
+      <li><b>カスタム列</b>（セレクト・評価だけ） … 1本に1つ</li>
+    </ul>
+    <h3>ドラッグで変わるもの</h3>
+    <ul>
+      <li><b>動画のタグ・カスタム列の値そのもの</b>が変わる＝ほかのリスト・ライブラリにも効く（動画パネルで付け外ししたのと同じ書き込み <code>wkSetTagValue</code>）</li>
+      <li>A の列から B の列へ … A を外して B を付ける。<b>ほかのタグは触らない</b>（スタンディング＋後ろ重心 の動画を 後ろ重心 → 膝立ち に動かすと、スタンディング＋膝立ち）</li>
+      <li>「〇〇なし」へ … 動かした列の値だけ外す／「〇〇なし」から … 付けるだけ</li>
+      <li>動かした直後のトーストで取り消せる</li>
+    </ul>
+    <h3>データの持ち方（案）</h3>
+    リストに <code>view.subViews = [{id, name, filter, groupBy, at}]</code> を足すだけ（groupBy は <code>'tag:グループid'</code>・<code>'pl'</code>・<code>'ch'</code>・<code>'cf:列id'</code>・なし）。
+    動画に新しい欄は作らない。見え方を消しても動画・タグは1文字も変わらない。見え方を何も作らなければ今と同じ画面。
+    見え方の絞り込み・まとめ方は「上書き保存」を押したときだけ覚える（v53.020 の条件リストと同じ）。端末をまたぐ同期は今のリストの同期に乗る。
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const VIDS=[
+ {id:1,t:'250721 石井晴先生プライベートレッスン ラッソーキープ',d:'24:10',pl:'プライベート',ch:'自分の練習',tg:{tb:['ボトム'],posture:[],status:['練習中'],mark:['お気に入り']},cf:{phase:'反復中',prio:3}},
+ {id:2,t:'デッドリフト対策',d:'8:42',pl:'ラッソー対策集',ch:'Lachlan Giles',tg:{tb:['ボトム'],posture:['スタンディング'],status:['理解']},cf:{phase:'学習中',prio:2}},
+ {id:3,t:'相手のポスチャー・重心を見極め',d:'6:15',pl:'ラッソー対策集',ch:'Lachlan Giles',tg:{tb:['ボトム'],posture:['後ろ重心'],status:[]},cf:{prio:3}},
+ {id:4,t:'スパイダーからのシザースイープ・三角・オモプラッタ・腕十字',d:'14:30',pl:'スパイダー基礎',ch:'Keenan Online',tg:{tb:['ボトム'],posture:['膝立ち','座り'],status:['練習中']},cf:{phase:'反復中',prio:2}},
+ {id:5,t:'立ちあがる相手をコントロールするポイント',d:'9:05',pl:'ラッソー対策集',ch:'Lachlan Giles',tg:{tb:['ボトム'],posture:['スタンディング','後ろ重心'],status:['理解']},cf:{phase:'学習中'}},
+ {id:6,t:'ラッソーからのオモプラッタ',d:'7:22',pl:'ラッソー基礎',ch:'Keenan Online',tg:{tb:['ボトム'],posture:[],status:['練習中'],mark:['Next']},cf:{phase:'反復中',prio:1}},
+ {id:7,t:'膝立ちの相手へのラッソースイープ',d:'6:48',pl:'ラッソー基礎',ch:'Keenan Online',tg:{tb:['ボトム'],posture:['膝立ち'],status:['練習中']},cf:{phase:'反復中'}},
+ {id:8,t:'後ろ重心の相手を前に崩す',d:'5:30',pl:'ラッソー対策集',ch:'Lachlan Giles',tg:{tb:['ボトム'],posture:['後ろ重心'],status:[]},cf:{}},
+ {id:9,t:'デラヒーバ → ラッソーへの切り替え',d:'8:10',pl:'デラヒーバ',ch:'Mikey Musumeci',tg:{tb:['ボトム'],posture:[],status:['理解']},cf:{phase:'学習中',prio:2}},
+ {id:10,t:'座っている相手へのスパイダー',d:'7:55',pl:'スパイダー基礎',ch:'Keenan Online',tg:{tb:['ボトム'],posture:['座り'],status:[]},cf:{}},
+ {id:11,t:'ラッソーのグリップの作り方',d:'4:40',pl:'ラッソー基礎',ch:'Keenan Online',tg:{tb:['ボトム'],posture:[],status:['マスター']},cf:{phase:'使えてる',prio:1}},
+ {id:12,t:'スタンディングでラッソーを潰されたら',d:'10:20',pl:'ラッソー対策集',ch:'Lachlan Giles',tg:{tb:['ボトム'],posture:['スタンディング'],status:['理解']},cf:{phase:'学習中',prio:3}},
+ {id:13,t:'ベリンボロへの入り',d:'11:35',pl:'デラヒーバ',ch:'Mikey Musumeci',tg:{tb:['ボトム'],posture:[],status:[]},cf:{}},
+ {id:14,t:'スパー振り返り 11/20',d:'18:02',pl:'プライベート',ch:'自分の練習',tg:{tb:['スタンディング'],posture:[],status:[]},cf:{}}];
+const V=id=>VIDS.find(v=>v.id===id);
+// まとめ方に使えるもの（今ある情報だけ）
+const STARS=n=>'★'.repeat(n);
+const G=[
+ {id:'tag:tb',kind:'tag',gid:'tb',name:'タグ1',slot:'タグ1',opts:['トップ','ボトム','スタンディング']},
+ {id:'tag:mark',kind:'tag',gid:'mark',name:'マーク',slot:'タグ4',opts:['お気に入り','Next','ドリル']},
+ {id:'tag:posture',kind:'tag',gid:'posture',name:'相手のポスチャー',slot:null,opts:['スタンディング','後ろ重心','膝立ち','座り']},
+ {id:'tag:status',kind:'tag',gid:'status',name:'習得',slot:null,opts:['理解','練習中','マスター']},
+ {id:'pl',kind:'src',key:'pl',name:'プレイリスト'},
+ {id:'ch',kind:'src',key:'ch',name:'チャンネル'},
+ {id:'cf:phase',kind:'select',col:'phase',name:'フェーズ',ctype:'セレクト',opts:['学習中','反復中','使えてる']},
+ {id:'cf:prio',kind:'stars',col:'prio',name:'優先度',ctype:'評価',opts:[STARS(3),STARS(2),STARS(1)]}];
+const GG=id=>G.find(g=>g.id===id);
+function valsOf(v,g){
+  if(g.kind==='tag') return (v.tg[g.gid]||[]).slice();
+  if(g.kind==='src') return [v[g.key]];
+  if(g.kind==='select') return v.cf[g.col]?[v.cf[g.col]]:[];
+  if(g.kind==='stars') return v.cf[g.col]?[STARS(v.cf[g.col])]:[];
+}
+function optsOf(g,vs){return g.kind==='src'?[...new Set(vs.map(v=>v[g.key]))]:g.opts}
+const editable=g=>g&&g.kind!=='src';
+// 1本の動画の値を書き換える（本番では wkSetTagValue / カスタム列の書き込み）
+function writeVals(v,g,arr){
+  if(g.kind==='tag') v.tg[g.gid]=arr;
+  else if(g.kind==='select'){ if(arr[0]) v.cf[g.col]=arr[0]; else delete v.cf[g.col]; }
+  else if(g.kind==='stars'){ if(arr[0]) v.cf[g.col]=arr[0].length; else delete v.cf[g.col]; }
+}
+function moveVal(vid,gid,from,to){
+  const v=V(vid),g=GG(gid); const before=valsOf(v,g); let after;
+  if(g.kind==='tag'){ after=before.filter(x=>x!==from); if(to!=='_none'&&!after.includes(to)) after.push(to); }
+  else after=to==='_none'?[]:[to];
+  if(JSON.stringify(after)===JSON.stringify(before)) return;
+  writeVals(v,g,after);
+  const nm=x=>x==='_none'?g.name+'なし':x;
+  showToast(`「${v.t.slice(0,12)}…」${nm(from)} → ${nm(to)}（動画の${g.kind==='tag'?'タグ':'値'}を変えました）`,()=>writeVals(v,g,before));
+  render();
+}
+function toggleVal(vid,gid,val){
+  const v=V(vid),g=GG(gid); const before=valsOf(v,g); let after;
+  if(g.kind==='tag') after=before.includes(val)?before.filter(x=>x!==val):[...before,val];
+  else after=before[0]===val?[]:[val];
+  writeVals(v,g,after); showToast(`${g.name}: ${after.join('・')||'なし'}`,()=>writeVals(v,g,before)); render();
+}
+// 見え方
+let views=[
+ {id:'all',name:'すべて',filter:{},groupBy:null,fixed:true},
+ {id:'v1',name:'相手のポスチャー',filter:{},groupBy:'tag:posture'},
+ {id:'v2',name:'習得',filter:{},groupBy:'tag:status'},
+ {id:'v3',name:'スタンディング対策',filter:{'tag:posture':['スタンディング']},groupBy:'tag:status'},
+ {id:'v4',name:'チャンネル別',filter:{},groupBy:'ch'},
+ {id:'v5',name:'フェーズ',filter:{},groupBy:'cf:phase'}];
+let cur='v1', mode='card', editing=false, draft=null, closed={}, toast=null, openCard=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const VW=()=>views.find(v=>v.id===cur);
+const live=()=>draft||VW();
+const isDirty=()=>!!draft&&JSON.stringify({f:draft.filter,g:draft.groupBy,n:draft.name})!==JSON.stringify({f:VW().filter,g:VW().groupBy,n:VW().name});
+const FG=()=>G.filter(g=>g.kind!=='stars');   // 絞り込みに出すもの（見本では評価は省略）
+function filtered(f){return VIDS.filter(v=>Object.entries(f).every(([gid,sel])=>{if(!sel||!sel.length)return true;const vals=valsOf(v,GG(gid));return sel.some(x=>x==='_none'?!vals.length:vals.includes(x))}))}
+function groupsFor(vs,gid){
+  if(!gid) return null; const g=GG(gid);
+  const out=optsOf(g,vs).map((o,i)=>({key:o,name:o,c:(i%5)+1,ids:vs.filter(v=>valsOf(v,g).includes(o)).map(v=>v.id)}));
+  if(g.kind!=='src') out.unshift({key:'_none',name:g.name+'なし',c:0,ids:vs.filter(v=>!valsOf(v,g).length).map(v=>v.id)});
+  return out;
+}
+function gbLabel(gid){if(!gid)return 'まとめない';const g=GG(gid);return g.name+(g.kind==='tag'&&!g.slot?'（未使用のタグ）':'')}
+function fLabel(f){const p=Object.entries(f).filter(([,a])=>a&&a.length).map(([gid,a])=>GG(gid).name+': '+a.map(x=>x==='_none'?'なし':x).join('・'));return p.length?p.join(' / '):'なし'}
+function showToast(msg,undo){toast={msg,undo};clearTimeout(showToast.t);showToast.t=setTimeout(()=>{toast=null;drawToast()},5000);drawToast()}
+function drawToast(){const el=document.getElementById('toast');el.innerHTML=toast?`<div class="toast" role="status">${esc(toast.msg)}${toast.undo?'<button onclick="toast.undo();toast=null;render()">取り消す</button>':''}</div>`:''}
+
+/* ---- タブ・要約 ---- */
+function drawTabs(){
+  document.getElementById('vtabs').innerHTML=views.map(v=>{const ic=!v.groupBy?'▦':'⊞';return `<button class="vt${v.id===cur?' on':''}${v.id===cur&&isDirty()?' dirty':''}" role="tab" aria-selected="${v.id===cur}" onclick="pick('${v.id}')"><span class="ic">${ic}</span>${esc(v.name)}</button>`}).join('')+`<button class="vt add" onclick="newView()">＋ 見え方</button>`;
+  document.getElementById('m-card').className=mode==='card'?'on':'';document.getElementById('m-table').className=mode==='table'?'on':'';
+  const L=live();
+  document.getElementById('sum').innerHTML=`<span class="pill">絞り込み <b>${esc(fLabel(L.filter))}</b></span><span class="pill">まとめ方 <b>${esc(gbLabel(L.groupBy))}</b></span>`+
+   (VW().fixed?'':`<button class="btn sm" onclick="openEd()">✎ 見え方を編集</button>`)+
+   (isDirty()&&!editing?`<span class="dirtybar">変更あり <button class="btn sm" onclick="draft=null;render()">元に戻す</button><button class="btn sm pri" onclick="saveDraft()">上書き保存</button></span>`:'');
+}
+function pick(id){draft=null;editing=false;openCard=null;cur=id;render()}
+function newView(){const id='v'+Date.now();views.push({id,name:'新しい見え方',filter:{},groupBy:null});cur=id;draft=null;openEd();}
+function openEd(){draft=draft||clone(VW());editing=true;render();setTimeout(()=>{const i=document.getElementById('ed-name');i&&i.focus()},0)}
+function saveDraft(){const v=VW();v.name=draft.name.trim()||v.name;v.filter=draft.filter;v.groupBy=draft.groupBy;draft=null;editing=false;showToast(`見え方「${v.name}」を保存しました`);render()}
+
+/* ---- 編集の欄 ---- */
+function drawEd(){
+  const el=document.getElementById('ed'); if(!editing){el.innerHTML='';return}
+  const d=draft;
+  const gb=(g,extra)=>`<button class="o${d.groupBy===g.id?' on':''}" onclick="draft.groupBy='${g.id}';render()">${esc(g.name)}${extra?`<small>${extra}</small>`:''}</button>`;
+  let h=`<div class="r"><div class="k">名前</div><div><input type="text" id="ed-name" value="${esc(d.name)}" oninput="draft.name=this.value"></div></div>`;
+  h+=`<div class="r"><div class="k">まとめ方</div><div><div class="opts"><button class="o${!d.groupBy?' on':''}" onclick="draft.groupBy=null;render()">まとめない</button>`+
+     `<div class="grpk">タグ</div>`+G.filter(g=>g.kind==='tag').map(g=>gb(g,g.slot||'未使用')).join('')+
+     `<div class="grpk">動画の出どころ（動かせない）</div>`+G.filter(g=>g.kind==='src').map(g=>gb(g)).join('')+
+     `<div class="grpk">カスタム列（セレクト・評価）</div>`+G.filter(g=>g.kind==='select'||g.kind==='stars').map(g=>gb(g,g.ctype)).join('')+
+     `</div>`+(d.groupBy&&GG(d.groupBy).kind==='tag'&&!GG(d.groupBy).slot?`<div class="setbox"><div class="hd">「${esc(GG(d.groupBy).name)}」はタグ1〜4の枠に入っていないタググループです。ここでは列のあいだをドラッグしてタグを付けられます。</div></div>`:'')+`</div></div>`;
+  FG().forEach(g=>{const vals=[...optsOf(g,VIDS),...(g.kind==='src'?[]:['_none'])];
+    h+=`<div class="r"><div class="k">絞り込み: ${esc(g.name)}</div><div class="opts">${vals.map(x=>{const on=(d.filter[g.id]||[]).includes(x);return `<button class="o${on?' on':''}" onclick="togF('${g.id}','${esc(x)}')">${esc(x==='_none'?'なし':x)}</button>`}).join('')}</div></div>`});
+  h+=`<div class="foot"><button class="btn del" onclick="delView()">この見え方を消す</button><button class="btn" onclick="draft=null;editing=false;render()">やめる</button><button class="btn pri" onclick="saveDraft()">保存</button></div>`;
+  el.innerHTML=`<div class="ed">${h}</div>`;
+}
+function togF(k,val){const a=draft.filter[k]=draft.filter[k]||[];const i=a.indexOf(val);i<0?a.push(val):a.splice(i,1);render()}
+function delView(){const v=VW();const i=views.indexOf(v);views.splice(i,1);draft=null;editing=false;cur='all';showToast(`見え方「${v.name}」を消しました（動画とタグはそのまま）`,()=>{views.splice(i,0,v);cur=v.id});render()}
+
+/* ---- 本体 ---- */
+let dragV=null, dragFrom=null;
+function card(v,g,colKey){
+  const ed=editable(g);
+  const vals=g?valsOf(v,g):[];
+  const key=v.id+'|'+colKey;
+  return `<div class="card" draggable="${ed?'true':'false'}" ondragstart="dragV=${v.id};dragFrom='${esc(colKey)}';this.classList.add('drag')" ondragend="this.classList.remove('drag')">
+   <div class="th"><span>${v.d}</span></div><div class="tt">${esc(v.title||v.t)}</div>
+   <div class="mt"><span>${esc(v.ch)}</span>${ed?`<button class="btn sm" style="margin-left:auto" aria-expanded="${openCard===key}" onclick="openCard=openCard==='${key}'?null:'${key}';render()">${esc(g.name)} ▾</button>`:''}</div>
+   ${ed&&openCard===key?`<div class="mt" style="padding-top:0">${g.opts.map(o=>`<button class="o${vals.includes(o)?' on':''}" onclick="toggleVal(${v.id},'${g.id}','${esc(o)}')">${esc(o)}</button>`).join('')}</div>`:''}
+   ${g&&g.kind==='tag'&&vals.length>1?`<div class="mt" style="padding-top:0">ほかの列にも: ${esc(vals.filter(x=>x!==colKey).join('・'))}</div>`:''}
+  </div>`;
+}
+function drop(e,gid,key){e.preventDefault();e.currentTarget.classList.remove('over');if(dragV==null)return;if(dragFrom!==key)moveVal(dragV,gid,dragFrom,key);dragV=null}
+function drawBody(){
+  const L=live(); const vs=filtered(L.filter); const g=L.groupBy?GG(L.groupBy):null; const gs=groupsFor(vs,L.groupBy);
+  const el=document.getElementById('body');
+  if(!vs.length){el.innerHTML='<div class="sum">この絞り込みに当たる動画はありません。</div>';return}
+  if(mode==='card'){
+    if(!gs){el.innerHTML=`<div class="flat">${vs.map(v=>card(v,null,'')).join('')}</div>`;return}
+    const ed=editable(g);
+    el.innerHTML=`<div class="board">`+gs.map(c=>`<div class="col" ${ed?`ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="drop(event,'${g.id}','${esc(c.key)}')"`:''}><div class="colh"><span class="tagc" style="background:var(--c${c.c})">${esc(c.name)}</span><span class="n">${c.ids.length}</span></div><div class="cards">${c.ids.map(id=>card(V(id),g,c.key)).join('')}</div></div>`).join('')+`</div>`+
+      `<div class="sum">${ed?'カードを別の列へドラッグすると、その動画の'+(g.kind==='tag'?'タグ':'値')+'が変わります（スマホはカードの「'+esc(g.name)+' ▾」）。ほかのリスト・ライブラリにも効きます。':'プレイリスト・チャンネルは動画の出どころなので、列のあいだを動かせません。'}</div>`;
+    return;
+  }
+  const extra=g&&g.kind!=='src'?`<th>${esc(g.name)}</th>`:'';
+  const head=`<tr><th>タイトル</th><th>長さ</th><th>チャンネル</th><th>プレイリスト</th>${extra}</tr>`;
+  const tr=v=>`<tr><td class="t">${esc(v.t)}</td><td>${v.d}</td><td>${esc(v.ch)}</td><td>${esc(v.pl)}</td>${extra?`<td>${esc(valsOf(v,g).join('・')||'—')}</td>`:''}</tr>`;
+  let rows='';const nc=4+(extra?1:0);
+  if(!gs) rows=vs.map(tr).join('');
+  else gs.forEach(c=>{const k=cur+'|'+c.key;const o=!closed[k];rows+=`<tr class="gh" onclick="closed['${esc(k)}']=${o};render()"><td colspan="${nc}">${o?'▼':'▶'} <span class="tagc" style="background:var(--c${c.c})">${esc(c.name)}</span><span class="n">${c.ids.length}本</span></td></tr>`+(o?c.ids.map(id=>tr(V(id))).join(''):'')});
+  el.innerHTML=`<div class="tw"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div><div class="sum">タグが複数付いている動画は、その数だけ見出しの下に出ます。</div>`;
+}
+function render(){drawTabs();drawEd();drawBody();drawToast()}
+render();
+</script>
+</body>
+</html>

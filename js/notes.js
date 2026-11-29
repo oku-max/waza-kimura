@@ -26,10 +26,44 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', _flushNotes);
 window.addEventListener('beforeunload', _flushNotes);
 
+// クラウドを読み終える前に保存しようとした（firebase.js が送らずに止めた）印（v53.092）
+let _unsent = false;
+window._notesMarkUnsent = () => { _unsent = true; };
+
+// クラウドのノートが初めて届いた（payload=null は「クラウドに無い」と分かった）ときに firebase.js から呼ばれる（v53.092）。
+// 届く前にこの端末で作ったノート・フォルダは消さずに、クラウドの中身に足してから送る。クラウドのノートは1つも消さない。
+window._notesCloudReady = function(payload) {
+  const localFolders = _data, localRoot = _root;
+  let added = 0;
+  if (payload) {
+    const folders = payload.folders || [], root = payload.root || [];
+    const ids = new Set();
+    folders.forEach(f => (f.notes || []).forEach(n => ids.add(n.id)));
+    root.forEach(n => ids.add(n.id));
+    const fById = new Map(folders.map(f => [f.id, f]));
+    localFolders.forEach(lf => {
+      const fresh = (lf.notes || []).filter(n => !ids.has(n.id));
+      const rf = fById.get(lf.id);
+      if (rf) { if (!rf.notes) rf.notes = []; fresh.forEach(n => rf.notes.push(n)); added += fresh.length; }
+      else { folders.push({ ...lf, notes: fresh }); added += fresh.length + 1; }
+    });
+    localRoot.forEach(n => { if (!ids.has(n.id)) { root.push(n); added++; } });
+    _data = folders;
+    _root = root;
+  }
+  const mustSend = payload ? added > 0 : (_unsent || _data.length > 0 || _root.length > 0);
+  _unsent = false;
+  if (_activeId && !_findNote(_activeId)) _activeId = null;
+  if (_activeId) _renderNote(_activeId);
+  window.renderNotes?.();
+  if (mustSend) _save();
+};
+
 // ログイン後にauth側から呼ばれる
 window._notesInitForUser = function() {
   clearTimeout(_saveFsTimer);
   _saveFsTimer = null;
+  _unsent = false;
   _data = [];
   _root = [];
   _activeId = null;
@@ -440,6 +474,32 @@ window._notesMoveConfirm = function() {
   window._notesSheetClose();
   _renderSb();
   window.toast?.(`📂「${r.note.name}」を移動しました`);
+};
+
+// ── ノートの画面でタイトルを直接直す（v53.092・オーナー「ノート画面でタイトルを直接編集できるように」）──
+// 書くのは「名前変更」と同じ note.name / updatedAt だけ。空にしたら元の名前に戻す。Enter で確定・Esc でやめる。
+window._notesTitleKey = function(e, el) {
+  if (e.isComposing || e.keyCode === 229) return;   // 日本語の変換中は何もしない
+  if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+  else if (e.key === 'Escape') { e.preventDefault(); const r = _findNote(el.dataset.noteId); if (r) el.textContent = r.note.name; el.blur(); }
+};
+window._notesTitlePaste = function(e) {
+  e.preventDefault();
+  const t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s*\n\s*/g, ' ');
+  document.execCommand('insertText', false, t);
+};
+window._notesTitleCommit = function(el) {
+  const r = _findNote(el.dataset.noteId);
+  if (!r) return;
+  const name = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!name) { el.textContent = r.note.name; return; }
+  if (name === r.note.name) { el.textContent = name; return; }
+  r.note.name = name;
+  r.note.updatedAt = Date.now();
+  el.textContent = name;
+  _save();
+  _renderSb();
+  _renderRecent();
 };
 
 // ── rename ──
@@ -1200,10 +1260,10 @@ function _blockHTML(block, idx, noteId, total) {
       const edgeCount = (block.edges||[]).length;
       return `<div class="n-block-wrap n-block-wrap-card" ${wrapAttrs}>
         <div class="n-b-map">
-          <div class="n-b-map-icon">🗺</div>
+          <div class="n-b-map-icon">${block.mode === 'mind' ? '🧠' : '🗺'}</div>
           <div class="n-b-map-info">
             <div class="n-b-map-name">${_esc(block.name||'マップ')}</div>
-            <div class="n-b-map-meta">${nodeCount}ノード · ${edgeCount}接続</div>
+            <div class="n-b-map-meta">${block.mode === 'mind' ? `${nodeCount}ノード` : `${nodeCount}ノード · ${edgeCount}接続`}</div>
           </div>
           <div class="n-b-map-open" onclick="event.stopPropagation();window._notesOpenMap('${noteId}',${idx})">編集 →</div>
         </div>${ctrlBar}</div>`;
@@ -1375,9 +1435,9 @@ window._notesInsertImageAt = function(noteId, afterIdx) {
   window._notesAddImageBlock?.(noteId);
 };
 
-window._notesInsertMapAt = function(noteId, afterIdx) {
+window._notesInsertMapAt = function(noteId, afterIdx, mode) {
   window._notesInsertAfterIdx = afterIdx;
-  window._notesAddMapBlock(noteId);
+  window._notesAddMapBlock(noteId, mode);
 };
 
 window._notesInsertVlAt = function(noteId, afterIdx) {
@@ -1707,6 +1767,7 @@ function _insertStrip(noteId, afterIdx) {
     <button class="n-ins-btn" onclick="window._notesInsertVideoAt('${noteId}',${afterIdx})">動画</button>
     <button class="n-ins-btn" onclick="window._notesInsertImageAt('${noteId}',${afterIdx})">画像</button>
     <button class="n-ins-btn" onclick="window._notesInsertColAt('${noteId}',${afterIdx})">カラム</button>
+    <button class="n-ins-btn" onclick="window._notesInsertMapAt('${noteId}',${afterIdx},'mind')">マインドマップ</button>
     <button class="n-ins-btn" onclick="window._notesInsertMapAt('${noteId}',${afterIdx})">Map</button>
     <button class="n-ins-btn" onclick="window._notesInsertVlAt('${noteId}',${afterIdx})">リスト</button>
     <button class="n-ins-btn" onclick="window._notesInsertCvAt('${noteId}',${afterIdx})">カスタムビュー</button>
@@ -1755,6 +1816,7 @@ function _renderColBlock(b, idx, noteId) {
         <button onclick="window._notesColAddText('${noteId}',${idx},${slot})">＋ テキスト</button>
         <button onclick="window._notesColAddVid('${noteId}',${idx},${slot})">＋ 動画</button>
         <button onclick="window._notesColAddImg('${noteId}',${idx},${slot})">＋ 画像</button>
+        <button onclick="window._notesColAddMap('${noteId}',${idx},${slot},'mind')">＋ マインドマップ</button>
         <button onclick="window._notesColAddMap('${noteId}',${idx},${slot})">＋ Map</button>
         <button onclick="window._notesColAddVl('${noteId}',${idx},${slot})">＋ リスト</button>
         <button onclick="window._notesColAddCv('${noteId}',${idx},${slot})">＋ カスタムビュー</button>
@@ -1873,10 +1935,10 @@ function _colBlockHTML(b, bIdx, noteId, colIdx, slot, total) {
     return `<div class="n-col-block-wrap">
       ${ctrlBar}
       <div class="n-b-map">
-        <div class="n-b-map-icon">🗺</div>
+        <div class="n-b-map-icon">${b.mode === 'mind' ? '🧠' : '🗺'}</div>
         <div class="n-b-map-info">
           <div class="n-b-map-name">${_esc(b.name || 'マップ')}</div>
-          <div class="n-b-map-meta">${nodeCount}ノード · ${edgeCount}接続</div>
+          <div class="n-b-map-meta">${b.mode === 'mind' ? `${nodeCount}ノード` : `${nodeCount}ノード · ${edgeCount}接続`}</div>
         </div>
         <div class="n-b-map-open" onclick="event.stopPropagation();window._notesColOpenMap('${noteId}',${colIdx},${slot},${bIdx})">編集 →</div>
       </div>
@@ -2007,13 +2069,13 @@ window._notesColAddImg = function(noteId, idx, slot) {
   setTimeout(() => _initNoteSnapForCol(noteId, snapId, idx, slot), 50);
 };
 
-window._notesColAddMap = function(noteId, idx, slot) {
+window._notesColAddMap = function(noteId, idx, slot, mode) {
   const r = _findNote(noteId);
   if (!r) return;
   const colBlock = r.note.blocks[idx];
   if (!colBlock || colBlock.type !== 'col') return;
   if (!colBlock.cols[slot]) colBlock.cols[slot] = [];
-  colBlock.cols[slot].push({ type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} });
+  colBlock.cols[slot].push(_newMapBlock(mode));
   r.note.updatedAt = Date.now();
   _save();
   _renderNote(noteId);
@@ -2557,7 +2619,8 @@ function _renderNote(id) {
   const statusHTML = `<span class="n-s-badge ${STATUS_CLS[note.status] || ''}" style="cursor:pointer" title="クリックで習得度を変更" onclick="window._notesTogStatus('${note.id}')">${STATUS_LABEL[note.status] || ''}</span>`;
 
   content.innerHTML = `
-    <div class="n-page-title">${_esc(note.name)}</div>
+    <div class="n-page-title" contenteditable="true" spellcheck="false" data-note-id="${_esc(id)}" title="クリックしてタイトルを編集"
+         onkeydown="window._notesTitleKey(event,this)" onblur="window._notesTitleCommit(this)" onpaste="window._notesTitlePaste(event)">${_esc(note.name)}</div>
     <div class="n-tag-row">${tagsHTML}${statusHTML}</div>
     <div id="n-blocks-${id}">${_renderBlocks(note.blocks, id)}</div>
     <div class="n-note-actions">
@@ -2565,6 +2628,7 @@ function _renderNote(id) {
       <button class="n-add-inline" onclick="window._notesShowVidPicker?.('${id}')">動画を追加</button>
       <button class="n-add-inline" onclick="window._notesAddImageBlock?.('${id}')">📸 画像</button>
       <button class="n-add-inline" onclick="window._notesAddColBlock('${id}')">⊞ カラム</button>
+      <button class="n-add-inline" onclick="window._notesAddMapBlock('${id}','mind')">🧠 マインドマップ</button>
       <button class="n-add-inline" onclick="window._notesAddMapBlock('${id}')">🗺 Map</button>
       <button class="n-add-inline" onclick="window._notesAddVlBlock('${id}')">📋 リスト</button>
       <button class="n-add-inline" onclick="window._notesAddCvBlock('${id}')">📊 カスタムビュー</button>
@@ -3057,8 +3121,8 @@ function _filterVidList(filter) {
   filter = _vlNorm(filter);
   const f = _vlGetFilterFields(filter);
   let vs = (window.videos || []).filter(v => !v.archived);
-  if (f.pl.length)       vs = vs.filter(v => f.pl.includes(v.pl));
-  if (f.channel.length)  vs = vs.filter(v => f.channel.includes(v.channel || v.ch));
+  if (f.pl.length)       vs = vs.filter(v => window.wkSetHit(f.pl, v.pl));
+  if (f.channel.length)  vs = vs.filter(v => window.wkSetHit(f.channel, v.channel || v.ch));
   const TF = window.tagFilter;
   if (_vlIsAnyTag(filter)) {
     const want = new Set(f.tags);
@@ -3075,7 +3139,7 @@ function _filterVidList(filter) {
     if (f.tags.length) vs = vs.filter(v => f.tags.some(t => (v.tags || []).includes(t)));
   }
   if (f.prio.length)     vs = vs.filter(v => f.prio.includes(v.prio));
-  if (f.platform.length) vs = vs.filter(v => f.platform.includes(v.pt || v.platform));
+  if (f.platform.length) vs = vs.filter(v => window.wkSetHit(f.platform, v.pt || v.platform));
   // 未視聴 = 視聴済みでないもの（以前は存在しない v.unw を見ていて、未視聴の条件で0本になっていた）
   if (f.unwOnly)         vs = vs.filter(v => !v.watched);
   if (f.watchedOnly)     vs = vs.filter(v => v.watched);
@@ -4011,10 +4075,16 @@ window._notesVideoConfirm = function() {
 
 window._notesAddVideoBlock = function(noteId) { window._notesShowVidPicker(noteId); };
 
-window._notesAddMapBlock = function(noteId) {
+// マインドマップ（v53.091）は同じ map ブロックに mode:'mind' を付けたもの。開くと js/mindmap.js のエディタになる
+function _newMapBlock(mode) {
+  return mode === 'mind'
+    ? { type: 'map', mode: 'mind', name: 'マインドマップ', nodes: [], edges: [], abState: {} }
+    : { type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} };
+}
+window._notesAddMapBlock = function(noteId, mode) {
   const r = _findNote(noteId);
   if (!r) return;
-  _blocksInsertOrPush(r.note.blocks, { type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} });
+  _blocksInsertOrPush(r.note.blocks, _newMapBlock(mode));
   r.note.updatedAt = Date.now();
   _save();
   _renderNote(noteId);
@@ -4031,6 +4101,7 @@ window._notesOpenMap = function(noteId, idx) {
     block.nodes   = updated.nodes;
     block.edges   = updated.edges;
     block.abState = updated.abState;
+    if (updated.layout) block.layout = updated.layout;   // マインドマップの並べ方（v53.094）
     r.note.updatedAt = Date.now();
     // デバウンス経由だと失われることがあるため直接保存
     window._firebaseSaveNotes?.({ folders: _data, root: _root });
@@ -4052,6 +4123,7 @@ window._notesColOpenMap = function(noteId, colIdx, slot, bIdx) {
     block.nodes   = updated.nodes;
     block.edges   = updated.edges;
     block.abState = updated.abState;
+    if (updated.layout) block.layout = updated.layout;   // マインドマップの並べ方（v53.094）
     r.note.updatedAt = Date.now();
     window._firebaseSaveNotes?.({ folders: _data, root: _root });
     if (!document.getElementById('fc-overlay')?.classList.contains('open')) {

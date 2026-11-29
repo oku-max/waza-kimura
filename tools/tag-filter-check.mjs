@@ -77,8 +77,25 @@ console.log('── ② 判定 ──');
   ck('件数を数えるときは、そのグループだけ外せる', TF.match(v2, f, 'lib', { except: 'f_cat' }));
   ck('何も選んでいなければ全部通る', TF.match(v2, {}, 'lib') && TF.compile({ tbNew: S() }, 'lib')(v1));
   const blank = { tb: S('(空白)') };
-  ck('整理の表の「(空白)」＝何も付いていない動画', TF.match({ tb: [] }, blank, 'org', { allowBlank: true }) && !TF.match(v1, blank, 'org', { allowBlank: true }));
-  ck('「(空白)」はライブラリでは値として扱わない（allowBlank なし）', !TF.match({ tb: [] }, blank, 'org'));
+  ck('整理の表の「(空白)」＝何も付いていない動画', TF.match({ tb: [] }, blank, 'org') && !TF.match(v1, blank, 'org'));
+  // v53.051: 「タグなし」はどの画面でも選べる（ライブラリ・リストの条件も同じ値・同じ判定）
+  ck('「タグなし」の値は表の「(空白)」と同じ1つ・画面では「タグなし」', TF.NONE === '(空白)' && TF.labelOf(TF.NONE) === 'タグなし' && TF.labelOf('トップ') === 'トップ');
+  ck('ライブラリでも「タグなし」＝何も付いていない動画', TF.match({ tb: [] }, { tbNew: S(TF.NONE) }, 'lib') && TF.match({}, { tbNew: S(TF.NONE) }, 'lib') && !TF.match(v1, { tbNew: S(TF.NONE) }, 'lib'));
+  ck('「タグなし」とタグを一緒に選ぶと、どちらかに当たる動画', TF.match({ tb: [] }, { tbNew: S(TF.NONE, 'トップ') }, 'lib') && TF.match(v1, { tbNew: S(TF.NONE, 'トップ') }, 'lib') && !TF.match(v2, { tbNew: S(TF.NONE, 'トップ') }, 'lib'));
+  ck('「タグなし」はグループごと（ほかのグループが空でも当たらない）', !TF.match({ tb: ['トップ'], pos: [] }, { tbNew: S(TF.NONE) }, 'lib') && TF.match({ tb: ['トップ'], pos: [] }, { posNew: S(TF.NONE) }, 'lib'));
+  ck('リストの条件（配列）でも「タグなし」が効き、保存の形に乗る', TF.match({ tb: [] }, { tb: [TF.NONE] }, 'fc') && J(TF.toPlain({ tbNew: S(TF.NONE) }, 'lib', 'fc')) === J({ tb: [TF.NONE] }));
+  // v53.063: 除外（同じ入れ物に「(除外)名前」）。判定は setHit の1か所
+  const X = TF.mkEx;
+  ck('除外: 値は「(除外)名前」・画面では「− 名前」', TF.EX === '(除外)' && X('ボトム') === '(除外)ボトム' && TF.isEx(X('a')) && !TF.isEx('a') && TF.baseOf(X('a')) === 'a' && TF.labelOf(X('a')) === '− a' && TF.labelOf(X(TF.NONE)) === '− タグなし');
+  ck('除外だけ: その値を持つ動画は当たらない・持たない動画（タグなしも）は当たる', !TF.match(v2, { tbNew: S(X('ボトム')) }, 'lib') && TF.match(v1, { tbNew: S(X('ボトム')) }, 'lib') && TF.match({ tb: [] }, { tbNew: S(X('ボトム')) }, 'lib'));
+  ck('2つ付いた動画は、片方でも除外に当たれば当たらない', !TF.match({ tb: ['トップ', 'ボトム'] }, { tbNew: S('トップ', X('ボトム')) }, 'lib') && TF.match(v1, { tbNew: S('トップ', X('ボトム')) }, 'lib'));
+  ck('タグなしの除外 ＝ 何か付いている動画だけ', !TF.match({ tb: [] }, { tbNew: S(X(TF.NONE)) }, 'lib') && TF.match(v1, { tbNew: S(X(TF.NONE)) }, 'lib'));
+  ck('リストの条件（配列）でも同じ・保存の形にそのまま乗る', !TF.match(v2, { tb: [X('ボトム')] }, 'fc') && J(TF.toPlain({ tbNew: S(X('ボトム')) }, 'lib', 'fc')) === J({ tb: [X('ボトム')] }));
+  ck('setHit: チャンネル等の1つの値でも同じ決まり', TF.setHit(S(X('C1')), 'C2') && !TF.setHit(S(X('C1')), 'C1') && TF.setHit(S(X('C1')), undefined) && TF.setHit(S('C1'), 'C1') && !TF.setHit(S('C1'), 'C2') && TF.setHit(S(), 'C1') && TF.setHit(null, 'C1'));
+  { const s = S(); const a = TF.cycle(s, 'a'), b2 = TF.cycle(s, 'a'), c = TF.cycle(s, 'a');
+    ck('cycle: 選ぶ → 除外 → なし', a === 'on' && b2 === 'ex' && c === '' && s.size === 0); }
+  { const o = { tb: [X('ボトム'), 'トップ'] }; const hit = TF.renameIn(o, 'f_tb', 'fc', 'ボトム', '下');
+    ck('名前を変えると、除外にしていた分も新しい名前になる', hit && J(o.tb) === J([X('下'), 'トップ']), J(o)); }
   ck('判定は動画を書き換えない', J(v1) === J({ tb: ['トップ'], cat: ['パスガード'], pos: ['ハーフ'], tags: [] }));
   ck('hasAny: 古い呼び名だけに入っていても「絞り込み中」', TF.hasAny({ position: S('X') }, 'lib') && !TF.hasAny({ channel: S('x') }, 'lib'));
 }
@@ -118,7 +135,7 @@ ck('URL の対応表にタグを書かない（タグは tag-filter.js の url �
 ck('URL の書き出し・読み戻しが tag-filter.js を通る', /_TF\.keyFor\(g\.id, 'url'\)/.test(filterJs) && /_TF\.gidForKey\(param, 'url'\)/.test(filterJs));
 for (const [f, re] of [
   ['js/filter.js', /window\.tagFilter\.compile\(window\.filters, 'lib'\)/],
-  ['js/organize.js', /window\.tagFilter\.compile\(orgFilters, 'org', \{ allowBlank: true \}\)/],
+  ['js/organize.js', /window\.tagFilter\.compile\(orgFilters, 'org'\)/],
   ['js/unified-filter.js', /_TF\(\)\.compile\(f, _sch\(\)/],
   ['js/custom-view.js', /window\.tagFilter\.compile\(fc, 'fc'(, \{ except: _skip \})?\)/],
   ['js/filter-overlay.js', /window\.tagFilter\.compile\(f \|\| \{\}, 'lib'/],
@@ -192,7 +209,7 @@ console.log('── ⑨ 整理の表・カスタムリストの表も枠から�
 {
   const org = code['js/organize.js'] || fs.readFileSync(path.join(ROOT, 'js/organize.js'), 'utf8');
   // 列キー tb/action/position/technique は「タグ1〜4の枠」。保存済みの列の並び・表示・幅を読めるよう、列キーは変えない
-  ck('タグの列は枠のグループを読む（_orgSlotGroup）', /const g = R\.slots\(\)\[k\]/.test(org) && /_ORG_SLOT_COL = \{ tb:0, action:1, position:2, technique:3 \}/.test(org));
+  ck('タグの列は枠のグループを読む（_orgSlotGroup）', /const g = R\.slots\(\)\[k\]/.test(org) && /_ORG_SLOT_COL = \{ tb:0, action:1, position:2, technique:3, tag5:4,/.test(org));
   ck('タグの列の中身・並べ替え・その場の編集で v.tb / v.cat / v.pos / v.tags を直接読まない',
     !/mkTagCell\(v\.(tb|cat|pos|tags)/.test(org) && !/orgSortCol === '(tb|action|position|technique)'/.test(org) && !/v\[field\]/.test(org.slice(org.indexOf('function _openTagPicker'), org.indexOf('function _openMemoEditor'))));
   ck('その場の編集の書き込みは wkSetTagValue（動画パネルと同じ入口）', /window\.wkSetTagValue\(v, g\.id, val, on\)/.test(org) && !/tb:\s*\{ field: 'tb'/.test(org));

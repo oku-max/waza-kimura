@@ -147,7 +147,7 @@
       else {
         const parts = [];
         if (Array.isArray(yt) && yt.length) parts.push(`この動画にはYouTubeのチャプターが${yt.length}個あります（取り込めます）`);
-        if (has === false) parts.push('字幕が無いので「字幕から検出」は選べません');
+        if (has === false) parts.push('字幕が無いときは、字幕を作ってからチャプターを検出します');
         st = parts.join('。');
       }
       const btn = mine && cj.phase === 'run' ? `<button class="vp-ai-run busy" data-run="chap"><span class="vp-flow-spin"></span>${el(cj.start)}</button>`

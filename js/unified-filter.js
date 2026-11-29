@@ -120,9 +120,9 @@
       if (excludeKey !== 'bm'  && bm  && !(v.bm || (v.bookmarks && v.bookmarks.length))) return false;
       if (excludeKey !== 'memo'&& memo&& !(v.memo && String(v.memo).trim())) return false;
       if (excludeKey !== 'img' && img && !(v.img || (v.images && v.images.length) || (v.snapshots && v.snapshots.length))) return false;
-      if (excludeKey !== 'platform' && f.platform?.size && !f.platform.has(v.pt || v.src || 'youtube')) return false;
-      if (excludeKey !== 'channel'  && f.channel?.size  && !f.channel.has(v.channel || v.ch))           return false;
-      if (excludeKey !== 'playlist' && f.playlist?.size && !f.playlist.has(v.pl))                       return false;
+      if (excludeKey !== 'platform' && !window.wkSetHit(f.platform, v.pt || v.src || 'youtube')) return false;
+      if (excludeKey !== 'channel'  && !window.wkSetHit(f.channel, v.channel || v.ch))           return false;
+      if (excludeKey !== 'playlist' && !window.wkSetHit(f.playlist, v.pl))                       return false;
       if (excludeKey !== 'prio'     && f.prio?.size     && !f.prio.has(v.prio))                         return false;
       if (!_tagOk(v)) return false;
       if (excludeKey !== 'videoIds' && f.videoIds?.size   && !f.videoIds.has(v.id)) return false;
@@ -160,8 +160,19 @@
 #uni-popup .uni-row{padding:7px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;border-left:3px solid transparent;color:var(--text)}
 #uni-popup .uni-row:hover{background:var(--surface2)}
 #uni-popup .uni-row.on{background:rgba(107,63,212,.14);border-left-color:var(--accent);color:var(--accent);font-weight:700}
+#uni-popup .uni-sech{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:11px;font-weight:700;color:var(--text2);background:var(--surface2);border-top:1px solid var(--border);cursor:pointer;position:sticky;top:0;z-index:1;user-select:none}
+#uni-popup .uni-sech i{width:3px;height:12px;border-radius:2px;background:var(--c);flex:none}
+#uni-popup .uni-sech-car{color:var(--text3);font-size:9px;width:9px}
+#uni-popup .uni-sech .uni-cnt{background:none;color:var(--text3);font-weight:400;padding:0;min-width:0}
+#uni-popup .uni-secall{margin-left:auto;border:1px solid var(--border);background:var(--surface);color:var(--accent);border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:400;cursor:pointer;font-family:inherit}
+#uni-popup .uni-secall.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 #uni-popup .uni-row .uni-cnt{min-width:22px;height:20px;padding:0 8px;border-radius:10px;background:rgba(107,63,212,.1);color:var(--accent);font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 #uni-popup .uni-row.on .uni-cnt{background:var(--accent);color:var(--on-accent)}
+#uni-popup .uni-row.ex{background:rgba(229,72,77,.14);border-left-color:#e5484d;color:#e5484d;font-weight:700}
+#uni-popup .uni-row.ex .uni-nm{text-decoration:line-through}
+#uni-popup .uni-row.ex .uni-cnt{background:#e5484d;color:#fff}
+#uni-popup .uni-exb{font-size:9px;font-weight:700;color:#e5484d;border:1px solid #e5484d;border-radius:4px;padding:0 4px;margin-left:6px;margin-right:auto;white-space:nowrap}
+#uni-popup .uni-pill.ex{background:#e5484d;color:#fff}
 #uni-popup .uni-ftr{border-top:1px solid var(--border);padding:8px 14px;background:var(--surface2);display:flex;gap:8px;align-items:center;min-height:44px;flex-wrap:wrap;flex-shrink:0}
 #uni-popup .uni-lbl{font-size:10px;color:var(--text3);font-weight:700;margin-right:4px}
 #uni-popup .uni-pill{background:var(--accent);color:var(--on-accent);padding:2px 9px;border-radius:10px;font-size:10px;cursor:pointer;font-weight:700}
@@ -286,20 +297,44 @@
 <input type="hidden" id="uni-save-name">`);
   }
 
+  // 中のタググループの見出し（v53.095）。畳んだ状態は画面の中だけ。_secRows は描いたときの各見出しの値（「全部」で使う）
+  const _secFold = {};
+  const _secRows = {};
+  window.uniSecFold = function (el) { const fk = el.dataset.fk; _secFold[fk] = !_secFold[fk]; _render(); };
+  window.uniSecAll = function (el) {
+    const r = _secRows[el.dataset.fk]; if (!r || !r.names.length) return;
+    const D = _D(), isOrg = _ctx === 'org';
+    const f = D ? D.f : (isOrg ? (window.orgFilters || {}) : (window.filters || {}));
+    const sch = D ? 'lib' : _sch();
+    const _g = _TF().gidForKey(r.k, sch); if (!_g) return;
+    const set = _TF().setFor(f, _g, sch);
+    const all = r.names.every(n => set.has(n));
+    // 全部選んでいれば全部外す。そうでなければ全部を「選ぶ」にする（除外にしていたものも選ぶに変える）
+    r.names.forEach(n => { set.delete(_TF().mkEx(n)); if (all) set.delete(n); else set.add(n); });
+    if (D) { D.refresh(); _render(); return; }
+    if (isOrg) window.renderOrg?.(); else { window.AF?.(); window.buildSidebarFovRows?.(); }
+    _render();
+  };
+
   // ── 列HTMLビルダー ──
   function _colHtml(title, listKey, items, opts) {
     opts = opts || {};
     let arr = items.slice();
-    if (_q) arr = arr.filter(r => r.name.toLowerCase().includes(_q));
+    if (_q) arr = arr.filter(r => (r.label || r.name).toLowerCase().includes(_q));
     // ゼロ件は非表示。選択中は残す
-    arr = arr.filter(r => r.sel || r.cnt > 0);
+    arr = arr.filter(r => r.sel || r.ex || r.cnt > 0);
+    // r.ex … 除外にしている行（押すたびに 選ぶ → 除外 → なし。v53.063）
+    // r.pin … 並べ方に関わらず先頭に出す行（タグの列の「タグなし」）。r.label … 見せる名前（値は r.name のまま）
+    const _pinned = arr.filter(r => r.pin);
+    arr = arr.filter(r => !r.pin);
     const sortMode = (opts.sortable !== false) ? (_sort[listKey] || 'abc') : null;
 
     // r.warn … 選択中なのに「どの動画にも無い」「選択肢に無い」値の印（タグ列だけが付ける）
     // 値は data 属性で渡す（' を含む名前で onclick の文字列が壊れていた）
     const _mkRow = r =>
-      `<div class="uni-row${r.sel ? ' on' : ''}" data-k="${_esc(opts.rowKeys && r.key ? r.key : opts.filterKey)}" data-n="${_esc(r.name)}" onclick="uniToggleEl(this)">` +
-      `<span>${_esc(r.name)}</span>` +
+      `<div class="uni-row${r.sel ? ' on' : ''}${r.ex ? ' ex' : ''}" data-k="${_esc(opts.rowKeys && r.key ? r.key : opts.filterKey)}" data-n="${_esc(r.name)}"${r.warn && r.sel ? ' data-rm="1"' : ''} onclick="uniToggleEl(this)">` +
+      `<span class="uni-nm"${r.pin && !r.sel && !r.ex ? ' style="color:var(--text3)"' : ''}>${_esc(r.label || r.name)}</span>` +
+      (r.ex ? `<span class="uni-exb">除外</span>` : '') +
       (r.warn ? `<span class="uni-warn" style="font-size:10px;color:#d97706;margin-left:6px;margin-right:auto;white-space:nowrap">⚠ ${_esc(r.warn)}</span>` : '') +
       `<span class="uni-cnt">${r.cnt}</span></div>`;
 
@@ -311,7 +346,26 @@
       arr.sort((a,b) => { const ai=_rec.indexOf(a.name), bi=_rec.indexOf(b.name); return (ai<0?9999:ai)-(bi<0?9999:bi); });
     } else if (sortMode === 'abc') arr.sort((a,b) => a.name.localeCompare(b.name,'ja'));
     else if (sortMode === 'cnt') arr.sort((a,b) => b.cnt - a.cnt);
+    // 中のタググループ（v53.095）: タグの列はタググループごとに見出しを付けて区切る。並べ方（名前順・件数順）はグループの中で効く。
+    // 見出しを押すと畳める（画面の中だけ）。右の「全部」でそのグループのタグを全部選ぶ（全部選んでいれば全部外す）
+    const _parts = opts.secGid && window.tagRegistry?.sectionize ? window.tagRegistry.sectionize(opts.secGid, arr.map(r => r.name)) : null;
+    if (_parts && !(_parts.length === 1 && _parts[0].id == null)) {
+      rows = _pinned.map(_mkRow).join('') + _parts.map(p => {
+        const its = arr.filter(r => p.values.includes(r.name));   // 並べ方はこの列のまま（グループの中で）
+        const fk = opts.secGid + '|' + (p.id == null ? '' : p.id);
+        const fold = !_q && !!_secFold[fk];
+        const allOn = its.length && its.every(r => r.sel);
+        _secRows[fk] = { k: opts.filterKey, names: its.map(r => r.name) };
+        return `<div class="uni-sech" data-fk="${_esc(fk)}" onclick="uniSecFold(this)" style="--c:${p.color || 'transparent'}"><span class="uni-sech-car">${fold ? '▶' : '▼'}</span><i></i>`
+          + (p.id == null ? '<span>グループなし</span>' : `<span data-user-text="1">${_esc(p.name)}</span>`) + `<span class="uni-cnt" style="margin-left:4px">${its.length}</span>`
+          + `<button class="uni-secall${allOn ? ' on' : ''}" data-fk="${_esc(fk)}" onclick="event.stopPropagation();uniSecAll(this)">${allOn ? '✓ 全部' : '全部'}</button></div>`
+          + (fold ? '' : its.map(_mkRow).join(''));
+      }).join('');
+      if (!arr.length && !_pinned.length) rows = '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
+    } else {
+    arr = _pinned.concat(arr);
     rows = arr.length ? arr.map(_mkRow).join('') : '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
+    }
 
     const sortSel = opts.sortable === false ? '' :
       `<select onchange="uniSetSort('${listKey}',this.value)">` +
@@ -579,17 +633,17 @@
       const srcItems = [['youtube','YouTube'],['vimeo','Vimeo'],['gdrive','GDrive'],['x','X']].map(([v,l]) => ({
         name: l,
         cnt: srcCtx.filter(x => (x.pt||x.src||'youtube') === v).length,
-        sel: !!f.platform?.has(v),
+        sel: !!f.platform?.has(v), ex: _TF().stateOf(f.platform, v) === 'ex',
         val: v
       }));
       // 特殊: platform は label と値が異なる
       const mkSrcCol = () => {
         let arr = srcItems.slice();
         if (_q) arr = arr.filter(r => r.name.toLowerCase().includes(_q));
-        arr = arr.filter(r => r.sel || r.cnt > 0);
+        arr = arr.filter(r => r.sel || r.ex || r.cnt > 0);
         const rows = arr.length ? arr.map(r =>
-          `<div class="uni-row${r.sel?' on':''}" onclick="uniToggle('platform','${r.val}')">
-            <span>${_esc(r.name)}</span><span class="uni-cnt">${r.cnt}</span>
+          `<div class="uni-row${r.sel?' on':''}${r.ex?' ex':''}" onclick="uniToggle('platform','${r.val}')">
+            <span class="uni-nm">${_esc(r.name)}</span>${r.ex ? '<span class="uni-exb">除外</span>' : ''}<span class="uni-cnt">${r.cnt}</span>
           </div>`
         ).join('') : '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
         return `<div class="uni-col narrow"><div class="uni-col-hdr"><span>Source</span></div><div class="uni-col-body">${rows}</div></div>`;
@@ -599,14 +653,14 @@
       const chCtx = _ctxVideos('channel');
       const chMap = {};
       chCtx.forEach(v => { const k = v.channel || v.ch; if (k) chMap[k] = (chMap[k]||0)+1; });
-      [...(f.channel||[])].forEach(v => { if (!(v in chMap)) chMap[v] = 0; });
-      const chItems = Object.entries(chMap).map(([n,c]) => ({ name:n, cnt:c, sel:f.channel?.has(n) }));
+      [...(f.channel||[])].forEach(v => { v = _TF().baseOf(v); if (!(v in chMap)) chMap[v] = 0; });
+      const chItems = Object.entries(chMap).map(([n,c]) => ({ name:n, cnt:c, sel:f.channel?.has(n), ex:_TF().stateOf(f.channel, n) === 'ex' }));
 
       const plCtx = _ctxVideos('playlist');
       const plMap = {};
       plCtx.forEach(v => { if (v.pl) plMap[v.pl] = (plMap[v.pl]||0)+1; });
-      [...(f.playlist||[])].forEach(v => { if (!(v in plMap)) plMap[v] = 0; });
-      const plItems = Object.entries(plMap).map(([n,c]) => ({ name:n, cnt:c, sel:f.playlist?.has(n) }));
+      [...(f.playlist||[])].forEach(v => { v = _TF().baseOf(v); if (!(v in plMap)) plMap[v] = 0; });
+      const plItems = Object.entries(plMap).map(([n,c]) => ({ name:n, cnt:c, sel:f.playlist?.has(n), ex:_TF().stateOf(f.playlist, n) === 'ex' }));
 
       content.innerHTML = `<div class="uni-cols">
         ${mkSrcCol()}
@@ -706,15 +760,21 @@
         .filter(g => !_FIELDS.includes(g.store) || _tsV(g.store));
       const _mkItems = (g, src, ctx) => {
         const sel = _TF().selected(f, g.id, _sch());   // どの呼び名で入っていても選択として見せる
-        const names = src.slice();
-        [...sel].forEach(n => { if (!names.includes(n)) names.push(n); });
+        const NONE = _TF().NONE;
+        const names = src.filter(n => n !== NONE);
+        [...sel].forEach(n => { n = _TF().baseOf(n); if (n !== NONE && !names.includes(n)) names.push(n); });
         const inOpt = new Set(src);
-        return names.map(n => {
-          const it = { name: n, cnt: ctx.filter(v => _TF().valuesOf(v, g.id).includes(n)).length, sel: sel.has(n) };
+        const isEx = n => sel.has(_TF().mkEx(n));
+        // 「タグなし」＝このグループに何も付いていない動画（v53.051）。いつも先頭。0本で選んでもいなければ出ない
+        const none = { name: NONE, label: _TF().NONE_LABEL, pin: true, sel: sel.has(NONE), ex: isEx(NONE),
+          cnt: ctx.filter(v => !_TF().valuesOf(v, g.id).length).length };
+        return [none].concat(names.map(n => {
+          const it = { name: n, cnt: ctx.filter(v => _TF().valuesOf(v, g.id).includes(n)).length, sel: sel.has(n), ex: isEx(n) };
+          if (it.ex) return it;
           if (it.sel && _allVids.length && !_allVids.some(v => _TF().valuesOf(v, g.id).includes(n))) it.warn = '該当する動画なし';
           else if (it.sel && !inOpt.has(n)) it.warn = '選択肢に無い';
           return it;
-        });
+        }));
       };
       const tagCols = _gs.map(g => {
         const listKey = _FIELDS.includes(g.store) ? g.store : g.id;   // 並べ替えの記憶（今の4つは今までどおり）
@@ -722,7 +782,7 @@
           ? [...new Set(_allVids.filter(v => !v.archived).flatMap(v => _TF().valuesOf(v, g.id)))].filter(x => x && !(g.hidden || []).includes(x)).sort()   // 選択肢に出していないものは出さない（選んでいれば _mkItems が出す）
           : g.options.slice();
         const items = _mkItems(g, src, _ctxVideos(listKey));
-        return _colHtml(_esc(g.name), listKey, items, { filterKey: _TF().keyFor(g.id, _sch()), userText: true });
+        return _colHtml(_esc(g.name), listKey, items, { filterKey: _TF().keyFor(g.id, _sch()), userText: true, secGid: g.id });
       }).join('');
       content.innerHTML = `<div class="uni-cols">${tagCols}${_mkVideoCol()}</div>`;
       _restoreColScrolls();
@@ -739,11 +799,18 @@
     if (_memo) pills.push(['@memo', '💬 メモ']);
     if (_img)  pills.push(['@img',  '🖼 画像あり']);
     if (D) D.statePills().forEach(p => pills.push(p));
-    [...(f.platform||[])].forEach(v => pills.push(['platform', v]));
-    [...(f.channel ||[])].forEach(v => pills.push(['channel',  v]));
-    [...(f.playlist||[])].forEach(v => pills.push(['playlist', v]));
+    // 除外は「− 名前」（赤）。押すと外れる（切り替えではなく、外すだけ）
+    const _SRCL = { youtube: 'YouTube', vimeo: 'Vimeo', gdrive: 'GDrive', x: 'X' };
+    [...(f.platform||[])].forEach(v => pills.push(['platform', v, _TF().isEx(v) ? '− ' + (_SRCL[_TF().baseOf(v)] || _TF().baseOf(v)) : v]));
+    [...(f.channel ||[])].forEach(v => pills.push(['channel',  v, _TF().labelOf(v)]));
+    [...(f.playlist||[])].forEach(v => pills.push(['playlist', v, _TF().labelOf(v)]));
     // タグ: すべてのグループの選択を出す（枠に無い・しまってあるグループの選択も、見えない条件にしない）
-    _TF().groups().forEach(g => [..._TF().selected(f, g.id, _sch())].forEach(v => pills.push([_TF().keyFor(g.id, _sch()), v])));
+    // 「タグなし」はどのグループのことか分かるように「グループ名: タグなし」と出す
+    _TF().groups().forEach(g => [..._TF().selected(f, g.id, _sch())].forEach(v => {
+      const k = _TF().keyFor(g.id, _sch());
+      const b = _TF().baseOf(v), x = _TF().isEx(v) ? '− ' : '';
+      if (b === _TF().NONE) pills.push([k, v, x + g.name + ': ' + _TF().NONE_LABEL]); else pills.push([k, v, x + b]);
+    }));
     [...(f.videoIds||[])].forEach(id => {
       const vid = (window.videos||[]).find(v => v.id === id);
       const lbl = vid?.title ? (vid.title.length > 25 ? vid.title.slice(0, 25) + '…' : vid.title) : id;
@@ -752,7 +819,7 @@
 
     const pillsEl = document.getElementById('uni-pills');
     pillsEl.innerHTML = pills.length
-      ? pills.map(([k, val, lbl]) => `<span class="uni-pill" data-k="${_esc(k)}" data-n="${_esc(String(val))}" onclick="uniToggleEl(this)">${_esc(String(lbl !== undefined ? lbl : val))}</span>`).join('')
+      ? pills.map(([k, val, lbl]) => `<span class="uni-pill${_TF().isEx(val) ? ' ex' : ''}" data-k="${_esc(k)}" data-n="${_esc(String(val))}" onclick="${String(k).startsWith('@') || k === 'videoIds' ? 'uniToggleEl(this)' : 'uniRemoveEl(this)'}">${_esc(String(lbl !== undefined ? lbl : val))}</span>`).join('')
       : '<span style="color:var(--text3);font-size:11px">なし</span>';
 
     // Hit
@@ -983,12 +1050,22 @@
     }
     _render();
   };
-  window.uniToggleEl = function (el) { window.uniToggle(el.dataset.k, el.dataset.n); };
-  window.uniToggle = function (key, val) {
+  // ⚠ の付いた値（どの動画にも無い・選択肢に無い）は、押すと外すだけ（無い値を除外にしても意味が無い）
+  window.uniToggleEl = function (el) { window.uniToggle(el.dataset.k, el.dataset.n, el.dataset.rm === '1'); };
+  // 「選択中」の × … その値を外すだけ（切り替えない）。値は入れ物に入っているそのまま（除外は「(除外)名前」）
+  window.uniRemoveEl = function (el) { window.uniToggle(el.dataset.k, el.dataset.n, true); };
+  // 行を押すたびに 選ぶ → 除外 → なし（v53.063・オーナー決定 mock-filter-exclude.html の B）。
+  // 動画そのものを選ぶ videoIds は今までどおり 付ける／外す の2つだけ
+  function _uniStep(key, set, val, rm) {
+    if (rm) { set.delete(val); return; }
+    if (key === 'videoIds') { set.has(val) ? set.delete(val) : set.add(val); return; }
+    _TF().cycle(set, val);
+  }
+  window.uniToggle = function (key, val, rm) {
     const D = _D();
     if (D) {
       if (String(key).startsWith('@')) D.toggleState(key);
-      else { const _g = _TF().gidForKey(key, 'lib'); const set = _g ? _TF().setFor(D.f, _g, 'lib') : (D.f[key] || (D.f[key] = new Set())); set.has(val) ? set.delete(val) : set.add(val); }
+      else { const _g = _TF().gidForKey(key, 'lib'); const set = _g ? _TF().setFor(D.f, _g, 'lib') : (D.f[key] || (D.f[key] = new Set())); _uniStep(key, set, val, rm); }
       D.refresh(); _render(); return;
     }
     const isOrg = _ctx === 'org';
@@ -1003,7 +1080,7 @@
     // Set系（タグの呼び名なら、古い呼び名に入っていた分も寄せてから切り替える）
     const _g = _TF().gidForKey(key, _sch());
     const set = _g ? _TF().setFor(f, _g, _sch()) : (f[key] || (f[key] = new Set()));
-    set.has(val) ? set.delete(val) : set.add(val);
+    _uniStep(key, set, val, rm);
     refresh();
     _render();
   };

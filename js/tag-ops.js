@@ -88,8 +88,10 @@
       _restore(v, b); done++;
     });
     (rec.opts || []).forEach(o => _setOptions(o.gid, o.before));
+    // 中のタググループの振り分けと並びも戻す（その後に別の画面で変えた振り分けは上書きしない）
+    (rec.sec || []).forEach(x => { if (x.before && R().sectionRestore) R().sectionRestore(x.gid, x.before, x.after); });
     // 名前を変えたときに書き換えたリストの条件も戻す（その後にまた変えたリストは戻さない）
-    if (rec.cond) { window._cvRestoreCond?.(rec.cond.cv); window._notesRestoreCond?.(rec.cond.notes); }
+    if (rec.cond) { window._cvRestoreCond?.(rec.cond.cv); window._notesRestoreCond?.(rec.cond.notes); window._grpRestoreTag?.(rec.cond.grp); }
     if (i >= 0) { list.splice(i, 1); _store(list); }
     if (_mem && _mem.id === rec.id) _mem = null;
     _refresh();
@@ -158,15 +160,24 @@
     if (!ans) return false;
     const before = targets.map(v => _snap(v, gids));
     const optsBefore = optGids.map(gid => ({ gid, before: _opts(R().group(gid)).slice() }));
+    // 中のタググループの振り分けと手で並べた順（v53.095）。名前を変えたら、新しい名前が前の名前の場所を引き継ぐ
+    const secBefore = optGids.map(gid => ({ gid, st: R().sectionState ? R().sectionState(gid) : null }));
     targets.forEach(v => op.apply(v));
     if (op.optsChange) op.optsChange();
+    if (op.condRename && R().sectionRename) {
+      const c = op.condRename, b = secBefore.find(x => x.gid === c.gid);
+      R().sectionRename(c.gid, c.from, c.to, b && b.st ? b.st.manual : null);
+    }
     const after = targets.map(v => _snap(v, gids));
-    const rec = { id: 'u' + Date.now().toString(36), at: Date.now(), title: op.title, gids, before, after, opts: optsBefore };
+    const rec = { id: 'u' + Date.now().toString(36), at: Date.now(), title: op.title, gids, before, after, opts: optsBefore,
+      sec: secBefore.map(x => ({ gid: x.gid, before: x.st, after: R().sectionState ? R().sectionState(x.gid) : null })) };
     // 名前を変えた・まとめたときは、そのタグで絞っていたもの（カスタムリスト・ノートの動画リストの条件、
     // 今の絞り込み）も新しい名前にする。続けて同じ動画が出るように（オーナー v52.883）。消す操作では書き換えない
     if (op.condRename) {
       const c = op.condRename;
-      rec.cond = { cv: window._cvRenameCond ? window._cvRenameCond(c.gid, c.from, c.to) : [], notes: window._notesRenameCond ? window._notesRenameCond(c.gid, c.from, c.to) : [] };
+      rec.cond = { cv: window._cvRenameCond ? window._cvRenameCond(c.gid, c.from, c.to) : [], notes: window._notesRenameCond ? window._notesRenameCond(c.gid, c.from, c.to) : [],
+        grp: window._grpRenameTag ? window._grpRenameTag(c.gid, c.from, c.to) : [] };   // グルーピングの選んだタグも新しい名前に（v53.063）
+      rec.ren = { gid: c.gid, from: c.from, to: c.to };   // 何を何に変えたか（グルーピングが後から読み替えに使う）
       const TF = window.tagFilter;
       if (TF) { TF.renameIn(window.filters, c.gid, 'lib', c.from, c.to); TF.renameIn(window.orgFilters, c.gid, 'org', c.from, c.to); }
     }
@@ -233,7 +244,7 @@
     return run({
       title: merge ? '「' + from + '」を「' + to + '」にまとめる' : '「' + from + '」を「' + to + '」に変更',
       titleHTML: _q(from) + ' → ' + _q(to),
-      bodyHTML: merge ? _t('同じタググループにある値にまとめます。両方付いている動画は1つになります。') : _t('選択肢と、付いている動画の値を変えます。'),
+      bodyHTML: merge ? _t('同じタグの中にある値にまとめます。両方付いている動画は1つになります。') : _t('選択肢と、付いている動画の値を変えます。'),
       okLabel: merge ? _t('まとめる') : _t('名前を変える'),
       gids: [gid], optGids: [gid], cvNames: [from], condRename: { gid, from, to },
       targets: _all().filter(v => _has(v, g, from)),
@@ -285,7 +296,7 @@
     const btn = (key, html, red) => `<button data-reset="${_esc(key)}" style="padding:10px;border-radius:8px;border:2px solid ${red ? 'var(--red,#ef4444)' : 'var(--border)'};background:${red ? 'rgba(239,68,68,.08)' : 'var(--surface2)'};color:${red ? 'var(--red,#ef4444)' : 'var(--text)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;width:100%">${html}</button>`;
     pop.innerHTML = `<div style="background:var(--surface);color:var(--text);border-radius:12px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,.2);min-width:260px;max-width:360px;width:100%">
       <div style="font-size:14px;font-weight:800;margin-bottom:4px">🔄 ${vids.length > 1 ? _t('一括タグリセット（' + vids.length + '本）') : _t('タグリセット')}</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:14px">${gs.length ? _t('外すタググループを選んでください') : _t('外せるタグがありません')}</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:14px">${gs.length ? _t('外すタグを選んでください') : _t('外せるタグがありません')}</div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${gs.map(x => btn(x.g.id, `<span data-user-text="1">${_esc(x.g.name)}</span> <span>${_t('（' + x.n + '件）')}</span>`)).join('')}
         ${gs.length > 1 ? btn('*', _t('⚠ すべてのタグをリセット'), true) : ''}

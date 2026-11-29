@@ -36,6 +36,7 @@ const TYPE_DEFS = [
 // 列の種類をパッと見で分かるようにするアイコン（列設定の一覧・表の見出し）。
 // 最初からある列は種類名を出さずアイコンだけ（灰色）、カスタム列は金色。
 const _STD_KIND = { channel:'text', playlist:'text', memo:'text', tb:'tag', action:'tag', position:'tag', technique:'tag',
+  tag5:'tag', tag6:'tag', tag7:'tag', tag8:'tag', tag9:'tag', tag10:'tag',
   duration:'time', addedAt:'date', counter:'count' };
 const _STD_KIND_ICON = { text:'T', tag:'🏷', time:'⏱', date:'📅', count:'#' };
 function _colIconHTML(id, col) {
@@ -817,7 +818,7 @@ function _renderViewBar() {
       iconEl.textContent = view.saveMode === 'dynamic' ? '🔄' : '📌';
       nameEl.textContent = view.label;
       if (editBtn) editBtn.style.display = '';  // カスタムビュー選択中＝編集ボタン表示
-      if (addBtn) addBtn.style.display = view.saveMode === 'dynamic' ? 'none' : '';  // 手で選んだリストだけ「＋ 動画」（v53.037）
+      if (addBtn) addBtn.style.display = view.saveMode === 'dynamic' ? 'none' : '';  // 手で選んだリストだけ「＋ 動画」（v53.098）
       return;
     }
   }
@@ -1591,7 +1592,7 @@ function _renderTable(view) {
 // カスタム列IDかどうか（標準列IDは固定セット）
 // fav/next/drill/status は v52.876 で無くなった列。保存済みの並びに残っている名前をカスタム列と
 // 取り違えないよう、ここには残す（表に出さないのは organize.js の _ORG_GONE_COLS）。
-const _STD_COL_IDS = new Set(['fav','next','drill','tb','action','position','technique','counter','status','channel','playlist','addedAt','duration','memo']);
+const _STD_COL_IDS = new Set(['fav','next','drill','tb','action','position','technique','tag5','tag6','tag7','tag8','tag9','tag10','counter','status','channel','playlist','addedAt','duration','memo']);
 const _isCustomColId = id => !_STD_COL_IDS.has(id);
 
 // マスター用: 標準列の並びは常に orgColOrder に従い、共有列は「直前の標準列」の後ろに置く。
@@ -1961,11 +1962,11 @@ function _cvApplyGlobalFilters(list) {
     if (window.watchedOnly && !v.watched)                               return false;
     if (window.bmOnly     && !(v.bookmarks && v.bookmarks.length > 0)) return false;
     if (window.memoOnly   && !v.memo)                                   return false;
-    if (f.platform?.size  && !f.platform.has(v.pt))                    return false;
-    if (f.playlist?.size  && !f.playlist.has(v.pl))                    return false;
+    if (!window.wkSetHit(f.platform, v.pt))                    return false;
+    if (!window.wkSetHit(f.playlist, v.pl))                    return false;
     if (f.prio?.size      && !f.prio.has(v.prio))                      return false;
     if (!_tagOk(v)) return false;
-    if (f.channel?.size   && !f.channel.has(v.channel || v.ch))        return false;
+    if (!window.wkSetHit(f.channel, v.channel || v.ch))        return false;
     return true;
   });
 }
@@ -2019,10 +2020,10 @@ function _cvSnapFilter(list, snap, defQ) {
     if (snap._watchedOnly && !v.watched) return false;
     if (snap._bmOnly && !(v.bookmarks && v.bookmarks.length)) return false;
     if (snap._memoOnly && !v.memo) return false;
-    if (pf.length && !pf.includes(v.pt)) return false;
-    if (pl.length && !pl.includes(v.pl)) return false;
+    if (!window.wkSetHit(pf, v.pt)) return false;
+    if (!window.wkSetHit(pl, v.pl)) return false;
     if (pr.length && !pr.includes(v.prio)) return false;
-    if (ch.length && !ch.includes(v.channel || v.ch)) return false;
+    if (!window.wkSetHit(ch, v.channel || v.ch)) return false;
     if (ids.length && !ids.includes(v.id)) return false;
     if (!tagOk(v)) return false;
     if (parsed && !window._matchQuery(v, parsed, null)) return false;
@@ -2125,8 +2126,8 @@ function _applyConditions(fc, all) {
   return all.filter(v => {
     if (!fc) return true;
     if (!_tagOk(v)) return false;
-    if (fc.ch   && fc.ch.length   && !fc.ch.includes(v.channel||v.ch||'')           ) return false;
-    if (fc.pl   && fc.pl.length   && !fc.pl.includes(v.pl||''))                      return false;
+    if (Array.isArray(fc.ch) && !window.wkSetHit(fc.ch, v.channel||v.ch)) return false;
+    if (Array.isArray(fc.pl) && !window.wkSetHit(fc.pl, v.pl)) return false;
     // boolean系（マスターのフィルタ filt() と同じ判定）
     // 以前のマークの条件（favOnly 等）は、マークのタグの条件として tag-filter.js が読む（書き換えない）
     if (fc.unwOnly     && v.watched) return false;
@@ -2151,6 +2152,8 @@ function _cvDeadValues(v) {
   if (TF) {
     TF.groups().forEach(g => {
       TF.selected(fc, g.id, 'fc').forEach(val => {
+        val = TF.baseOf(val);          // 除外にしている値も、名前で見る
+        if (val === TF.NONE) return;   // 「タグなし」はタグの名前ではない（⚠ を付けない）
         if (!all.some(x => TF.valuesOf(x, g.id).includes(val))) out.push({ key: TF.fieldOf(g.id) || g.id, value: val });
       });
     });
@@ -2182,7 +2185,7 @@ window._cvListsUsingTags = function(names, fields) {
       const vals = window.tagFilter
         ? window.tagFilter.selected(v.filterConditions, window.tagFilter.gidOfField(f), 'fc')
         : (v.filterConditions[_CV_FIELD_TO_CK[f]] || []);
-      vals.forEach(x => { if (!set || set.has(x)) hits.push(x); });
+      vals.forEach(x => { if (window.tagFilter) x = window.tagFilter.baseOf(x); if (!set || set.has(x)) hits.push(x); });
     });
     return hits.length ? { id: v.id, label: v.label, hits: [...new Set(hits)] } : null;
   }).filter(Boolean);
@@ -2194,7 +2197,7 @@ window._cvListsUsingGroupValues = function(names, gids) {
   const set = names ? new Set(names) : null;
   return _views.filter(v => v.saveMode === 'dynamic' && v.filterConditions).map(v => {
     const hits = [];
-    (gids || []).forEach(gid => TF.selected(v.filterConditions, gid, 'fc').forEach(x => { if (!set || set.has(x)) hits.push(x); }));
+    (gids || []).forEach(gid => TF.selected(v.filterConditions, gid, 'fc').forEach(x => { x = TF.baseOf(x); if (!set || set.has(x)) hits.push(x); }));
     return hits.length ? { id: v.id, label: v.label, hits: [...new Set(hits)] } : null;
   }).filter(Boolean);
 };
@@ -3510,7 +3513,7 @@ function _applyCvSort(view) {
   rows.forEach(r => tbody.appendChild(r));
 }
 
-// ── 手で選んだリストに、あとから動画を足す・外す（v53.037・オーナー「既存の固定型リストに個別で動画を追加」）──
+// ── 手で選んだリストに、あとから動画を足す・外す（v53.098・オーナー「既存の固定型リストに個別で動画を追加」）──
 // 入口は3つ: A 開いているリストの「＋ 動画」（クイック追加の窓）／B 動画パネルの ⚙ の「リストに追加」／
 // C まとめて選択のバーの「リストに追加」。どれも _cvChangeIds の1か所だけを通る。
 // 書くのはそのリストの view.videoIds だけ（動画のデータには書かない）。条件で作ったリストは対象外。
@@ -4348,6 +4351,8 @@ window._cvSave = _save;
 window._cvRefreshViewBar = _renderViewBar;  // 言語切替時の再描画用
 
 // Firestore sync 用: saveUserSettings から参照
+// 開いているリストの id（読むだけ。グルーピング js/cv-groupings.js がリストごとに分けて持つのに使う）
+window._cvCurId = () => _curId;
 Object.defineProperty(window, '_cvViews', { get: () => _views, set: v => { _views = v; _cvFpRemember(); }, configurable: true });
 // 現在選択中のカスタムビューID（master のとき null）。_syncURL 等が「CV 表示中か」を
 // _cvVideoIds 確定前でも判定できるように公開する。

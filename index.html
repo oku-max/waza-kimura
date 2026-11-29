@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.037</title>
+<title>WAZA KIMURA v53.098</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -52,7 +52,8 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
       ['Cards rendered',       p.cards      != null ? p.cards + ' ms'      : '...'],
       ['Lists startup read',   p.cv_startup != null ? p.cv_startup + ' ms' : '...'],
       ['Settings+lists loaded',p.settings   != null ? p.settings + ' ms'   : '...'],
-      ['List watcher started', p.cv_watch   != null ? p.cv_watch + ' ms'   : '...']
+      ['List watcher started', p.cv_watch   != null ? p.cv_watch + ' ms'   : '...'],
+      ['Notes loaded',         p.notes      != null ? p.notes + ' ms' + (p.notes_kb != null ? ' (' + p.notes_kb + ' KB)' : '') : '...']
     ];
     // リストの同期の記録（送った・受け取った・無視した理由。時刻は端末の時計）
     (window.__cvSyncLog || []).forEach(function(l){ lines.push(['  ' + l, '']); });
@@ -86,6 +87,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 <link rel="stylesheet" href="css/search.css">
 <link rel="stylesheet" href="css/notes.css">
 <link rel="stylesheet" href="css/flowchart.css">
+<link rel="stylesheet" href="css/mindmap.css">
 <link rel="stylesheet" href="css/murmurs.css">
 <link rel="stylesheet" href="css/drills.css">
 <link rel="stylesheet" href="css/random-pick.css">
@@ -122,6 +124,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 <script src="js/tutorial.js" defer></script>
 <script src="js/share-target.js" defer></script>
 <script src="js/video-audit.js" defer></script>
+<script src="js/cv-groupings.js" defer></script>
 <script type="module">
   window.__pmark&&window.__pmark('mod_start');
   import { showToast } from './js/ui.js';
@@ -1416,6 +1419,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
 }
 </style>
 <script src="js/flowchart.js"></script>
+<script src="js/mindmap.js"></script>
 </head>
 <body>
 <div class="topbar">
@@ -3241,7 +3245,7 @@ function itagRenderFields() {
     let inner;
     if (R.displayMode((g.options || []).length) === 'chips') {
       const shown = (g.options || []).concat(sel.filter(v => !(g.options || []).includes(v)));
-      inner = shown.map(v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`).join('') + dd;
+      inner = R.sectionChips(g, shown, v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`) + dd;   // 中のタググループで区切る（v53.095）
     } else {
       inner = sel.map(v => `<span class="vp-chip ${cls}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))} ×</span>`).join('') + dd;
     }
@@ -3278,7 +3282,7 @@ function _itagDdList(inp) {
     .filter(v => !ql || String(v).toLowerCase().includes(ql) || String(_itagLbl(g, v)).toLowerCase().includes(ql));
   const none = window.t ? window.t('itag.dd.tech.none','候補なし（Enterで新規追加）') : '候補なし（Enterで新規追加）';
   list.innerHTML = all.length
-    ? all.map(v => `<div class="vp-dd-item" data-gid="${_itagEsc(g.id)}" data-val="${_itagEsc(v)}" onmousedown="itagDdPick(this)">${_itagEsc(_itagLbl(g, v))}</div>`).join('')
+    ? R.sectionList(g, all, v => `<div class="vp-dd-item" data-gid="${_itagEsc(g.id)}" data-val="${_itagEsc(v)}" onmousedown="itagDdPick(this)">${_itagEsc(_itagLbl(g, v))}</div>`, { q: ql })
     : `<div style="padding:10px 12px;color:var(--text3);font-size:11px">${none}</div>`;
 }
 function itagDdFilter(inp) { _itagDdList(inp); }
@@ -3427,6 +3431,7 @@ async function _wazaCollectLightData() {
     tagTemplates: window.getTagTemplatesRaw?.() || null,  // タグのテンプレート（編集したことがある時だけ中身がある。従来は欠落していた）
     tagRegistry: window.tagRegistry?.raw?.() || null,     // タググループの一覧（タグ1〜4の中身・未使用のタググループ）
     drills: window.wkDrills?.raw?.() || null,            // ドリル（data/drills 相当）
+    groupings: window.wkGroupings?.raw?.() || null,      // グルーピング（data/groupings 相当）
     notes: window._notesGetData
       ? { folders: window._notesGetData(), root: window._notesGetRoot?.() || [] }
       : null,
@@ -3545,6 +3550,7 @@ window.wazaImport = async function(input) {
     // 形が合わないものは受け取らない（applyRemote が false を返す）。
     // ドリル。足し合わせ（新しい方を採る）なので、今あるドリルは消えない
     if (data.drills) window.wkDrills?.importMerge?.(data.drills);
+    if (data.groupings) window.wkGroupings?.importMerge?.(data.groupings);   // 足し合わせ（今あるものは消さない）
     if (data.tagRegistry && window.tagRegistry?.applyRemote(data.tagRegistry)) {
       window.tagRegistry.reconcile(window.getTagTemplatesRaw?.() || null);
       window.saveTagRegistry?.();
