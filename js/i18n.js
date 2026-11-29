@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    // マインドマップ（v53.088・js/mindmap.js）
+    // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',
     '右へ':'Right','左右へ':'Both sides','全体を表示':'Fit to screen','＋ 子':'＋ Child','＋ 兄弟':'＋ Sibling','✎ 名前':'✎ Name',
@@ -204,6 +204,7 @@
     'この動画は開けません':'This video can’t be opened','動画の選択画面を開けませんでした':'Couldn’t open the video picker',
     '動画を付けました':'Video attached','画像を付けました':'Image attached','右へ広げる':'Spread to the right','左右へ広げる':'Spread to both sides',
     '動画を開く':'Open video','画像を開く':'Open image','テキストを開く':'Open text',
+    '▶ 再生に合わせる':'▶ Follow playback', '再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）':'Keep the bookmark being played in view (cannot be on together with the memo’s Follow playback)',
     // グルーピング（v53.048）
     '非表示':'Hidden','表示に戻す':'Show again',
     'いくつでも選べます':'You can pick as many as you like',
@@ -2441,7 +2442,7 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
-    // マインドマップ（v53.088）。ノードの名前はユーザーが付けたもの（訳さない）
+    // マインドマップ（v53.091）。ノードの名前はユーザーが付けたもの（訳さない）
     [/^「(.+)」の下に移しました$/, (m, a) => `Moved under “${a}”`],
     // フィルターの窓の「選択中」（v53.051）。グループ名はユーザーが付けたもの（訳さない）
     [/^(.+): タグなし$/, (m, a) => `${a}: No tags`],

@@ -1174,12 +1174,63 @@ function _bmNowSync(force) {
   if (t != null) bms.forEach((b, i) => { if (Number(b.time) <= t && (bi < 0 || Number(b.time) >= Number(bms[bi].time))) bi = i; });
   const divs = _divSorted(id), k = t != null ? _divSecOf(divs, t) : -1, sdi = k >= 0 ? divs[k].di : -1;
   const key = `${id}|${bi}|${sdi}`;
-  if (!force && key === _bmNowKey) return;
+  if (!force && key === _bmNowKey) { if (_bmFollowOn()) _bmFollow(el); return; }   // 追いかけは毎回見る（v53.090）
   _bmNowKey = key;
   el.querySelectorAll('.vp-bm-now').forEach(e => e.classList.remove('vp-bm-now'));
   el.querySelectorAll('.vp-bm-div-now').forEach(e => e.classList.remove('vp-bm-div-now'));
   if (bi >= 0) el.querySelector(`[data-bm-idx="${bi}"]`)?.classList.add('vp-bm-now');
   if (sdi >= 0) el.querySelector(`.vp-bm-div-fold[data-div-idx="${sdi}"]`)?.classList.add('vp-bm-div-now');
+  _bmFollowBtnSync(id);
+  if (_bmFollowOn()) _bmFollow(el);
+}
+// ── ブックマークの「▶ 再生に合わせる」（v53.089・オーナー「ブックマークのほうも追従機能」「メモとぶつからないように、どっちかがオンのときは片方はオフに自動的に」）──
+// オンなら、再生中のブックマークの行（閉じた仕切りの中なら仕切りの行）が見えなくなったとき、ブックマークの入っている欄をスクロールして見せる。
+// 再生中の行の色は今までどおりいつも付ける（このボタンは追いかけるかどうかだけ）。
+// メモの「▶ 再生に合わせる」（js/vp-memo-sum-ui.js・wk_memoFollow）とは同時にオンにならない: 片方をオンにすると、もう片方をオフにする。
+// 好みはこの端末だけ（localStorage wk_bmFollow）。動画のデータには書かない・保存を呼ばない。
+const _BMF_KEY = 'wk_bmFollow';
+let _bmFolUser = 0;
+let _bmFolSelf = null;   // 自分で動かした欄と位置（その scroll を手の操作と数えない）
+['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { _bmFolUser = Date.now(); }, { passive: true, capture: true }));
+// スクロールバーをつかんで動かすと wheel が来ないので、自分で動かしたのでない scroll も手の操作として数える（v53.090）
+document.addEventListener('scroll', e => {
+  const t = e.target; if (!t?.querySelector?.('[id^="vp-bm-list-"]')) return;
+  if (_bmFolSelf && _bmFolSelf.box === t && Math.abs(t.scrollTop - _bmFolSelf.top) < 2) return;
+  _bmFolUser = Date.now();
+}, { passive: true, capture: true });
+function _bmFollowOn() { try { return JSON.parse(localStorage.getItem(_BMF_KEY) || '{}')?.on === true; } catch (_) { return false; } }
+function _bmFollowSet(on) {
+  try { localStorage.setItem(_BMF_KEY, JSON.stringify({ on: !!on })); } catch (_) {}
+  if (on) window.wkMemoFollowSet?.(false);   // メモの追いかけをオフに
+  const id = window.openVPanelId; if (id) { _bmFollowBtnSync(id); if (on) { const el = document.getElementById('vp-bm-list-' + id); if (el) _bmFollow(el, true); } }
+}
+window.wkBmFollowSet = on => _bmFollowSet(on);   // メモの側がオンにしたとき、こちらをオフにする
+window.vpBmFollowToggle = () => _bmFollowSet(!_bmFollowOn());
+function _bmFollowBtnSync(id) {
+  const b = document.getElementById('vp-bm-follow-' + id); if (!b) return;
+  b.hidden = !_getBookmarks(id).length;
+  b.classList.toggle('on', _bmFollowOn());
+}
+// 0.5秒ごとに見る（v53.090・オーナー「ブックマークが追従してないけど」。v53.089 は再生中のブックマークが変わったときだけ動き、
+// しかも欄がまだスクロールできない時（パネルを開いた直後など）に一度試すと「済み」にしていたので、そのまま二度と動かなかった）。
+// 手でスクロールした直後（4秒）と、ブックマークの欄で入力中は動かさない。4秒たてば再生中の所へ戻す。
+function _bmFollow(el, force) {
+  const row = [...el.querySelectorAll('.vp-bm-now, .vp-bm-div-now')].find(e => e.offsetParent !== null);
+  if (!row) return;
+  if (!force && Date.now() - _bmFolUser < 4000) return;
+  const ae = document.activeElement;
+  if (ae && el.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+  let box = el.parentElement;
+  while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
+  if (!box || box === document.body) return;
+  const br = box.getBoundingClientRect(), tr = row.getBoundingClientRect();
+  // 上に残る見出し（メモの見出し sticky）が欄の上に重なっていれば、その下を見える所の上の端にする
+  let top = br.top;
+  box.querySelectorAll('.vp-memo-stickyhead').forEach(h => { const r = h.getBoundingClientRect(); if (r.bottom > br.top && r.top <= br.top + 2) top = Math.max(top, r.bottom); });
+  if (tr.top >= top + 4 && tr.bottom <= br.bottom - 8) return;   // もう見えている
+  const zk = window.wkZoomK?.() || 1;   // 画面上の座標は表示の大きさで拡大された値。scrollTop は拡大前の値なので割り戻す（v53.034 と同じ）
+  box.scrollTop += (tr.top - top - Math.min(80, (br.bottom - top) / 3)) / zk;
+  _bmFolSelf = { box, top: box.scrollTop };
 }
 window.vpDivFold = function(id, di) {
   const v = (window.videos || []).find(x => x.id === id);
@@ -1547,6 +1598,7 @@ function _bookmarkSectionHTML(id) {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;margin-bottom:4px;flex-wrap:wrap">
         <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
         <span style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
+          <button id="vp-bm-follow-${id}" class="vp-memo-fol vp-bm-fol${_bmFollowOn() ? ' on' : ''}" onclick="vpBmFollowToggle()" ${_getBookmarks(id).length ? '' : 'hidden'} title="再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）">▶ 再生に合わせる</button>
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
           ${_divBtnHTML(id)}

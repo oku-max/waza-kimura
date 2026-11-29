@@ -4014,7 +4014,7 @@ window._notesVideoConfirm = function() {
 
 window._notesAddVideoBlock = function(noteId) { window._notesShowVidPicker(noteId); };
 
-// マインドマップ（v53.088）は同じ map ブロックに mode:'mind' を付けたもの。開くと js/mindmap.js のエディタになる
+// マインドマップ（v53.091）は同じ map ブロックに mode:'mind' を付けたもの。開くと js/mindmap.js のエディタになる
 function _newMapBlock(mode) {
   return mode === 'mind'
     ? { type: 'map', mode: 'mind', name: 'マインドマップ', nodes: [], edges: [], abState: {} }

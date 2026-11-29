@@ -1,4 +1,4 @@
-// ノートのマインドマップ（v53.088・js/mindmap.js・オーナー決定 mock-mindmap.html）。
+// ノートのマインドマップ（v53.091・js/mindmap.js・オーナー決定 mock-mindmap.html）。
 // 本物の index.html に flowchart.js / mindmap.js を載せ、本物のキー・クリック・ドラッグで踏む。
 // 見ること:
 //  ① 白紙から Tab / Enter で子・兄弟を作れる。何も打たずに抜けたノードは消える

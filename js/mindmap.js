@@ -1,4 +1,4 @@
-// mindmap.js — ノートの「マインドマップ」ブロックの全画面エディタ（v53.088・オーナー決定 mock-mindmap.html）
+// mindmap.js — ノートの「マインドマップ」ブロックの全画面エディタ（v53.091・オーナー決定 mock-mindmap.html）
 //
 // 入口: window.mmOpenEditor(mapData, onSave)。flowchart.js の fcOpenEditor が mapData.mode==='mind' のときだけ呼ぶ。
 //
