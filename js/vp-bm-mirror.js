@@ -1,7 +1,7 @@
 // ── ブックマークの説明に、メモの同じ時刻の内容を映す（試作・v53.104）──────────────
 // オーナー「ブックマークの中にメモみれたら便利」「タイムスタンプがある場合はそこ対応するブックマークの
 // 説明欄にもミラーリングができる。それはオンオフで選べる」「実際のvパネルでみたい」。
-// 【試作】URL に ?bmmirror=1 を付けたタブだけで出る（sessionStorage wk_bmmirror。?bmmirror=0 で戻る）。
+// 【試作】URL に ?bmmirror=1 を付けたタブだけで出る（この端末に覚える localStorage wk_bmmirrorTrial。?bmmirror=0 で戻る）。
 //   付けなければ今までと1文字も同じ（html() が '' を返し、ボタンも出さない）。
 // 【データ】読むだけ。メモ（v.memo）もブックマーク（v.bookmarks）も書かない・保存を呼ばない。
 //   コピーではなく、描くたびにメモから作る＝メモを直せばブックマーク側も変わる。
@@ -12,7 +12,8 @@
 //   時刻の無いふつうの行は出さない。自分の説明は消さず、その下に出す（v53.105・オーナー「もとの説明が消えてるよ」）。
 (function () {
   'use strict';
-  const TRIAL = (() => { try { const q = new URLSearchParams(location.search).get('bmmirror'); if (q != null) sessionStorage.setItem('wk_bmmirror', q); return (q ?? sessionStorage.getItem('wk_bmmirror')) === '1'; } catch (e) { return false; } })();
+  // 試作の印はこの端末に覚える（v53.108。前はタブの中だけ＝sessionStorage で、開き直す・ホーム画面のアプリから開くと消えた）
+  const TRIAL = (() => { try { const q = new URLSearchParams(location.search).get('bmmirror'); if (q != null) localStorage.setItem('wk_bmmirrorTrial', q); return (q ?? localStorage.getItem('wk_bmmirrorTrial')) === '1'; } catch (e) { return false; } })();
   const KEY = 'wk_bmMirror';
   const isOn = () => { if (!TRIAL) return false; try { return JSON.parse(localStorage.getItem(KEY) || '{}')?.on === true; } catch (e) { return false; } };
   const toS = t => typeof t === 'number' ? t : String(t ?? '').split(':').map(Number).reduce((p, q) => p * 60 + (q || 0), 0);
@@ -120,6 +121,7 @@
   }
 
   const TITLE = 'ブックマークの説明に、メモの同じ時刻の内容を表示する（メモは書き換えません）';
+  const NONE = 'メモに、時刻（▶時刻・写真）の付いた行がありません';
   window.wkBmMirror = {
     trial: TRIAL,
     on: isOn,
@@ -133,12 +135,14 @@
     btnHTML(id, bms) {
       if (!TRIAL) return '';
       const any = anyOf(id, bms);
-      return `<button id="vp-bm-mir-${id}" class="vp-bm-mirbtn${isOn() ? ' on' : ''}" onclick="wkBmMirror.toggle('${id}')" ${any ? '' : 'hidden'} title="${TITLE}">📝 メモを表示</button>`;
+      // 映せる行が無いときも隠さず、押せない形で出す（v53.108・オーナー「どこにメモボタンあるの」。隠すと、試作が効いていないのか行が無いのか見分けられない）
+      return `<button id="vp-bm-mir-${id}" class="vp-bm-mirbtn${isOn() ? ' on' : ''}" onclick="wkBmMirror.toggle('${id}')" ${any ? '' : 'disabled'} title="${any ? TITLE : NONE}">📝 メモを表示</button>`;
     },
     sync(id, bms) {
       if (!TRIAL) return;
       const b = document.getElementById('vp-bm-mir-' + id); if (!b) return;
-      b.hidden = !anyOf(id, bms);
+      const any = anyOf(id, bms);
+      b.disabled = !any; b.title = any ? TITLE : NONE;
       b.classList.toggle('on', isOn());
       if (isOn()) lastSig = [...build(id, bms).values()].join('\u0001');
     },
