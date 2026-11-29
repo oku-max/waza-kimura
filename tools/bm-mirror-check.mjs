@@ -1,4 +1,4 @@
-// ブックマークの説明に、メモの同じ時刻の内容を映す（試作・v53.103・js/vp-bm-mirror.js）。
+// ブックマークの説明に、メモの同じ時刻の内容を映す（試作・v53.104・js/vp-bm-mirror.js）。
 // ?bmmirror=1 のタブだけ。読むだけ（メモもブックマークも書かない）。オフ・試作でないタブは今までと同じ。
 // 使い方: node tools/bm-mirror-check.mjs   （SHOT=ディレクトリ で画面を撮る）
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process';
