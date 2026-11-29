@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    'クリックしてタイトルを編集':'Click to edit the title',
     // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',
