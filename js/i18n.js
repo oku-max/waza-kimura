@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '▶ 再生に合わせる':'▶ Follow playback', '再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）':'Keep the bookmark being played in view (cannot be on together with the memo’s Follow playback)',
     // グルーピング（v53.048）
     '非表示':'Hidden','表示に戻す':'Show again',
     'いくつでも選べます':'You can pick as many as you like',

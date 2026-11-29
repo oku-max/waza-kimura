@@ -274,7 +274,7 @@
     box.onclick = ev => {
       const b = ev.target.closest('[data-f]'); if (!b) return;
       ev.preventDefault(); ev.stopPropagation();
-      if (b.dataset.f === 'toggle') { const p = pref(); p.on = !p.on; setPref(p); autoReset(); renderFollow(); nowSync(true); }
+      if (b.dataset.f === 'toggle') { const p = pref(); p.on = !p.on; setPref(p); if (p.on) window.wkBmFollowSet?.(false); autoReset(); renderFollow(); nowSync(true); }
       else followMenu(b);
     };
   }
@@ -328,6 +328,8 @@
   }
   // 手でスクロールしたら、しばらく追いかけない（どこでスクロールしても拾えるよう、捕まえる段階で見る。登録は1回だけ）
   ['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { lastUser = Date.now(); }, { passive: true, capture: true }));
+  // ブックマークの「▶ 再生に合わせる」をオンにしたとき、こちらをオフにする（v53.089・同時にオンにならない）
+  window.wkMemoFollowSet = on => { const p = pref(); if (p.on === !!on) return; p.on = !!on; setPref(p); autoReset(); if (cur) { renderFollow(); nowSync(true); } };
   window.wkMemoSumNow = () => { if (cur) renderFollow(); nowSync(false); };   // 時刻のリンクを打った・消したらボタンも出し入れ（v53.087）
 
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
