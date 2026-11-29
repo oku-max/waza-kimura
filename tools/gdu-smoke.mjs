@@ -431,6 +431,54 @@ for (const [kind, inputId, ddId, listId, want] of [
   check(!!(await page.inputValue('#' + inputId)), `Drive: ${kind} は選ぶと入力欄に入る`);
   check(!(await page.isVisible('#' + ddId)), `Drive: ${kind} は選ぶと閉じる`);
 }
+// 名前の欄に打つと、その場に候補が出ること（v53.037・オーナー「チャンネルのサジェスト機能が機能してなくない？」）。
+// 以前は欄の oninput が一覧の中身を作り直すだけで、一覧そのものを開かなかった（描けていない）。
+// 検査は gduDdOpen を直接呼んでいたので、打ったときの道を一度も踏んでいなかった。
+for (const [inputId, ddId, listId, searchId, typed, want] of [
+  ['gd-channel',  'gd-ch-dd', 'gd-ch-ddlist', 'gd-ch-search', 'trif', 'Triforce'],
+  ['gd-playlist', 'gd-pl-dd', 'gd-pl-ddlist', 'gd-pl-search', null,   null],
+]) {
+  const word = typed || (await page.evaluate(() => (window.videos.find(v => v.pl) || {}).pl || '')).slice(0, 3);
+  await page.fill('#' + inputId, '');
+  await page.locator('#' + inputId).click();
+  await page.keyboard.type(word);
+  await page.waitForTimeout(200);
+  check(await page.isVisible('#' + ddId), `Drive: ${inputId} に打つと候補が出る`, word);
+  const t = await page.textContent('#' + listId);
+  check(t.toLowerCase().includes((want || word).toLowerCase()), `Drive: ${inputId} の候補は打った文字で絞られる`, t?.slice(0, 60));
+  check(!(await page.isVisible('#' + searchId)), `Drive: ${inputId} に打って出た候補には検索欄を出さない`);
+  check(await page.evaluate((id) => document.activeElement?.id === id, inputId), `Drive: ${inputId} からフォーカスを動かさない`);
+  await page.locator('#' + listId + ' .vp-dd-item').first().click();
+  await page.waitForTimeout(200);
+  const val = await page.inputValue('#' + inputId);
+  check(val.length > word.length, `Drive: ${inputId} は候補を押すと入る`, val);
+  check(!(await page.isVisible('#' + ddId)), `Drive: ${inputId} は候補を押すと閉じる`);
+  // 当たる候補が無ければ出さない（新しい名前を打つ邪魔をしない）
+  await page.fill('#' + inputId, 'zzzzqqqq');
+  await page.waitForTimeout(200);
+  check(!(await page.isVisible('#' + ddId)), `Drive: ${inputId} は当たる候補が無ければ出さない`);
+  // 打って出た候補は、外を押すと閉じる
+  await page.fill('#' + inputId, word);
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await page.waitForTimeout(200);
+  check(!(await page.isVisible('#' + ddId)), `Drive: ${inputId} の候補は外を押すと閉じる`);
+  await page.fill('#' + inputId, '');
+}
+// 打った後でも「▼ 既存」は全部の一覧と検索欄を出す
+await page.locator('#gd-channel').click();
+await page.keyboard.type('trif');
+await page.waitForTimeout(200);
+await page.locator(`[onclick="gduDdOpen('gdch')"]`).click();
+await page.waitForTimeout(250);
+check(await page.isVisible('#gd-ch-dd') && await page.isVisible('#gd-ch-search'),
+  'Drive: 打った後に「▼ 既存」を押すと検索欄つきの一覧になる');
+check(await page.locator('#gd-ch-ddlist .vp-dd-item').count() > 1, 'Drive: 「▼ 既存」は全部の候補を出す');
+await page.locator(`[onclick="gduDdOpen('gdch')"]`).click();
+await page.waitForTimeout(200);
+check(!(await page.isVisible('#gd-ch-dd')), 'Drive: 「▼ 既存」をもう一度押すと閉じる');
+await page.fill('#gd-channel', '');
+
 // 引用符入りの名前は、Drive側でも壊れないこと（以前はこちらだけ直っていなかった）
 await page.evaluate(() => window.gduDdOpen('gdch'));
 await page.waitForTimeout(200);
