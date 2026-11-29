@@ -212,9 +212,14 @@
         if (_q) arr = arr.filter(r => r.name.toLowerCase().includes(_q));
         if ((_sort[c.key] || 'abc') === 'abc') arr.sort((a,b) => a.name.localeCompare(b.name,'ja'));
         else arr.sort((a,b) => b.cnt - a.cnt);
-        const rows = arr.length ? arr.map(r =>
-          `<div class="v4-row${r.sel?' on':''}${r.cnt===0&&!r.sel?' zero':''}" data-k="${c.key}" data-n="${_esc(r.name)}"><span>${_esc(r.name)}</span><span class="v4-cnt">${r.cnt}本</span></div>`
-        ).join('') : '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
+        const _row = r =>
+          `<div class="v4-row${r.sel?' on':''}${r.cnt===0&&!r.sel?' zero':''}" data-k="${c.key}" data-n="${_esc(r.name)}"><span>${_esc(r.name)}</span><span class="v4-cnt">${r.cnt}本</span></div>`;
+        // 中のタググループがあれば、その名前の見出しで区切る（v53.068。並べ方はグループの中で効く）
+        const _parts = window.tagRegistry?.sectionize ? window.tagRegistry.sectionize(c.gid, arr.map(r => r.name)) : null;
+        const rows = !arr.length ? '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>'
+          : (_parts && !(_parts.length === 1 && _parts[0].id == null))
+            ? _parts.map(p => `<div class="v4-sech" style="padding:6px 10px;font-size:11px;font-weight:700;color:var(--text2);background:var(--surface2);border-left:3px solid ${p.color || 'transparent'}"${p.id == null ? '' : ' data-user-text="1"'}>${p.id == null ? 'グループなし' : _esc(p.name)}</div>` + arr.filter(r => p.values.includes(r.name)).map(_row).join('')).join('')
+            : arr.map(_row).join('');
         return `<div class="v4-col" data-k="${c.key}">
           <div class="v4-col-hdr"><span data-user-text="1">${_esc(c.label)}</span>
             <select data-sort="${c.key}">

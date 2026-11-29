@@ -160,6 +160,12 @@
 #uni-popup .uni-row{padding:7px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;border-left:3px solid transparent;color:var(--text)}
 #uni-popup .uni-row:hover{background:var(--surface2)}
 #uni-popup .uni-row.on{background:rgba(107,63,212,.14);border-left-color:var(--accent);color:var(--accent);font-weight:700}
+#uni-popup .uni-sech{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:11px;font-weight:700;color:var(--text2);background:var(--surface2);border-top:1px solid var(--border);cursor:pointer;position:sticky;top:0;z-index:1;user-select:none}
+#uni-popup .uni-sech i{width:3px;height:12px;border-radius:2px;background:var(--c);flex:none}
+#uni-popup .uni-sech-car{color:var(--text3);font-size:9px;width:9px}
+#uni-popup .uni-sech .uni-cnt{background:none;color:var(--text3);font-weight:400;padding:0;min-width:0}
+#uni-popup .uni-secall{margin-left:auto;border:1px solid var(--border);background:var(--surface);color:var(--accent);border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:400;cursor:pointer;font-family:inherit}
+#uni-popup .uni-secall.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 #uni-popup .uni-row .uni-cnt{min-width:22px;height:20px;padding:0 8px;border-radius:10px;background:rgba(107,63,212,.1);color:var(--accent);font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 #uni-popup .uni-row.on .uni-cnt{background:var(--accent);color:var(--on-accent)}
 #uni-popup .uni-row.ex{background:rgba(229,72,77,.14);border-left-color:#e5484d;color:#e5484d;font-weight:700}
@@ -291,6 +297,25 @@
 <input type="hidden" id="uni-save-name">`);
   }
 
+  // 中のタググループの見出し（v53.068）。畳んだ状態は画面の中だけ。_secRows は描いたときの各見出しの値（「全部」で使う）
+  const _secFold = {};
+  const _secRows = {};
+  window.uniSecFold = function (el) { const fk = el.dataset.fk; _secFold[fk] = !_secFold[fk]; _render(); };
+  window.uniSecAll = function (el) {
+    const r = _secRows[el.dataset.fk]; if (!r || !r.names.length) return;
+    const D = _D(), isOrg = _ctx === 'org';
+    const f = D ? D.f : (isOrg ? (window.orgFilters || {}) : (window.filters || {}));
+    const sch = D ? 'lib' : _sch();
+    const _g = _TF().gidForKey(r.k, sch); if (!_g) return;
+    const set = _TF().setFor(f, _g, sch);
+    const all = r.names.every(n => set.has(n));
+    // 全部選んでいれば全部外す。そうでなければ全部を「選ぶ」にする（除外にしていたものも選ぶに変える）
+    r.names.forEach(n => { set.delete(_TF().mkEx(n)); if (all) set.delete(n); else set.add(n); });
+    if (D) { D.refresh(); _render(); return; }
+    if (isOrg) window.renderOrg?.(); else { window.AF?.(); window.buildSidebarFovRows?.(); }
+    _render();
+  };
+
   // ── 列HTMLビルダー ──
   function _colHtml(title, listKey, items, opts) {
     opts = opts || {};
@@ -321,8 +346,26 @@
       arr.sort((a,b) => { const ai=_rec.indexOf(a.name), bi=_rec.indexOf(b.name); return (ai<0?9999:ai)-(bi<0?9999:bi); });
     } else if (sortMode === 'abc') arr.sort((a,b) => a.name.localeCompare(b.name,'ja'));
     else if (sortMode === 'cnt') arr.sort((a,b) => b.cnt - a.cnt);
+    // 中のタググループ（v53.068）: タグの列はタググループごとに見出しを付けて区切る。並べ方（名前順・件数順）はグループの中で効く。
+    // 見出しを押すと畳める（画面の中だけ）。右の「全部」でそのグループのタグを全部選ぶ（全部選んでいれば全部外す）
+    const _parts = opts.secGid && window.tagRegistry?.sectionize ? window.tagRegistry.sectionize(opts.secGid, arr.map(r => r.name)) : null;
+    if (_parts && !(_parts.length === 1 && _parts[0].id == null)) {
+      rows = _pinned.map(_mkRow).join('') + _parts.map(p => {
+        const its = arr.filter(r => p.values.includes(r.name));   // 並べ方はこの列のまま（グループの中で）
+        const fk = opts.secGid + '|' + (p.id == null ? '' : p.id);
+        const fold = !_q && !!_secFold[fk];
+        const allOn = its.length && its.every(r => r.sel);
+        _secRows[fk] = { k: opts.filterKey, names: its.map(r => r.name) };
+        return `<div class="uni-sech" data-fk="${_esc(fk)}" onclick="uniSecFold(this)" style="--c:${p.color || 'transparent'}"><span class="uni-sech-car">${fold ? '▶' : '▼'}</span><i></i>`
+          + (p.id == null ? '<span>グループなし</span>' : `<span data-user-text="1">${_esc(p.name)}</span>`) + `<span class="uni-cnt" style="margin-left:4px">${its.length}</span>`
+          + `<button class="uni-secall${allOn ? ' on' : ''}" data-fk="${_esc(fk)}" onclick="event.stopPropagation();uniSecAll(this)">${allOn ? '✓ 全部' : '全部'}</button></div>`
+          + (fold ? '' : its.map(_mkRow).join(''));
+      }).join('');
+      if (!arr.length && !_pinned.length) rows = '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
+    } else {
     arr = _pinned.concat(arr);
     rows = arr.length ? arr.map(_mkRow).join('') : '<div style="padding:14px;color:var(--text3);font-size:11px">該当なし</div>';
+    }
 
     const sortSel = opts.sortable === false ? '' :
       `<select onchange="uniSetSort('${listKey}',this.value)">` +
@@ -739,7 +782,7 @@
           ? [...new Set(_allVids.filter(v => !v.archived).flatMap(v => _TF().valuesOf(v, g.id)))].filter(x => x && !(g.hidden || []).includes(x)).sort()   // 選択肢に出していないものは出さない（選んでいれば _mkItems が出す）
           : g.options.slice();
         const items = _mkItems(g, src, _ctxVideos(listKey));
-        return _colHtml(_esc(g.name), listKey, items, { filterKey: _TF().keyFor(g.id, _sch()), userText: true });
+        return _colHtml(_esc(g.name), listKey, items, { filterKey: _TF().keyFor(g.id, _sch()), userText: true, secGid: g.id });
       }).join('');
       content.innerHTML = `<div class="uni-cols">${tagCols}${_mkVideoCol()}</div>`;
       _restoreColScrolls();

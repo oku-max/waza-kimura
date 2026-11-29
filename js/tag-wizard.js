@@ -178,7 +178,7 @@ function _cands(g, cur) {
 function _renderGroups() {
   var box = document.getElementById('tw-groups'); if (!box) return;
   var gs = _twGroups();
-  if (!gs.length) { box.innerHTML = '<div class="tw-empty">タグに使うタググループがありません（タグ設定で選べます）</div>'; return; }
+  if (!gs.length) { box.innerHTML = '<div class="tw-empty">タグ1〜の枠に入れたタグがありません（タグ設定で選べます）</div>'; return; }
   box.innerHTML = gs.map(function(g){
     var sel = _sel[g.id] || [];
     var h = '<div><div class="tw-glbl" data-user-text="1">' + _esc(g.name) + '</div>';
@@ -187,12 +187,18 @@ function _renderGroups() {
         return '<span class="tw-chip tw-active" data-gid="' + _esc(g.id) + '" data-val="' + _esc(t) + '" data-act="rm" style="display:inline-flex;align-items:center;gap:3px;padding-right:7px">' + _esc(t) + '<span style="margin-left:2px;opacity:.5;font-size:11px;font-weight:700">×</span></span>';
       }).join('') + '</div>';
       var rest = _cands(g, sel).filter(function(t){ return sel.indexOf(t) < 0; }).sort(function(a, b){ return String(a).localeCompare(String(b), 'ja'); });
-      h += '<select class="tw-sel" data-gid="' + _esc(g.id) + '"><option value="">— 既存タグから選択 —</option>' + rest.map(function(t){ return '<option value="' + _esc(t) + '">' + _esc(t) + '</option>'; }).join('') + '</select>';
+      var opt = function(t){ return '<option value="' + _esc(t) + '">' + _esc(t) + '</option>'; };
+      // 中のタググループがあれば、その名前で分けて並べる（v53.068。並びは設定の画面と同じ）
+      var parts = _R().sectionize ? _R().sectionize(g, rest) : null;
+      var body = parts && !(parts.length === 1 && parts[0].id == null)
+        ? parts.map(function(p){ return '<optgroup label="' + _esc(p.id == null ? 'グループなし' : p.name) + '">' + p.values.map(opt).join('') + '</optgroup>'; }).join('')
+        : rest.map(opt).join('');
+      h += '<select class="tw-sel" data-gid="' + _esc(g.id) + '"><option value="">— 既存タグから選択 —</option>' + body + '</select>';
       h += '<div style="display:flex;gap:6px;margin-top:8px"><input class="tw-in" data-gid="' + _esc(g.id) + '" type="text" placeholder="新しいタグを入力..."><button class="tw-add" data-act="add" data-gid="' + _esc(g.id) + '">追加</button></div>';
     } else {
       var c = _cands(g, sel);
       h += c.length
-        ? '<div class="tw-chips">' + c.map(function(t){ return '<span class="tw-chip' + (sel.indexOf(t) >= 0 ? ' tw-active' : '') + '" data-gid="' + _esc(g.id) + '" data-val="' + _esc(t) + '" data-act="tog">' + _esc(t) + '</span>'; }).join('') + '</div>'
+        ? '<div class="tw-chips">' + _R().sectionChips(g, c, function(t){ return '<span class="tw-chip' + (sel.indexOf(t) >= 0 ? ' tw-active' : '') + '" data-gid="' + _esc(g.id) + '" data-val="' + _esc(t) + '" data-act="tog">' + _esc(t) + '</span>'; }) + '</div>'
         : '<div class="tw-empty">選択肢がありません（タグ設定で足せます）</div>';
     }
     return h + '</div>';

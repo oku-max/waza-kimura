@@ -101,10 +101,11 @@
     if (_R().displayMode(g.options.length) === 'chips') {
       // 並べて押す。選択肢に無いのに付いている値も出す（外せるように。黙って隠さない）
       const shown = g.options.concat(vals.filter(x => !g.options.includes(x)));
-      inner = shown.map(t => {
+      // 中のタググループがあれば、その名前の細い線で区切って並べる（v53.068）
+      inner = _R().sectionChips(g, shown, t => {
         const on = vals.includes(t);
         return `<span class="vp-chip${on ? ' ' + cls : ''}" style="cursor:pointer" ${_dAttr(id, g, t)} onclick="vpV4Chip(this)">${_esc(_lbl(g, t))}</span>`;
-      }).join('');
+      });
       if (_allowNew(g)) inner += _ddHTML(id, g);
     } else {
       // 付いている値を × 付きで並べ、プルダウンから足す
@@ -220,11 +221,12 @@
       if (!ql) return true;
       return String(t).toLowerCase().includes(ql) || (posDict && (posDict.get(t) || '').toLowerCase().includes(ql));
     });
+    // 中のタググループがあれば、見出し付きで分けて並べる（見出しを押すと畳める。探しているときは全部開く。v53.068）
     list.innerHTML = items.length
-      ? items.map(t => {
+      ? _R().sectionList(g, items, t => {
           const sub = posDict ? (en ? '' : (posDict.get(t) || '')) : '';
           return `<div class="vp-dd-item" ${_dAttr(id, g, t)} onmousedown="vpV4DdPick(this)">${_esc(_lbl(g, t))}${sub ? `<span class="vp-dd-cnt">${_esc(sub)}</span>` : ''}</div>`;
-        }).join('')
+        }, { q })
       : `<div style="padding:10px 12px;color:var(--text3);font-size:11px">${_T('itag.dd.none','候補なし')}</div>`;
   }
   window.vpV4DdFilter = function (inp) {
