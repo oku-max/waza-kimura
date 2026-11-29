@@ -74,6 +74,8 @@ const T = (k, fb) => (window.t ? window.t(k, fb) : fb);
 let _views = [];
 let _curId = null;
 window._cvGetViews = () => _views;
+// リストの中の動画（読むだけ・アーカイブは出さない）。マインドマップの「カスタムリストから付ける」が使う（v53.112）
+window._cvViewVideos = view => { try { return _getViewVideos(view).filter(v => !v.archived); } catch (e) { return []; } };
 let _editingViewId = null;
 let _cvSelectedIds = new Set();
 let cvColOrder = [...CV_COL_DEFAULT];

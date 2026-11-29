@@ -1077,11 +1077,81 @@
     const isVid = n.content?.type === 'video';
     _menu(btn, [
       { label: '🎬 動画（ライブラリから）', fn: () => pickVideo(id) },
+      { label: '📋 動画（カスタムリストから）', fn: () => pickFromList(id) },
+      { label: 'DRILL ドリル', fn: () => pickFromDrill(id) },
       { label: '🔗 動画（URL で）', fn: () => pickVideoUrl(id) },
       { label: '🖼 画像（ファイル・スナップショット）', fn: () => pickImage(id) },
       { label: '💬 テキスト', fn: () => addText(id) },
       { label: '📝 メモ', fn: () => openMemo(id), disabled: false },
     ].concat(n.content ? [{ label: (isVid ? '🎬' : n.content.type === 'image' ? '🖼' : '💬') + ' 付けたものを外す', fn: () => { snap(); delete n.content; changed(); render(); } }] : []));
+  }
+  // ライブラリから選んだときと同じ形にする（既存のマップの受け渡しと同じ・ブックマークも持ってくる）
+  function _vdToContent(vd){
+    const platform = vd?.platform || 'youtube';
+    const storeId = platform === 'youtube' ? (vd?.ytId || vd?.videoId) : vd?.videoId;
+    if (!storeId) return null;
+    const bms = (vd?.bookmarks || []).map(b => { const o = { label: b.label || '', a: b.time ?? b.a ?? 0 }; const end = b.endTime ?? b.b; if (end != null) o.b = end; return o; });
+    return { content: { type: 'video', videoId: storeId, platform, ytId: vd?.ytId || undefined, vmHash: vd?.vmHash || undefined, title: vd?.title || '', channel: vd?.channel || '' }, bms };
+  }
+  // ライブラリの動画（window.videos の1件）から（notes.js の _notesAddFromLib と同じ読み方）
+  function _vdOfLib(v){
+    const platform = v.pt || v.src || 'youtube';
+    const ytId = v.ytId || (platform === 'youtube' ? v.id : null);
+    return { videoId: v.id, platform, ytId: ytId || undefined, vmHash: v.vmHash || undefined, title: v.title || '', channel: v.channel || v.ch || '', bookmarks: v.bookmarks || [] };
+  }
+  const _fmtT = t => { t = Math.max(0, Math.round(+t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), ss = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); };
+  // 3つの入口（URL の窓の上にも出す）
+  const _srcTabs = (id, cur) => `<div class="mm-srcs">` + [['lib', '🎬 ライブラリ'], ['list', '📋 カスタムリスト'], ['drill', 'DRILL ドリル'], ['url', '🔗 URL']]
+    .map(([k, l]) => `<button class="mm-src${k === cur ? ' on' : ''}" data-src="${k}">${l}</button>`).join('') + `</div>`;
+  function _wireSrcTabs(id){
+    $('sh-body').querySelectorAll('.mm-src').forEach(b => b.onclick = () => { const k = b.dataset.src;
+      if (k === 'lib'){ $('sheet').classList.remove('open'); pickVideo(id); } else if (k === 'list') pickFromList(id); else if (k === 'drill') pickFromDrill(id); else pickVideoUrl(id); });
+  }
+  // 一覧（検索つき）の窓。rows = [{ key, html, text }]・onPick(key)
+  function _pickList(id, title, cur, rows, onPick, empty, back){
+    _sheet(id, title, _srcTabs(id, cur) + (back ? `<button class="mm-pk-back">← リストを選び直す</button>` : '') +
+      `<input class="mm-url-in mm-pk-q" type="text" placeholder="🔍 絞り込む">` +
+      `<div class="mm-pk-list">${rows.length ? rows.map(r => `<button class="mm-pk-row" data-k="${esc(r.key)}">${r.html}</button>`).join('') : `<div class="mm-pk-empty">${esc(empty)}</div>`}</div>`, true);
+    _wireSrcTabs(id);
+    const body = $('sh-body'), q = body.querySelector('.mm-pk-q');
+    if (back) body.querySelector('.mm-pk-back').onclick = back;
+    const norm = t => String(t || '').toLowerCase();
+    q.oninput = () => { const v = norm(q.value); body.querySelectorAll('.mm-pk-row').forEach((b, i) => { b.style.display = !v || norm(rows[i].text).includes(v) ? '' : 'none'; }); };
+    q.onkeydown = e => e.stopPropagation();
+    body.querySelectorAll('.mm-pk-row').forEach(b => b.onclick = () => onPick(b.dataset.k));
+  }
+  // カスタムリストから: リストを選ぶ → その中の動画を選ぶ（リスト・動画には書かない）
+  function pickFromList(id){
+    if (!node(id)) return;
+    const views = (window._cvGetViews?.() || []).filter(v => v && !v.isMaster);
+    const cnt = v => (window._cvViewVideos?.(v) || []).length;
+    _pickList(id, '📋 カスタムリストから付ける', 'list', views.map(v => ({ key: v.id, text: v.label || '',
+      html: `<span class="mm-pk-t" data-user-text>${esc(v.label || '無名のリスト')}</span><span class="mm-pk-s">${cnt(v)}本</span>` })),
+      vid => { const view = views.find(v => v.id === vid); if (view) _pickInList(id, view); }, 'カスタムリストがありません');
+  }
+  function _pickInList(id, view){
+    const vs = window._cvViewVideos?.(view) || [];
+    _pickList(id, '📋 ' + (view.label || 'リスト'), 'list', vs.map(v => ({ key: v.id, text: (v.title || '') + ' ' + (v.channel || v.ch || ''),
+      html: `<span class="mm-pk-t" data-user-text>${esc(v.title || '')}</span><span class="mm-pk-s" data-user-text>${esc(v.channel || v.ch || '')}</span>` })),
+      vidId => { const v = vs.find(x => x.id === vidId); if (!v) return; const r = _vdToContent(_vdOfLib(v)); if (!r) return; $('sheet').classList.remove('open'); _setVideo(id, r.content, r.bms); },
+      'このリストに動画がありません', () => pickFromList(id));
+  }
+  // ドリルから: そのドリルの動画を付け、区間をループの開始・終了に入れる（ドリルのデータには書かない）
+  function pickFromDrill(id){
+    if (!node(id)) return;
+    const libs = window.videos || [];
+    const ds = (window.wkDrills?.list?.() || []).filter(d => d && d.vid);
+    _pickList(id, 'DRILL ドリルから付ける', 'drill', ds.map(d => { const v = libs.find(x => x.id === d.vid);
+      return { key: d.id, text: (d.title || '') + ' ' + (v?.title || ''),
+        html: `<span class="mm-pk-t" data-user-text>${esc(d.title || '')}</span><span class="mm-pk-s"><span data-user-text>${esc(v?.title || '（ライブラリに無い動画）')}</span> · ${_fmtT(d.a)}–${_fmtT(d.b)}</span>` }; }),
+      did => { const d = ds.find(x => x.id === did); const v = d && libs.find(x => x.id === d.vid); if (!v){ toast('この動画はライブラリにありません'); return; }
+        const r = _vdToContent(_vdOfLib(v)); if (!r) return; $('sheet').classList.remove('open');
+        const nn = node(id); const hadName = !!(nn && nn.name);
+        if (nn && !hadName) nn.name = d.title || ''; // 名前が空ならドリルの名前
+        _setVideo(id, r.content, r.bms);
+        const st = _abState[id]; if (st){ st.a = d.a; st.b = d.b; st.looping = true; st.abOpen = true; } // ドリルの区間をループ
+        changed(); render(); },
+      'ドリルがありません（動画パネルの DRILL で作れます）');
   }
   function _setVideo(id, content, bms){
     const nn = node(id); if (!nn) return;
@@ -1097,18 +1167,14 @@
     if (!window.uniOpenForNote){ toast('動画の選択画面を開けませんでした'); return; }
     window._notesFcVideoCallback = function(vd){
       window.uniClose?.();
-      const platform = vd?.platform || 'youtube';
-      const storeId = platform === 'youtube' ? (vd?.ytId || vd?.videoId) : vd?.videoId;
-      if (!storeId) return;
-      // 既存のマップと同じく、ライブラリのブックマークを持ってくる（ループ・ブックマークの欄に出る）
-      const bms = (vd?.bookmarks || []).map(b => { const o = { label: b.label || '', a: b.time ?? b.a ?? 0 }; const end = b.endTime ?? b.b; if (end != null) o.b = end; return o; });
-      _setVideo(id, { type: 'video', videoId: storeId, platform, ytId: vd?.ytId || undefined, vmHash: vd?.vmHash || undefined, title: vd?.title || '', channel: vd?.channel || '' }, bms);
+      const r = _vdToContent(vd); if (r) _setVideo(id, r.content, r.bms);
     };
     window.uniOpenForNote('__fc__');
   }
   // URL で付ける（既存のマップの「URLで追加」と同じく YouTube）
   function pickVideoUrl(id){
-    _sheet(id, '🔗 動画を URL で付ける', `<input id="mm-url-in" class="mm-url-in" type="text" placeholder="https://www.youtube.com/watch?v=..."><button id="mm-url-ok" class="mm-url-ok">付ける</button><div class="mm-url-msg" id="mm-url-msg"></div>`, true);
+    _sheet(id, '🔗 動画を URL で付ける', _srcTabs(id, 'url') + `<input id="mm-url-in" class="mm-url-in" type="text" placeholder="https://www.youtube.com/watch?v=..."><button id="mm-url-ok" class="mm-url-ok">付ける</button><div class="mm-url-msg" id="mm-url-msg"></div>`, true);
+    _wireSrcTabs(id);
     const inp = document.getElementById('mm-url-in'), ok = document.getElementById('mm-url-ok');
     const go = () => {
       const u = inp.value.trim(); const m = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); const yt = m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(u) ? u : null);
