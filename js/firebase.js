@@ -1376,7 +1376,7 @@ export async function saveTagRegistry() {
   } catch (e) {
     _regWriteBlocked = true;
     console.error('[tagRegistry] save error:', e);
-    showToast('⚠️ タググループの一覧をクラウドに保存できませんでした（この端末の表示には影響ありません）', 6000);
+    showToast('⚠️ タグの一覧をクラウドに保存できませんでした（この端末の表示には影響ありません）', 6000);
     return false;
   }
 }

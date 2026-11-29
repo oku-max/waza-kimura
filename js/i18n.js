@@ -194,6 +194,26 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
+    'タグを押すと、名前の変更・まとめる・消すができます':'Tap a tag to rename, merge or remove it','✓ まとめて選ぶ（終える）':'✓ Select several (done)','まとめて選ぶ':'Select several','すべて畳む':'Collapse all',
+    '＋ タググループ':'＋ Group','タググループの並び':'Group order','タグを押して選び、下の欄からタググループへ移します。ドラッグでも動かせます。':'Tap tags to select them, then move them to a group from the bar below. You can also drag them.',
+    'ドラッグ（スマホは長押ししてから）で並べ替え・ほかのタググループへ移せます。':'Drag (on phones, press and hold first) to reorder or to move a tag to another group.','入れる先':'Add to',
+    '手動':'Manual','名前順':'By name','すべてのタグ':'All tags','グループなし':'No group','全部選ぶ':'Select all','タググループの操作':'Group actions','タググループの名前':'Group name',
+    'いま名前順に並べる（1回だけ）':'Sort by name now (once)','タググループを消す':'Delete group','タググループを消しても、中のタグは「グループなし」に戻るだけです（タグも動画も変わりません）。':'Deleting a group only moves its tags back to “No group” (tags and videos are not changed).',
+    'ここへドラッグ（または選んで「移す」）':'Drag tags here (or select them and use “Move”)','移す先':'Move to','＋ 新しいタググループを作って移す':'＋ Create a new group and move','へ移す':'Move','選択を外す':'Clear selection','終える':'Done',
+    'タググループとして取り込みますか？':'Import them as groups?','同じ名前のタググループに足す:':'Add to the group with the same name:','新しいタググループを作る:':'Create a new group:','入ります':'will be added',
+    '取り込まない':'Don’t import','取り込まなくても、以前の見出しのデータは消しません。':'Even if you don’t import them, the old headings are not deleted.','タググループ':'Group',
+    '名前順のタググループなので、名前の位置に入りました。':'This group is sorted by name, so the tag was placed by name.','名前順に並べました（手動のままなので、ここから手で直せます）':'Sorted by name (still manual, so you can rearrange by hand)',
+    '手動にしました。前に手で並べた順に戻っています。ドラッグで直せます。':'Switched to manual. The previous manual order is back; drag to rearrange.','取り込みませんでした。以前の見出しのデータは消していません。':'Not imported. The old headings were not deleted.',
+    'このタググループは名前順なので、手では並べ替えられません。「手動」にすると並べ替えられます。':'This group is sorted by name, so it can’t be rearranged by hand. Switch to “Manual” to rearrange.',
+    'タググループの並びが名前順なので動かせません。「手動」にすると動かせます。':'Groups are sorted by name, so they can’t be moved. Switch to “Manual” to move them.',
+    '未使用のタグの条件も、カスタムリストで効かせる':'Apply conditions on unused tags in custom lists','未使用のタグの条件は、カスタムリストで無視します（条件は消しません）':'Conditions on unused tags are ignored in custom lists (the conditions are kept)',
+    'このタグは表示していません（今までの「表示しない」）。':'This tag is hidden (the old “hide” setting).','このタグも、ワード検索の対象になります':'This tag is included in word search','ここには、ほかのタグがありません。':'There are no other tags here.',
+    'どのタグからコピーしますか？ 動画のタグには触りません。':'Which tag do you want to copy from? Video tags are not changed.','同じタグの中にある値にまとめます。両方付いている動画は1つになります。':'Merges into a value in the same tag. Videos that have both end up with one.',
+    '外すタグを選んでください':'Choose the tag to clear','タグ1〜の枠に入れたタグがありません（タグ設定で選べます）':'No tags are set for the tag slots (choose them in Tag settings)',
+    '⚠️ タグの一覧をクラウドに保存できませんでした（この端末の表示には影響ありません）':'⚠️ Could not save the tag list to the cloud (nothing changes on this device)',
+    '足す先のタグ':'Tag to add to','ここにはまだタグがありません。下で足してください。':'There are no tags here yet. Add some below.','＋ 新しいタグの種類':'＋ New kind of tag','作れませんでした':'Could not create it',
+    '全部':'All','✓ 全部':'✓ All','そのタグは列で使っています':'That tag is already used for the columns',
     'クリックしてタイトルを編集':'Click to edit the title',
     'YouTube の URL を入れてください':'Enter a YouTube URL','↗ つなぐ':'↗ Link','✏ 文字を直す':'✏ Edit text','つなぐ先のノードを押してください':'Press the node to link to',
     'ドラッグで移動（ほかのノードの上に落とすと、その下へ付け替え）':'Drag to move (drop onto another node to move it under that node)','📎 付ける':'📎 Attach','付ける':'Attach',
@@ -2134,6 +2154,9 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    // タグの中のタググループ（v53.095）
+    '未使用のタグ（#）':'Unused tags (#)','タグ#に使うタグを選んでください。':'Choose a tag for Tag #.','以前の「テクニックの見出し」が#つ残っています。':'# old “technique headings” remain. ',
+    'もうほかのタググループに入っている#個は動かしません':'# already in another group stay where they are','選択肢に無い#個は入れません':'# not in the options are skipped','以前の見出しをタググループとして取り込みました（#個）':'Imported the old headings as groups (#)',
     '#個のノードを消しました（↶ で戻せます）':'Deleted # nodes (↶ to undo)',
     // AI ボタン（v53.024）
     '#件 作成中':'# running','#件 完了':'# done','この動画にはYouTubeのチャプターが#個あります（取り込めます）':'This video has # YouTube chapters (you can import them)',
@@ -2450,6 +2473,8 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    // タグの中のタググループ（v53.095）。名前はユーザーが付けたもの（訳さない）
+    [/^「(.+)」を作りました（タグの設定の「未使用のタグ」に入っています）$/, (m, a) => `Created “${a}” (it is under “Unused tags” in the tag settings)`],
     // マインドマップ（v53.091）。ノードの名前はユーザーが付けたもの（訳さない）
     [/^(\S+) 付けたものを外す$/, (m, a) => `${a} Remove the attachment`],
     [/^「(.+)」の下に移しました$/, (m, a) => `Moved under “${a}”`],

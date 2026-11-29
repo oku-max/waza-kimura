@@ -27,7 +27,7 @@
   let _nc = 0, _ec = 0;
   let _linking = null;          // 関係線を引いている途中（元のノードの id）
   let _inDock = false;          // 最後に押したのが再生の段の中か（段の操作中のキーでノードを消さない）
-  let _dockId = null;           // 再生の段（v53.095・オーナー決定 mock-mm-video.html の C）で再生しているノードの id
+  let _dockId = null;           // 再生の段（v53.096・オーナー決定 mock-mm-video.html の C）で再生しているノードの id
   let _tree = null;             // { kids:{id:[ids]}, parent:{id:id}, roots:[ids] }
   // ノードの大きさが変わったら並べ直す（動画を ▶ でその場に開いた・閉じた・メモを開いた等）
   let _roRaf = 0;
@@ -261,7 +261,7 @@
       const c = n.content;
       const isVid = c?.type === 'video' && c.videoId;
       // 動画はノードの中では小さな行（サムネ・タイトル1行・▶）だけ。再生は再生の段（スマホは下・PC は右）で、
-      // 中身は既存のマップと同じ部品（ループ・ブックマーク・📝）。ノードの大きさは変えない（v53.095）
+      // 中身は既存のマップと同じ部品（ループ・ブックマーク・📝）。ノードの大きさは変えない（v53.096）
       el.querySelector('.mm-vid-slot').innerHTML = (isVid && kit) ? _vrowHTML(n) : '';
       el.classList.toggle('has-vid', !!(isVid && kit));
       el.classList.toggle('playing', _dockId === id);
@@ -732,7 +732,7 @@
       { label: 'このノードから外す', fn: () => { const nn = node(id); if (!nn) return; snap(); delete nn.content; changed(); render(); } },
     ]));
   }
-  // ── 再生の段（v53.095・オーナー決定 mock-mm-video.html の C）─────────────
+  // ── 再生の段（v53.096・オーナー決定 mock-mm-video.html の C）─────────────
   // スマホは画面の下、PC（横幅 900px 以上）は右側。マップは残りの所に見え、押したノードがその真ん中に来る。
   // 中身は既存のマップの動画ノードの部品そのもの（flowchart.js の _fcVidKit）。同時に1本。
   const _dockSide = () => innerWidth >= 900; // CSS の @media と同じ（表示の大きさでは変わらない）

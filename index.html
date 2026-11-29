@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.095</title>
+<title>WAZA KIMURA v53.096</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -3234,7 +3234,7 @@ function itagRenderFields() {
     let inner;
     if (R.displayMode((g.options || []).length) === 'chips') {
       const shown = (g.options || []).concat(sel.filter(v => !(g.options || []).includes(v)));
-      inner = shown.map(v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`).join('') + dd;
+      inner = R.sectionChips(g, shown, v => `<span class="vp-chip${sel.includes(v) ? ' ' + cls : ''}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))}</span>`) + dd;   // 中のタググループで区切る（v53.095）
     } else {
       inner = sel.map(v => `<span class="vp-chip ${cls}" style="cursor:pointer" ${da(v)} onclick="itagChip(this)">${_itagEsc(_itagLbl(g, v))} ×</span>`).join('') + dd;
     }
@@ -3271,7 +3271,7 @@ function _itagDdList(inp) {
     .filter(v => !ql || String(v).toLowerCase().includes(ql) || String(_itagLbl(g, v)).toLowerCase().includes(ql));
   const none = window.t ? window.t('itag.dd.tech.none','候補なし（Enterで新規追加）') : '候補なし（Enterで新規追加）';
   list.innerHTML = all.length
-    ? all.map(v => `<div class="vp-dd-item" data-gid="${_itagEsc(g.id)}" data-val="${_itagEsc(v)}" onmousedown="itagDdPick(this)">${_itagEsc(_itagLbl(g, v))}</div>`).join('')
+    ? R.sectionList(g, all, v => `<div class="vp-dd-item" data-gid="${_itagEsc(g.id)}" data-val="${_itagEsc(v)}" onmousedown="itagDdPick(this)">${_itagEsc(_itagLbl(g, v))}</div>`, { q: ql })
     : `<div style="padding:10px 12px;color:var(--text3);font-size:11px">${none}</div>`;
 }
 function itagDdFilter(inp) { _itagDdList(inp); }

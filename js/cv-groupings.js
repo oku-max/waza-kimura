@@ -505,7 +505,7 @@
     const fC = new Set(foldOf(V.id).c); S._colKeys = cs.map(c => c.key);
     const fb = (on, ci) => `<button class="svt-fold" title="${on ? 'この列を開く' : 'この列を畳む'}" aria-expanded="${!on}" onclick="event.stopPropagation();wkGroupings._fold('c',${ci})">${on ? '▸' : '▾'}</button>`;
     const hd = (c, ci) => NEWUI ? hdNew(c, ci, fC.has(c.key), fb(fC.has(c.key), ci)) : fC.has(c.key) ? `<div class="svt-colh svt-cfold${c.gstart ? ' svt-gstart' : ''}"${c.color ? ` style="--gc:${c.color}"` : ''}>${fb(true, ci)}</div>` : `<div class="svt-colh${c.gstart ? ' svt-gstart' : ''}"${c.color ? ` style="--gc:${c.color}"` : ''}>${fb(false, ci)}<span class="svt-tag${c.color ? ' svt-gtag' : ''}${c.none || c.hid ? ' none' : ''}${c.hid ? ' svt-hidtag' : ''}">${esc(c.name)}</span><span class="n">${c.ids.length}</span><select class="svt-csort${c.sort ? ' on' : ''}" title="この列の並べ替え" onchange="wkGroupings._csort('${jsq(c.key)}',this.value)">${CSORT.map(([v, l]) => `<option value="${v}"${v === c.sort ? ' selected' : ''}>${esc(v ? l : '⇅ ' + l.replace('並べ替え: ', ''))}</option>`).join('')}</select></div>`;
-    el.innerHTML = `<div class="svt-colwrap"><div class="svt-colhs" id="svt-colhs"><div class="svt-colhs-in">${cs.map((c, ci) => hd(c, ci)).join('')}${g.kind === 'pick' ? `<div class="svt-colh svt-addh">${pgsOf(V).length > 1 ? `<select id="svt-newcol-g" title="足すタググループ">${pgsOf(V).map(k => `<option value="${esc(k)}">${esc(GR0(k).name)}</option>`).join('')}</select>` : ''}<input id="svt-newcol" type="text" placeholder="＋ 新しいタグ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._addCol()"><button class="svt-sm pri" onclick="wkGroupings._addCol()">足す</button></div>` : ''}</div></div>` +
+    el.innerHTML = `<div class="svt-colwrap"><div class="svt-colhs" id="svt-colhs"><div class="svt-colhs-in">${cs.map((c, ci) => hd(c, ci)).join('')}${g.kind === 'pick' ? `<div class="svt-colh svt-addh">${pgsOf(V).length > 1 ? `<select id="svt-newcol-g" title="足す先のタグ">${pgsOf(V).map(k => `<option value="${esc(k)}">${esc(GR0(k).name)}</option>`).join('')}</select>` : ''}<input id="svt-newcol" type="text" placeholder="＋ 新しいタグ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._addCol()"><button class="svt-sm pri" onclick="wkGroupings._addCol()">足す</button></div>` : ''}</div></div>` +
       // 上の横スクロールバー（v53.066・オーナー「下の横移動のバーを、一番上の見出しの真下にも」）。見出しと一緒に上に残る。動かすと列も見出しも動く
       `<div class="svt-hbar" id="svt-hbar" onscroll="wkGroupings._hb(this)"><div id="svt-hbar-in"></div></div></div>` +
       `<div class="svt-board" onscroll="wkGroupings._bs(this)">` + cs.map((c, ci) => {
@@ -565,7 +565,7 @@
       return `<div class="svt-cell${span ? ' svt-cspan' : ''}${a.length ? '' : ' svt-cempty'}" data-ci="${ci}" data-ri="${ri}" style="height:${span ? spanH : 'var(--svt-cellh)'}" ${mv || c.hid ? `ondragover="wkGroupings._dov(event,this)" ondragleave="this.classList.remove('over','copy')" ondrop="wkGroupings._dp2(event,${ci},'${ri}')"` : ''}>
         <div class="svt-ccnt">${span ? '' : fbtn(false, `'x',${ci},${ri}`, 'このマス')}<span>${span ? (c.hid ? '' : '行で分けない') : esc(nm(rows[ri]))}</span><b>${a.length}本</b></div>
         <div class="svt-clist"><div class="svt-cards">${a.slice(0, n).map(vid => { const cn = seenN.get(vid) || 0; seenN.set(vid, cn + 1); return card(byId.get(vid), g, c.key, cn, id); }).join('')}</div>${a.length > n ? `<button class="svt-sm" style="width:100%;margin-top:6px" onclick="wkGroupings._mr('${id}')">さらに ${a.length - n} 本</button>` : ''}</div></div>`; };
-    el.innerHTML = `<div class="svt-colwrap"><div class="svt-colhs" id="svt-colhs"><div class="svt-colhs-in svt-gridh"><div class="svt-rsp"><span>行 <b>${esc(R.name)}</b></span></div>${cs.map((c, ci) => hd(c, ci)).join('')}${g.kind === 'pick' ? `<div class="svt-colh svt-addh">${pgsOf(V).length > 1 ? `<select id="svt-newcol-g" title="足すタググループ">${pgsOf(V).map(k => `<option value="${esc(k)}">${esc(GR0(k).name)}</option>`).join('')}</select>` : ''}<input id="svt-newcol" type="text" placeholder="＋ 新しいタグ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._addCol()"><button class="svt-sm pri" onclick="wkGroupings._addCol()">足す</button></div>` : ''}</div></div>` +
+    el.innerHTML = `<div class="svt-colwrap"><div class="svt-colhs" id="svt-colhs"><div class="svt-colhs-in svt-gridh"><div class="svt-rsp"><span>行 <b>${esc(R.name)}</b></span></div>${cs.map((c, ci) => hd(c, ci)).join('')}${g.kind === 'pick' ? `<div class="svt-colh svt-addh">${pgsOf(V).length > 1 ? `<select id="svt-newcol-g" title="足す先のタグ">${pgsOf(V).map(k => `<option value="${esc(k)}">${esc(GR0(k).name)}</option>`).join('')}</select>` : ''}<input id="svt-newcol" type="text" placeholder="＋ 新しいタグ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._addCol()"><button class="svt-sm pri" onclick="wkGroupings._addCol()">足す</button></div>` : ''}</div></div>` +
       `<div class="svt-hbar" id="svt-hbar" onscroll="wkGroupings._hb(this)"><div id="svt-hbar-in"></div></div></div>` +
       `<div class="svt-board svt-gridb" onscroll="wkGroupings._bs(this)">` +
       `<div class="svt-rlab">${rows.map((r, ri) => `<div class="svt-rh${r === NONE ? ' none' : ''}${rShrink(ri) ? ' svt-rfold' : ''}" style="height:${rH(ri)}"><span class="svt-rht">${fbtn(rFold(ri), `'r',${ri}`, 'この行')}<b>${esc(nm(r))}</b></span><span class="n">${rowN(ri)}本</span></div>`).join('')}</div>` +
@@ -626,7 +626,7 @@
       return `<div class="svt-pgrow" style="--gc:${multi ? gColor(d, gk) : 'var(--border)'}">
         <div class="svt-ph"><span class="svt-gname">${multi ? '<i class="svt-gdot"></i>' : ''}${esc(G.name)}</span>
           <span class="svt-phb">${multi && gi > 0 ? `<button class="svt-sm" title="このグループの列を前へ" onclick="wkGroupings._gup('${jsq(gk)}')">↑ 前へ</button>` : ''}<button class="svt-sm" onclick="wkGroupings._pall(true,'${jsq(gk)}')">全部選ぶ</button><button class="svt-sm" onclick="wkGroupings._pall(false,'${jsq(gk)}')">全部外す</button></span></div>
-        <div class="svt-opts" id="${cid}">${mine.map((x, i) => `<span class="svt-o on svt-chip${allV.has(x) ? '' : ' svt-stale'}" data-i="${i}"${allV.has(x) ? '' : ' title="このタグは今はありません（名前を変えた・消した）。押すと列から外れます"'}><span class="svt-grip" title="ドラッグで順番を入れ替え" onpointerdown="wkGroupings._gd(event,${i},'${jsq(gk)}','${cid}')">⠿</span><button class="svt-cb" onclick="wkGroupings._pv('${jsq(x)}','${jsq(gk)}')">✓ ${esc(x)}${allV.has(x) ? `<small> ${cnt(gk, x)}</small>` : '<small>（今は無いタグ）</small>'}</button></span>`).join('')}${rest.map(x => `<button class="svt-o svt-off" onclick="wkGroupings._pv('${jsq(x)}','${jsq(gk)}')">${esc(x)}<small> ${cnt(gk, x)}</small></button>`).join('') || (mine.length ? '' : '<span class="svt-grp" style="margin:0">このタググループにはまだタグがありません。下で足してください。</span>')}</div>
+        <div class="svt-opts" id="${cid}">${mine.map((x, i) => `<span class="svt-o on svt-chip${allV.has(x) ? '' : ' svt-stale'}" data-i="${i}"${allV.has(x) ? '' : ' title="このタグは今はありません（名前を変えた・消した）。押すと列から外れます"'}><span class="svt-grip" title="ドラッグで順番を入れ替え" onpointerdown="wkGroupings._gd(event,${i},'${jsq(gk)}','${cid}')">⠿</span><button class="svt-cb" onclick="wkGroupings._pv('${jsq(x)}','${jsq(gk)}')">✓ ${esc(x)}${allV.has(x) ? `<small> ${cnt(gk, x)}</small>` : '<small>（今は無いタグ）</small>'}</button></span>`).join('')}${(rest.length ? (window.tagRegistry?.group(gk) ? window.tagRegistry.sectionChips(gk, rest, x => `<button class="svt-o svt-off" onclick="wkGroupings._pv('${jsq(x)}','${jsq(gk)}')">${esc(x)}<small> ${cnt(gk, x)}</small></button>`) : rest.map(x => `<button class="svt-o svt-off" onclick="wkGroupings._pv('${jsq(x)}','${jsq(gk)}')">${esc(x)}<small> ${cnt(gk, x)}</small></button>`).join('')) : '') || (mine.length ? '' : '<span class="svt-grp" style="margin:0">ここにはまだタグがありません。下で足してください。</span>')}</div>
         <div class="svt-opts"><input id="${iid}" class="svt-pnew-in" type="text" placeholder="＋ 新しいタグ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._pnew('${jsq(gk)}','${iid}')"><button class="svt-sm" onclick="wkGroupings._pnew('${jsq(gk)}','${iid}')">足す</button></div>
       </div>`; };
     return `<div class="setbox svt-pick">
@@ -702,7 +702,7 @@
     return { row: `<div class="svt-opts">
         <button class="svt-o${!d.rg ? ' on' : ''}" onclick="wkGroupings._erg('')">行なし</button>
         <div class="svt-grp">タグ（グループを押すと、その下に中のタグが開きます。行は1つのグループから選びます）</div>${gs.filter(g => g.kind === 'tag').map(rb).join('')}
-        <input id="svt-rngroup" class="svt-ngin" type="text" placeholder="＋ 新しいタググループ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._rng()"><button class="svt-sm" onclick="wkGroupings._rng()">作る</button>
+        <input id="svt-rngroup" class="svt-ngin" type="text" placeholder="＋ 新しいタグの種類" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._rng()"><button class="svt-sm" onclick="wkGroupings._rng()">作る</button>
         <div class="svt-grp">チャンネル・プレイリスト</div>${gs.filter(g => g.kind === 'src').map(rb).join('')}
         ${gs.some(g => g.kind === 'one') ? `<div class="svt-grp">カスタム列（セレクト・評価）</div>${gs.filter(g => g.kind === 'one').map(rb).join('')}` : ''}
       </div>
@@ -736,7 +736,7 @@
       ${sec('svt-sec-c', '1', '列（縦に並ぶ）', '何で左右に分けるか', `<div class="svt-opts">
         <button class="svt-o${!d.gb ? ' on' : ''}" onclick="wkGroupings._eg('')">分けない</button>
         <div class="svt-grp">タグ（グループを押すと、その下に中のタグが開きます。いくつでも選べます）</div>${gs.filter(g => g.kind === 'tag').map(g => `<button class="svt-o${d.gb === 'pick' && pgsOf(d).includes(g.key) ? ' on' : ''}" onclick="wkGroupings._eg('${jsq(g.key)}')">${esc(g.name)}<small> ${esc(g.sub)}</small></button>`).join('')}
-        <input id="svt-ngroup" type="text" placeholder="＋ 新しいタググループ" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._ng()"><button class="svt-sm" onclick="wkGroupings._ng()">作る</button>
+        <input id="svt-ngroup" type="text" placeholder="＋ 新しいタグの種類" onkeydown="if(event.key==='Enter'&&!event.isComposing)wkGroupings._ng()"><button class="svt-sm" onclick="wkGroupings._ng()">作る</button>
         <div class="svt-grp">チャンネル・プレイリスト</div>${gs.filter(g => g.kind === 'src').map(gb).join('')}
         ${gs.some(g => g.kind === 'one') ? `<div class="svt-grp">カスタム列（セレクト・評価）</div>${gs.filter(g => g.kind === 'one').map(gb).join('')}` : ''}
       </div>${d.gb === 'pick' && pgsOf(d).length ? pickEd(d) : ''}`)}
@@ -1296,9 +1296,9 @@
       const ex = groupers().find(g => g.kind === 'tag' && g.name === name);
       if (ex) { window.wkGroupings._eg(ex.key); return; }
       const id = window.tagRegistry?.createGroup?.(name);
-      if (!id) { toast('タググループを作れませんでした'); return; }
+      if (!id) { toast('作れませんでした'); return; }
       _gc = null; if (d.gb !== 'pick') { d.picks = []; d.pgs = []; } d.gb = 'pick'; d.pgs = pgsOf(d).concat(['tag:' + id]); d.pg = 'tag:' + id;
-      toast(`タググループ「${name}」を作りました（タグの設定の「未使用のタググループ」に入っています）`); drawEd(); setTimeout(() => document.getElementById('svt-pnew')?.focus(), 0); },
+      toast(`「${name}」を作りました（タグの設定の「未使用のタグ」に入っています）`); drawEd(); setTimeout(() => document.getElementById('svt-pnew')?.focus(), 0); },
     _en: t => { if (S.editing) S.editing.name = t; },
     // タググループは押すたびに入れる／外す（いくつでも）。入れると中のタグが全部 ✓ で後ろに足される
     _eg: k => { const d = S.editing;
@@ -1392,10 +1392,10 @@
     // 行のタググループを新しく作る（列の「＋ 新しいタググループ」と同じ。tagRegistry.createGroup＝未使用のタググループに入る）
     _rng: () => { const d = S.editing; const inp = document.getElementById('svt-rngroup'); const name = String(inp && inp.value || '').trim(); if (!name || !d) return;
       const ex = groupers().find(g => g.kind === 'tag' && g.name === name);
-      if (ex) { if (ex.key === d.gb || pgsOf(d).includes(ex.key)) { toast('そのタググループは列で使っています'); return; } window.wkGroupings._erg(ex.key); return; }
-      const id = window.tagRegistry?.createGroup?.(name); if (!id) { toast('タググループを作れませんでした'); return; }
+      if (ex) { if (ex.key === d.gb || pgsOf(d).includes(ex.key)) { toast('そのタグは列で使っています'); return; } window.wkGroupings._erg(ex.key); return; }
+      const id = window.tagRegistry?.createGroup?.(name); if (!id) { toast('作れませんでした'); return; }
       _gc = null; d.rg = 'tag:' + id; d.rpicks = []; d.rOff = []; d.rShowNone = true;
-      toast(`タググループ「${name}」を作りました（タグの設定の「未使用のタググループ」に入っています）`); drawEd(); setTimeout(() => document.getElementById('svt-rnew')?.focus(), 0); },
+      toast(`「${name}」を作りました（タグの設定の「未使用のタグ」に入っています）`); drawEd(); setTimeout(() => document.getElementById('svt-rnew')?.focus(), 0); },
     // 行のタググループに新しいタグを足す（選択肢に足すだけ・動画には触らない）
     _rnew: () => { const d = S.editing; if (!d || !d.rg) return; const inp = document.getElementById('svt-rnew'); const v = addNewTag(d.rg, inp && inp.value); if (!v) return;
       d.rpicks = d.rpicks || []; if (!d.rpicks.includes(v)) d.rpicks.push(v);

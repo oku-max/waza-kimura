@@ -95,7 +95,7 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 @media (max-width:560px){#mm-overlay .mm-zoom{display:none}}
 #mm-rels{z-index:4}
 #mm-overlay .mm-rel-lbl{z-index:4}
-/* v53.095 動画は小さな行＋再生の段（オーナー決定 mock-mm-video.html の C） */
+/* v53.096 動画は小さな行＋再生の段（オーナー決定 mock-mm-video.html の C） */
 #mm-overlay .mm-node.has-vid{max-width:260px}
 #mm-overlay .mm-vid-slot:empty{display:none}
 #mm-overlay .mm-vrow{display:flex;align-items:center;gap:7px;margin-top:5px;padding:4px;border-radius:6px;background:var(--surface2,#f1f1ef);width:210px;cursor:pointer;font-weight:400}

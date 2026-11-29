@@ -265,7 +265,7 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   if(process.env.SHOT){ await page.evaluate(()=>document.getElementById('fc-back-btn').click()); }
   await ctx.close();
 }
-// ⑫ スマホでは再生の段が下に出て、押したノードはその上の見える所に来る（v53.095）
+// ⑫ スマホでは再生の段が下に出て、押したノードはその上の見える所に来る（v53.096）
 { const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
   ['グリップ','スイープ','なな','はは'].forEach((t,i)=>{ const id='n'+(i+2); nodes.push({id,x:0,y:0,name:t,...(i===0?{content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'押さえ込まれてからのカウボーイスイープ Cowboy Sweep Variation'}}:{})}); edges.push({id:'e'+(i+1),from:i===3?'n2':'n1',to:id,label:''}); });
   const {ctx,page}=await open({width:390,height:800},{mode:'mind',name:'M',nodes,edges,abState:{}});
