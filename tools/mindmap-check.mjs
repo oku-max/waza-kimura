@@ -371,6 +371,7 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await page.keyboard.press('Control+z'); await page.waitForTimeout(60);
   ok('⑬ ↶ で塗りが戻る', await page.evaluate(()=>getComputedStyle(document.querySelector('.mm-node[data-id="n2"]')).backgroundColor==='rgb(208, 235, 255)'));
   await page.setViewportSize({width:390,height:760}); await page.waitForTimeout(150);
+  ok('⑬ 設定パネルの中のボタン・説明がパネルの右からはみ出さない（v53.107: マトリックス・ツリー表が切れて見えなかった）', await page.evaluate(()=>{ const s=document.getElementById('mm-set'),R=s.getBoundingClientRect(); return s.scrollWidth<=s.clientWidth+1 && [...s.querySelectorAll('button,p')].every(e=>e.getBoundingClientRect().right<=R.right+1) && !!s.querySelector('[data-f="ly"][data-v="matrix"]'); }));
   ok('⑬ スマホ幅でも設定パネルが画面に収まる', await page.evaluate(()=>{ const r=document.getElementById('mm-set').getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth; }));
   await ctx.close();
 }
