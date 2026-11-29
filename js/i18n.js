@@ -195,6 +195,7 @@
 
   const STATIC_AUTO = {
     'クリックしてタイトルを編集':'Click to edit the title',
+    '▶ 動画パネルで開く':'▶ Open in video panel','🔄 ほかの動画に変える':'🔄 Change to another video',
     // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',

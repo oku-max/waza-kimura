@@ -108,15 +108,33 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
   await page.evaluate(d=>{
     window.videos=[{id:'v1',ytId:'dQw4w9WgXcQ',title:'動画1',pt:'youtube',bookmarks:[{time:3,label:'b'}],memo:'m'}];
     window.__vbefore=JSON.stringify(window.videos);
-    window.uniOpenForNote=()=>setTimeout(()=>window._notesFcVideoCallback({videoId:'v1',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'動画1',channel:'',bookmarks:[]}),10);
+    window.uniOpenForNote=()=>setTimeout(()=>window._notesFcVideoCallback({videoId:'v1',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'動画1',channel:'',bookmarks:[{time:3,label:'b'}]}),10);
     window.__opened=null; window.openVPanel=id=>{window.__opened=id;};
     window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
-  await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-vid'); await page.waitForTimeout(150);
-  ok('⑥ ノードに 🎬 の印が出る', await page.$('.mm-node[data-id="n5"] .mm-badge.v'));
-  await page.click('.mm-node[data-id="n5"] .mm-badge.v'); await page.waitForTimeout(50);
-  ok('⑥ 印を押すと動画パネル（openVPanel）をライブラリの id で開く', await page.evaluate(()=>window.__opened)==='v1');
+  await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-vid'); await page.waitForTimeout(300);
+  const vh=await page.evaluate(()=>{ const w=document.querySelector('.mm-node[data-id="n5"] .mm-vid-slot .fc-vid-hdr');
+    return w && { thumb: w.querySelector('.n-vl-thumb img')?.getAttribute('src')||'', ttl: w.querySelector('.n-vl-ttl')?.textContent||'', play: !!w.querySelector('.fc-expand-btn') }; });
+  ok('⑥ 動画のノードにサムネイルとタイトル（既存のマップと同じ部品）', vh && /img\.youtube\.com\/vi\/dQw4w9WgXcQ/.test(vh.thumb) && vh.ttl==='動画1' && vh.play, vh);
+  const w0=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n5"]').offsetWidth);
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-vid-closed.png`});
+  await page.click('.mm-node[data-id="n5"] .fc-expand-btn'); await page.waitForTimeout(500);
+  const ex=await page.evaluate(()=>{ const b=document.getElementById('fc-vid-body-n5'); const n=document.querySelector('.mm-node[data-id="n5"]');
+    return { body: b && b.style.display!=='none' && !!b.querySelector('#fc-vid-wrap-n5'), w: n.offsetWidth, bm: document.querySelector('#fc-node-n5 .bm-hdr-label')?.textContent||'', full: !!document.querySelector('#vpanel.open') }; });
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-vid-open.png`});
+  ok('⑥ ▶ でその場（ノードの中）に少し大きく開いて再生（全画面にしない）', ex.body && ex.w>w0+80 && !ex.full && await page.evaluate(()=>window.__opened)==null, {w0,...ex});
+  ok('⑥ ループ・ブックマークの欄が出て、ライブラリのブックマークを持ってくる', /ブックマーク \(1\)/.test(ex.bm), ex.bm);
+  const rv=await page.$$eval('.mm-node',e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
+  let ov=0; for(let i=0;i<rv.length;i++)for(let j=i+1;j<rv.length;j++){const a=rv[i],c=rv[j]; if(a[0]<c[2]&&c[0]<a[2]&&a[1]<c[3]&&c[1]<a[3]) ov++;}
+  ok('⑥ 開いて大きくなっても、ほかのノードと重ならない（並べ直す）', ov===0, rv);
+  await page.click('.mm-node[data-id="n5"] .mm-vid-slot .node-menu-btn'); await page.waitForTimeout(100);
+  ok('⑥ ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
+  await page.click('#mm-menu [data-a="vp"]'); await page.waitForTimeout(50);
+  ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル', await page.evaluate(()=>window.__opened)==='v1');
+  await page.click('.mm-node[data-id="n5"] .fc-expand-btn'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
+  ok('⑥ 動画の部分を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
   await closeEd(page); s=await last(page);
   ok('⑥ 付けた動画は今のマップと同じ content（type:video・videoId）', s.nodes.find(n=>n.id==='n5').content?.type==='video' && s.nodes.find(n=>n.id==='n5').content?.videoId==='dQw4w9WgXcQ', s.nodes.find(n=>n.id==='n5'));
+  ok('⑥ ブックマークはマップの abState に入る（既存のマップと同じ）', s.abState?.n5?.bookmarks?.length===1, s.abState?.n5);
   ok('⑥ 動画のデータ（window.videos）を1文字も変えない', await page.evaluate(()=>JSON.stringify(window.videos)===window.__vbefore));
   ok('⑥ 閉じたら動画を選ぶ窓の受け口を残さない（ノートの動画追加を横取りしない）', await page.evaluate(()=>window._notesFcVideoCallback==null));
   // ⑦ 前の版（mode なし）で開く

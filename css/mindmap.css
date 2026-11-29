@@ -49,3 +49,16 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 .mm-sh-vid{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:8px;overflow:hidden}
 .mm-sh-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .mm-sh-txt{font-size:13px;line-height:1.7;white-space:normal;word-break:break-word}
+/* 動画ノード（v53.093）: 既存のマップの部品（flowchart.js の _fcVidKit・見た目は flowchart.css）をノードの中に置く */
+#mm-overlay .mm-node.has-vid{max-width:none;cursor:default}
+#mm-overlay .mm-vid-slot:empty{display:none}
+#mm-overlay .mm-vid-slot{margin-top:6px}
+#mm-overlay .mm-vid-slot .fc-node{position:relative;width:250px;min-width:0;box-shadow:none;z-index:auto}
+#mm-overlay .mm-vid-slot .fc-node:has(.fc-vid-hdr.acc-open){width:400px}
+#mm-overlay .mm-vid-slot .node-hdr{cursor:pointer}
+#mm-overlay .mm-vid-slot .fc-resize-handle,#mm-overlay .mm-vid-slot .node-port{display:none}
+#mm-overlay .mm-vid-slot .n-vl-ttl{white-space:normal}
+#mm-menu{display:none;position:fixed;z-index:20;background:var(--surface,#fff);border:1px solid var(--border,#e0e0dc);border-radius:8px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex-direction:column;gap:2px;min-width:170px}
+#mm-menu.open{display:flex}
+#mm-overlay #mm-menu button{border:none;background:none;text-align:left;padding:8px 10px;font-size:13px}
+#mm-overlay #mm-menu button:hover{background:var(--surface2,#f1f1ef)}

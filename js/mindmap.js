@@ -22,6 +22,11 @@
   let _saveTimer = null, _dirty = false, _wired = false;
   let _nc = 0, _ec = 0;
   let _tree = null; // { kids:{id:[ids]}, parent:{id:id}, roots:[ids] }
+  // ノードの大きさが変わったら並べ直す（動画を ▶ でその場に開いた・閉じた・メモを開いた等）
+  let _roRaf = 0;
+  const _ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (_roRaf) return; _roRaf = requestAnimationFrame(() => { _roRaf = 0; if (isOpen()) doLayout(); });
+  }) : null;
 
   const $ = id => document.getElementById('mm-' + id);
   const K = () => (window.wkZoomK ? window.wkZoomK() : 1);
@@ -88,7 +93,7 @@
     if (!_nodes.length){ _nodes.push({ id: 'n' + (++_nc), x: 0, y: 0, name: '中心のテーマ' }); fresh = true; }
     buildTree();
     _sel = _tree.roots[0];
-    Object.values(_els).forEach(el => el.remove()); _els = {};
+    Object.values(_els).forEach(el => { _ro?.unobserve(el); el.remove(); }); _els = {};
     $('title').textContent = _name;
     $('overlay').classList.add('open');
     syncUndo();
@@ -97,6 +102,7 @@
   };
   function close(){
     endEdit();
+    window._fcVidKit?.unbind();   // 再生を止め、待っているループ・ブックマークの変更をこちらへ知らせてから外す
     save();
     $('overlay').classList.remove('open');
     $('sheet').classList.remove('open');
@@ -204,19 +210,33 @@
     if (_sel && !node(_sel)) _sel = _tree.roots[0];
     const world = $('world');
     const vis = new Set(visible());
-    Object.keys(_els).forEach(id => { if (!vis.has(id)){ _els[id].remove(); delete _els[id]; } });
+    const kit = window._fcVidKit;
+    if (kit) kit.bind(_nodes, _abState, changed); // 動画の部品（flowchart.js）にいまの配列を渡す。ループ・ブックマークの変更はこちらの保存に乗る
+    Object.keys(_els).forEach(id => { if (!vis.has(id)){ kit?.drop(id); _ro?.unobserve(_els[id]); _els[id].remove(); delete _els[id]; } });
     vis.forEach(id => {
       let el = _els[id];
-      if (!el){ el = document.createElement('div'); el.className = 'mm-node mm-notrans'; el.dataset.id = id; world.appendChild(el); _els[id] = el; _wireNode(el); }
+      if (!el){ el = document.createElement('div'); el.className = 'mm-node mm-notrans'; el.dataset.id = id;
+        el.innerHTML = '<div class="mm-main"></div><div class="mm-vid-slot"></div>';
+        world.appendChild(el); _els[id] = el; _wireNode(el); _ro?.observe(el); }
       if (_editing === id) return;
       const n = node(id);
       const c = n.content;
+      const isVid = c?.type === 'video' && c.videoId;
+      // 動画は既存のマップと同じ部品（サムネ・タイトル・▶ でその場に開く再生・ループ・ブックマーク・📝）。
+      // 同じ動画のままなら作り直さない（作り直すと再生が止まる）
+      const slot = el.querySelector('.mm-vid-slot');
+      const vkey = isVid && kit ? String(c.videoId) : '';
+      if (slot.dataset.vkey !== vkey){
+        kit?.drop(id); slot.dataset.vkey = vkey; slot.innerHTML = '';
+        if (vkey){ const w = document.createElement('div'); w.className = 'fc-node vid-node'; w.id = 'fc-node-' + id; w.innerHTML = kit.html(n); slot.appendChild(w); kit.wire(w, n); }
+      }
+      el.classList.toggle('has-vid', !!vkey);
       let badge = '';
-      if (c?.type === 'video' && c.videoId) badge = '<span class="mm-badge v" data-att="1" title="動画を開く">🎬</span>';
+      if (isVid && !kit) badge = '<span class="mm-badge v" data-att="1" title="動画を開く">🎬</span>';
       else if (c?.type === 'image' && c.src) badge = '<span class="mm-badge i" data-att="1" title="画像を開く">🖼</span>';
       else if (c?.type === 'text' && c.text) badge = '<span class="mm-badge t" data-att="1" title="テキストを開く">💬</span>';
       const kc = kidsOf(id).length;
-      el.innerHTML = `<span class="mm-lbl" data-user-text>${esc(n.name)}</span>${badge}` +
+      el.querySelector('.mm-main').innerHTML = `<span class="mm-lbl" data-user-text>${esc(n.name)}</span>${badge}` +
         (kc ? `<button class="mm-fold${n.collapsed ? ' closed' : ''}" data-fold="1">${n.collapsed ? '+' + descCount(id) : '−'}</button>` : '');
       el.classList.toggle('root', _tree.roots[0] === id);
     });
@@ -375,6 +395,7 @@
       const id = el.dataset.id;
       if (_editing === id) return;
       if (e.target.closest('[data-fold],[data-att]')){ e.stopPropagation(); return; }
+      if (e.target.closest('.mm-vid-slot')){ e.stopPropagation(); if (_editing) endEdit(); select(id); return; } // 動画の部分は既存の部品の操作（▶・📝・ループ・ブックマーク）
       e.stopPropagation();
       if (_editing) endEdit();
       const k = K(); const wasSel = _sel === id; const sx = e.clientX, sy = e.clientY; const p0 = _pos[id];
@@ -408,14 +429,19 @@
       if (e.target.closest('[data-fold]')){ const n = node(id); snap(); n.collapsed = !n.collapsed; if (!n.collapsed) delete n.collapsed; changed(); render(); return; }
       if (e.target.closest('[data-att]')){ select(id); openAttachment(id); }
     });
-    el.addEventListener('dblclick', e => { const id = el.dataset.id; if (_editing !== id && !e.target.closest('[data-fold],[data-att]')) startEdit(id); });
+    el.addEventListener('dblclick', e => { const id = el.dataset.id; if (_editing !== id && !e.target.closest('[data-fold],[data-att],.mm-vid-slot')) startEdit(id); });
+    // 動画の ⋮ は、自由配置のマップのメニュー（このエディタの外）ではなく、ここのメニューを出す
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.mm-vid-slot .node-menu-btn'); if (!b) return;
+      e.stopPropagation(); e.preventDefault(); _vidMenu(el.dataset.id, b);
+    }, true);
   }
 
   // ── キー ──────────────────────────────────────────────────
   function _onKey(e){
     if (!isOpen() || _editing) return;
     if (window.openVPanelId) return; // 動画パネルを上に開いている間は触らない
-    const t = e.target; if (t && (t.closest?.('input,textarea,select,[contenteditable="true"]'))) return;
+    const t = e.target; if (t && (t.closest?.('input,textarea,select,[contenteditable="true"],.mm-vid-slot,#mm-menu'))) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -450,7 +476,11 @@
       const storeId = platform === 'youtube' ? (vd?.ytId || vd?.videoId) : vd?.videoId;
       if (!storeId) return;
       snap();
+      window._fcVidKit?.drop(id);
       nn.content = { type: 'video', videoId: storeId, platform, ytId: vd?.ytId || undefined, vmHash: vd?.vmHash || undefined, title: vd?.title || '', channel: vd?.channel || '' };
+      // 既存のマップと同じく、ライブラリのブックマークを持ってくる（ループ・ブックマークの欄に出る）
+      const bms = (vd?.bookmarks || []).map(b => { const o = { label: b.label || '', a: b.time ?? b.a ?? 0 }; const end = b.endTime ?? b.b; if (end != null) o.b = end; return o; });
+      _abState[id] = { a: null, b: null, looping: false, activeTab: 'a', bookmarks: bms, abOpen: false };
       if (!nn.name) nn.name = vd?.title || '';
       changed(); render(); toast('動画を付けました');
     };
@@ -459,6 +489,23 @@
   function pickImage(id){
     const n = node(id); if (!n) return;
     const f = $('img-file'); f.dataset.id = id; f.click();
+  }
+  function _vidMenu(id, btn){
+    let m = document.getElementById('mm-menu');
+    if (!m){ m = document.createElement('div'); m.id = 'mm-menu'; $('overlay').appendChild(m);
+      document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#mm-menu')) m.classList.remove('open'); }, true); }
+    const n = node(id); const v = n?.content?.videoId ? _libVid(n.content.videoId) : null;
+    m.innerHTML = (v && window.openVPanel ? '<button data-a="vp">▶ 動画パネルで開く</button>' : '') +
+      '<button data-a="chg">🔄 ほかの動画に変える</button><button data-a="rm">このノードから外す</button>';
+    m.onclick = ev => { const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return; m.classList.remove('open');
+      if (a === 'vp'){ const nn = node(id); const vv = nn && _libVid(nn.content?.videoId); if (vv) window.openVPanel(vv.id); }
+      else if (a === 'chg') pickVideo(id);
+      else if (a === 'rm'){ const nn = node(id); if (!nn) return; snap(); delete nn.content; changed(); render(); } };
+    const k = K(), r = btn.getBoundingClientRect();
+    m.classList.add('open');
+    const mw = m.offsetWidth, mh = m.offsetHeight, W = innerWidth / k, H = innerHeight / k;
+    m.style.left = Math.max(8, Math.min(r.right / k - mw, W - mw - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(r.bottom / k + 4, H - mh - 8)) + 'px';
   }
   function _libVid(videoId){ return (window.videos || []).find(v => v.id === videoId || v.ytId === videoId); }
   function openAttachment(id){
