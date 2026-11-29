@@ -20,6 +20,7 @@
   let _nodes = [], _edges = [], _abState = {}, _name = '', _onSave = null;
   let _sel = null, _editing = null, _newIds = new Set();
   let _layout = 'right';
+  let _bg = '';                 // マップの背景色（ブロックの mapBg・v53.100）
   let _past = [], _future = [];
   let _panX = 0, _panY = 0, _zoom = 1;
   let _els = {}, _pos = {}, _sz = {};
@@ -72,6 +73,7 @@
       edges: JSON.parse(JSON.stringify(_edges)),
       abState: JSON.parse(JSON.stringify(_abState)),
       layout: _layout,
+      mapBg: _bg,
     };
   }
   function changed(){ _dirty = true; clearTimeout(_saveTimer); _saveTimer = setTimeout(save, 2000); }
@@ -80,9 +82,9 @@
   function _writePositions(){ _nodes.forEach(n => { const p = _pos[n.id]; if (p){ n.x = Math.round(p.x); n.y = Math.round(p.y); } }); }
 
   // ── 元に戻す ──────────────────────────────────────────────
-  const snapState = () => JSON.stringify({ n: _nodes, e: _edges, s: _sel });
+  const snapState = () => JSON.stringify({ n: _nodes, e: _edges, s: _sel, bg: _bg });
   function snap(){ _past.push(snapState()); if (_past.length > 200) _past.shift(); _future = []; syncUndo(); }
-  function restore(s){ const o = JSON.parse(s); _nodes = o.n; _edges = o.e; _sel = o.s; }
+  function restore(s){ const o = JSON.parse(s); _nodes = o.n; _edges = o.e; _sel = o.s; _bg = o.bg || ''; _applyBg(); }
   function undo(){ if (!_past.length) return; endEdit(true); _future.push(snapState()); restore(_past.pop()); changed(); render(); syncUndo(); }
   function redo(){ if (!_future.length) return; endEdit(true); _past.push(snapState()); restore(_future.pop()); changed(); render(); syncUndo(); }
   function syncUndo(){ const u = $('undo'), r = $('redo'); if (u) u.disabled = !_past.length; if (r) r.disabled = !_future.length; }
@@ -96,6 +98,8 @@
     _edges = (mapData.edges || []).map(e => ({ ...e }));
     _abState = JSON.parse(JSON.stringify(mapData.abState || {}));
     _layout = ['right', 'both', 'free'].includes(mapData.layout) ? mapData.layout : 'right';
+    _bg = typeof mapData.mapBg === 'string' ? mapData.mapBg : ''; _applyBg();
+    $('set').classList.remove('open');
     _nc = Math.max(0, ..._nodes.map(n => parseInt(String(n.id).replace(/^n/, '')) || 0));
     _ec = Math.max(0, ..._edges.map(e => parseInt(String(e.id).replace(/^e/, '')) || 0));
     _past = []; _future = []; _dirty = false; _newIds = new Set(); _editing = null; _linking = null;
@@ -140,8 +144,10 @@
   <button id="mm-redo" title="やり直す（⌘/Ctrl+Shift+Z）">↷</button>
   <span class="mm-zoom"><button id="mm-zout" title="縮小">−</button><span id="mm-zlbl">100%</span><button id="mm-zin" title="拡大">＋</button></span>
   <button id="mm-fit">全体を表示</button>
+  <button id="mm-set-btn" title="ノードとマップの見た目・操作">⚙ 設定</button>
 </div>
-<div id="mm-wrap"><div id="mm-world"><svg id="mm-edges"><path id="mm-tree-path"/><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
+<div id="mm-set"></div>
+<div id="mm-wrap"><div id="mm-world"><svg id="mm-edges"><g id="mm-tree-g"></g><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
 <div id="mm-banner"><span>つなぐ先のノードを押してください</span><button id="mm-banner-x">やめる</button></div>
 <div id="mm-hint"><span class="mm-pc"><b>Tab</b> 子を作る　<b>Enter</b> 兄弟を作る　<b>Shift+Enter</b> 改行　<b>Esc</b> 入力を終える　<b>矢印</b> 移動　<b>Space</b> 名前を直す　<b>Delete</b> 枝ごと消す</span><span class="mm-touch">押して選ぶ → もう一度押すと名前を直す</span>　<span id="mm-hint-drag"></span></div>
 <div id="mm-bar">
@@ -175,6 +181,8 @@
     $('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = fit;
     $('zin').onclick = () => _zoomBy(1.25); $('zout').onclick = () => _zoomBy(1 / 1.25);
     $('banner-x').onclick = _endLink;
+    $('set-btn').onclick = () => { const s = $('set'); s.classList.toggle('open'); $('set-btn').classList.toggle('on', s.classList.contains('open')); _setSync(); };
+    _wireSet();
     $('dock-x').onclick = _closeDock;
     _wireDockGrip();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
@@ -274,10 +282,12 @@
       el.querySelector('.mm-main').innerHTML = `<span class="mm-lbl" data-user-text>${esc(n.name)}</span>${badge}` +
         (kc ? `<button class="mm-fold${n.collapsed ? ' closed' : ''}" data-fold="1">${n.collapsed ? '+' + descCount(id) : '−'}</button>` : '');
       el.style.width = n.w ? n.w + 'px' : '';
+      _styleNode(el, n);
       el.classList.toggle('mm-w', !!n.w);
       el.classList.toggle('root', _tree.roots[0] === id);
     });
     Object.keys(_els).forEach(id => _els[id].classList.toggle('sel', id === _sel));
+    _setSync();
     // 再生中のノードが消えた・動画を外した・ほかの動画に変えたら段を閉じる
     if (_dockId){ const dn = node(_dockId); if (!dn || dn.content?.type !== 'video' || String(dn.content.videoId) !== $('dock').dataset.vid) _closeDock(true); }
     doLayout();
@@ -349,12 +359,15 @@
   }
   function _drawLines(){
     const pos = _pos, sz = _sz;
+    // 木の線は1本ずつ（枝の色・太さは子のノードから上へたどって最初に指定のあるもの＝子孫に受け継がれる。v53.100）
     let d = '';
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
       const p = pos[pid], c = pos[id], ps = sz[pid], cs = sz[id], right = c.side > 0;
       const x1 = right ? p.x + ps.w : p.x, y1 = p.y + ps.h / 2, x2 = right ? c.x : c.x + cs.w, y2 = c.y + cs.h / 2, mx = (x1 + x2) / 2;
-      d += `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} `; });
-    $('tree-path').setAttribute('d', d);
+      const col = _inh(id, 'bc'), w = _inh(id, 'bw');
+      const st = (col ? `stroke:${esc(col)};stroke-opacity:1;` : '') + (w ? `stroke-width:${+w};` : '');
+      d += `<path class="mm-tp" data-to="${esc(id)}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"${st ? ` style="${st}"` : ''}/>`; });
+    $('tree-g').innerHTML = d;
     // 関係線（点線・文字付き）。両端が見えているものだけ
     let rd = '', lbl = '';
     _edges.forEach(e => {
@@ -407,7 +420,7 @@
   }
 
   // ── 作る・消す・付け替える ────────────────────────────────
-  function select(id){ _sel = id; Object.keys(_els).forEach(k => _els[k].classList.toggle('sel', k === id)); }
+  function select(id){ _sel = id; Object.keys(_els).forEach(k => _els[k].classList.toggle('sel', k === id)); _setSync(); }
   function _newNode(name){ const n = { id: 'n' + (++_nc), x: 0, y: 0, name: name || '' }; _nodes.push(n); return n; }
   function _newEdge(from, to, atIndex, extra){ const e = { id: 'e' + (++_ec), from, to, label: '', ...(extra || {}) }; if (atIndex == null) _edges.push(e); else _edges.splice(atIndex, 0, e); return e; }
   function addChild(pid){
@@ -612,6 +625,127 @@
     ]);
   }
 
+  // ── 見た目と設定（v53.100・mukuri から: 文字・形・塗り・枝の色と太さ・背景・畳む・コピー・独立ノード）──
+  // 見た目はノードの欄に入れるだけ（fs・bold・align・shape・fill・bc・bw）。指定の無い欄は書かない＝前の版のアプリには今までと同じに見える
+  const FILLS = ['#fde2e2', '#fdebd0', '#fff3bf', '#d3f9d8', '#d0ebff', '#e5dbff', '#e9ecef', '#343a40'];
+  const LINES = ['#e03131', '#f08c00', '#e0b000', '#2f9e44', '#1c7ed6', '#7048e8', '#868e96', '#111111'];
+  const BGS = ['#ffffff', '#fff9db', '#ebfbee', '#e7f5ff', '#f3f0ff', '#f1f3f5', '#212529'];
+  const DARK = new Set(['#343a40', '#111111', '#212529']);
+  const FS = [['', '標準'], [12, '小'], [17, '大'], [22, '特大']];
+  const CLIP_KEY = 'wk_mmClip';
+  let _setTab = 'node';
+  function _inh(id, f){ for (let c = id; c != null; c = parentOf(c)){ const v = node(c)?.[f]; if (v != null && v !== '') return v; } return null; }
+  function _applyBg(){ const w = $('wrap'); if (!w) return; w.style.background = _bg || ''; $('overlay').classList.toggle('mm-darkbg', DARK.has(_bg)); }
+  function _styleNode(el, n){
+    el.style.fontSize = n.fs ? n.fs + 'px' : '';
+    el.style.fontWeight = n.bold ? '700' : '';
+    el.style.textAlign = n.align || '';
+    el.style.background = n.fill || '';
+    el.style.color = n.fill ? (DARK.has(n.fill) ? '#fff' : '#1a1a1a') : '';
+    el.classList.toggle('mm-sh-none', n.shape === 'none');
+    el.classList.toggle('mm-sh-pill', n.shape === 'pill');
+  }
+  // 1つの欄を変える。同じ値・既定（空）に戻すときは欄を消す
+  function setStyle(id, f, v){
+    const n = node(id); if (!n) return;
+    const cur = n[f] == null ? '' : n[f];
+    if (String(cur) === String(v == null ? '' : v)) return;
+    snap();
+    if (v == null || v === '' || v === false) delete n[f]; else n[f] = v;
+    changed(); render();
+  }
+  function setBg(v){ if ((_bg || '') === (v || '')) return; snap(); _bg = v || ''; _applyBg(); changed(); _setSync(); }
+  function foldAll(close){
+    const hasKids = _nodes.filter(n => kidsOf(n.id).length);
+    const tgt = close ? hasKids.filter(n => !_tree.roots.includes(n.id) && !n.collapsed) : _nodes.filter(n => n.collapsed);
+    if (!tgt.length) return;
+    snap(); tgt.forEach(n => { if (close) n.collapsed = true; else delete n.collapsed; });
+    if (close && !visible().includes(_sel)) _sel = _tree.roots[0];
+    changed(); render(); setTimeout(fit, 220);
+  }
+  // 独立ノード（親の無いノード）。自由配置なら見えている所の真ん中、自動なら中心のテーマの下に並ぶ
+  function addFloating(){
+    snap(); const n = _newNode('');
+    if (isFree()){ const { W, top, bot } = _area(); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15); }
+    _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
+  }
+  // 枝のコピー: ノードとその子孫・中の線（木の線と、両端が中にある関係線）・動画のループとブックマーク（abState）を写す。この端末だけ（localStorage）
+  function _clip(){ try { const c = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); return c && Array.isArray(c.nodes) && c.nodes.length ? c : null; } catch (e) { return null; } }
+  function copyBranch(id){
+    const ids = _subtree(id), set = new Set(ids);
+    const clip = { root: id,
+      nodes: ids.map(k => { const o = JSON.parse(JSON.stringify(node(k))); delete o._memoOpen; return o; }),
+      edges: _edges.filter(e => set.has(e.from) && set.has(e.to)).map(e => ({ ...e })),
+      ab: Object.fromEntries(ids.filter(k => _abState[k]).map(k => [k, JSON.parse(JSON.stringify(_abState[k]))])) };
+    try { localStorage.setItem(CLIP_KEY, JSON.stringify(clip)); } catch (e) { toast('コピーできませんでした（大きすぎます）'); return; }
+    toast(ids.length > 1 ? `${ids.length}個のノードをコピーしました` : 'ノードをコピーしました'); _setSync();
+  }
+  // 貼り付け: 新しい id で足すだけ（今あるノードには触らない）。pid があればその子に、無ければ独立ノードとして
+  function pasteBranch(pid){
+    const c = _clip(); if (!c) return;
+    snap();
+    const map = {};
+    c.nodes.forEach(o => { map[o.id] = 'n' + (++_nc); });
+    c.nodes.forEach(o => { const n = { ...JSON.parse(JSON.stringify(o)), id: map[o.id] }; delete n.fx; delete n.fy; _nodes.push(n); });
+    c.edges.forEach(e => { if (map[e.from] && map[e.to]) _newEdge(map[e.from], map[e.to], null, { label: e.label || '', ...(e.rel ? { rel: true } : {}) }); });
+    Object.keys(c.ab || {}).forEach(k => { if (map[k]) _abState[map[k]] = JSON.parse(JSON.stringify(c.ab[k])); });
+    const r = map[c.root] || map[c.nodes[0].id];
+    if (pid != null && node(pid)){ _newEdge(pid, r); delete node(pid).collapsed; }
+    else if (isFree()){ const { W, top, bot } = _area(); const n = node(r); n.fx = Math.round((W / 2 - _panX) / _zoom - 40); n.fy = Math.round(((top + bot) / 2 - _panY) / _zoom - 15); }
+    _sel = r; changed(); render();
+    requestAnimationFrame(() => ensureVisible(r));
+    toast(c.nodes.length > 1 ? `${c.nodes.length}個のノードを貼り付けました` : 'ノードを貼り付けました');
+  }
+  function _sw(list, cur, f, none){
+    return `<div class="mm-sw">` + (none ? `<button data-f="${f}" data-v="" class="mm-sw0${!cur ? ' on' : ''}" title="なし">✕</button>` : '') +
+      list.map(c => `<button data-f="${f}" data-v="${c}" class="${cur === c ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join('') + `</div>`;
+  }
+  function _seg(f, cur, opts){ return `<span class="mm-seg">` + opts.map(([v, l]) => `<button data-f="${f}" data-v="${v}" class="${String(cur == null ? '' : cur) === String(v) ? 'on' : ''}">${l}</button>`).join('') + `</span>`; }
+  function _setSync(){
+    const box = $('set'); if (!box || !box.classList.contains('open')) return;
+    if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    const n = node(_sel);
+    const tabs = `<div class="mm-set-tabs"><button data-tab="node" class="${_setTab === 'node' ? 'on' : ''}">ノード</button><button data-tab="map" class="${_setTab === 'map' ? 'on' : ''}">マップ</button><button class="mm-set-x" data-x="1" title="閉じる">✕</button></div>`;
+    let h = '';
+    if (_setTab === 'node'){
+      if (!n) h = '<p class="mm-set-note">ノードを選んでください</p>';
+      else h = `<div class="mm-set-row"><label>文字の大きさ</label>${_seg('fs', n.fs, FS)}</div>
+<div class="mm-set-row"><label>文字</label><span class="mm-seg"><button data-f="bold" data-v="${n.bold ? '' : '1'}" class="${n.bold ? 'on' : ''}"><b>B</b> 太字</button></span>${_seg('align', n.align, [['', '標準'], ['left', '左'], ['center', '中央'], ['right', '右']])}</div>
+<div class="mm-set-row"><label>形</label>${_seg('shape', n.shape, [['', '四角'], ['pill', '丸'], ['none', '枠なし']])}</div>
+<div class="mm-set-row"><label>塗り</label>${_sw(FILLS, n.fill, 'fill', true)}</div>
+<div class="mm-set-row"><label>枝の色<small>（下の枝にも受け継ぐ）</small></label>${_sw(LINES, n.bc, 'bc', true)}</div>
+<div class="mm-set-row"><label>枝の太さ</label>${_seg('bw', n.bw, [['', '標準'], [1, '細い'], [3, '太い'], [5, 'とても太い']])}</div>
+<div class="mm-set-row mm-set-acts"><button data-act="copy">枝をコピー</button><button data-act="paste"${_clip() ? '' : ' disabled'}>子として貼り付け</button></div>`;
+    } else {
+      h = `<div class="mm-set-row"><label>背景</label>${_sw(BGS, _bg, 'bg', true)}</div>
+<div class="mm-set-row mm-set-acts"><button data-act="foldall">すべて畳む</button><button data-act="openall">すべて開く</button></div>
+<div class="mm-set-row mm-set-acts"><button data-act="float">＋ 独立したノード</button><button data-act="pastefloat"${_clip() ? '' : ' disabled'}>独立して貼り付け</button></div>
+<p class="mm-set-note">⌘/Ctrl+C で枝をコピー、⌘/Ctrl+V で選んだノードの下に貼り付け</p>`;
+    }
+    box.innerHTML = tabs + `<div class="mm-set-body">${h}</div>`;
+  }
+  function _wireSet(){
+    const box = $('set');
+    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); }); // 名前の入力を閉じない
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.x){ box.classList.remove('open'); $('set-btn').classList.remove('on'); return; }
+      if (b.dataset.tab){ _setTab = b.dataset.tab; _setSync(); return; }
+      if (_editing) endEdit();
+      const a = b.dataset.act;
+      if (a === 'copy') return node(_sel) && copyBranch(_sel);
+      if (a === 'paste') return pasteBranch(node(_sel) ? _sel : null);
+      if (a === 'pastefloat') return pasteBranch(null);
+      if (a === 'float') return addFloating();
+      if (a === 'foldall') return foldAll(true);
+      if (a === 'openall') return foldAll(false);
+      const f = b.dataset.f; if (!f) return;
+      const v = b.dataset.v;
+      if (f === 'bg') return setBg(v);
+      setStyle(_sel, f, (f === 'fs' || f === 'bw') ? (v ? +v : '') : (f === 'bold' ? !!v : v));
+    });
+  }
+
   // ── キー ──────────────────────────────────────────────────
   function _onKey(e){
     if (!isOpen() || _editing) return;
@@ -621,6 +755,8 @@
     const t = e.target; if (t && (t.closest?.('input,textarea,select,[contenteditable="true"],#mm-dock,#mm-menu'))) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'c' && !String(getSelection() || '')){ if (node(_sel)){ e.preventDefault(); copyBranch(_sel); } return; }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'v' && _clip()){ e.preventDefault(); pasteBranch(node(_sel) ? _sel : null); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape'){ if ($('sheet').classList.contains('open')){ $('sheet').classList.remove('open'); e.preventDefault(); } else if (_dockId){ _closeDock(); e.preventDefault(); } return; }
     const n = node(_sel); if (!n) return;

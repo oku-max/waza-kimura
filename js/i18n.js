@@ -226,6 +226,13 @@
     // マインドマップ（v53.091・js/mindmap.js）
     'マインドマップ':'Mind map','🧠 マインドマップ':'🧠 Mind map','＋ マインドマップ':'＋ Mind map',
     '中心のテーマ':'Central topic','中心のテーマは消せません':'The central topic can’t be deleted',
+    '⚙ 設定':'⚙ Settings','ノードとマップの見た目・操作':'Node and map appearance and actions','ノード':'Node','マップ':'Map','ノードを選んでください':'Select a node',
+    '文字の大きさ':'Text size','標準':'Default','小':'Small','大':'Large','特大':'Extra large','文字':'Text','太字':'Bold','左':'Left','中央':'Center','右':'Right',
+    '形':'Shape','四角':'Box','丸':'Rounded','枠なし':'No border','塗り':'Fill','枝の色':'Branch color','（下の枝にも受け継ぐ）':'(inherited by sub-branches)',
+    '枝の太さ':'Branch width','細い':'Thin','太い':'Thick','とても太い':'Extra thick','枝をコピー':'Copy branch','子として貼り付け':'Paste as child','背景':'Background',
+    'すべて畳む':'Collapse all','すべて開く':'Expand all','＋ 独立したノード':'＋ Floating node','独立して貼り付け':'Paste as floating',
+    '⌘/Ctrl+C で枝をコピー、⌘/Ctrl+V で選んだノードの下に貼り付け':'⌘/Ctrl+C copies the branch, ⌘/Ctrl+V pastes it under the selected node',
+    'ノードをコピーしました':'Copied node','ノードを貼り付けました':'Pasted node','コピーできませんでした（大きすぎます）':'Could not copy (too large)','なし':'None',
     '右へ':'Right','左右へ':'Both sides','全体を表示':'Fit to screen','＋ 子':'＋ Child','＋ 兄弟':'＋ Sibling','✎ 名前':'✎ Name',
     '🎬 動画':'🎬 Video','🖼 画像':'🖼 Image','子を作る':'new child','兄弟を作る':'new sibling','改行':'new line','入力を終える':'finish typing',
     '移動':'move','名前を直す':'rename','枝ごと消す':'delete branch','押して選ぶ → もう一度押すと名前を直す':'Tap to select → tap again to rename',
@@ -2175,6 +2182,7 @@
     '未使用のタグ（#）':'Unused tags (#)','タグ#に使うタグを選んでください。':'Choose a tag for Tag #.','以前の「テクニックの見出し」が#つ残っています。':'# old “technique headings” remain. ',
     'もうほかのタググループに入っている#個は動かしません':'# already in another group stay where they are','選択肢に無い#個は入れません':'# not in the options are skipped','以前の見出しをタググループとして取り込みました（#個）':'Imported the old headings as groups (#)',
     '#個のノードを消しました（↶ で戻せます）':'Deleted # nodes (↶ to undo)',
+    '#個のノードをコピーしました':'Copied # nodes','#個のノードを貼り付けました':'Pasted # nodes',
     // 手で選んだリストに追加（v53.098）
     '#本をリストに追加':'Add # to a list','#つのリストに入っています':'In # lists','#本は入っています':'# are already in it',
     // AI ボタン（v53.024）

@@ -11,6 +11,7 @@
 //  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+//  ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード
 // 使い方: node tools/mindmap-check.mjs
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process';
 const pw = await import(path.join(execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright','index.mjs'));
@@ -311,6 +312,68 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑫ PC: 幅をこの端末に覚える', Math.abs((await page.evaluate(()=>JSON.parse(localStorage.getItem('wk_mmDock')||'{}').w))-f2.dW)<3);
   await ctx.close();
 }
+// ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード
+{ const data={mode:'mind',name:'S',abState:{n3:{a:1,b:5,bookmarks:[{a:2,label:'bm'}]}},nodes:[
+    {id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'A',future:'keep'},{id:'n3',x:0,y:0,name:'A1'},{id:'n4',x:0,y:0,name:'B'},{id:'n5',x:0,y:0,name:'B1'}],
+   edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n2',to:'n3',label:''},{id:'e3',from:'n1',to:'n4',label:''},{id:'e4',from:'n4',to:'n5',label:''},{id:'e5',from:'n3',to:'n5',label:'関係',rel:true}]};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.evaluate(()=>localStorage.removeItem('wk_mmClip'));
+  const vbefore=await page.evaluate(()=>JSON.stringify(window.videos||null));
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.waitForTimeout(80);
+  await page.click('#mm-set-btn'); await page.waitForTimeout(80);
+  ok('⑬ ⚙ 設定でパネルが開く（ノード・マップのタブ）', await page.evaluate(()=>document.getElementById('mm-set').classList.contains('open') && document.querySelectorAll('#mm-set [data-tab]').length===2));
+  const clk=sel=>page.click('#mm-set '+sel).then(()=>page.waitForTimeout(60));
+  await clk('[data-f="fs"][data-v="22"]'); await clk('[data-f="bold"]'); await clk('[data-f="shape"][data-v="pill"]');
+  await clk('[data-f="fill"][data-v="#d0ebff"]'); await clk('[data-f="bc"][data-v="#e03131"]'); await clk('[data-f="bw"][data-v="3"]');
+  const st=await page.evaluate(()=>{ const el=document.querySelector('.mm-node[data-id="n2"]'), cs=getComputedStyle(el);
+    const p=id=>{ const e=document.querySelector(`#mm-tree-g [data-to="${id}"]`); if(!e) return null; const c=getComputedStyle(e); return [c.stroke,c.strokeWidth]; };
+    return { fs:cs.fontSize, fw:cs.fontWeight, bg:cs.backgroundColor, br:parseFloat(cs.borderTopLeftRadius), a:p('n2'), a1:p('n3'), b:p('n4') }; });
+  ok('⑬ 文字の大きさ・太字・丸・塗りがノードに出る', st.fs==='22px' && +st.fw>=700 && st.br>15 && st.bg==='rgb(208, 235, 255)', st);
+  ok('⑬ 枝の色・太さはその枝と下の枝（A→A1）に出て、ほかの枝（B）は今までどおり', st.a?.[0]==='rgb(224, 49, 49)' && st.a?.[1]==='3px' && st.a1?.[0]==='rgb(224, 49, 49)' && st.b?.[0]!=='rgb(224, 49, 49)', st);
+  await clk('[data-tab="map"]'); await clk('[data-f="bg"][data-v="#fff9db"]');
+  ok('⑬ 背景色がマップに出る', await page.evaluate(()=>getComputedStyle(document.getElementById('mm-wrap')).backgroundColor==='rgb(255, 249, 219)'));
+  await clk('[data-act="foldall"]');
+  ok('⑬ すべて畳む: 中心の子だけが見える（A・B は畳まれる）', JSON.stringify((await labels(page)).sort())===JSON.stringify(['A','B','中心'].sort()), await labels(page));
+  await clk('[data-act="openall"]');
+  ok('⑬ すべて開く: 全部見える', (await labels(page)).length===5, await labels(page));
+  // コピー → B の下に貼り付け（選んでいるノードをもう一度押すと名前の入力になるので、先にほかを選ぶ）
+  await page.click('.mm-node[data-id="n5"] .mm-lbl'); await page.waitForTimeout(60);
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.waitForTimeout(60);
+  await page.keyboard.press('Control+c'); await page.waitForTimeout(60);
+  await page.click('.mm-node[data-id="n4"] .mm-lbl'); await page.waitForTimeout(60);
+  await page.keyboard.press('Control+v'); await page.waitForTimeout(250);
+  ok('⑬ ⌘/Ctrl+C → ⌘/Ctrl+V で枝（A と A1）が B の下に増える', (await labels(page)).filter(x=>x==='A').length===2 && (await labels(page)).filter(x=>x==='A1').length===2, await labels(page));
+  await clk('[data-act="float"]'); await page.keyboard.type('独立'); await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+  await closeEd(page);
+  const s=await last(page);
+  const As=s.nodes.filter(n=>n.name==='A'), A1s=s.nodes.filter(n=>n.name==='A1');
+  const par=to=>s.edges.find(e=>!e.rel&&e.to===to)?.from;
+  const cp=As.find(n=>n.id!=='n2'), cp1=A1s.find(n=>n.id!=='n3');
+  ok('⑬ 貼り付けたものは新しい id・B の子・中の親子も写る・見た目と知らない欄も写る', cp && cp1 && par(cp.id)==='n4' && par(cp1.id)===cp.id && cp.fs===22 && cp.bc==='#e03131' && cp.future==='keep', {cp,cp1});
+  ok('⑬ 貼り付けた動画のループ・ブックマーク（abState）も新しい id で写り、元はそのまま', s.abState[cp1?.id]?.bookmarks?.[0]?.label==='bm' && s.abState.n3?.bookmarks?.[0]?.label==='bm');
+  ok('⑬ 元の枝・線（関係線も）は1つも消えない', ['n1','n2','n3','n4','n5'].every(id=>s.nodes.some(n=>n.id===id)) && ['e1','e2','e3','e4','e5'].every(id=>s.edges.some(e=>e.id===id)) && s.nodes.find(n=>n.id==='n2').future==='keep', s.edges);
+  const fl=s.nodes.find(n=>n.name==='独立');
+  ok('⑬ 独立したノードは親の無いノードとして保存される', fl && !s.edges.some(e=>e.to===fl.id), fl);
+  ok('⑬ 見た目はノードの欄（fs・bold・shape・fill・bc・bw）・背景はブロックの mapBg', (()=>{ const a=s.nodes.find(n=>n.id==='n2'); return a.fs===22&&a.bold===true&&a.shape==='pill'&&a.fill==='#d0ebff'&&a.bc==='#e03131'&&a.bw===3 && s.mapBg==='#fff9db'; })(), s.nodes.find(n=>n.id==='n2'));
+  ok('⑬ 指定していないノードには見た目の欄を書かない（前の版と同じ形）', ['fs','bold','shape','fill','bc','bw','align'].every(f=>!(f in s.nodes.find(n=>n.id==='n5'))));
+  ok('⑬ 動画のデータ（window.videos）を変えない', await page.evaluate(v=>JSON.stringify(window.videos||null)===v, vbefore));
+  // 開き直すと同じ・↶ で見た目が戻る
+  await page.evaluate(d=>{ window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, {...s, mode:'mind'}); await page.waitForTimeout(300);
+  ok('⑬ 開き直しても見た目と背景が出る', await page.evaluate(()=>getComputedStyle(document.querySelector('.mm-node[data-id="n2"]')).fontSize==='22px' && getComputedStyle(document.getElementById('mm-wrap')).backgroundColor==='rgb(255, 249, 219)'));
+  await page.click('.mm-node[data-id="n2"] .mm-lbl'); await page.waitForTimeout(60);
+  await page.click('#mm-set-btn'); await page.waitForTimeout(60); await page.click('#mm-set [data-tab="node"]'); await page.waitForTimeout(40);
+  await clk('[data-f="fill"][data-v=""]');
+  ok('⑬ 塗りを「なし」にすると欄を消す', await page.evaluate(()=>getComputedStyle(document.querySelector('.mm-node[data-id="n2"]')).backgroundColor!=='rgb(208, 235, 255)'));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(60);
+  ok('⑬ ↶ で塗りが戻る', await page.evaluate(()=>getComputedStyle(document.querySelector('.mm-node[data-id="n2"]')).backgroundColor==='rgb(208, 235, 255)'));
+  await page.setViewportSize({width:390,height:760}); await page.waitForTimeout(150);
+  ok('⑬ スマホ幅でも設定パネルが画面に収まる', await page.evaluate(()=>{ const r=document.getElementById('mm-set').getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth; }));
+  await ctx.close();
+}
+// notes.js が mapBg を保存に写す
+{ const src=fs.readFileSync(ROOT+'/js/notes.js','utf8');
+  ok('⑬ ノートのブロックに mapBg を写す（通常・カラムの2か所）', (src.match(/block\.mapBg = updated\.mapBg/g)||[]).length===2); }
+
 // ⑩ 入口
 { const src=fs.readFileSync(ROOT+'/js/notes.js','utf8');
   ok('⑩ ノートの3つの入口（下の追加・間の追加・カラム）に「マインドマップ」', src.includes(`_notesAddMapBlock('\${id}','mind')`)&&src.includes(`_notesInsertMapAt('\${noteId}',\${afterIdx},'mind')`)&&src.includes(`_notesColAddMap('\${noteId}',\${idx},\${slot},'mind')`));
