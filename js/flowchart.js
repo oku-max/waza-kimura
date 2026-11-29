@@ -201,6 +201,8 @@
 
   // ── Public API ────────────────────────────────────────────────
   window.fcOpenEditor = function(mapData, onSave){
+    // マインドマップのブロック（v53.088）は別のエディタ（js/mindmap.js）で開く。データの形は同じ。
+    if(mapData && mapData.mode==='mind' && window.mmOpenEditor) return window.mmOpenEditor(mapData, onSave);
     _onSave = onSave;
     _mapName  = mapData.name  || '新しいマップ';
     _nodes    = (mapData.nodes||[]).map(n=>({...n}));

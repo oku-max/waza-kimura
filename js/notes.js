@@ -1200,10 +1200,10 @@ function _blockHTML(block, idx, noteId, total) {
       const edgeCount = (block.edges||[]).length;
       return `<div class="n-block-wrap n-block-wrap-card" ${wrapAttrs}>
         <div class="n-b-map">
-          <div class="n-b-map-icon">🗺</div>
+          <div class="n-b-map-icon">${block.mode === 'mind' ? '🧠' : '🗺'}</div>
           <div class="n-b-map-info">
             <div class="n-b-map-name">${_esc(block.name||'マップ')}</div>
-            <div class="n-b-map-meta">${nodeCount}ノード · ${edgeCount}接続</div>
+            <div class="n-b-map-meta">${block.mode === 'mind' ? `${nodeCount}ノード` : `${nodeCount}ノード · ${edgeCount}接続`}</div>
           </div>
           <div class="n-b-map-open" onclick="event.stopPropagation();window._notesOpenMap('${noteId}',${idx})">編集 →</div>
         </div>${ctrlBar}</div>`;
@@ -1375,9 +1375,9 @@ window._notesInsertImageAt = function(noteId, afterIdx) {
   window._notesAddImageBlock?.(noteId);
 };
 
-window._notesInsertMapAt = function(noteId, afterIdx) {
+window._notesInsertMapAt = function(noteId, afterIdx, mode) {
   window._notesInsertAfterIdx = afterIdx;
-  window._notesAddMapBlock(noteId);
+  window._notesAddMapBlock(noteId, mode);
 };
 
 window._notesInsertVlAt = function(noteId, afterIdx) {
@@ -1707,6 +1707,7 @@ function _insertStrip(noteId, afterIdx) {
     <button class="n-ins-btn" onclick="window._notesInsertVideoAt('${noteId}',${afterIdx})">動画</button>
     <button class="n-ins-btn" onclick="window._notesInsertImageAt('${noteId}',${afterIdx})">画像</button>
     <button class="n-ins-btn" onclick="window._notesInsertColAt('${noteId}',${afterIdx})">カラム</button>
+    <button class="n-ins-btn" onclick="window._notesInsertMapAt('${noteId}',${afterIdx},'mind')">マインドマップ</button>
     <button class="n-ins-btn" onclick="window._notesInsertMapAt('${noteId}',${afterIdx})">Map</button>
     <button class="n-ins-btn" onclick="window._notesInsertVlAt('${noteId}',${afterIdx})">リスト</button>
     <button class="n-ins-btn" onclick="window._notesInsertCvAt('${noteId}',${afterIdx})">カスタムビュー</button>
@@ -1755,6 +1756,7 @@ function _renderColBlock(b, idx, noteId) {
         <button onclick="window._notesColAddText('${noteId}',${idx},${slot})">＋ テキスト</button>
         <button onclick="window._notesColAddVid('${noteId}',${idx},${slot})">＋ 動画</button>
         <button onclick="window._notesColAddImg('${noteId}',${idx},${slot})">＋ 画像</button>
+        <button onclick="window._notesColAddMap('${noteId}',${idx},${slot},'mind')">＋ マインドマップ</button>
         <button onclick="window._notesColAddMap('${noteId}',${idx},${slot})">＋ Map</button>
         <button onclick="window._notesColAddVl('${noteId}',${idx},${slot})">＋ リスト</button>
         <button onclick="window._notesColAddCv('${noteId}',${idx},${slot})">＋ カスタムビュー</button>
@@ -1873,10 +1875,10 @@ function _colBlockHTML(b, bIdx, noteId, colIdx, slot, total) {
     return `<div class="n-col-block-wrap">
       ${ctrlBar}
       <div class="n-b-map">
-        <div class="n-b-map-icon">🗺</div>
+        <div class="n-b-map-icon">${b.mode === 'mind' ? '🧠' : '🗺'}</div>
         <div class="n-b-map-info">
           <div class="n-b-map-name">${_esc(b.name || 'マップ')}</div>
-          <div class="n-b-map-meta">${nodeCount}ノード · ${edgeCount}接続</div>
+          <div class="n-b-map-meta">${b.mode === 'mind' ? `${nodeCount}ノード` : `${nodeCount}ノード · ${edgeCount}接続`}</div>
         </div>
         <div class="n-b-map-open" onclick="event.stopPropagation();window._notesColOpenMap('${noteId}',${colIdx},${slot},${bIdx})">編集 →</div>
       </div>
@@ -2007,13 +2009,13 @@ window._notesColAddImg = function(noteId, idx, slot) {
   setTimeout(() => _initNoteSnapForCol(noteId, snapId, idx, slot), 50);
 };
 
-window._notesColAddMap = function(noteId, idx, slot) {
+window._notesColAddMap = function(noteId, idx, slot, mode) {
   const r = _findNote(noteId);
   if (!r) return;
   const colBlock = r.note.blocks[idx];
   if (!colBlock || colBlock.type !== 'col') return;
   if (!colBlock.cols[slot]) colBlock.cols[slot] = [];
-  colBlock.cols[slot].push({ type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} });
+  colBlock.cols[slot].push(_newMapBlock(mode));
   r.note.updatedAt = Date.now();
   _save();
   _renderNote(noteId);
@@ -2565,6 +2567,7 @@ function _renderNote(id) {
       <button class="n-add-inline" onclick="window._notesShowVidPicker?.('${id}')">動画を追加</button>
       <button class="n-add-inline" onclick="window._notesAddImageBlock?.('${id}')">📸 画像</button>
       <button class="n-add-inline" onclick="window._notesAddColBlock('${id}')">⊞ カラム</button>
+      <button class="n-add-inline" onclick="window._notesAddMapBlock('${id}','mind')">🧠 マインドマップ</button>
       <button class="n-add-inline" onclick="window._notesAddMapBlock('${id}')">🗺 Map</button>
       <button class="n-add-inline" onclick="window._notesAddVlBlock('${id}')">📋 リスト</button>
       <button class="n-add-inline" onclick="window._notesAddCvBlock('${id}')">📊 カスタムビュー</button>
@@ -4011,10 +4014,16 @@ window._notesVideoConfirm = function() {
 
 window._notesAddVideoBlock = function(noteId) { window._notesShowVidPicker(noteId); };
 
-window._notesAddMapBlock = function(noteId) {
+// マインドマップ（v53.088）は同じ map ブロックに mode:'mind' を付けたもの。開くと js/mindmap.js のエディタになる
+function _newMapBlock(mode) {
+  return mode === 'mind'
+    ? { type: 'map', mode: 'mind', name: 'マインドマップ', nodes: [], edges: [], abState: {} }
+    : { type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} };
+}
+window._notesAddMapBlock = function(noteId, mode) {
   const r = _findNote(noteId);
   if (!r) return;
-  _blocksInsertOrPush(r.note.blocks, { type: 'map', name: 'マップ', nodes: [], edges: [], abState: {} });
+  _blocksInsertOrPush(r.note.blocks, _newMapBlock(mode));
   r.note.updatedAt = Date.now();
   _save();
   _renderNote(noteId);

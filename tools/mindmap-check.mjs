@@ -1,0 +1,160 @@
+// ノートのマインドマップ（v53.088・js/mindmap.js・オーナー決定 mock-mindmap.html）。
+// 本物の index.html に flowchart.js / mindmap.js を載せ、本物のキー・クリック・ドラッグで踏む。
+// 見ること:
+//  ① 白紙から Tab / Enter で子・兄弟を作れる。何も打たずに抜けたノードは消える
+//  ② 保存される形は今のマップと同じ（nodes / edges / abState）。親子は edges。x, y に並べた位置が入る
+//  ③ 受け取った中で木に入らないもの（親が2つの線・端が無い線）と abState・知らない欄を消さずに返す
+//  ④ 枝ごと消す → 線も消える → ↶ で全部戻る
+//  ⑤ ドラッグで別のノードの下へ付け替え
+//  ⑥ 動画を付けても動画のデータ（window.videos）を1文字も変えない。印を押すと動画パネルを開く
+//  ⑦ mode の無い今までのマップは今までのエディタで開く。前の版（mode を知らない）で開いても x, y で同じ形に並ぶ
+//  ⑧ ノードの文字に data-user-text（英語表示で訳さない）
+//  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
+//  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
+// 使い方: node tools/mindmap-check.mjs
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process';
+const pw = await import(path.join(execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright','index.mjs'));
+const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'), PORT=8171;
+let html=fs.readFileSync(ROOT+'/index.html','utf8').replace(/<script\b[\s\S]*?<\/script>/g,'');
+html=html.replace('</body>',`<script>window.wkZoomK=function(){var z=parseFloat(document.body&&document.body.style.zoom);return z>0?z:1};window.toast=m=>console.log('TOAST',m);</script>
+<script src="js/flowchart.js"></script><script src="js/mindmap.js"></script><script>window.__ready=true;</script></body>`);
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/'){r.writeHead(200,{'Content-Type':'text/html'});return r.end(html)}
+ const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end('')}r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f))});
+await new Promise(r=>srv.listen(PORT,r));
+const exe=process.env.PLAYWRIGHT_CHROMIUM||'/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const b=await pw.chromium.launch(fs.existsSync(exe)?{executablePath:exe}:{});
+const C=[]; const ok=(n,v,d)=>{C.push([n,!!v]); if(!v&&d!==undefined) console.log('   ', n, JSON.stringify(d).slice(0,400));};
+const errs=[];
+async function open(vp, data, zoom){
+  const ctx=await b.newContext({viewport:vp});
+  await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`),r=>r.abort());
+  const page=await ctx.newPage();
+  page.on('pageerror',e=>errs.push(String(e).split('\n')[0]));
+  await page.goto(`http://localhost:${PORT}/`); await page.waitForFunction(()=>window.__ready);
+  await page.evaluate(([d,z])=>{ if(z) document.body.style.zoom=String(z);
+    window.__saves=[]; window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, [data, zoom||0]);
+  await page.waitForTimeout(350);
+  return {ctx,page};
+}
+const last=p=>p.evaluate(()=>window.__saves[window.__saves.length-1]);
+const closeEd=p=>p.click('#mm-back');
+const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
+
+// ① ②
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'テスト',nodes:[],edges:[],abState:{}});
+  ok('① 白紙で開くと中心のテーマがあり、そのまま入力できる', await page.evaluate(()=>document.activeElement?.classList.contains('mm-lbl')));
+  await page.keyboard.press('Control+a'); await page.keyboard.type('クローズドガード');
+  await page.keyboard.press('Tab'); await page.keyboard.type('スイープ');
+  await page.keyboard.press('Enter'); await page.keyboard.type('サブミッション');
+  await page.keyboard.press('Tab'); await page.keyboard.type('三角絞め');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+  ok('① Tab で子・Enter で兄弟。何も打たずに抜けたノードは消える', JSON.stringify(await labels(page))===JSON.stringify(['クローズドガード','スイープ','サブミッション','三角絞め']), await labels(page));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(50);
+  ok('① ↶ 1回で直前に作ったノード（作る＋名前で1手）が消える。空で消えたノードは履歴に残らない', JSON.stringify(await labels(page))===JSON.stringify(['クローズドガード','スイープ','サブミッション']), await labels(page));
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(50);
+  ok('① ↷ で戻る', (await labels(page)).includes('三角絞め'), await labels(page));
+  await closeEd(page);
+  const s=await last(page);
+  const byName=Object.fromEntries(s.nodes.map(n=>[n.name,n]));
+  const par=to=>s.edges.find(e=>e.to===to)?.from;
+  ok('② 保存は nodes / edges / abState / name（今のマップと同じ形）', s && Array.isArray(s.nodes)&&Array.isArray(s.edges)&&s.abState&&s.name==='テスト', s);
+  ok('② 親子は edges（スイープ・サブミッション → 中心、三角絞め → サブミッション）',
+    par(byName['スイープ']?.id)===byName['クローズドガード']?.id && par(byName['サブミッション']?.id)===byName['クローズドガード']?.id && par(byName['三角絞め']?.id)===byName['サブミッション']?.id, s);
+  ok('② 兄弟の順番は edges の並び（スイープが先）', s.edges.findIndex(e=>e.to===byName['スイープ'].id) < s.edges.findIndex(e=>e.to===byName['サブミッション'].id));
+  ok('② x, y に並べた位置が入る（全部違う位置）', new Set(s.nodes.map(n=>n.x+','+n.y)).size===s.nodes.length && byName['スイープ'].x>byName['クローズドガード'].x, s.nodes);
+  ok('② 線の label は空（前の版のマップでも空の線）', s.edges.every(e=>e.label===''));
+  // ⑧
+  ok('⑧ ノードの文字に data-user-text（英語表示で訳さない）', await page.evaluate(()=>[...document.querySelectorAll('.mm-node .mm-lbl')].every(e=>e.hasAttribute('data-user-text'))));
+  await ctx.close();
+}
+
+// ③ ④ ⑤ ⑥
+{ const data={mode:'mind',name:'M',abState:{n9:{a:1,b:2,bookmarks:[{a:1,label:'x'}]}},nodes:[
+    {id:'n1',x:0,y:0,name:'中心',extra:'keep'},
+    {id:'n2',x:0,y:0,name:'A'},{id:'n3',x:0,y:0,name:'A1'},{id:'n4',x:0,y:0,name:'A2'},
+    {id:'n5',x:0,y:0,name:'B'},{id:'n9',x:0,y:0,name:'浮き',content:{type:'text',text:'メモ'}}],
+   edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n2',to:'n3',label:''},{id:'e3',from:'n2',to:'n4',label:''},
+     {id:'e4',from:'n1',to:'n5',label:''},{id:'e5',from:'n5',to:'n3',label:'親2つ目'},{id:'e6',from:'n1',to:'n404',label:'端なし'}]};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  ok('③ 木に入らないノード（親の無い「浮き」）も画面に出る', (await labels(page)).includes('浮き'), await labels(page));
+  await page.click('.mm-node[data-id="n5"]'); await page.click('.mm-node[data-id="n5"]'); await page.keyboard.press('Control+a'); await page.keyboard.type('B改'); await page.keyboard.press('Escape');
+  await closeEd(page); let s=await last(page);
+  ok('③ 親が2つの線・端の無い線・abState・知らない欄を消さずに返す',
+    s.edges.some(e=>e.id==='e5')&&s.edges.some(e=>e.id==='e6')&&s.abState.n9?.bookmarks?.length===1&&s.nodes.find(n=>n.id==='n1').extra==='keep'&&s.nodes.find(n=>n.id==='n9').content?.text==='メモ', s);
+  ok('③ 名前を直したものだけ変わる', s.nodes.find(n=>n.id==='n5').name==='B改');
+  // 開き直して ④
+  // ノートはブロックの mode を残したまま name/nodes/edges/abState だけ書き換えるので、開き直しも mode 付き
+  await page.evaluate(d=>{ window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, {...s, mode:'mind'}); await page.waitForTimeout(300);
+  await page.click('.mm-node[data-id="n2"]'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
+  await closeEd(page); s=await last(page);
+  ok('④ 枝ごと消す（A・A1・A2 と、それにつながる線が消える）', !s.nodes.some(n=>['n2','n3','n4'].includes(n.id)) && !s.edges.some(e=>['n2','n3','n4'].includes(e.from)||['n2','n3','n4'].includes(e.to)), s);
+  ok('④ ほかは残る（B改・浮き・端の無い線・abState）', s.nodes.some(n=>n.id==='n5')&&s.nodes.some(n=>n.id==='n9')&&s.edges.some(e=>e.id==='e6')&&s.abState.n9);
+  const before=s;
+  await page.evaluate(d=>{ window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
+  await page.click('.mm-node[data-id="n2"]'); await page.keyboard.press('Delete'); await page.waitForTimeout(80);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(80);
+  await closeEd(page); s=await last(page);
+  ok('④ ↶ で消した枝と線が全部戻る', ['n2','n3','n4'].every(id=>s.nodes.some(n=>n.id===id)) && ['e1','e2','e3','e5'].every(id=>s.edges.some(e=>e.id===id)), s);
+  // ⑤ ドラッグ: A1 を B の上へ
+  await page.evaluate(d=>{ window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
+  const box=async id=>{const r=await page.locator(`.mm-node[data-id="${id}"]`).boundingBox(); return {x:r.x+r.width/2,y:r.y+r.height/2};};
+  const fA2=await box('n4'), tB=await box('n5');
+  await page.mouse.move(fA2.x,fA2.y); await page.mouse.down(); await page.mouse.move(fA2.x+20,fA2.y+10,{steps:3}); await page.mouse.move(tB.x,tB.y,{steps:8}); await page.mouse.up(); await page.waitForTimeout(250);
+  await closeEd(page); s=await last(page);
+  const p4=s.edges.filter(e=>e.to==='n4');
+  ok('⑤ ドラッグで A2 が B の下へ（A からの線は消え、B からの線が1本）', p4.length===1&&p4[0].from==='n5', p4);
+  // ⑥ 動画を付ける
+  await page.evaluate(d=>{
+    window.videos=[{id:'v1',ytId:'dQw4w9WgXcQ',title:'動画1',pt:'youtube',bookmarks:[{time:3,label:'b'}],memo:'m'}];
+    window.__vbefore=JSON.stringify(window.videos);
+    window.uniOpenForNote=()=>setTimeout(()=>window._notesFcVideoCallback({videoId:'v1',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'動画1',channel:'',bookmarks:[]}),10);
+    window.__opened=null; window.openVPanel=id=>{window.__opened=id;};
+    window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
+  await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-vid'); await page.waitForTimeout(150);
+  ok('⑥ ノードに 🎬 の印が出る', await page.$('.mm-node[data-id="n5"] .mm-badge.v'));
+  await page.click('.mm-node[data-id="n5"] .mm-badge.v'); await page.waitForTimeout(50);
+  ok('⑥ 印を押すと動画パネル（openVPanel）をライブラリの id で開く', await page.evaluate(()=>window.__opened)==='v1');
+  await closeEd(page); s=await last(page);
+  ok('⑥ 付けた動画は今のマップと同じ content（type:video・videoId）', s.nodes.find(n=>n.id==='n5').content?.type==='video' && s.nodes.find(n=>n.id==='n5').content?.videoId==='dQw4w9WgXcQ', s.nodes.find(n=>n.id==='n5'));
+  ok('⑥ 動画のデータ（window.videos）を1文字も変えない', await page.evaluate(()=>JSON.stringify(window.videos)===window.__vbefore));
+  ok('⑥ 閉じたら動画を選ぶ窓の受け口を残さない（ノートの動画追加を横取りしない）', await page.evaluate(()=>window._notesFcVideoCallback==null));
+  // ⑦ 前の版（mode なし）で開く
+  const old={...s}; delete old.mode;
+  await page.evaluate(d=>{ window.fcOpenEditor(d, ()=>{}); }, old); await page.waitForTimeout(300);
+  ok('⑦ mode の無いマップは今までのエディタで開く', await page.evaluate(()=>document.getElementById('fc-overlay')?.classList.contains('open') && !document.getElementById('mm-overlay').classList.contains('open')));
+  const rs=await page.$$eval('#fc-overlay .fc-node',e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top]}));
+  ok('⑦ 前の版で開いても、ノードが同じ所に重ならない（x, y が入っている）', new Set(rs.map(r=>r.join(','))).size===rs.length && rs.length===s.nodes.length, rs);
+  await ctx.close();
+}
+
+// ⑨ スマホ幅・表示の大きさ
+for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]){
+  const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
+  ['スイープ','サブミッション','崩し','パスへの対応'].forEach((t,i)=>{ const id='n'+(i+2); nodes.push({id,x:0,y:0,name:t}); edges.push({id:'e'+(i+1),from:'n1',to:id,label:''});
+    for(let j=0;j<3;j++){ const cid=id+'_'+j; nodes.push({id:cid,x:0,y:0,name:t+'の技'+(j+1)}); edges.push({id:'e'+cid,from:id,to:cid,label:''}); } });
+  const {ctx,page}=await open(vp,{mode:'mind',name:'M',nodes,edges,abState:{}},z);
+  const k=z||1;
+  const rs=await page.$$eval('.mm-node',e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
+  let ov=0; for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++){const a=rs[i],c=rs[j]; if(a[0]<c[2]&&c[0]<a[2]&&a[1]<c[3]&&c[1]<a[3]) ov++;}
+  const tag=`${vp.width}px${z?'・表示の大きさ '+z:''}`;
+  ok(`⑨ ${tag}: ノードが重ならない`, ov===0, rs);
+  const allIn=rs.every(r=>r[0]>=-1&&r[2]<=vp.width*1+1&&r[1]>=0&&r[3]<=vp.height+1);
+  ok(`⑨ ${tag}: 開いたとき全部が画面の中`, allIn, rs);
+  const barOver=await page.evaluate(()=>{const b=document.getElementById('mm-bar');return document.documentElement.scrollWidth<=innerWidth+1 && b.getBoundingClientRect().right<=innerWidth+1;});
+  ok(`⑨ ${tag}: 横にはみ出さない`, barOver);
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-${vp.width}${z?'-z':''}.png`});
+  await ctx.close();
+}
+
+// ⑩ 入口
+{ const src=fs.readFileSync(ROOT+'/js/notes.js','utf8');
+  ok('⑩ ノートの3つの入口（下の追加・間の追加・カラム）に「マインドマップ」', src.includes(`_notesAddMapBlock('\${id}','mind')`)&&src.includes(`_notesInsertMapAt('\${noteId}',\${afterIdx},'mind')`)&&src.includes(`_notesColAddMap('\${noteId}',\${idx},\${slot},'mind')`));
+  ok("⑩ マインドマップは mode:'mind' の map ブロックとして作る", /mode === 'mind'\s*\?\s*\{ type: 'map', mode: 'mind'/.test(src));
+}
+
+let f=0; for(const [n,v] of C){ console.log((v?'✓ ':'✗ ')+n); if(!v) f++; }
+if(errs.length){ console.log('✗ JSエラー', errs); f++; }
+await b.close(); srv.close();
+if(f){ console.log(`\n✗ マインドマップ ${f}件`); process.exit(1); }
+console.log('\n✓ マインドマップ 通過'); process.exit(0);
