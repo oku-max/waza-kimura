@@ -243,7 +243,7 @@
     'この動画は開けません':'This video can’t be opened','動画の選択画面を開けませんでした':'Couldn’t open the video picker',
     '動画を付けました':'Video attached','画像を付けました':'Image attached','右へ広げる':'Spread to the right','左右へ広げる':'Spread to both sides',
     '動画を開く':'Open video','画像を開く':'Open image','テキストを開く':'Open text',
-    '▶ 再生に合わせる':'▶ Follow playback', '再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）':'Keep the bookmark being played in view (cannot be on together with the memo’s Follow playback)',
+    '▶ 再生に合わせる':'▶ Follow playback', '📝 メモを表示':'📝 Show memo', '📝 メモ':'📝 Memo', 'ブックマークの説明に、メモの同じ時刻の内容を表示する（メモは書き換えません）':'Show the memo lines for the same time inside each bookmark (the memo is not changed)', '再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）':'Keep the bookmark being played in view (cannot be on together with the memo’s Follow playback)',
     // グルーピング（v53.048）
     '非表示':'Hidden','表示に戻す':'Show again',
     'いくつでも選べます':'You can pick as many as you like',
