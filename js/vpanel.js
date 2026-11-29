@@ -9985,6 +9985,15 @@ window.vpTogMoreMenu = function(e, id) {
   ei.onclick = () => { closeMenu(); vpEditTitle(id); };
   menu.appendChild(ei);
 
+  // 手で選んだリストに入れる／外す（v53.037・custom-view.js の cvPickListFor。ライブラリにある動画だけ）
+  if (window.cvPickListFor && (window.videos || []).some(x => x.id === id)) {
+    const listSvg = mkSvg('<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h10v-2H7v2zm0 4h10v-2H7v2zM7 7v2h10V7H7zm12 6v-2h-2v2h-2v2h2v2h2v-2h2v-2h-2z"/>');
+    const nIn = (window.cvListsHaving?.(id) || []).length;
+    const li = _menuItem(listSvg, 'リストに追加', nIn ? `${nIn}つのリストに入っています` : '手で選んだリストに入れる');
+    li.onclick = () => { closeMenu(); window.cvPickListFor([id], btn); };
+    menu.appendChild(li);
+  }
+
   if (gdFileId) {
     const di = _menuItem(driveSvg, 'Drive を開く', 'Google Drive で確認');
     di.onclick = () => { closeMenu(); window.open(`https://drive.google.com/file/d/${gdFileId}/view`, '_blank', 'noopener'); };

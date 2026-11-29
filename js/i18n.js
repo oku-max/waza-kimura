@@ -1547,6 +1547,18 @@
     "ライブラリ全体": "Entire library",
     "名前を変える": "Rename",
     "動画を選び直す": "Re-select videos",
+    // 手で選んだリストに、あとから動画を足す（v53.037）
+    "リストに追加": "Add to list",
+    "📋 リストに追加": "📋 Add to list",
+    "＋ 動画": "＋ Video",
+    "動画を追加": "Add videos",
+    "このリストに動画を追加": "Add videos to this list",
+    "選んだ動画を、手で選んだリストに追加": "Add the selected videos to a hand-picked list",
+    "手で選んだリストに入れる": "Put it in a hand-picked list",
+    "手で選んだリストがありません": "No hand-picked lists yet",
+    "全部入っています": "All of them are in it",
+    "リストから外す": "Remove from list",
+    "🔍 タイトル・チャンネルで検索…": "🔍 Search title or channel…",
     "手動の並び": "Manual order",
     "リスト名": "List name",
     "編集日": "Last edited",
@@ -2052,6 +2064,8 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    // 手で選んだリストに追加（v53.037）
+    '#本をリストに追加':'Add # to a list','#つのリストに入っています':'In # lists','#本は入っています':'# are already in it',
     // AI ボタン（v53.024）
     '#件 作成中':'# running','#件 完了':'# done','この動画にはYouTubeのチャプターが#個あります（取り込めます）':'This video has # YouTube chapters (you can import them)',
     '#枚 · 各項目に#枚':'# · one per point',
@@ -2367,6 +2381,13 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    // 手で選んだリストに追加（v53.037）
+    [/^「(.+)」に動画を追加$/, (m, n) => `Add videos to “${n}”`],
+    [/^📋「(.+)」に追加しました$/, (m, n) => `📋 Added to “${n}”`],
+    [/^📋「(.+)」に(\d+)本を追加しました$/, (m, n, c) => `📋 Added ${c} to “${n}”`],
+    [/^「(.+)」から外しました$/, (m, n) => `Removed from “${n}”`],
+    [/^「(.+)」から(\d+)本を外しました$/, (m, n, c) => `Removed ${c} from “${n}”`],
+    [/^「(.+)」には全部入っています$/, (m, n) => `All of them are already in “${n}”`],
     [/^(.+) の字幕がすでに存在しています。再度作成する場合は上書きされます。$/, (m, l) => `${l} subtitles already exist. Making them again will overwrite them.`],
     [/^トラック全体（([\d:]+)–([\d:]+)）$/, (m, a, b) => `Whole track (${a}–${b})`],
     [/^「(.+)」を条件なし（全部の動画）で上書き保存します。よろしいですか？$/, (m, n) => `Overwrite “${n}” with no conditions (all videos)?`],

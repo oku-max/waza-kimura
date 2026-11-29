@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.036</title>
+<title>WAZA KIMURA v53.037</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -1206,6 +1206,14 @@ body.dark .wk-seg-btn.lvt-active { background:var(--surface3); box-shadow:0 1px 
 .cv-picker-edit-menu button { display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:11px 14px;font-size:13px;color:var(--text);text-align:left;cursor:pointer;font-family:inherit }
 .cv-picker-edit-menu button+button { border-top:1px solid var(--border) }
 .cv-picker-edit-menu button:hover { background:var(--surface3) }
+.cv-listpick { min-width:220px }
+.cv-listpick .cv-lp-head { padding:9px 14px 7px;font-size:11px;font-weight:700;color:var(--text3);border-bottom:1px solid var(--border) }
+.cv-listpick .cv-lp-empty { padding:14px;font-size:12px;color:var(--text3) }
+.cv-listpick .cv-lp-body button { align-items:flex-start }
+.cv-listpick .cv-lp-mark { flex:0 0 22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1.5px solid var(--border);background:var(--surface);color:var(--text) }
+.cv-listpick button.on .cv-lp-mark { background:var(--accent);border-color:var(--accent);color:#fff }
+.cv-listpick .cv-lp-name { flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;word-break:break-all;line-height:1.35;padding-top:2px }
+.cv-listpick .cv-lp-name small { font-size:10px;color:var(--text3) }
 .cv-picker-divider { height:1px;background:var(--border);margin:6px 10px }
 .cv-picker-organize-btn { padding:3px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .12s,color .12s }
 .cv-picker-organize-btn.active { background:var(--accent);color:var(--on-accent);border-color:var(--accent) }
@@ -1613,6 +1621,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
             <span style="flex:1;min-width:0;overflow:hidden"><span id="cv-list-name" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;word-break:break-all;text-align:left;white-space:normal">マスター</span></span>
             <span style="font-size:9px;opacity:.55;flex-shrink:0">▾</span>
           </button>
+          <button id="cv-list-add" onclick="event.stopPropagation();window._cvQuickAddCurrent()" title="このリストに動画を追加" class="lvt-inner-btn" style="display:none;flex:0 0 auto;padding:5px 9px;font-weight:700;white-space:nowrap">＋ 動画</button>
           <button id="cv-list-edit" onclick="event.stopPropagation();window._cvEditCurrent()" title="リストを編集" class="lvt-inner-btn" style="display:none;flex:0 0 auto;padding:5px 9px">✏️</button>
         </div>
         <!-- 条件で作ったリストの絞り込みを変えたとき「変更あり・元に戻す・上書き保存」（v53.020・custom-view.js の _cvDynBarSync） -->
@@ -1716,6 +1725,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
         <button class="bbt" onclick="selAll()">全選択</button>
         <button class="bbt" onclick="selNone()">解除</button>
         <button class="bbt bulk-inline-edit" onclick="openBulkVPanel()">✎ 一括編集する</button>
+        <button class="bbt bulk-inline-tolist" onclick="window.cvPickListForSel?.(this)" title="選んだ動画を、手で選んだリストに追加">📋 リストに追加</button>
         <button class="bbt" onclick="bulkUndo()">↩</button>
         <button class="bbt bulk-inline-close" onclick="exitBulk()">✕</button>
       </div>
@@ -1749,6 +1759,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
         <button class="bbt" onclick="selAll()">全選択</button>
         <button class="bbt" onclick="selNone()">解除</button>
         <button class="bbt bulk-inline-edit" onclick="openBulkVPanel()">✎ 一括編集する</button>
+        <button class="bbt bulk-inline-tolist" onclick="window.cvPickListForSel?.(this)" title="選んだ動画を、手で選んだリストに追加">📋 リストに追加</button>
         <button class="bbt" onclick="bulkUndo()">↩</button>
         <button class="bbt bulk-inline-close" onclick="exitBulk()">✕</button>
       </div>
@@ -1770,10 +1781,10 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
 <div id="cv-quick-add-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10002;align-items:center;justify-content:center" onclick="window.cvCloseQuickAdd()">
   <div onclick="event.stopPropagation()" style="background:var(--surface);border-radius:14px;padding:20px;width:90%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.5)">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <span style="font-size:14px;font-weight:700">動画を追加</span>
+      <span id="cv-quick-add-title" style="font-size:14px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">動画を追加</span>
       <button onclick="window.cvCloseQuickAdd()" style="background:none;border:none;font-size:18px;color:var(--text3);cursor:pointer;line-height:1">✕</button>
     </div>
-    <input type="text" id="cv-quick-add-q" placeholder="🔍 タイトルで検索…" style="padding:8px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-size:13px;font-family:inherit;outline:none;margin-bottom:10px">
+    <input type="text" id="cv-quick-add-q" placeholder="🔍 タイトル・チャンネルで検索…" style="padding:8px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-size:13px;font-family:inherit;outline:none;margin-bottom:10px">
     <div id="cv-quick-add-list" style="flex:1;overflow-y:auto;min-height:200px;max-height:50vh"></div>
     <button onclick="window.cvCloseQuickAdd()" style="margin-top:12px;padding:8px;border-radius:8px;border:none;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600;cursor:pointer;width:100%">完了</button>
   </div>

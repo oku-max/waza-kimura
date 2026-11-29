@@ -808,6 +808,8 @@ function _renderViewBar() {
   const iconEl = document.getElementById('cv-list-icon');
   const nameEl = document.getElementById('cv-list-name');
   const editBtn = document.getElementById('cv-list-edit');
+  const addBtn = document.getElementById('cv-list-add');
+  if (addBtn) addBtn.style.display = 'none';
   if (!iconEl || !nameEl) return;
   if (_curId) {
     const view = _views.find(v => v.id === _curId);
@@ -815,6 +817,7 @@ function _renderViewBar() {
       iconEl.textContent = view.saveMode === 'dynamic' ? '🔄' : '📌';
       nameEl.textContent = view.label;
       if (editBtn) editBtn.style.display = '';  // カスタムビュー選択中＝編集ボタン表示
+      if (addBtn) addBtn.style.display = view.saveMode === 'dynamic' ? 'none' : '';  // 手で選んだリストだけ「＋ 動画」（v53.037）
       return;
     }
   }
@@ -1039,13 +1042,15 @@ window._cvPickerEditMenu = function(id, btn) {
   m.dataset.id = id;
   m.className = 'cv-picker-edit-menu';
   m.innerHTML = `<button data-act="rename">✏️ <span>名前を変える</span></button>`
-    + `<button data-act="edit">⚙️ <span>${dyn ? '条件を編集' : '動画を選び直す'}</span></button>`;
+    + `<button data-act="edit">⚙️ <span>${dyn ? '条件を編集' : '動画を選び直す'}</span></button>`
+    + (dyn ? '' : `<button data-act="add">＋ <span>動画を追加</span></button>`);
   m.addEventListener('click', e => {
     e.stopPropagation();
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     _cvCloseEditMenu();
     if (b.dataset.act === 'rename') window._cvRenameView(id);
+    else if (b.dataset.act === 'add') window.cvOpenQuickAdd(id);   // 窓の上に重ねて開く（リストの窓は閉じない）
     else { window._closePicker(); window.cvOpenConditionEditor(id); }
   });
   ov.appendChild(m);
@@ -3505,31 +3510,87 @@ function _applyCvSort(view) {
   rows.forEach(r => tbody.appendChild(r));
 }
 
-// ── クイック追加（タイトル検索・最近見た） ──
+// ── 手で選んだリストに、あとから動画を足す・外す（v53.037・オーナー「既存の固定型リストに個別で動画を追加」）──
+// 入口は3つ: A 開いているリストの「＋ 動画」（クイック追加の窓）／B 動画パネルの ⚙ の「リストに追加」／
+// C まとめて選択のバーの「リストに追加」。どれも _cvChangeIds の1か所だけを通る。
+// 書くのはそのリストの view.videoIds だけ（動画のデータには書かない）。条件で作ったリストは対象外。
+// 足すのは未登録の id だけ（重ならない）。外すのは指定した id だけ。空で丸ごと上書きしない。
+// 取り消しは「この操作で足した／外した id」だけを逆にする（その後の変更は消さない）。
+function _cvStaticViews() { return _views.filter(v => v && !v.isMaster && v.saveMode !== 'dynamic'); }
+function _cvRefreshIfOpen(view) {
+  if (_curId !== view.id) return;
+  if ((view.viewType || 'table') === 'card') {
+    const vids = _getViewVideos(view);
+    window._cvCardVideoIds = new Set(vids.map(v => v.id));
+    window._vpFilteredList = vids.length ? vids : null;
+    window.AF?.();
+  } else {
+    _cvUpdateSearch(view);
+  }
+}
+function _cvChangeIds(viewId, addIds, removeIds) {
+  const view = _views.find(v => v.id === viewId);
+  if (!view || view.isMaster || view.saveMode === 'dynamic') return { added: [], removed: [] };
+  const cur = Array.isArray(view.videoIds) ? view.videoIds.slice() : [];
+  const has = new Set(cur);
+  const known = new Set((window.videos || []).map(v => v.id));
+  const added = [], removed = [];
+  (addIds || []).forEach(id => { if (id && !has.has(id) && known.has(id)) { has.add(id); added.push(id); } });
+  const rm = new Set((removeIds || []).filter(id => has.has(id) && !added.includes(id)));
+  rm.forEach(id => removed.push(id));
+  if (!added.length && !removed.length) return { added, removed };
+  view.videoIds = cur.filter(id => !rm.has(id)).concat(added);
+  if (_editingViewId === viewId) { added.forEach(id => _cvSelectedIds.add(id)); removed.forEach(id => _cvSelectedIds.delete(id)); }
+  _save();
+  _cvRefreshIfOpen(view);
+  _renderViewBar();
+  return { added, removed };
+}
+// 外す・足すの後のトースト（取り消しつき）
+function _cvChangeToast(view, r) {
+  const name = view ? view.label : '';
+  let msg = '';
+  if (r.added.length && !r.removed.length) msg = r.added.length === 1 ? `📋「${name}」に追加しました` : `📋「${name}」に${r.added.length}本を追加しました`;
+  else if (r.removed.length && !r.added.length) msg = r.removed.length === 1 ? `「${name}」から外しました` : `「${name}」から${r.removed.length}本を外しました`;
+  else return;
+  const undo = () => _cvChangeIds(view.id, r.removed, r.added);
+  if (typeof window.toastUndo === 'function') window.toastUndo(msg, undo); else window.toast?.(msg);
+}
+window._cvChangeIds = _cvChangeIds;   // 検査用
+window.cvListsHaving = function(videoId) { return _cvStaticViews().filter(v => (v.videoIds || []).includes(videoId)).map(v => v.id); };
+
+// ── A: クイック追加（タイトル検索・最近見た） ──
 window.cvOpenQuickAdd = function(viewId) {
-  _cvQuickAddViewId = viewId;
+  const view = _views.find(v => v.id === (viewId || _curId));
+  if (!view || view.saveMode === 'dynamic') return;
+  _cvQuickAddViewId = view.id;
   const modal = document.getElementById('cv-quick-add-modal');
   if (!modal) return;
+  const ttl = document.getElementById('cv-quick-add-title');
+  if (ttl) ttl.textContent = `「${view.label}」に動画を追加`;
   const q = document.getElementById('cv-quick-add-q');
   if (q) { q.value = ''; q.oninput = () => _renderQuickAddList(q.value); }
   _renderQuickAddList('');
   modal.style.display = 'flex';
   setTimeout(() => q?.focus(), 80);
 };
+window._cvQuickAddCurrent = function() { if (_curId) window.cvOpenQuickAdd(_curId); };
 
 function _renderQuickAddList(query) {
   const list = document.getElementById('cv-quick-add-list');
   if (!list) return;
   const view = _views.find(v => v.id === _cvQuickAddViewId);
   if (!view) return;
-  const all = window.videos || [];
-  const inView = new Set(view.videoIds || []);
+  const all = (window.videos || []).filter(v => !v.archived);
+  const nz = window._normTag || (s => String(s || '').toLowerCase());
   let candidates;
-  if (query.trim()) {
-    const q2 = query.toLowerCase();
-    candidates = all.filter(v => (v.title||'').toLowerCase().includes(q2) || (v.ch||v.channel||'').toLowerCase().includes(q2)).slice(0, 40);
+  const qq = query.trim();
+  if (qq) {
+    // 全角/半角・カタカナ/ひらがな・長音などの揺れは検索と同じ正規化で吸収する
+    const words = qq.split(/\s+/).map(nz).filter(Boolean);
+    candidates = all.filter(v => { const s = nz((v.title || '') + ' ' + (v.ch || v.channel || '') + ' ' + (v.pl || '')); return words.every(w => s.includes(w)); }).slice(0, 60);
   } else {
-    candidates = [...all].filter(v => v.lastPlayed).sort((a, b) => (b.lastPlayed||0) - (a.lastPlayed||0)).slice(0, 15);
+    candidates = all.filter(v => v.lastPlayed).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 15);
   }
   list.innerHTML = '';
   if (!candidates.length) {
@@ -3538,35 +3599,39 @@ function _renderQuickAddList(query) {
     empty.textContent = '該当なし';
     list.appendChild(empty); return;
   }
-  if (!query.trim()) {
+  if (!qq) {
     const hdr = document.createElement('div');
     hdr.style.cssText = 'font-size:10px;font-weight:700;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px';
     hdr.textContent = '最近見た動画';
     list.appendChild(hdr);
   }
   candidates.forEach(v => {
-    let isIn = inView.has(v.id);
     const row = document.createElement('div');
+    row.className = 'cv-qa-row';
+    row.dataset.vid = v.id;
     row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)';
     const info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0';
     const title = document.createElement('div');
     title.style.cssText = 'font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     title.textContent = v.title || '(無題)';
     const ch = document.createElement('div');
-    ch.style.cssText = 'font-size:10px;color:var(--text3)';
+    ch.style.cssText = 'font-size:10px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     ch.textContent = v.ch || v.channel || '';
     info.appendChild(title); info.appendChild(ch);
     const btn2 = document.createElement('button');
-    function _syncBtn() {
+    btn2.className = 'cv-qa-btn';
+    const sync = () => {
+      const isIn = (view.videoIds || []).includes(v.id);
       btn2.textContent = isIn ? '✓' : '＋';
+      btn2.title = isIn ? 'リストから外す' : 'リストに追加';
       btn2.style.cssText = `width:28px;height:28px;border-radius:50%;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;border:1.5px solid ${isIn?'var(--accent)':'var(--border)'};background:${isIn?'var(--accent)':'var(--surface2)'};color:${isIn?'#fff':'var(--text)'}`;
-    }
-    _syncBtn();
+    };
+    sync();
     btn2.addEventListener('click', () => {
-      if (!view.videoIds) view.videoIds = [];
-      if (isIn) { view.videoIds = view.videoIds.filter(id => id !== v.id); isIn = false; }
-      else { view.videoIds.push(v.id); isIn = true; }
-      _save(); _syncBtn();
+      const isIn = (view.videoIds || []).includes(v.id);
+      const r = isIn ? _cvChangeIds(view.id, [], [v.id]) : _cvChangeIds(view.id, [v.id], []);
+      if (r.removed.length) _cvChangeToast(view, r);   // 外したときだけ取り消しを出す（足すのは ✓ で見える）
+      sync();
     });
     row.appendChild(info); row.appendChild(btn2); list.appendChild(row);
   });
@@ -3575,13 +3640,74 @@ function _renderQuickAddList(query) {
 window.cvCloseQuickAdd = function() {
   const modal = document.getElementById('cv-quick-add-modal');
   if (modal) modal.style.display = 'none';
-  const view = _views.find(v => v.id === _cvQuickAddViewId);
-  if (view) {
-    window._cvVideoIds = new Set(view.videoIds || []);
-    window.renderOrg?.();
-  }
   _cvQuickAddViewId = null;
+  // リストの窓の「編集」から開いたときは、窓の本数を数え直す
+  const ov = document.getElementById('cv-picker-overlay');
+  if (ov && ov.style.display !== 'none' && ov.innerHTML) ov.innerHTML = _buildPickerHTML();
 };
+
+// ── B・C: 動画（1本／選んだ何本か）を、どのリストに入れるか選ぶ小さな窓 ──
+// 1本（B）: 行を押すたびに入れる／外す（✓）。何本か（C）: 足すだけ（外さない）。
+function _cvCloseListPick() { document.getElementById('cv-listpick')?.remove(); }
+window.cvPickListFor = function(ids, anchor) {
+  ids = (ids || []).filter(Boolean);
+  const was = document.getElementById('cv-listpick');
+  _cvCloseListPick();
+  if (was) return;
+  if (!ids.length) { window.toast?.('動画を選択してください'); return; }
+  const single = ids.length === 1;
+  const m = document.createElement('div');
+  m.id = 'cv-listpick';
+  m.className = 'cv-picker-edit-menu cv-listpick';
+  m.style.zIndex = '10006';
+  m.style.maxWidth = 'min(320px, calc(100vw - 16px))';
+  const draw = () => {
+    const views = _cvStaticViews();
+    const head = `<div class="cv-lp-head">${single ? 'リストに追加' : `${ids.length}本をリストに追加`}</div>`;
+    if (!views.length) {
+      m.innerHTML = head + `<div class="cv-lp-empty">手で選んだリストがありません</div>`;
+      return;
+    }
+    m.innerHTML = head + `<div class="cv-lp-body">` + views.map(v => {
+      const set = new Set(v.videoIds || []);
+      const n = ids.filter(id => set.has(id)).length;
+      const on = n === ids.length;
+      const sub = single ? '' : (n ? (on ? '全部入っています' : `${n}本は入っています`) : '');
+      return `<button data-vid="${_esc(v.id)}" class="${on ? 'on' : ''}"><span class="cv-lp-mark">${on ? '✓' : '＋'}</span><span class="cv-lp-name"><span>${_esc(v.label)}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+    }).join('') + `</div>`;
+  };
+  draw();
+  m.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('button[data-vid]');
+    if (!b) return;
+    const view = _views.find(v => v.id === b.dataset.vid);
+    if (!view) return;
+    const set = new Set(view.videoIds || []);
+    let r;
+    if (single && set.has(ids[0])) r = _cvChangeIds(view.id, [], ids);
+    else r = _cvChangeIds(view.id, ids, []);
+    if (!single && !r.added.length) { window.toast?.(`「${view.label}」には全部入っています`); return; }
+    _cvChangeToast(view, r);
+    draw();
+  });
+  document.body.appendChild(m);
+  // 表示の大きさ（body.style.zoom）で割り戻す（v53.034 と同じ決まり）
+  const k = window.wkZoomK?.() || 1;
+  const vw = window.innerWidth / k, vh = window.innerHeight / k;
+  const r0 = anchor?.getBoundingClientRect?.();
+  const r = r0 ? { top: r0.top / k, bottom: r0.bottom / k, left: r0.left / k, right: r0.right / k } : { top: vh / 3, bottom: vh / 3, left: vw / 2, right: vw / 2 };
+  const mw = m.offsetWidth, mh = Math.min(m.offsetHeight, vh - 16);
+  m.style.maxHeight = (vh - 16) + 'px';
+  m.style.overflowY = 'auto';
+  m.style.left = Math.max(8, Math.min(r.left, vw - mw - 8)) + 'px';
+  m.style.top = (r.bottom + 4 + mh > vh - 8 ? Math.max(8, r.top - 4 - mh) : r.bottom + 4) + 'px';
+  setTimeout(() => document.addEventListener('pointerdown', function _off(e) {
+    if (!e.target.closest('#cv-listpick') && e.target !== anchor && !anchor?.contains?.(e.target)) { _cvCloseListPick(); document.removeEventListener('pointerdown', _off, true); }
+  }, true), 0);
+};
+// C: まとめて選択のバーから（いま選んでいる動画）
+window.cvPickListForSel = function(btn) { window.cvPickListFor([...(window.selIds || new Set())], btn); };
 
 // ── 新規ビューフロー ──
 window._cvSelViewType = function(type) {
