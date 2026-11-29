@@ -80,6 +80,10 @@ ck('⑦ オフにすると自分の説明に戻る',!s.on&&s.notes[2]==='元の�
 const d1=await p.evaluate(()=>JSON.stringify(window.videos[0].bookmarks));
 ck('⑧ ブックマークのデータを1文字も変えない・オンオフで保存を呼ばない',d1===JSON.stringify(BMS)&&JSON.parse(d0)[0]===MEMO);
 const errs=[...p.errs]; await p.context().close();
+// ⑩ 映せる行が無い動画でもボタンは出る（押せない）・開き直しても試作のまま
+{ const q=await open('?bmmirror=1'); await q.evaluate(()=>{window.videos[0].memo='';const e=document.getElementById('vp-memo-bm1');if(e)e.innerHTML='ただのメモ';}); await q.waitForTimeout(300); await q.evaluate(()=>window._vpRefreshBmList('bm1'));
+  const r=await q.evaluate(()=>{const b=document.getElementById('vp-bm-mir-bm1');return b&&{hidden:b.hidden,dis:b.disabled,vis:b.offsetParent!==null,trial:localStorage.getItem('wk_bmmirrorTrial')}});
+  ck('⑩ 映せる行が無くてもボタンは見える（押せない）・試作の印は端末に残る',r&&!r.hidden&&r.dis&&r.vis&&r.trial==='1'); errs.push(...q.errs); await q.context().close(); }
 // ⑨ スマホ幅
 { const m=await open('?bmmirror=1',390); await m.evaluate(()=>localStorage.setItem('wk_bmMirror','{"on":true}')); await m.evaluate(()=>{window._vpRefreshBmList('bm1');vpBmNoteAll('bm1')}); const t=await st(m);
   ck('⑨ 390px でも出て、横にはみ出さない',t.mir[2]&&!t.overflow);
