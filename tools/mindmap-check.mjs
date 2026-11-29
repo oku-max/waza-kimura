@@ -112,26 +112,35 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
     window.__opened=null; window.openVPanel=id=>{window.__opened=id;};
     window.fcOpenEditor(d, out=>window.__saves.push(JSON.parse(JSON.stringify(out)))); }, data); await page.waitForTimeout(300);
   await page.click('.mm-node[data-id="n5"]'); await page.click('#mm-k-att'); await page.click('#mm-menu >> text=動画（ライブラリから）'); await page.waitForTimeout(300);
-  const vh=await page.evaluate(()=>{ const w=document.querySelector('.mm-node[data-id="n5"] .mm-vid-slot .fc-vid-hdr');
-    return w && { thumb: w.querySelector('.n-vl-thumb img')?.getAttribute('src')||'', ttl: w.querySelector('.n-vl-ttl')?.textContent||'', play: !!w.querySelector('.fc-expand-btn') }; });
-  ok('⑥ 動画のノードにサムネイルとタイトル（既存のマップと同じ部品）', vh && /img\.youtube\.com\/vi\/dQw4w9WgXcQ/.test(vh.thumb) && vh.ttl==='動画1' && vh.play, vh);
-  const w0=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n5"]').offsetWidth);
+  const vh=await page.evaluate(()=>{ const w=document.querySelector('.mm-node[data-id="n5"] .mm-vrow');
+    return w && { thumb: w.querySelector('.mm-vth img')?.getAttribute('src')||'', ttl: w.querySelector('.mm-vt')?.textContent||'', play: !!w.querySelector('.mm-vplay'), h: document.querySelector('.mm-node[data-id="n5"]').offsetHeight }; });
+  ok('⑥ 動画のノードは小さな行（サムネ・タイトル1行・▶）だけ', vh && /img\.youtube\.com\/vi\/dQw4w9WgXcQ/.test(vh.thumb) && vh.ttl==='動画1' && vh.play && vh.h<90, vh);
+  const w0=await page.evaluate(()=>{const n=document.querySelector('.mm-node[data-id="n5"]'); return [n.offsetWidth,n.offsetHeight];});
   if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-vid-closed.png`});
-  await page.click('.mm-node[data-id="n5"] .fc-expand-btn'); await page.waitForTimeout(500);
-  const ex=await page.evaluate(()=>{ const b=document.getElementById('fc-vid-body-n5'); const n=document.querySelector('.mm-node[data-id="n5"]');
-    return { body: b && b.style.display!=='none' && !!b.querySelector('#fc-vid-wrap-n5'), w: n.offsetWidth, bm: document.querySelector('#fc-node-n5 .bm-hdr-label')?.textContent||'', full: !!document.querySelector('#vpanel.open') }; });
+  await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(600);
+  const ex=await page.evaluate(()=>{ const d=document.getElementById('mm-dock'); const r=d.getBoundingClientRect(); const n=document.querySelector('.mm-node[data-id="n5"]'); const nr=n.getBoundingClientRect();
+    return { open: document.getElementById('mm-overlay').classList.contains('mm-docked'), wrap: !!d.querySelector('#fc-vid-wrap-n5') && d.querySelector('#fc-vid-body-n5')?.style.display!=='none',
+      w:[n.offsetWidth,n.offsetHeight], side: r.left>innerWidth/2, nodeOutside: nr.right<=r.left+1, playing: n.classList.contains('playing'), btn: n.querySelector('.mm-vplay')?.textContent,
+      bm: d.querySelector('.bm-hdr-label')?.textContent||'', full: !!document.querySelector('#vpanel.open') }; });
   if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-vid-open.png`});
-  ok('⑥ ▶ でその場（ノードの中）に少し大きく開いて再生（全画面にしない）', ex.body && ex.w>w0+80 && !ex.full && await page.evaluate(()=>window.__opened)==null, {w0,...ex});
-  ok('⑥ ループ・ブックマークの欄が出て、ライブラリのブックマークを持ってくる', /ブックマーク \(1\)/.test(ex.bm), ex.bm);
-  const rv=await page.$$eval('.mm-node',e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
-  let ov=0; for(let i=0;i<rv.length;i++)for(let j=i+1;j<rv.length;j++){const a=rv[i],c=rv[j]; if(a[0]<c[2]&&c[0]<a[2]&&a[1]<c[3]&&c[1]<a[3]) ov++;}
-  ok('⑥ 開いて大きくなっても、ほかのノードと重ならない（並べ直す）', ov===0, rv);
-  await page.click('.mm-node[data-id="n5"] .mm-vid-slot .node-menu-btn'); await page.waitForTimeout(100);
-  ok('⑥ ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
+  ok('⑥ ▶ で再生の段が開く（PC は右側）・中に既存の部品のプレーヤー', ex.open && ex.wrap && ex.side && !ex.full && await page.evaluate(()=>window.__opened)==null, ex);
+  const pw1=await page.evaluate(()=>({p:document.querySelector('#mm-dock .fc-node').getBoundingClientRect().width, d:document.getElementById('mm-dock').getBoundingClientRect().width}));
+  ok('⑥ 段の中のプレーヤーは段の幅いっぱい（PC）', pw1.p>=pw1.d-2, pw1);
+  ok('⑥ ノードの大きさは変わらない・再生中の印と ■', ex.w[0]===w0[0] && ex.w[1]===w0[1] && ex.playing && ex.btn==='■', {w0,...ex});
+  ok('⑥ 押したノードは段の外（見える所）に来る', ex.nodeOutside, ex);
+  ok('⑥ ループ・ブックマークの欄が段に出て、ライブラリのブックマークを持ってくる', /ブックマーク \(1\)/.test(ex.bm), ex.bm);
+  await page.click('#mm-dock .node-menu-btn'); await page.waitForTimeout(100);
+  ok('⑥ 段の ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
   await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(50);
   ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル', await page.evaluate(()=>window.__opened)==='v1');
-  await page.click('.mm-node[data-id="n5"] .fc-expand-btn'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
-  ok('⑥ 動画の部分を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
+  await page.click('#mm-dock .bm-hdr'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
+  ok('⑥ 段を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
+  await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(350);
+  ok('⑥ もう一度 ■ で段が閉じる', await page.evaluate(()=>!document.getElementById('mm-overlay').classList.contains('mm-docked') && !document.querySelector('#mm-dock #fc-vid-wrap-n5')));
+  await page.click('.mm-node[data-id="n5"] .mm-vt'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok('⑥ 行を押しても開き、Esc で閉じる', await page.evaluate(()=>!document.getElementById('mm-overlay').classList.contains('mm-docked')));
+  await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(300);
   await closeEd(page); s=await last(page);
   ok('⑥ 付けた動画は今のマップと同じ content（type:video・videoId）', s.nodes.find(n=>n.id==='n5').content?.type==='video' && s.nodes.find(n=>n.id==='n5').content?.videoId==='dQw4w9WgXcQ', s.nodes.find(n=>n.id==='n5'));
   ok('⑥ ブックマークはマップの abState に入る（既存のマップと同じ）', s.abState?.n5?.bookmarks?.length===1, s.abState?.n5);
@@ -178,11 +187,12 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   // 1 URL
   await att('n2','動画（URL で）');
   await page.fill('#mm-url-in','https://youtu.be/aaaaaaaaaaa'); await page.click('#mm-url-ok'); await page.waitForTimeout(250);
-  ok('⑪1 URL で動画を付けられる（既存のマップと同じ YouTube の content・サムネとタイトルが出る）', await page.evaluate(()=>!!document.querySelector('.mm-node[data-id="n2"] .fc-vid-hdr') && document.querySelector('.mm-node[data-id="n2"] .n-vl-ttl')?.textContent==='動画2'));
+  ok('⑪1 URL で動画を付けられる（既存のマップと同じ YouTube の content・サムネとタイトルが出る）', await page.evaluate(()=>document.querySelector('.mm-node[data-id="n2"] .mm-vrow .mm-vt')?.textContent==='動画2' && /img\.youtube\.com\/vi\/aaaaaaaaaaa/.test(document.querySelector('.mm-node[data-id="n2"] .mm-vth img')?.getAttribute('src')||'')));
   // 7 動画パネルの前後: n4 にも動画
   await att('n4','動画（URL で）'); await page.fill('#mm-url-in','dQw4w9WgXcQ'); await page.press('#mm-url-in','Enter'); await page.waitForTimeout(250);
-  await page.click('.mm-node[data-id="n4"] .mm-vid-slot .node-menu-btn'); await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(80);
+  await page.click('.mm-node[data-id="n4"] .mm-vplay'); await page.waitForTimeout(350); await page.click('#mm-dock .node-menu-btn'); await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(80);
   const vl=await page.evaluate(()=>({o:window.__opened, l:(window._noteVidList||[]).map(v=>v.id)}));
+  await page.click('#mm-dock-x'); await page.waitForTimeout(300);
   ok('⑪7 動画パネルで開くと、マップの動画を前後に送れる（_noteVidList にマップの動画）', vl.o==='v1' && JSON.stringify(vl.l.sort())==='["v1","v2"]', vl);
   // 2・3 画像（既存のマップと同じ窓・ファイルから）→ ノードの中に表示
   await att('n3','画像');
@@ -253,6 +263,22 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   await page.evaluate(d=>{ window.fcOpenEditor(d, ()=>{}); }, old); await page.waitForTimeout(300);
   ok('⑪ 前の版のマップのエディタで開いても全部のノードと線がある', await page.evaluate(n=>document.querySelectorAll('#fc-overlay .fc-node').length===n, s.nodes.length));
   if(process.env.SHOT){ await page.evaluate(()=>document.getElementById('fc-back-btn').click()); }
+  await ctx.close();
+}
+// ⑫ スマホでは再生の段が下に出て、押したノードはその上の見える所に来る（v53.095）
+{ const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
+  ['グリップ','スイープ','なな','はは'].forEach((t,i)=>{ const id='n'+(i+2); nodes.push({id,x:0,y:0,name:t,...(i===0?{content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ',title:'押さえ込まれてからのカウボーイスイープ Cowboy Sweep Variation'}}:{})}); edges.push({id:'e'+(i+1),from:i===3?'n2':'n1',to:id,label:''}); });
+  const {ctx,page}=await open({width:390,height:800},{mode:'mind',name:'M',nodes,edges,abState:{}});
+  const h0=await page.evaluate(()=>document.querySelector('.mm-node[data-id="n2"]').offsetHeight);
+  await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  const r=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), n=document.querySelector('.mm-node[data-id="n2"]').getBoundingClientRect(), bar=document.getElementById('mm-bar').getBoundingClientRect();
+    return { dTop:d.top, dBot:d.bottom, barTop:bar.top, nTop:n.top, nBot:n.bottom, nH:document.querySelector('.mm-node[data-id="n2"]').offsetHeight, over:document.documentElement.scrollWidth>innerWidth+1, w:d.width }; });
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-390.png`});
+  ok('⑫ 390px: 再生の段は下（下のボタンの上）・横幅いっぱい', Math.abs(r.dBot-r.barTop)<2 && r.w>=389 && r.dTop>200, r);
+  ok('⑫ 390px: 押したノードは段の上の見える所', r.nBot<=r.dTop && r.nTop>40, r);
+  const pw=await page.evaluate(()=>({p:document.querySelector('#mm-dock .fc-node').getBoundingClientRect().width, d:document.getElementById('mm-dock').getBoundingClientRect().width}));
+  ok('⑫ 段の中のプレーヤーは段の幅いっぱい', pw.p>=pw.d-2, pw);
+  ok('⑫ 390px: ノードの大きさは変わらない・横にはみ出さない', r.nH===h0 && !r.over, r);
   await ctx.close();
 }
 // ⑩ 入口
