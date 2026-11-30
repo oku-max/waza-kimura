@@ -1265,7 +1265,7 @@ function _bmFollowOn() { try { return JSON.parse(localStorage.getItem(_BMF_KEY) 
 function _bmFollowSet(on) {
   try { localStorage.setItem(_BMF_KEY, JSON.stringify({ on: !!on })); } catch (_) {}
   if (on) window.wkMemoFollowSet?.(false);   // メモの追いかけをオフに
-  const id = window.openVPanelId; if (id) { _bmFollowBtnSync(id); if (on) { const el = document.getElementById('vp-bm-list-' + id); if (el) _bmFollow(el, true); } }
+  const id = window.openVPanelId; if (id) { _bmFollowBtnSync(id); _bmToolsSync(id); if (on) { const el = document.getElementById('vp-bm-list-' + id); if (el) _bmFollow(el, true); } }
 }
 window.wkBmFollowSet = on => _bmFollowSet(on);   // メモの側がオンにしたとき、こちらをオフにする
 window.vpBmFollowToggle = () => _bmFollowSet(!_bmFollowOn());
@@ -1651,6 +1651,26 @@ window._wkVYtId = _vYtId;   // 他のファイルからも同じ判定を使え�
 // 表示をやめるだけで消さない。
 // （AIタグ付けも読んでいたが v52.806 で廃止。Notion「タグシステム再考」項目01）
 
+// ── ブックマークの見出しの ⚙（v53.126）──────────────────────
+// ▶ 再生に合わせる・メモを表示・説明・仕切り・✎ 仕切り は ⚙ の下にまとめ、押すと展開する。
+// 開いているかはこの端末だけ（localStorage wk_bmToolsOpen）。仕切りの編集中は「編集を終える」を押せるよう開いたまま。
+// 何かが「今の表示を変えている」とき（再生に合わせる・説明/仕切りの再生中だけ・メモを表示）は ⚙ に印（.act）。
+const _BMT_KEY = 'wk_bmToolsOpen';
+function _bmToolsOpen(id) { if (_divEditing(id)) return true; try { return localStorage.getItem(_BMT_KEY) === '1'; } catch (_) { return false; } }
+function _bmToolsActive(id) {
+  return _bmFollowOn() || _bmAuto('note') || _bmAuto('div') || !!window.wkBmMirror?.on?.();
+}
+function _bmToolsSync(id) {
+  const open = _bmToolsOpen(id);
+  const box = document.getElementById('vp-bm-tools-' + id); if (box) box.hidden = !open;
+  const g = document.getElementById('vp-bm-gear-' + id);
+  if (g) { g.classList.toggle('on', open); g.classList.toggle('act', _bmToolsActive(id)); g.setAttribute('aria-expanded', String(open)); }
+}
+window.vpBmToolsToggle = function(id, force) {
+  const open = force != null ? !!force : !_bmToolsOpen(id);
+  try { localStorage.setItem(_BMT_KEY, open ? '1' : '0'); } catch (_) {}
+  _bmToolsSync(id);
+};
 function _bookmarkSectionHTML(id) {
   // YouTube動画は、パネルを開いた時点でYouTubeのチャプターの有無を調べる（v52.932。オーナー「開いた瞬間に判断するべき」）。
   // 結果は ⚙ の引き出しの AI（自動チャプター）に文で出る。押す前に分かる・押したときは待たずに出る
@@ -1662,14 +1682,18 @@ function _bookmarkSectionHTML(id) {
   return `
     <div class="vp-row" id="vp-bm-section-${id}">
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;margin-bottom:4px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
         <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
-        <span style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
+        ${''/* 見出しのボタンは ⚙ 1つにまとめた（v53.126・オーナー「1個のボタンでまとめて、歯車ボタンに。押すと展開」）。開閉はこの端末だけ */}
+        <button id="vp-bm-gear-${id}" class="vp-bm-gear${_bmToolsOpen(id) ? ' on' : ''}${_bmToolsActive(id) ? ' act' : ''}" onclick="vpBmToolsToggle('${id}')" title="ブックマークの表示（再生に合わせる・説明・仕切り）" aria-expanded="${_bmToolsOpen(id)}">⚙</button>
+      </div>
+      <div id="vp-bm-tools-${id}" class="vp-bm-tools" ${_bmToolsOpen(id) ? '' : 'hidden'}>
+        <span class="vp-bm-tools-row">
           <button id="vp-bm-follow-${id}" class="vp-memo-fol vp-bm-fol${_bmFollowOn() ? ' on' : ''}" onclick="vpBmFollowToggle()" ${_getBookmarks(id).length ? '' : 'hidden'} title="再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）">▶ 再生に合わせる</button>
           ${window.wkBmMirror?.btnHTML(id, _getBookmarks(id)) || ''}
           ${''/* LOOP ここから・AI・＋ 現在位置でブックマーク は v53.118 で ⚙ の引き出し（残す・AI）へ。ショートカットにも出せる */}
         </span>
-        <span class="vp-bm-hd2" style="display:flex;align-items:center;gap:5px;width:100%;flex-wrap:wrap;justify-content:flex-end">
+        <span class="vp-bm-hd2 vp-bm-tools-row">
           ${''/* 2段目: 説明・仕切りの開閉と ✎ 仕切り（v53.123・オーナー「説明のボタンも2段目のほうがスッキリする」） */}
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
@@ -1907,6 +1931,7 @@ function _refreshBmList(id, flashIdx) {
     window.wkBmMirror?.sync(id, _getBookmarks(id));
     _divBtnSync(id);
     _divFoldBtnSync(id);
+    _bmToolsSync(id);
     _bmNowSync(true);
     if (_scrollWrap && flashIdx == null) _scrollWrap.scrollTop = _savedScroll;
     // スライダーのmax値（長さが分かったら反映。分からなければ描画時の余裕値のまま）

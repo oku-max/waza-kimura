@@ -1,6 +1,7 @@
 // ═══ ブックマークの説明・仕切りの「再生中だけ」（v53.122） ═══
 // オーナー「再生中のブックマークのパートだけ説明を表示する、再生中の仕切りだけ開くモードも作ってほしい」。
 // 使い方: node tools/bm-autoopen-check.mjs。本物の index.html で（YouTube は時刻だけ進む偽物）:
+//   ⓪ 見出しのボタンは ⚙ 1つ・押すと展開・一覧はブックマークの枠の中（v53.126）
 //   ① 説明のボタンは押すたびに 隠す → 全部 → 再生中だけ → 隠す。再生中だけの間は、再生中のブックマークが変わるたびにその説明だけ開く・手で開いたものは次に移るまでそのまま
 //   ② 仕切りのボタンも 閉じる → 全部開く → 再生中だけ → 閉じる
 //   ④ 狭い列（スマホの横向き）では仕切りの名前を1行目に広く・範囲と件数は下の行（v53.125）
@@ -96,6 +97,15 @@ const FAKE_YT = () => {
   }), ID);
   await setT(70);
 
+  console.log('── ⓪ 見出しのボタンは ⚙ 1つ・押すと展開（v53.126）──');
+  const g0 = await pg.evaluate(id => ({ tools: document.getElementById('vp-bm-tools-' + id)?.hidden, gear: !!document.getElementById('vp-bm-gear-' + id),
+    inSec: !!document.querySelector(`#vp-bm-section-${id} #vp-bm-list-${id}`) }), ID);
+  ck('⓪ 最初は ⚙ だけ（再生に合わせる・説明・仕切りは畳まれている）・一覧はブックマークの枠の中', g0.gear && g0.tools === true && g0.inSec, g0);
+  await pg.click(`#vp-bm-gear-${ID}`); await wait(150);
+  const g1 = await pg.evaluate(id => ({ tools: document.getElementById('vp-bm-tools-' + id).hidden, btns: [...document.querySelectorAll(`#vp-bm-tools-${id} button`)].filter(b => !b.hidden).map(b => b.textContent.trim()), ls: localStorage.getItem('wk_bmToolsOpen') }), ID);
+  ck('⓪ ⚙ を押すと 再生に合わせる・説明・仕切り・✎ 仕切り が出る（この端末に覚える）', g1.tools === false && g1.btns.some(t => /再生に合わせる/.test(t)) && g1.btns.some(t => /説明/.test(t)) && g1.btns.some(t => /仕切り：/.test(t)) && g1.btns.some(t => /✎ 仕切り/.test(t)) && g1.ls === '1', g1);
+  if (process.env.SHOT) await pg.locator(`#vp-bm-section-${ID}`).screenshot({ path: process.env.SHOT + '/gear.png' });
+
   console.log('── ① 説明: 押すたびに 隠す → 全部 → 再生中だけ → 隠す ──');
   let s = await S();
   ck('① 最初は「説明：隠す」・説明は出ていない', s.note === '説明：隠す' && s.notes === '', s);
@@ -104,6 +114,7 @@ const FAKE_YT = () => {
   ck('① 1回: 「説明：全部」・説明のある行が全部開く', s.note === '説明：全部' && s.notes === '説明A,説明B,説明C', s);
   await pg.click(`[data-bm-alltog="${ID}"]`); await wait(300); s = await S();
   ck('① 2回: 「説明：再生中だけ」・再生中（1:10＝B）の説明だけ', s.note === '説明：再生中だけ' && s.notes === '説明B', s);
+  ck('⓪ 何かを「再生中だけ」にしている間は ⚙ に印', await pg.evaluate(id => document.getElementById('vp-bm-gear-' + id).classList.contains('act'), ID));
   await setT(210); s = await S();
   ck('① 再生が C に移ると C の説明だけになる（B は閉じる）', s.notes === '説明C', s);
   await pg.click(`#vp-bm-list-${ID} [data-bm-idx="0"] .vp-bm-ttl`); await wait(200); s = await S();

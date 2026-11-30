@@ -2110,3 +2110,12 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
 .vp-bm-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:5px 0 1px}
 .vp-bm-acts > button{flex-shrink:0}
 .vp-bm-edit{padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+
+/* ── ブックマークの見出しの ⚙（v53.126）: 押すとボタンの並びを見出しの下に展開 ── */
+.vp-bm-gear{margin-left:auto;flex-shrink:0;position:relative;width:28px;height:26px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:14px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.vp-bm-gear.on{border-color:var(--accent);color:var(--accent)}
+.vp-bm-gear.act::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.vp-bm-tools{display:flex;flex-direction:column;gap:5px;width:100%;margin:0 0 6px;padding:6px;border-radius:8px;background:var(--surface2)}
+.vp-bm-tools[hidden]{display:none}
+.vp-bm-tools-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.vp-bm-tools-row:empty{display:none}

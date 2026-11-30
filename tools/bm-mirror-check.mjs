@@ -27,6 +27,7 @@ const MEMO=`<div class="memo-sum-t">✂️ 要約 0:04–1:42</div><div class="m
 const BMS=[{time:0,label:'',note:''},{time:4,label:'ガードパスの共通概念',note:'元の説明A'},{time:39,label:'間合いを保つ姿勢',note:'元の説明B'},{time:54,label:'フレームの重要性',note:'元の説明C'},{time:90,label:'説明なし',note:''}];
 async function open(q,w){
   const ctx=await b.newContext({viewport:{width:w||1280,height:860}});
+  await ctx.addInitScript(()=>{ try{localStorage.setItem('wk_bmToolsOpen','1');}catch(e){} });   // v53.126 から見出しのボタンは ⚙ の下（開いた状態で始める）
   await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`),r=>r.abort());
   const page=await ctx.newPage(); page.errs=[];
   page.on('pageerror',e=>page.errs.push(String(e).split('\n')[0]));
