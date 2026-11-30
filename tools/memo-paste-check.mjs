@@ -101,7 +101,14 @@ const r3=await page.evaluate(async()=>{const out={};
  const ra=document.getElementById('tsx').getBoundingClientRect(),ri=document.getElementById('imx').getBoundingClientRect();
  out.oldOneLine=Math.abs(ra.bottom-ri.bottom)<14&&ri.left>ra.right-2;
  return out;});
-if(process.env.DBG)console.log(JSON.stringify(r3,null,1));   // DBG=1 で ⑧ の中身を出す
+if(process.env.DBG)console.log(JSON.stringify(r3,null,1));
+// ⑨ 写真の行の説明は残りの幅をいっぱいに使う（v53.132・オーナー「この隙間なんなの」。前は上限「行の幅 − 150px」で、狭い列では細く折れ右が空いた）
+const r9=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;const out={};
+ for(const w of [270,600]){el.style.width=w+'px';
+  el.innerHTML=`<div style="margin:4px 0"><a class="ts-link" contenteditable="false" data-sec="70">▶ 1:10</a>&nbsp;<img class="snap-ref" contenteditable="false" data-snap-id="a" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="a">ニーカットディフェンスでは、遠い肩だけでなく両方の肩をフレームすることで、より良いリカバリーのチャンスが得られる。</span></div>`;
+  const c=el.querySelector('.snap-cap').getBoundingClientRect(),i=el.querySelector('img').getBoundingClientRect(),m=el.getBoundingClientRect();
+  out[w]={below:c.top>=i.bottom-2,gap:Math.round(m.right-c.right),capW:Math.round(c.width)};}
+ el.style.width='';return out;});   // DBG=1 で ⑧ の中身を出す
 const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs===1&&r.thumb&&r.thumb[0]<=80],
  ['① スナップショットには1枚だけ',r.snapAdd===1&&r.snapsTotal===1],
  ['② 行のメモ → 拡大表示のメモ',r.snapMemo==='腕・脚ともに45度'&&r.lbVal==='腕・脚ともに45度'],
@@ -110,6 +117,8 @@ const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs==
  ['⑥ サムネと欄のすき間に書いた文字も拡大表示のメモへ',r2.snapGap==='すき間に書いた'],
  ['⑦ 以前の版で欄の外に書いたメモは、開いたとき取り込む',r2.lbOpen==='古い説明'],
  ['⑦ 拡大表示で直すと行が置き換わり、改行の後ろの別のメモは残る',r2.rowHasFix&&r2.oldGone&&r2.otherKept&&r2.memoSaved],['⑤ 文字の貼り付けは横取りしない',r.textPrevented===false]];
+C.push(['⑨ 狭い列（270px）では説明は写真の下で全幅・右に大きな空きが無い',r9[270].below&&r9[270].gap<20],
+ ['⑨ 広い列（600px）では説明は写真の横で残りの幅いっぱい',!r9[600].below&&r9[600].gap<20]);
 C.push(['⑧ サムネの直後にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.afterImg.two&&r3.afterImg.top&&r3.afterImg.notInCap&&r3.afterImg.row1Clean],
  ['⑧ 前の画像のメモ欄にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.inCap.two&&r3.inCap.top&&r3.inCap.notInCap&&r3.inCap.row1Clean],
  ['⑧ 前の版で欄の中に入ってしまった行も、見た目は時刻とサムネが1行',r3.oldOneLine]);

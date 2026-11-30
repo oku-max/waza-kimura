@@ -8599,6 +8599,13 @@ function _shotCaretOut(memoEl) {
   r.setStartAfter(top); r.collapse(true);
   sel.removeAllRanges(); sel.addRange(r);
 }
+// 画像の行を差し込む。差し込む間だけ画像の行を前の並べ方（flex でない）に戻す（v53.132）。
+// 画像の行は見た目のために横並び（flex）にしたが、そのままだと Chrome は行の後ろのカーソルを行の中へ寄せ、新しい行が前の行の中に入る
+function _shotInsert(memoEl, html) {
+  memoEl.classList.add('snap-ins');
+  try { document.execCommand('insertHTML', false, html); }
+  finally { memoEl.classList.remove('snap-ins'); }
+}
 // 入れた行のメモ欄にカーソルを置く（そのまま説明を打てる）
 function _focusShotCap(memoEl, snapId) {
   const cap = memoEl.querySelector(`.snap-cap[data-snap-id="${snapId}"]`);
@@ -9276,7 +9283,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
       sel.removeAllRanges(); sel.addRange(opts.range);
     }
     _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
-    document.execCommand('insertHTML', false, rows.map(r => r.html).join(''));
+    _shotInsert(memoEl, rows.map(r => r.html).join(''));
     _bindTsLinks(memoEl);
     vpSaveMemo(id);
     _focusShotCap(memoEl, rows[0].snapId);        // すぐ説明を書けるように、最初の画像のメモ欄へ
@@ -9326,7 +9333,7 @@ window.vpMemoSnapNow = async function(id) {
       const snapId = await window.snapAddBlob(id, cap.fullBlob, sec, '');
       memoEl.focus();
       _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
-      document.execCommand('insertHTML', false, _shotRowHtml(snapId, sec, cap.thumbDataUrl));
+      _shotInsert(memoEl, _shotRowHtml(snapId, sec, cap.thumbDataUrl));
       _bindTsLinks(memoEl);
       vpSaveMemo(id);
       _focusShotCap(memoEl, snapId);
