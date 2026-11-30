@@ -39,7 +39,8 @@ async function open(q,w){
   return page;
 }
 const st=p=>p.evaluate(()=>{const L=document.getElementById('vp-bm-list-bm1');const row=i=>L.querySelector(`[data-bm-idx="${i}"]`);
-  return {btn:!!document.getElementById('vp-bm-mir-bm1'),btnHidden:document.getElementById('vp-bm-mir-bm1')?.hidden,on:document.getElementById('vp-bm-mir-bm1')?.classList.contains('on'),
+  const m=(id=>{window.vpBmToolsToggle(id);const p=document.getElementById('vp-bm-tools-pop');const on=p?.querySelector('[data-k="mir"].on');const any=p?.querySelector('[data-k="mir"]');const r={has:!!any,on:on?.dataset.v==='on',dis:!!any?.disabled};window.vpBmToolsToggle(id);return r;})('bm1');   // v53.127 から「メモを表示」は見出しの ⚙ のメニューの中
+  return {btn:m.has,btnHidden:!m.has,on:m.on,
    togs:L.querySelectorAll('.vp-bm-note-tog').length,notes:[0,1,2,3,4].map(i=>[...(row(i)?.querySelectorAll('.vp-bm-note')||[])].map(e=>e.textContent).join(' ').replace(/\s+/g,' ').trim()),
    mir:[0,1,2,3,4].map(i=>!!row(i)?.querySelector('.vp-bm-mir')),own:[0,1,2,3,4].map(i=>row(i)?.querySelector('.vp-bm-note:not(.vp-bm-mir)')?.textContent||''),imgs:L.querySelectorAll('.vp-bm-mir img.snap-ref').length,
    overflow:L.scrollWidth>L.clientWidth+1}});
@@ -51,11 +52,11 @@ const data=p=>p.evaluate(()=>JSON.stringify([window.videos[0].memo,window.videos
   ck('① ?bmmirror を付けないタブではボタンが無く、説明は今までどおり',!s.btn&&s.notes[1]==='元の説明A'&&s.notes[2]==='元の説明B'&&!s.mir.some(Boolean)&&s.togs===3); await p.context().close(); }
 // ①b URL を付けなくても、オーナーでログインしていれば出る
 { const o=await open(''); await o.evaluate(()=>{window.wkIsOwner=()=>true;window._vpRefreshBmList('bm1');});
-  const had=await o.evaluate(()=>!!document.getElementById('vp-bm-mir-bm1'));
+  const had=await o.evaluate(()=>(id=>{window.vpBmToolsToggle(id);const p=document.getElementById('vp-bm-tools-pop');const on=p?.querySelector('[data-k="mir"].on');const any=p?.querySelector('[data-k="mir"]');const r={has:!!any,on:on?.dataset.v==='on',dis:!!any?.disabled};window.vpBmToolsToggle(id);return r;})('bm1').has);
   // 見出しはパネルを開いたときに作るので、開き直して見る
   await o.evaluate(()=>{window.__vp._openPanel('bm1','https://www.youtube.com/embed/x',null,'youtube')}); await o.waitForTimeout(600);
-  const r=await o.evaluate(()=>{const b=document.getElementById('vp-bm-mir-bm1');return b&&b.offsetParent!==null&&!b.disabled});
-  ck('①b URL 無しでも、オーナーなら見出しに「📝 メモを表示」',r===true); await o.context().close(); }
+  const r=await o.evaluate(()=>{const m=(id=>{window.vpBmToolsToggle(id);const p=document.getElementById('vp-bm-tools-pop');const on=p?.querySelector('[data-k="mir"].on');const any=p?.querySelector('[data-k="mir"]');const r={has:!!any,on:on?.dataset.v==='on',dis:!!any?.disabled};window.vpBmToolsToggle(id);return r;})('bm1');return m.has&&!m.dis});
+  ck('①b URL 無しでも、オーナーなら ⚙ のメニューに「メモを表示」',r===true); await o.context().close(); }
 // ② 試作のタブ
 const p=await open('?bmmirror=1'); await p.evaluate(()=>localStorage.removeItem('wk_bmMirror')); 
 const d0=await data(p);
@@ -64,7 +65,7 @@ ck('② 試作のタブでは見出しに「📝 メモを表示」・最初は�
 await p.evaluate(()=>vpBmNoteAll('bm1')); s=await st(p);
 ck('② オフのあいだは自分の説明のまま',s.notes[2]==='元の説明B'&&!s.mir.some(Boolean));
 await p.evaluate(()=>vpBmNoteAll('bm1'));
-await p.click('#vp-bm-mir-bm1'); await p.evaluate(()=>vpBmNoteAll('bm1')); s=await st(p);
+await p.evaluate(()=>{window.vpBmToolsToggle('bm1');const p=document.getElementById('vp-bm-tools-pop');const cur=p.querySelector('[data-k="mir"].on')?.dataset.v;p.querySelector(`[data-k="mir"][data-v="${cur==='on'?'off':'on'}"]`).click();window.vpBmToolsToggle('bm1');}); await p.evaluate(()=>vpBmNoteAll('bm1')); s=await st(p);
 ck('③ オンにすると、同じ時刻のメモの行がそのブックマークに出る（0:39 と 0:47 は「間合いを保つ姿勢」）',s.on&&s.mir[2]&&/体を地面につける/.test(s.notes[2])&&/腰を遠ざけて/.test(s.notes[2])&&/間合いを詰めさせない要点/.test(s.notes[2]));
 ck('③ 自分の説明は消えず、その下にメモが出る',s.own[2]==='元の説明B'&&s.own[1]==='元の説明A'&&s.notes[2].indexOf('元の説明B')===0);
 ck('③ 要約の見出し（ブックマーク名）・題・全体の要約・時刻の無い行は出さない',!s.notes.some(t=>/ガードパスの共通概念|✂️|全体の要約|時刻の無い自分のメモ/.test(t)));
@@ -83,15 +84,15 @@ await p.evaluate(()=>(window.vpBmToggleEdit||window.__vp.vpBmToggleEdit)('bm1',2
 ck('⑥ 「編集」を開くと、欄には自分の説明（メモの中身ではない）',await p.evaluate(()=>document.getElementById('vp-bm-note-bm1-2')?.value==='元の説明B'));
 await p.evaluate(()=>(window.vpBmClose||window.__vp.vpBmClose)('bm1',2));
 // ⑦ オフで戻る
-await p.click('#vp-bm-mir-bm1'); s=await st(p);
+await p.evaluate(()=>{window.vpBmToolsToggle('bm1');const p=document.getElementById('vp-bm-tools-pop');const cur=p.querySelector('[data-k="mir"].on')?.dataset.v;p.querySelector(`[data-k="mir"][data-v="${cur==='on'?'off':'on'}"]`).click();window.vpBmToolsToggle('bm1');}); s=await st(p);
 ck('⑦ オフにすると自分の説明に戻る',!s.on&&s.notes[2]==='元の説明B'&&!s.mir.some(Boolean));
 const d1=await p.evaluate(()=>JSON.stringify(window.videos[0].bookmarks));
 ck('⑧ ブックマークのデータを1文字も変えない・オンオフで保存を呼ばない',d1===JSON.stringify(BMS)&&JSON.parse(d0)[0]===MEMO);
 const errs=[...p.errs]; await p.context().close();
 // ⑩ 映せる行が無い動画でもボタンは出る（押せない）・開き直しても試作のまま
 { const q=await open('?bmmirror=1'); await q.evaluate(()=>{window.videos[0].memo='';const e=document.getElementById('vp-memo-bm1');if(e)e.innerHTML='ただのメモ';}); await q.waitForTimeout(300); await q.evaluate(()=>window._vpRefreshBmList('bm1'));
-  const r=await q.evaluate(()=>{const b=document.getElementById('vp-bm-mir-bm1');return b&&{hidden:b.hidden,dis:b.disabled,vis:b.offsetParent!==null,trial:localStorage.getItem('wk_bmmirrorTrial')}});
-  ck('⑩ 映せる行が無くてもボタンは見える（押せない）・試作の印は端末に残る',r&&!r.hidden&&r.dis&&r.vis&&r.trial==='1'); errs.push(...q.errs); await q.context().close(); }
+  const r=await q.evaluate(()=>{const m=(id=>{window.vpBmToolsToggle(id);const p=document.getElementById('vp-bm-tools-pop');const on=p?.querySelector('[data-k="mir"].on');const any=p?.querySelector('[data-k="mir"]');const r={has:!!any,on:on?.dataset.v==='on',dis:!!any?.disabled};window.vpBmToolsToggle(id);return r;})('bm1');return {hidden:!m.has,dis:m.dis,vis:m.has,trial:localStorage.getItem('wk_bmmirrorTrial')}});
+  ck('⑩ 映せる行が無くても ⚙ のメニューに出る（押せない）・試作の印は端末に残る',r&&!r.hidden&&r.dis&&r.vis&&r.trial==='1'); errs.push(...q.errs); await q.context().close(); }
 // ⑨ スマホ幅
 { const m=await open('?bmmirror=1',390); await m.evaluate(()=>localStorage.setItem('wk_bmMirror','{"on":true}')); await m.evaluate(()=>{window._vpRefreshBmList('bm1');vpBmNoteAll('bm1')}); const t=await st(m);
   ck('⑨ 390px でも出て、横にはみ出さない',t.mir[2]&&!t.overflow);

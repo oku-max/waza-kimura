@@ -2119,3 +2119,8 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
 .vp-bm-tools[hidden]{display:none}
 .vp-bm-tools-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .vp-bm-tools-row:empty{display:none}
+
+/* ブックマークの ⚙ のメニュー（v53.127）: メモの「再生に合わせる ▾」（.memo-fol-pop）と同じ形。足すのは一番下の「✎ 仕切りを編集」だけ */
+.vp-bm-tools-pop{width:min(320px,calc(100vw - 16px))}
+.vp-bm-tools-pop button[disabled]{opacity:.4;cursor:not-allowed}
+.vp-bm-tools-pop .vp-bm-pop-edit{display:block;width:100%;margin-top:10px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer;text-align:center}

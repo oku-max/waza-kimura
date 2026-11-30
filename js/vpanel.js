@@ -1651,25 +1651,95 @@ window._wkVYtId = _vYtId;   // 他のファイルからも同じ判定を使え�
 // 表示をやめるだけで消さない。
 // （AIタグ付けも読んでいたが v52.806 で廃止。Notion「タグシステム再考」項目01）
 
-// ── ブックマークの見出しの ⚙（v53.126）──────────────────────
-// ▶ 再生に合わせる・メモを表示・説明・仕切り・✎ 仕切り は ⚙ の下にまとめ、押すと展開する。
-// 開いているかはこの端末だけ（localStorage wk_bmToolsOpen）。仕切りの編集中は「編集を終える」を押せるよう開いたまま。
-// 何かが「今の表示を変えている」とき（再生に合わせる・説明/仕切りの再生中だけ・メモを表示）は ⚙ に印（.act）。
-const _BMT_KEY = 'wk_bmToolsOpen';
-function _bmToolsOpen(id) { if (_divEditing(id)) return true; try { return localStorage.getItem(_BMT_KEY) === '1'; } catch (_) { return false; } }
-function _bmToolsActive(id) {
-  return _bmFollowOn() || _bmAuto('note') || _bmAuto('div') || !!window.wkBmMirror?.on?.();
-}
+// ── ブックマークの見出しの ⚙（v53.126 → v53.127）──────────────────────
+// 押すと、メモの「再生に合わせる ▾」と同じ形（.memo-fol-pop：見出し・説明つきの選択肢・2つの切り替え）のメニュー。
+// 中身: 再生に合わせる（オン／オフ）・説明（隠す／全部表示／再生中だけ）・仕切り（閉じる／全部開く／再生中だけ）・メモを表示（試作の端末だけ）・✎ 仕切りを編集。
+// どれも今までのボタンと同じ関数を呼ぶだけ。メニューの開閉は画面の中だけ。
+// 何かが「今の表示を変えている」とき（再生に合わせる・再生中だけ・メモを表示）は ⚙ に印（.act）。
+function _bmToolsActive(id) { return _bmFollowOn() || _bmAuto('note') || _bmAuto('div') || !!window.wkBmMirror?.on?.(); }
 function _bmToolsSync(id) {
-  const open = _bmToolsOpen(id);
-  const box = document.getElementById('vp-bm-tools-' + id); if (box) box.hidden = !open;
-  const g = document.getElementById('vp-bm-gear-' + id);
-  if (g) { g.classList.toggle('on', open); g.classList.toggle('act', _bmToolsActive(id)); g.setAttribute('aria-expanded', String(open)); }
+  const g = document.getElementById('vp-bm-gear-' + id); if (g) g.classList.toggle('act', _bmToolsActive(id));
+  const e = document.getElementById('vp-bm-divedit-' + id);
+  if (e) { e.style.display = _divEditing(id) ? 'inline-flex' : 'none'; e.innerHTML = _divBtnHTML(id); }
+  _bmToolsDraw();
 }
-window.vpBmToolsToggle = function(id, force) {
-  const open = force != null ? !!force : !_bmToolsOpen(id);
-  try { localStorage.setItem(_BMT_KEY, open ? '1' : '0'); } catch (_) {}
-  _bmToolsSync(id);
+let _bmPop = null;   // { id, el, btn }
+function _bmToolsClose() { if (_bmPop) { _bmPop.el.remove(); document.removeEventListener('pointerdown', _bmPop.off, true); _bmPop = null; } }
+function _bmNoteMode(id) { return _bmAuto('note') ? 'now' : _bmNoteAllState(id).allOpen ? 'all' : 'hide'; }
+function _divMode(id) { return _bmAuto('div') ? 'now' : _divFoldState(id).allOpen ? 'all' : 'hide'; }
+window.vpBmNoteSet = function(id, m) {
+  const set = _bmNoteOpenSet(id);
+  _bmAutoSet('note', m === 'now'); set.clear();
+  if (m === 'all') _getBookmarks(id).forEach((b, i) => { if (_bmHasDesc(id, b, i)) set.add(_bmNoteKey(b)); });
+  if (m === 'now') _bmNowSync(true);
+  _refreshBmList(id);
+};
+window.vpDivFoldSet = function(id, m) {
+  const set = _divOpenSet(id);
+  _bmAutoSet('div', m === 'now'); set.clear();
+  if (m === 'all') _divSorted(id).forEach(x => set.add(_divKey(x.d)));
+  if (m === 'now') _bmNowSync(true);
+  _refreshBmList(id);
+};
+function _bmToolsDraw() {
+  if (!_bmPop) return;
+  const { id, el } = _bmPop;
+  const bms = _getBookmarks(id);
+  const opt = (k, v, cur, t, d, dis) => `<button data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}"${dis ? ' disabled' : ''}>${t}${d ? `<small>${d}</small>` : ''}</button>`;
+  const fol = _bmFollowOn() ? 'on' : 'off';
+  const nm = _bmNoteMode(id), dm = _divMode(id);
+  const hasNote = _bmNoteAllState(id).any, hasDiv = _divSorted(id).length > 0 && !_divEditing(id);
+  const mir = window.wkBmMirror;
+  let h = `<div class="mfp-q">再生に合わせる</div><div class="mfp-seg">`
+    + opt('fol', 'on', fol, 'オン') + opt('fol', 'off', fol, 'オフ')
+    + `</div><div class="mfp-n">再生中のブックマークが見えるように一覧を動かす（メモの「再生に合わせる」とは同時に使えません）</div>`;
+  if (hasNote) h += `<div class="mfp-q">説明</div><div class="mfp-list">`
+    + opt('note', 'hide', nm, '隠す', '説明は閉じておく。題名を押すとその1つだけ開く')
+    + opt('note', 'all', nm, '全部表示', '説明のあるブックマークを全部開く')
+    + opt('note', 'now', nm, '再生中だけ', '再生中のブックマークの説明だけ開き、次へ移ったら閉じる')
+    + `</div>`;
+  if (hasDiv) h += `<div class="mfp-q">仕切り</div><div class="mfp-list">`
+    + opt('div', 'hide', dm, '閉じる', '仕切りは閉じておく。仕切りを押すとその区切りだけ開く')
+    + opt('div', 'all', dm, '全部開く', 'どの区切りも開いて、ブックマークを全部出す')
+    + opt('div', 'now', dm, '再生中だけ', '再生中の区切りだけ開き、次へ移ったら閉じる')
+    + `</div>`;
+  if (mir?.trial) {
+    const any = !!mir.btnHTML(id, bms) && !/disabled/.test(mir.btnHTML(id, bms));
+    const mo = mir.on() ? 'on' : 'off';
+    h += `<div class="mfp-q">メモを表示（試作）</div><div class="mfp-seg">` + opt('mir', 'on', mo, 'オン', '', !any) + opt('mir', 'off', mo, 'オフ', '', !any) + `</div>`
+      + `<div class="mfp-n">${any ? 'ブックマークの説明に、メモの同じ時刻の内容を出す（メモは書き換えません）' : 'メモに、時刻（▶時刻・写真）の付いた行がありません'}</div>`;
+  }
+  if (bms.length || _divSorted(id).length) h += `<button class="vp-bm-pop-edit" data-k="edit">✎ 仕切りを編集</button>`;
+  el.innerHTML = h;
+}
+window.vpBmToolsToggle = function(id, btn) {
+  if (_bmPop && _bmPop.id === id) { _bmToolsClose(); return; }
+  _bmToolsClose();
+  btn = btn || document.getElementById('vp-bm-gear-' + id); if (!btn) return;
+  const el = document.createElement('div');
+  el.id = 'vp-bm-tools-pop'; el.className = 'memo-fol-pop vp-bm-tools-pop';
+  _bmPop = { id, el, btn };
+  _bmToolsDraw();
+  document.body.appendChild(el);
+  const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
+  const vw = window.innerWidth / k, vh = window.innerHeight / k;
+  el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+  let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+  el.style.top = top + 'px';
+  el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
+    e.stopPropagation();
+    const { k: key, v } = b.dataset;
+    if (key === 'fol') { if ((v === 'on') !== _bmFollowOn()) window.vpBmFollowToggle(); }
+    else if (key === 'note') window.vpBmNoteSet(id, v);
+    else if (key === 'div') window.vpDivFoldSet(id, v);
+    else if (key === 'mir') { if ((v === 'on') !== !!window.wkBmMirror?.on()) window.wkBmMirror.toggle(id); }
+    else if (key === 'edit') { _bmToolsClose(); window.vpDivEditToggle(id); return; }
+    _bmToolsSync(id);
+  });
+  _bmPop.off = e => { if (!e.target.closest('#vp-bm-tools-pop') && !e.target.closest('.vp-bm-gear')) _bmToolsClose(); };
+  setTimeout(() => _bmPop && document.addEventListener('pointerdown', _bmPop.off, true), 0);
 };
 function _bookmarkSectionHTML(id) {
   // YouTube動画は、パネルを開いた時点でYouTubeのチャプターの有無を調べる（v52.932。オーナー「開いた瞬間に判断するべき」）。
@@ -1684,21 +1754,9 @@ function _bookmarkSectionHTML(id) {
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
       <div style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
         <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
-        ${''/* 見出しのボタンは ⚙ 1つにまとめた（v53.126・オーナー「1個のボタンでまとめて、歯車ボタンに。押すと展開」）。開閉はこの端末だけ */}
-        <button id="vp-bm-gear-${id}" class="vp-bm-gear${_bmToolsOpen(id) ? ' on' : ''}${_bmToolsActive(id) ? ' act' : ''}" onclick="vpBmToolsToggle('${id}')" title="ブックマークの表示（再生に合わせる・説明・仕切り）" aria-expanded="${_bmToolsOpen(id)}">⚙</button>
-      </div>
-      <div id="vp-bm-tools-${id}" class="vp-bm-tools" ${_bmToolsOpen(id) ? '' : 'hidden'}>
-        <span class="vp-bm-tools-row">
-          <button id="vp-bm-follow-${id}" class="vp-memo-fol vp-bm-fol${_bmFollowOn() ? ' on' : ''}" onclick="vpBmFollowToggle()" ${_getBookmarks(id).length ? '' : 'hidden'} title="再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）">▶ 再生に合わせる</button>
-          ${window.wkBmMirror?.btnHTML(id, _getBookmarks(id)) || ''}
-          ${''/* LOOP ここから・AI・＋ 現在位置でブックマーク は v53.118 で ⚙ の引き出し（残す・AI）へ。ショートカットにも出せる */}
-        </span>
-        <span class="vp-bm-hd2 vp-bm-tools-row">
-          ${''/* 2段目: 説明・仕切りの開閉と ✎ 仕切り（v53.123・オーナー「説明のボタンも2段目のほうがスッキリする」） */}
-          ${_bmNoteAllBtnHTML(id)}
-          ${_divFoldBtnHTML(id)}
-          ${_divBtnHTML(id)}
-        </span>
+        ${''/* 見出しのボタンは ⚙ 1つ（v53.126）。押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.127・オーナー「こういう感じのわかりやすい見方にすればいいじゃん」） */}
+        <span id="vp-bm-divedit-${id}" style="margin-left:auto;display:${_divEditing(id) ? 'inline-flex' : 'none'}">${_divBtnHTML(id)}</span>
+        <button id="vp-bm-gear-${id}" class="vp-bm-gear${_bmToolsActive(id) ? ' act' : ''}" onclick="vpBmToolsToggle('${id}', this)" title="ブックマークの表示（再生に合わせる・説明・仕切り）">⚙</button>
       </div>
       <div style="width:100%">
         <div id="vp-bm-list-${id}">${_bookmarkListHTML(id)}</div>

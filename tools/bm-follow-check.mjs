@@ -62,7 +62,7 @@ await pg.evaluate(([ID, bms]) => {
 }, [ID, bms]);
 await pg.waitForSelector(L); await pg.waitForTimeout(900);
 const bm0 = await pg.evaluate(() => { window.__saves = 0; return JSON.stringify(window.videos[0].bookmarks); });
-const st = () => pg.evaluate((ID) => ({ bm: document.getElementById('vp-bm-follow-' + ID)?.classList.contains('on'), bmShown: !!document.getElementById('vp-bm-follow-' + ID) && !document.getElementById('vp-bm-follow-' + ID).hidden,
+const st = () => pg.evaluate((ID) => ({ bm: (ID=>{window.vpBmToolsToggle(ID);const p=document.getElementById('vp-bm-tools-pop');const v=p?.querySelector('[data-k="fol"].on')?.dataset.v;window.vpBmToolsToggle(ID);return v;})(ID) === 'on', bmShown: (ID=>{window.vpBmToolsToggle(ID);const p=document.getElementById('vp-bm-tools-pop');const v=p?.querySelector('[data-k="fol"].on')?.dataset.v;window.vpBmToolsToggle(ID);return v;})(ID) != null,   // v53.127 から ⚙ のメニューの中
   memo: document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`)?.classList.contains('on'), memoPref: JSON.parse(localStorage.getItem('wk_memoFollow') || '{}').on }), ID);
 const box = `(() => { let e = document.querySelector('${L}').parentElement; while (e && e !== document.body) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 4) return e; e = e.parentElement; } return null; })()`;
 const vis = i => pg.evaluate(([box, L, i]) => { const b = eval(box), r = document.querySelector(`${L} [data-bm-idx="${i}"]`).getBoundingClientRect(), br = b.getBoundingClientRect(); return r.top >= br.top - 1 && r.bottom <= br.bottom + 1; }, [box, L, i]);
@@ -70,11 +70,11 @@ const away = async i => { await pg.evaluate(([L, i]) => document.querySelector(`
 const at = async t => { await pg.evaluate(async t => { window.__T = t; (await import('/js/vpanel.js'))._chapDivTest.nowSync(); }, t); await pg.waitForTimeout(200); };   // 0.5秒ごとの見回りと同じ呼び方（検査では再生器が無いので手で呼ぶ）
 
 let s = await st();
-ck('① ブックマークの見出しに「▶ 再生に合わせる」・最初はオフ（メモの方は今までどおりオン）', s.bmShown && s.bm === false && s.memo === true, s);
+ck('① ブックマークの ⚙ のメニューに「再生に合わせる」・最初はオフ（メモの方は今までどおりオン）', s.bmShown && s.bm === false && s.memo === true, s);
 ck('① 欄がスクロールする（検査の前提）', await pg.evaluate(box + '!== null'));
 await away(0); await at(30 * 60 + 5);
 ck('② オフなら、再生中のブックマークが見えなくても追いかけない', !(await vis(30)));
-await pg.click('#vp-bm-follow-' + ID); await pg.waitForTimeout(300);
+await pg.evaluate(ID => { window.vpBmToolsToggle(ID); const p = document.getElementById('vp-bm-tools-pop'); const cur = p.querySelector('[data-k="fol"].on')?.dataset.v; p.querySelector(`[data-k="fol"][data-v="${cur === 'on' ? 'off' : 'on'}"]`).click(); window.vpBmToolsToggle(ID); }, ID); await pg.waitForTimeout(300);
 s = await st();
 ck('③ ブックマークをオンにすると、メモの方は自動でオフ', s.bm === true && s.memo === false && s.memoPref === false, s);
 ck('③ オンにした時点で、再生中のブックマークを見せる', await vis(30));
@@ -89,7 +89,7 @@ s = await st();
 ck('⑥ メモをオンにすると、ブックマークの方は自動でオフ', s.memo === true && s.bm === false && JSON.parse(await pg.evaluate(() => localStorage.getItem('wk_bmFollow'))).on === false, s);
 await away(0); await at(38 * 60 + 5);
 ck('⑥ オフになったブックマークは追いかけない', !(await vis(38)));
-await pg.click('#vp-bm-follow-' + ID); await pg.waitForTimeout(300);
+await pg.evaluate(ID => { window.vpBmToolsToggle(ID); const p = document.getElementById('vp-bm-tools-pop'); const cur = p.querySelector('[data-k="fol"].on')?.dataset.v; p.querySelector(`[data-k="fol"][data-v="${cur === 'on' ? 'off' : 'on'}"]`).click(); window.vpBmToolsToggle(ID); }, ID); await pg.waitForTimeout(300);
 s = await st();
 ck('⑦ もう一度ブックマークをオンにすると、またメモがオフ', s.bm === true && s.memo === false, s);
 const savesBefore = await pg.evaluate(() => window.__saves);   // 開き直しは動画パネルを開いたときのいつもの保存が入るので、その前で数える

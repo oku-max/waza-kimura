@@ -1,9 +1,9 @@
 // ═══ ブックマークの説明・仕切りの「再生中だけ」（v53.122） ═══
 // オーナー「再生中のブックマークのパートだけ説明を表示する、再生中の仕切りだけ開くモードも作ってほしい」。
 // 使い方: node tools/bm-autoopen-check.mjs。本物の index.html で（YouTube は時刻だけ進む偽物）:
-//   ⓪ 見出しのボタンは ⚙ 1つ・押すと展開・一覧はブックマークの枠の中（v53.126）
-//   ① 説明のボタンは押すたびに 隠す → 全部 → 再生中だけ → 隠す。再生中だけの間は、再生中のブックマークが変わるたびにその説明だけ開く・手で開いたものは次に移るまでそのまま
-//   ② 仕切りのボタンも 閉じる → 全部開く → 再生中だけ → 閉じる
+//   ⓪ 見出しのボタンは ⚙ 1つ・押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.127）・一覧はブックマークの枠の中
+//   ① 説明は ⚙ のメニューで 隠す／全部表示／再生中だけ。再生中だけの間は、再生中のブックマークが変わるたびにその説明だけ開く・手で開いたものは次に移るまでそのまま
+//   ② 仕切りも 閉じる／全部開く／再生中だけ
 //   ④ 狭い列（スマホの横向き）では仕切りの名前を1行目に広く・範囲と件数は下の行（v53.125）
 //   ③ 好みはこの端末だけ（wk_bmAutoOpen）・開き直しても続く・動画のデータを書かない
 import http from 'http'; import fs from 'fs'; import path from 'path';
@@ -91,29 +91,37 @@ const FAKE_YT = () => {
   // 動画パネルの「動かす」（スキップ・時刻のボタンと同じ _seekTo）で動かす。止めてから動かしても、動かした所に合わせる
   const setT = async t => { await pg.evaluate(t => { window.__yt.filter(p => !p.__st.dead).forEach(p => p.pauseVideo()); window._vpDrillKit.seek(t); window.__yt.filter(p => !p.__st.dead).forEach(p => p.pauseVideo()); }, t); await wait(900); };
   const S = () => pg.evaluate(id => ({
-    note: document.querySelector(`[data-bm-alltog="${id}"]`)?.textContent, div: document.querySelector(`[data-div-foldall="${id}"]`)?.textContent,
+    // v53.127 から ⚙ のメニューで選ぶ。選ばれている値（hide / all / now）を読む
+    ...(() => { window.vpBmToolsToggle(id); const p = document.getElementById('vp-bm-tools-pop'); const g = k => p?.querySelector(`[data-k="${k}"].on`)?.dataset.v ?? null; const r = { note: g('note'), div: g('div') }; window.vpBmToolsToggle(id); return r; })(),
     notes: [...document.querySelectorAll(`#vp-bm-list-${id} .vp-bm-note`)].map(e => e.textContent.trim()).join(','),
     rows: [...document.querySelectorAll(`#vp-bm-list-${id} [data-bm-idx]`)].map(r => r.querySelector('.vp-bm-ttl')?.textContent).join(','),
   }), ID);
+  // ⚙ のメニューを開いて選ぶ（本物のクリック）
+  const pick = async (k, v) => { await pg.click(`#vp-bm-gear-${ID}`); await pg.waitForSelector('#vp-bm-tools-pop'); await pg.click(`#vp-bm-tools-pop [data-k="${k}"][data-v="${v}"]`); await pg.click(`#vp-bm-gear-${ID}`); await wait(250); };
   await setT(70);
 
-  console.log('── ⓪ 見出しのボタンは ⚙ 1つ・押すと展開（v53.126）──');
-  const g0 = await pg.evaluate(id => ({ tools: document.getElementById('vp-bm-tools-' + id)?.hidden, gear: !!document.getElementById('vp-bm-gear-' + id),
+  console.log('── ⓪ 見出しのボタンは ⚙ 1つ・押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.126〜127）──');
+  const g0 = await pg.evaluate(id => ({ btns: [...document.querySelectorAll(`#vp-bm-section-${id} > div:nth-child(2) button`)].filter(b => b.offsetParent !== null).map(b => b.textContent.trim()),
     inSec: !!document.querySelector(`#vp-bm-section-${id} #vp-bm-list-${id}`) }), ID);
-  ck('⓪ 最初は ⚙ だけ（再生に合わせる・説明・仕切りは畳まれている）・一覧はブックマークの枠の中', g0.gear && g0.tools === true && g0.inSec, g0);
+  ck('⓪ 見出しのボタンは ⚙ だけ・一覧はブックマークの枠の中', JSON.stringify(g0.btns) === '["⚙"]' && g0.inSec, g0);
+  await pg.click(`#vp-bm-gear-${ID}`); await pg.waitForSelector('#vp-bm-tools-pop');
+  const g1 = await pg.evaluate(() => { const p = document.getElementById('vp-bm-tools-pop'); const r = p.getBoundingClientRect();
+    return { cls: p.className, qs: [...p.querySelectorAll('.mfp-q')].map(e => e.textContent), opts: [...p.querySelectorAll('.mfp-list button')].map(b => b.firstChild.textContent + '|' + (b.querySelector('small')?.textContent ? 'd' : '')), edit: !!p.querySelector('[data-k="edit"]'),
+      inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight + 1 }; });
+  ck('⓪ ⚙ を押すとメモと同じ形のメニュー（.memo-fol-pop）: 再生に合わせる・説明・仕切り の見出し、選択肢ごとに1行の説明・✎ 仕切りを編集・画面の中', /memo-fol-pop/.test(g1.cls) && JSON.stringify(g1.qs) === '["再生に合わせる","説明","仕切り"]'
+    && JSON.stringify(g1.opts) === '["隠す|d","全部表示|d","再生中だけ|d","閉じる|d","全部開く|d","再生中だけ|d"]' && g1.edit && g1.inView, g1);
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/gear.png' });
   await pg.click(`#vp-bm-gear-${ID}`); await wait(150);
-  const g1 = await pg.evaluate(id => ({ tools: document.getElementById('vp-bm-tools-' + id).hidden, btns: [...document.querySelectorAll(`#vp-bm-tools-${id} button`)].filter(b => !b.hidden).map(b => b.textContent.trim()), ls: localStorage.getItem('wk_bmToolsOpen') }), ID);
-  ck('⓪ ⚙ を押すと 再生に合わせる・説明・仕切り・✎ 仕切り が出る（この端末に覚える）', g1.tools === false && g1.btns.some(t => /再生に合わせる/.test(t)) && g1.btns.some(t => /説明/.test(t)) && g1.btns.some(t => /仕切り：/.test(t)) && g1.btns.some(t => /✎ 仕切り/.test(t)) && g1.ls === '1', g1);
-  if (process.env.SHOT) await pg.locator(`#vp-bm-section-${ID}`).screenshot({ path: process.env.SHOT + '/gear.png' });
+  ck('⓪ もう一度 ⚙ で閉じる', await pg.evaluate(() => !document.getElementById('vp-bm-tools-pop')));
 
-  console.log('── ① 説明: 押すたびに 隠す → 全部 → 再生中だけ → 隠す ──');
+  console.log('── ① 説明: 隠す／全部表示／再生中だけ ──');
   let s = await S();
-  ck('① 最初は「説明：隠す」・説明は出ていない', s.note === '説明：隠す' && s.notes === '', s);
+  ck('① 最初は「隠す」・説明は出ていない', s.note === 'hide' && s.notes === '', s);
   await pg.evaluate(id => window.vpDivFoldAll(id), ID);   // 仕切りを全部開いておく（行が見えるように）
-  await pg.click(`[data-bm-alltog="${ID}"]`); await wait(200); s = await S();
-  ck('① 1回: 「説明：全部」・説明のある行が全部開く', s.note === '説明：全部' && s.notes === '説明A,説明B,説明C', s);
-  await pg.click(`[data-bm-alltog="${ID}"]`); await wait(300); s = await S();
-  ck('① 2回: 「説明：再生中だけ」・再生中（1:10＝B）の説明だけ', s.note === '説明：再生中だけ' && s.notes === '説明B', s);
+  await pick('note', 'all'); s = await S();
+  ck('① 全部表示: 説明のある行が全部開く', s.note === 'all' && s.notes === '説明A,説明B,説明C', s);
+  await pick('note', 'now'); s = await S();
+  ck('① 再生中だけ: 再生中（1:10＝B）の説明だけ', s.note === 'now' && s.notes === '説明B', s);
   ck('⓪ 何かを「再生中だけ」にしている間は ⚙ に印', await pg.evaluate(id => document.getElementById('vp-bm-gear-' + id).classList.contains('act'), ID));
   await setT(210); s = await S();
   ck('① 再生が C に移ると C の説明だけになる（B は閉じる）', s.notes === '説明C', s);
@@ -121,24 +129,24 @@ const FAKE_YT = () => {
   ck('① 再生中だけの間も、手で開いたものは次に移るまでそのまま', s.notes === '説明A,説明C', s);
   await setT(270); s = await S();
   ck('① 説明の無い D に移ると何も開かない（手で開いた A も閉じる）', s.notes === '', s);
-  await pg.click(`[data-bm-alltog="${ID}"]`); await wait(200); s = await S();
-  ck('① 3回: 「説明：隠す」に戻り、再生が移っても開かない', s.note === '説明：隠す' && s.notes === '', s);
+  await pick('note', 'hide'); s = await S();
+  ck('① 隠す: 閉じて、再生が移っても開かない', s.note === 'hide' && s.notes === '', s);
   await setT(70); s = await S();
   ck('① （隠すのまま）', s.notes === '', s);
 
-  console.log('── ② 仕切り: 押すたびに 閉じる → 全部開く → 再生中だけ → 閉じる ──');
+  console.log('── ② 仕切り: 閉じる／全部開く／再生中だけ ──');
   await pg.evaluate(id => window.vpDivFoldAll(id), ID);   // 全部閉じる
   s = await S();
-  ck('② 「仕切り：閉じる」・どの区切りも閉じている', s.div === '仕切り：閉じる' && s.rows === '', s);
-  await pg.click(`[data-div-foldall="${ID}"]`); await wait(200); s = await S();
-  ck('② 1回: 「仕切り：全部開く」・全部の行が出る', s.div === '仕切り：全部開く' && s.rows === 'A,B,C,D', s);
-  await pg.click(`[data-div-foldall="${ID}"]`); await wait(300); s = await S();
+  ck('② 「閉じる」・どの区切りも閉じている', s.div === 'hide' && s.rows === '', s);
+  await pick('div', 'all'); s = await S();
+  ck('② 全部開く: 全部の行が出る', s.div === 'all' && s.rows === 'A,B,C,D', s);
+  await pick('div', 'now'); s = await S();
   if (process.env.SHOT) await pg.locator(`#vp-bm-section-${ID}`).screenshot({ path: process.env.SHOT + '/autoopen.png' });
-  ck('② 2回: 「仕切り：再生中だけ」・再生中（前半）の区切りだけ開く', s.div === '仕切り：再生中だけ' && s.rows === 'A,B', s);
+  ck('② 再生中だけ: 再生中（前半）の区切りだけ開く', s.div === 'now' && s.rows === 'A,B', s);
   await setT(220); s = await S();
   ck('② 後半に移ると後半だけ開く（前半は閉じる）', s.rows === 'C,D', s);
-  await pg.click(`[data-div-foldall="${ID}"]`); await wait(200); s = await S();
-  ck('② 3回: 「仕切り：閉じる」に戻る', s.div === '仕切り：閉じる' && s.rows === '', s);
+  await pick('div', 'hide'); s = await S();
+  ck('② 閉じる', s.div === 'hide' && s.rows === '', s);
 
   console.log('── ④ 狭い列では仕切りの名前を1行目に広く・範囲と件数は下の行（v53.125）──');
   const lay = w => pg.evaluate(([id, w]) => {
@@ -161,10 +169,10 @@ const FAKE_YT = () => {
   await pg.evaluate(id => { document.getElementById('vp-bm-section-' + id).style.width = ''; const d = window.videos[0].bmDividers[0]; d.label = JSON.parse(window.__snapV)[0].bmDividers[0].label; }, ID);
 
   console.log('── ③ この端末に覚える・動画のデータは変えない ──');
-  await pg.click(`[data-div-foldall="${ID}"]`); await pg.click(`[data-div-foldall="${ID}"]`); await wait(200);
+  await pick('div', 'now');
   ck('③ 「再生中だけ」は localStorage wk_bmAutoOpen に入る', await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_bmAutoOpen') || '{}').div === true));
   await pg.evaluate(id => { window.closeVPanel(); window.openVPanel(id); }, ID); await pg.waitForSelector('#vp-bm-list-AAAAAAAAAAA'); await setT(220); s = await S();
-  ck('③ 開き直しても「仕切り：再生中だけ」で、再生中の区切りだけ開く', s.div === '仕切り：再生中だけ' && s.rows === 'C,D', s);
+  ck('③ 開き直しても「再生中だけ」で、再生中の区切りだけ開く', s.div === 'now' && s.rows === 'C,D', s);
   const diff = await pg.evaluate(() => { const a = JSON.parse(window.__snapV)[0], b = window.videos[0]; return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
   // パネルを開いた・閉じたときの記録（最後に再生・再生回数・見た位置）は前から書く。ブックマーク・仕切り・メモは変えない
   ck('③ ブックマーク・仕切り・メモ（動画のデータ）を変えない', diff.every(k => /^(lastPlayed|lastViewed|playCount|views|lastOpened|watched|lastWatched|lastPos|resume)/.test(k)), diff);
