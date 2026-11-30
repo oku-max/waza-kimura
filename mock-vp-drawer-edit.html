@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — 残すからタグ・チャンネル・プレイリストを編集／ブックマーク・メモを畳む</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない。押した結果はこのページの中だけ。
+  オーナー（2026-12-01）:「残すの中に追加もできるようにしたい。挙動まではイメージできてないので提案してモックで」
+  「下の方にあるタグ編集やプレイリスト名やチャンネル編集、あのあたりの部分を立ち上げるようにしたい。そうすればこのボタンから全部いける」
+  「ブックマークやメモをアコーディオンで閉じられるようにしたい」
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--on-accent:#1a1a1a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--sel-bg:rgba(255,255,255,.05);--blue:#4a8fe0}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;max-width:460px;margin:0 auto;padding-bottom:80px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 14px}
+.banner b{color:#fff}
+.pick{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.pick .q{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--blue)}
+.seg{display:flex;gap:4px}
+.seg button,.opt{flex:1;border:1.5px solid var(--border);border-radius:8px;background:transparent;padding:7px 8px;font-size:11.5px;font-weight:700;text-align:left}
+.seg button.on,.opt.on{border-color:var(--accent);background:var(--sel-bg)}
+.seg button small,.opt small{display:block;font-size:10px;font-weight:500;color:var(--text3);margin-top:1px;line-height:1.45}
+
+/* 動画パネル（スマホ縦） */
+.vp{position:relative;margin:10px 8px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden;height:820px;display:flex;flex-direction:column}
+.player{aspect-ratio:16/9;background:linear-gradient(160deg,#3b4a63,#1f2a3a);position:relative;flex-shrink:0}
+.player .cap{position:absolute;left:10px;right:10px;bottom:18px;background:#000c;color:#fff;font-size:15px;text-align:center;padding:4px}
+.head{display:flex;gap:5px;padding:7px 10px;border-bottom:1px solid var(--border);align-items:center;flex-shrink:0}
+.head .t{flex:1;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb{min-width:30px;height:30px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+.nb.on{border-color:var(--accent);color:var(--accent)}
+.body{flex:1;overflow-y:auto;padding:8px 10px 20px;scroll-behavior:smooth}
+.box{border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--surface);transition:box-shadow .3s}
+.box.flash{box-shadow:0 0 0 2px var(--accent)}
+.bh{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--text2)}
+.bh .fold{border:none;background:none;color:var(--text3);font-size:12px;width:20px;padding:0}
+.bh .n{font-weight:500;color:var(--text3);letter-spacing:0}
+.bh .sp{flex:1}
+.bh .now{font-weight:600;color:var(--accent);letter-spacing:0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.bb{padding:0 10px 10px}
+.box.closed .bb{display:none}
+.bm{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #3a3a3c;font-size:12px}
+.bm .tm{border:1.5px solid var(--border);border-radius:6px;padding:2px 6px;font-family:monospace;font-size:11px;color:var(--text2)}
+.bm.cur .tm{border-color:#c8831a;color:#c8831a}
+.memo{font-size:12px;line-height:1.7;color:var(--text2);background:var(--surface2);border-radius:8px;padding:8px 10px;min-height:70px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1.5px solid var(--border);border-radius:999px;padding:4px 10px;font-size:11.5px;background:transparent}
+.chip.on{border-color:var(--accent);background:var(--sel-bg)}
+.chip.add{border-style:dashed;color:var(--text3)}
+.glbl{font-size:10px;color:var(--text3);margin:8px 0 4px}
+.row{display:flex;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+.row .v{flex:1;border:1.5px solid var(--border);border-radius:8px;padding:6px 8px}
+.row button{border:1.5px solid var(--border);border-radius:8px;background:transparent;padding:6px 8px;font-size:11px}
+
+/* 引き出し */
+.drawer{position:absolute;left:8px;right:8px;top:40px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:4px 10px 10px;max-height:740px;overflow-y:auto;display:none;z-index:5}
+.drawer.on{display:block}
+.dh{display:flex;align-items:center;gap:8px;padding:8px 2px}
+.dh b{font-size:12.5px}
+.dh .sp{flex:1}
+.dh .x{border:1px solid var(--border);border-radius:999px;background:transparent;padding:3px 10px;font-size:11px;color:var(--text2)}
+.gh{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--blue);padding:9px 2px 6px;border-top:1px solid var(--border)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:52px;padding:6px 2px;border:1.5px solid transparent;border-radius:9px;background:transparent;font-size:10.5px}
+.tile .ic{font-size:17px;color:var(--text2);height:20px}
+.tile.new{border-color:#6a5a30;border-style:dashed}
+.tile:hover{background:var(--surface3)}
+.dim{opacity:.45;font-size:10.5px;padding:4px 2px;color:var(--text3)}
+.back{border:1px solid var(--border);border-radius:999px;background:transparent;padding:3px 10px;font-size:11px;color:var(--text2)}
+
+/* シート */
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:62%;background:var(--surface2);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);padding:6px 12px 14px;overflow-y:auto;transform:translateY(105%);transition:transform .22s;z-index:6}
+.sheet.on{transform:none}
+.sheet .grip{width:40px;height:4px;border-radius:2px;background:var(--surface3);margin:2px auto 8px}
+.note{font-size:11px;color:var(--text3);line-height:1.7;padding:8px 12px}
+.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="banner">
+  <b>見本です。</b>本物のデータには書きません。<br>
+  ① ⚙ を押して「残す」の <b>🏷 タグ</b>・<b>📺 チャンネル</b>・<b>📂 プレイリスト</b>（点線＝新しく足すもの）を押してみてください。下の3案で押したときの動きが変わります。<br>
+  ② ブックマーク・メモの見出しの ▾ で畳めます。
+</div>
+
+<div class="pick">
+  <div class="q">① 残すのボタンを押したとき</div>
+  <button class="opt on" data-m="A">A 引き出しの中に開く（おすすめ）<small>引き出しの中身がその編集に切り替わる。「← 戻る」で引き出しに戻る。動画は上に見えたまま。今の下の欄と同じ部品をそのまま入れるだけ</small></button>
+  <button class="opt" data-m="B">B 下から出る窓<small>引き出しを閉じて、画面の下からその編集の窓。動画と字幕は上に見えたまま。閉じると元の画面</small></button>
+  <button class="opt" data-m="C">C 下の欄へ飛ぶ<small>引き出しを閉じて、今ある下の欄までスクロールして光らせる。いちばん薄い（新しい画面を作らない）が、下まで目で追う</small></button>
+  <div class="q" style="margin-top:6px">② 畳んだときの見出し</div>
+  <div class="seg">
+    <button class="on" data-f="1">件数だけ<small>ブックマーク 8件／メモ 3行</small></button>
+    <button data-f="2">件数＋再生中<small>再生中のブックマーク名も見出しに</small></button>
+  </div>
+</div>
+
+<div class="vp" id="vp">
+  <div class="player"><div class="cap">アームフレームで支えきれません。</div></div>
+  <div class="head"><span class="t">01-14- Arm Frames And Positioning</span>
+    <button class="nb" id="gear">⚙</button><button class="nb">☰</button></div>
+  <div class="body" id="body">
+    <div class="box" id="bx-bm">
+      <div class="bh"><button class="fold">▾</button>🔖 ブックマーク <span class="n">8件</span><span class="now"></span><span class="sp"></span><button class="nb" style="width:26px;height:26px;min-width:26px;font-size:12px">⚙</button></div>
+      <div class="bb">
+        <div class="bm"><span class="tm">0:01</span>アップ／フレームの基本</div>
+        <div class="bm cur"><span class="tm">0:12</span>腕が曲がったフレームは負ける</div>
+        <div class="bm"><span class="tm">1:05</span>肘を腰に付ける</div>
+        <div class="bm"><span class="tm">2:30</span>ニーシールドとの違い</div>
+        <div class="bm"><span class="tm">3:22</span>まとめ</div>
+      </div>
+    </div>
+    <div class="box" id="bx-memo">
+      <div class="bh"><button class="fold">▾</button>📝 メモ <span class="n">3行</span><span class="sp"></span><button class="nb" style="width:26px;height:26px;min-width:26px;font-size:12px">⚙</button></div>
+      <div class="bb"><div class="memo">▶0:12 腕が曲がったフレームは相手のプレッシャーに耐えられず、崩れてしまうため避けるべきです。<br>▶1:05 肘を腰に付ける<br>帯の結び目より下に手首</div></div>
+    </div>
+    <div class="box" id="bx-ch"><div class="bh">チャンネル・プレイリスト</div><div class="bb" data-ed="ch"></div></div>
+    <div class="box" id="bx-tag"><div class="bh">タグ</div><div class="bb" data-ed="tag"></div></div>
+  </div>
+
+  <div class="drawer" id="drawer"></div>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="note">
+  <b>どれでも同じこと:</b> 中身は今の下の欄の部品そのもの（タグを押す・＋で新しいタグ・チャンネル／プレイリストの変更・検索）。押した結果も今の欄と同じ所に書く。<br>
+  <b>畳む:</b> 開いているか閉じているかはこの端末だけに覚える（動画のデータに書かない）。メモを畳んでいても、⏱ や写真をメモに入れたら開いて見せる。
+</div>
+
+<script>
+let mode='A', foldStyle='1';
+const TAGS={'タグ1':['トップ','ボトム','スタンディング'],'タグ2':['ガード','パスガード','エスケープ','スイープ'],'タグ3':['クローズド','ハーフ','サイド','マウント'],'タグ4':['フレーム','アンダーフック','お気に入り']};
+const on=new Set(['ボトム','エスケープ','サイド','フレーム']);
+function tagHTML(){return Object.entries(TAGS).map(([g,vs])=>`<div class="glbl">${g}</div><div class="chips">${vs.map(v=>`<button class="chip${on.has(v)?' on':''}" data-t="${v}">${v}</button>`).join('')}<button class="chip add">＋ ${g}</button></div>`).join('');}
+function chHTML(which){
+  const ch=`<div class="glbl">チャンネル</div><div class="row"><span class="v">BJJ Fanatics</span><button>✎ 変更・検索</button></div>`;
+  const pl=`<div class="glbl">プレイリスト</div><div class="chips"><button class="chip on">Arm Frames</button><button class="chip add">✎ 変更・検索</button></div><div class="row" style="margin-top:6px"><button>↪ 移動</button><button>⧉ コピー</button><button style="color:#ff8080">✕ 削除</button></div>`;
+  return which==='ch'?ch:which==='pl'?pl:ch+pl;
+}
+function edHTML(k){return k==='tag'?tagHTML():chHTML(k);}
+function paintBelow(){document.querySelector('[data-ed="ch"]').innerHTML=chHTML();document.querySelector('[data-ed="tag"]').innerHTML=tagHTML();}
+const NAME={tag:'🏷 タグ',ch:'📺 チャンネル',pl:'📂 プレイリスト'};
+
+function drawerHome(){
+  const d=document.getElementById('drawer');
+  d.innerHTML=`<div class="dh"><b>⚙ プレイヤー</b><button class="back">📌 ショートカット</button><span class="sp"></span><button class="x" data-close>閉じる ✕</button></div>
+  <div class="gh" style="border-top:none">字幕</div><div class="dim">（今のまま）</div>
+  <div class="gh">再生</div><div class="dim">（今のまま：リピート・シャッフル・リバース・ループ再生・速度）</div>
+  <div class="gh">残す</div>
+  <div class="tiles">
+    <button class="tile"><span class="ic">🔖</span>ブックマーク</button>
+    <button class="tile"><span class="ic">LOOP</span>ループを作る</button>
+    <button class="tile"><span class="ic">⏱</span>メモに時刻</button>
+    <button class="tile"><span class="ic">📷</span>写真をメモに</button>
+    <button class="tile new" data-ed="tag"><span class="ic">🏷</span>タグ</button>
+    <button class="tile new" data-ed="ch"><span class="ic">📺</span>チャンネル</button>
+    <button class="tile new" data-ed="pl"><span class="ic">📂</span>プレイリスト</button>
+  </div>
+  <div class="gh">AI</div><div class="dim">（今のまま）</div>
+  <div class="gh">その他</div><div class="dim">（今のまま：YouTube検索・タイトル編集・リストに追加・Drive を開く）</div>`;
+}
+function drawerEdit(k){
+  document.getElementById('drawer').innerHTML=`<div class="dh"><button class="back" data-home>← 戻る</button><b>${NAME[k]}</b><span class="sp"></span><button class="x" data-close>閉じる ✕</button></div>
+  <div class="gh" style="border-top:none">${NAME[k]}</div><div>${edHTML(k)}</div>`;
+}
+function openEd(k){
+  const d=document.getElementById('drawer'), s=document.getElementById('sheet');
+  if(mode==='A'){drawerEdit(k);return;}
+  d.classList.remove('on');document.getElementById('gear').classList.remove('on');
+  if(mode==='B'){s.innerHTML=`<div class="grip"></div><div class="dh"><b>${NAME[k]}</b><span class="sp"></span><button class="x" data-sclose>閉じる ✕</button></div>${edHTML(k)}`;s.classList.add('on');return;}
+  const box=document.getElementById(k==='tag'?'bx-tag':'bx-ch');
+  document.getElementById('body').scrollTop=box.offsetTop-8;box.classList.add('flash');setTimeout(()=>box.classList.remove('flash'),1600);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.m){mode=t.dataset.m;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b===t));return;}
+  if(t.dataset.f){foldStyle=t.dataset.f;document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b===t));paintFold();return;}
+  if(t.id==='gear'){const d=document.getElementById('drawer');const o=!d.classList.contains('on');drawerHome();d.classList.toggle('on',o);t.classList.toggle('on',o);return;}
+  if(t.hasAttribute('data-close')){document.getElementById('drawer').classList.remove('on');document.getElementById('gear').classList.remove('on');return;}
+  if(t.hasAttribute('data-home')){drawerHome();return;}
+  if(t.hasAttribute('data-sclose')){document.getElementById('sheet').classList.remove('on');return;}
+  if(t.classList.contains('tile')&&t.dataset.ed){openEd(t.dataset.ed);return;}
+  if(t.dataset.t){const v=t.dataset.t;on.has(v)?on.delete(v):on.add(v);document.querySelectorAll(`[data-t="${v}"]`).forEach(c=>c.classList.toggle('on',on.has(v)));return;}
+  if(t.classList.contains('fold')){t.closest('.box').classList.toggle('closed');paintFold();return;}
+});
+function paintFold(){
+  document.querySelectorAll('.box').forEach(b=>{const f=b.querySelector('.fold');if(!f)return;const c=b.classList.contains('closed');f.textContent=c?'▸':'▾';
+    const now=b.querySelector('.now');if(now)now.textContent=(c&&foldStyle==='2')?'▶ 0:12 腕が曲がったフレームは負ける':'';});
+}
+paintBelow();paintFold();
+</script>
+</body>
+</html>
