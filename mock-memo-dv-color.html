@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — 要約の仕切りの帯の色（4案）</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない。押した結果はこのページの中だけ。
+  オーナー（2026-11-30）:「この要約のパートの紫の見出しも、ちょっとデザイン的に唐突じゃない？」
+  帯はメモの外に重ねて描く層（.memo-dv・高さ30px）なので、どの案も高さ30pxのまま。色はアプリと同じ値（css/style.css）。
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--pur:#6a3fc4;--pur-bg:#efe8fb;--accent:#111}
+body.dark{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--pur:#c9b4f5;--pur-bg:#2f2742;--accent:#e5c47a}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;max-width:620px;margin:0 auto;padding-bottom:60px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 16px}
+.tabs{display:flex;gap:5px;padding:10px 12px 4px;flex-wrap:wrap}
+.tab{flex:1;min-width:120px;padding:7px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:11px;color:var(--text2);text-align:left;line-height:1.4}
+.tab b{display:block;font-size:12px;color:var(--text)}
+.tab.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opts{padding:8px 14px;font-size:11px;color:var(--text3)}
+.desc{margin:6px 12px 10px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.75;color:var(--text2)}
+.desc b{color:var(--text)}
+.memo{margin:0 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.f{flex-shrink:0;width:20px;height:20px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text2);font-size:11px;line-height:18px;text-align:center}
+.sub{font-size:11px;color:var(--text3);margin:2px 0 10px 28px}
+.ov{font-size:13px;font-weight:700;line-height:1.7;padding:10px 0 12px;border-top:1px solid var(--border)}
+.ch{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:6px 0 6px 28px}
+.ch .ts{color:#3d8bd4;font-weight:600;font-size:12px}
+.it{font-size:12.5px;line-height:1.6;padding:2px 0 6px 28px;color:var(--text2)}
+/* 帯（共通） */
+.dv{height:30px;display:flex;align-items:center;gap:8px;padding:0 6px 0 4px;border-radius:7px;margin:6px 0;box-sizing:border-box;overflow:hidden}
+.dv .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dv .c{flex-shrink:0;font-size:11px;font-weight:600;opacity:.75}
+.dv .all{flex-shrink:0;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--surface);white-space:nowrap}
+.dv .m{flex-shrink:0;border:none;background:transparent;font-size:14px;font-weight:700;padding:0 4px;opacity:.8}
+.mk{display:inline}
+/* 今 */
+.v-now .dv{background:var(--pur-bg);color:var(--pur);font-weight:800;font-size:13.5px}
+.v-now .all{border:1px solid currentColor;color:inherit;opacity:.9}
+/* A ブックマークの仕切りと同じ: 背景なし・下に灰の太い線・文字はふつうの色 */
+.v-a .dv{background:transparent;color:var(--text);font-weight:700;font-size:13px;border-radius:0;border-bottom:2px solid var(--text3)}
+.v-a .mk{display:none}
+.v-a .all,.v-b .all,.v-c .all{border:1px solid var(--border);color:var(--text2)}
+.v-a .m,.v-b .m,.v-c .m{color:var(--text3)}
+/* B 薄い灰の面 */
+.v-b .dv{background:var(--surface2);color:var(--text);font-weight:700;font-size:13px}
+.v-b .mk{display:none}
+/* C 左の細い灰の線 */
+.v-c .dv{background:transparent;color:var(--text);font-weight:700;font-size:13px;border-radius:0;border-left:3px solid var(--text3);padding-left:8px}
+.v-c .mk{display:none}
+/* D 紫のまま抑えめ: 背景なし・紫は ■ と下の細い線だけ */
+.v-d .dv{background:transparent;color:var(--text);font-weight:700;font-size:13px;border-radius:0;border-bottom:1px solid var(--pur)}
+.v-d .mk{color:var(--pur)}
+.v-d .all{border:1px solid var(--border);color:var(--text2)}
+.v-d .m{color:var(--text3)}
+</style>
+</head>
+<body class="dark">
+<div class="banner">見本です。本物のデータには何も書きません。<br>メモの要約の「仕切りの帯」（紫の見出し）の見た目を4案並べました。いちばん左は今の紫です。帯の ▸ で中を開閉できます。</div>
+<div class="tabs" id="tabs"></div>
+<div class="opts"><label><input type="checkbox" id="dk" checked> 暗い表示</label></div>
+<div class="desc" id="desc"></div>
+<div class="memo" id="memo"></div>
+<script>
+const PLANS = {
+  now: ['今', '紫の帯（v53.002〜）', '比べる用。いまの本番の見た目。'],
+  a: ['A', 'ブックマークの仕切りと同じ', '背景なし・下に灰の太い線・文字はふつうの色。動画パネルのブックマークの仕切り（▶ ガード距離の…）と同じ形にそろえる。■ の印は無し。'],
+  b: ['B', '薄い灰の面', '帯の形はそのまま、紫をやめて薄い灰の面とふつうの文字色に。■ の印は無し。'],
+  c: ['C', '左の細い線', '背景なし・左に灰の細い線・ふつうの文字色。区切りは線1本。■ の印は無し。'],
+  d: ['D', '紫のまま抑えめ', '背景なし・文字はふつうの色。紫は ■ の印と下の細い線だけに残す（ループの枠の D と同じ考え方）。'],
+};
+const DV = [['ガードリテンションの基本姿勢', '8見出し', [['0:00', '膝と肩の間のスペース'], ['1:12', '相手に正対する']]], ['脚の下からのパスへの対応', '7見出し', [['3:20', 'アンダーパスの止め方']]], ['相手への正しい向き合い方', '1見出し', [['6:40', '角度を作る']]]];
+let plan = 'a'; const open = new Set([0]);
+function render() {
+  tabs.innerHTML = Object.entries(PLANS).map(([k, [h, t]]) => `<button class="tab${plan === k ? ' on' : ''}" onclick="plan='${k}';render()"><b>${h}</b>${t}</button>`).join('');
+  desc.innerHTML = PLANS[plan][2];
+  memo.className = 'memo v-' + plan;
+  memo.innerHTML = `<div class="t"><span class="f">▾</span>✂️ 要約</div><div class="sub">0:00–7:31 · 1か所 · 合計 8分</div>
+    <div class="ov">この動画は、ガードリテンションの基本姿勢として、相手にスペースを与えず、常に膝と肩の間のスペースを占めることの重要性を解説しています。</div>
+    ${DV.map(([n, c, chs], i) => `<div class="dv"><button class="f" onclick="open.has(${i})?open.delete(${i}):open.add(${i});render()">${open.has(i) ? '▾' : '▸'}</button><span class="n"><span class="mk">■ </span>${n}</span><span class="c">${c}</span><button class="all">すべて開く</button><button class="m">⋯</button></div>
+      ${open.has(i) ? chs.map(([ts, t]) => `<div class="ch"><span class="ts">▶${ts}</span>${t}</div><div class="it">要点の行（見本）</div>`).join('') : ''}`).join('')}`;
+}
+dk.onchange = () => document.body.classList.toggle('dark', dk.checked);
+render();
+</script>
+</body>
+</html>
