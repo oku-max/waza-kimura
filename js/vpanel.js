@@ -837,6 +837,12 @@ function _bmStarLv(bm) {
   return n >= 1 ? Math.min(3, n) : 0;
 }
 function _bmStarMin(id) { const m = Number(window._vpBmStarMin?.[id]); return m >= 1 && m <= 3 ? m : 0; }
+// ブックマークの行の ⋯（v53.121）。開いているのは1行だけ・状態は画面の中だけ（動画のデータに書かない）
+function _bmMenuOpen(id, i) { const m = window._vpBmMenu; return !!m && m.id === id && m.i === i; }
+window.vpBmMore = function(id, i) {
+  window._vpBmMenu = _bmMenuOpen(id, i) ? null : { id, i };
+  _refreshBmList(id);
+};
 window.vpBmStar = function(id, i) {
   const v = (window.videos || []).find(x => x.id === id);
   const bm = v?.bookmarks?.[i]; if (!bm) return;
@@ -1052,20 +1058,30 @@ function _bmRowHTML(id, bm, i) {
       : 'border-bottom:1px solid var(--border);padding:6px 8px;';
     const lv = _bmStarLv(bm);
     return `<div data-bm-idx="${i}" class="vp-bm-rowwrap${lv && !isExpanded ? ' starred lv' + lv : ''}" style="${rowStyle}">
-      <div style="display:flex;align-items:center;gap:5px">
-        <button class="vp-bm-tbtn" onclick="vpBmTimeClick('${id}',${i},${bm.time}${hasEnd ? ',' + bm.endTime : ''})" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid ${hasEnd ? 'var(--accent)' : 'var(--accent)'};background:${hasEnd ? 'var(--surface)' : 'transparent'};color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="${hasEnd ? 'AB再生開始' : 'ここから再生'}">${timeLabel}</button>
-        ${(() => {
-          // 題名を押すと説明（アコーディオン）の開閉（v52.986・オーナー「時間を押すとジャンプ／タイトルとアコーディオンボタンで開閉」）。
-          // ジャンプは左の時刻のボタンだけ。説明の無いブックマークは、開くものが無いので題名を押しても何もしない
-          const canTog = hasDesc && !isExpanded;
-          return `<span class="vp-bm-ttl" style="flex:0 1 auto;min-width:0;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:${canTog ? 'pointer' : 'default'}"${canTog ? ` onclick="event.stopPropagation();vpBmNoteToggle('${id}',${i})" title="${noteOpen ? '説明を隠す' : '説明を表示'}"` : ''}>${bm.label || '（ラベルなし）'}</span>`;
-        })()}
-        ${hasDesc && !isExpanded ? `<button class="vp-bm-note-tog${noteOpen ? ' open' : ''}" onclick="event.stopPropagation();vpBmNoteToggle('${id}',${i})" title="${noteOpen ? '説明を隠す' : '説明を表示'}">⌄</button>` : ''}
-        <span style="flex:1"></span>
-        ${isExpanded ? '' : `<button class="vp-bm-drill${window.wkDrillBmCount?.(id, i) ? ' on' : ''}" onclick="event.stopPropagation();wkDrillFromBm('${id}',${i},this)" title="この区間をループにする">${window.wkDrillBmLabel?.(id, i) || '<span class="drl-pill">LOOP</span>'}</button>`}
-        <button class="vp-bm-star${lv ? ' on' : ''}" data-lv="${lv}" onclick="event.stopPropagation();vpBmStar('${id}',${i})" aria-label="星 ${lv}" title="押すたびに星が増える（★★★の次は外れる）">${lv ? '★'.repeat(lv) : '☆'}</button>
-        <button onclick="${isExpanded ? `vpBmSave('${id}',${i})` : `vpBmToggleEdit('${id}',${i})`}" style="padding:2px 7px;border-radius:5px;border:1px solid ${isExpanded ? 'var(--accent)' : 'var(--border)'};background:${isExpanded ? 'var(--accent)' : 'transparent'};color:${isExpanded ? '#fff' : 'var(--text3)'};font-size:9px;font-weight:${isExpanded ? '600' : 'normal'};cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap">${isExpanded ? '✔ 保存' : '編集'}</button>
-      </div>
+      ${(() => {
+        // 時刻のボタンだけがジャンプ。題名と ⌄ は説明の開閉（v52.986）。説明の無いブックマークは題名を押しても何もしない
+        const canTog = hasDesc && !isExpanded;
+        const tBtn = `<button class="vp-bm-tbtn" onclick="vpBmTimeClick('${id}',${i},${bm.time}${hasEnd ? ',' + bm.endTime : ''})" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:${hasEnd ? 'var(--surface)' : 'transparent'};color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="${hasEnd ? 'AB再生開始' : 'ここから再生'}">${timeLabel}</button>`;
+        const ttl = `<span class="vp-bm-ttl"${canTog ? ` onclick="event.stopPropagation();vpBmNoteToggle('${id}',${i})" title="${noteOpen ? '説明を隠す' : '説明を表示'}" style="cursor:pointer"` : ''}>${bm.label || '（ラベルなし）'}</span>`;
+        const tog = canTog ? `<button class="vp-bm-note-tog${noteOpen ? ' open' : ''}" onclick="event.stopPropagation();vpBmNoteToggle('${id}',${i})" title="${noteOpen ? '説明を隠す' : '説明を表示'}">⌄</button>` : '';
+        const starBtn = `<button class="vp-bm-star${lv ? ' on' : ''}" data-lv="${lv}" onclick="event.stopPropagation();vpBmStar('${id}',${i})" aria-label="星 ${lv}" title="押すたびに星が増える（★★★の次は外れる）">${lv ? '★'.repeat(lv) : '☆'}</button>`;
+        if (isExpanded) {
+          // 編集中は今までどおり（☆ と ✔ 保存）
+          return `<div class="vp-bm-line">${tBtn}${ttl}<span style="flex:1"></span>${starBtn}`
+            + `<button onclick="vpBmSave('${id}',${i})" style="padding:2px 7px;border-radius:5px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:9px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap">✔ 保存</button></div>`;
+        }
+        // 行には 時刻・題名（2行まで）・付いている星とループの印・⋯ だけ。LOOP・☆・編集 は ⋯ の中（v53.121・オーナー決定 mock-bm-title.html の C）
+        const nLoop = window.wkDrillBmCount?.(id, i) || 0;
+        const open = _bmMenuOpen(id, i);
+        const marks = (lv ? `<span class="vp-bm-lvmark">${'★'.repeat(lv)}</span>` : '')
+          + (nLoop ? `<button class="vp-bm-loopmark" onclick="event.stopPropagation();wkDrillFromBm('${id}',${i},this)" title="この区間のループ">${window.wkDrillBmLabel?.(id, i) || ''}</button>` : '');
+        const more = `<button class="vp-bm-more${open ? ' open' : ''}" onclick="event.stopPropagation();vpBmMore('${id}',${i})" title="ループ・星・編集" aria-label="ループ・星・編集">⋯</button>`;
+        const acts = open ? `<div class="vp-bm-acts">`
+          + `<button class="vp-bm-drill${nLoop ? ' on' : ''}" onclick="event.stopPropagation();wkDrillFromBm('${id}',${i},this)" title="この区間をループにする">${window.wkDrillBmLabel?.(id, i) || '<span class="drl-pill">LOOP</span>'}</button>`
+          + starBtn
+          + `<button class="vp-bm-edit" onclick="vpBmToggleEdit('${id}',${i})">編集</button></div>` : '';
+        return `<div class="vp-bm-line">${tBtn}${ttl}${tog}${marks}${more}</div>${acts}`;
+      })()}
       ${hasDesc && !isExpanded && noteOpen ? ((bm.note ? `<div class="vp-bm-note">${_vpEsc(bm.note)}</div>` : '') + (mirHTML ? `<div class="vp-bm-note vp-bm-mir">${mirHTML}</div>` : '')) : ''}
       ${editorHTML}
     </div>`;
@@ -1779,6 +1795,7 @@ export function vpAddBm(id) {
   if (!v.bookmarks) v.bookmarks = [];
   v.bookmarks.push({ time, label: '', note: '' });
   v.bookmarks.sort((a, b) => a.time - b.time);
+  window._vpBmMenu = null;   // 並びが変わるので ⋯ は閉じる
   _refreshBmList(id);
   window.debounceSave?.();
   window.toast?.('🔖 ' + _formatTime(time) + ' を記録しました');
@@ -1800,6 +1817,7 @@ export function vpDeleteBm(id, idx) {
   const v = (window.videos||[]).find(v => v.id === id);
   if (!v || !v.bookmarks) return;
   v.bookmarks.splice(idx, 1);
+  window._vpBmMenu = null;
   _refreshBmList(id);
   window.debounceSave?.();
 }
@@ -1929,6 +1947,7 @@ export function vpBmTimeClick(id, idx, startTime, endTime) {
 
 // 編集パネルのトグル
 export function vpBmToggleEdit(id, idx) {
+  window._vpBmMenu = null;   // ⋯ は閉じる
   if (!window._vpBmExpanded) window._vpBmExpanded = {};
   const vid = id;
   if (window._vpBmExpanded[vid] === idx) {

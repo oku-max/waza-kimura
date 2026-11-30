@@ -95,6 +95,8 @@ const FAKE_YT = () => {
   await pg.waitForFunction(() => window._vpDrillKit.now() != null);
   await pg.evaluate(() => window.vpDivFoldAll?.('AAAAAAAAAAA'));
   const yt = () => pg.evaluate(() => { const p = window.__yt[window.__yt.length - 1]; return { t: p.__st.t, rate: p.__st.rate }; });
+  // v53.121: 行の LOOP は ⋯ の中。開いていなければ開く
+  const bmActs = async (vid, i) => { if (!await pg.locator(`#vp-bm-list-${vid} [data-bm-idx="${i}"] .vp-bm-acts`).count()) { await pg.click(`#vp-bm-list-${vid} [data-bm-idx="${i}"] .vp-bm-more`); await wait(100); } };
   // v53.118: ループの2回押しの1回目は ⚙ の引き出し（残す ＞ ループを作る）から
   const loopTap = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="loop"]'); await pg.click('#vp-more-menu [data-k="loop"]'); };
   const loopTileHasPill = async () => { await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="loop"]');
@@ -104,11 +106,13 @@ const FAKE_YT = () => {
   const alive = s => Object.values(s.items || {}).filter(d => !d.del);
 
   console.log('── ① ブックマークの行の LOOP ──');
-  let row = await pg.evaluate(() => [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] > div > *')].map(c => c.className.includes('vp-bm-drill') ? 'LOOP' : c.className.includes('vp-bm-star') ? 'STAR' : /編集/.test(c.textContent) ? 'EDIT' : '').filter(Boolean).join('>'));
-  ck('① 行の右に LOOP・★・編集 の順で並ぶ', row === 'LOOP>STAR>EDIT', row);
-  const noWrap = await pg.evaluate(() => [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA [data-bm-idx]')].every(r => { const e = [...r.querySelectorAll('button')].find(x => /編集/.test(x.textContent)); return e && e.getBoundingClientRect().height < 26; }) && document.documentElement.scrollWidth <= 390);
+  // v53.121 から LOOP・☆・編集 は行の ⋯ の中（mock-bm-title.html の C）
+  await bmActs('AAAAAAAAAAA', 1);
+  let row = await pg.evaluate(() => [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-acts > *')].map(c => c.className.includes('vp-bm-drill') ? 'LOOP' : c.className.includes('vp-bm-star') ? 'STAR' : /編集/.test(c.textContent) ? 'EDIT' : '').filter(Boolean).join('>'));
+  ck('① 行の ⋯ に LOOP・★・編集 の順で並ぶ', row === 'LOOP>STAR>EDIT', row);
+  const noWrap = await pg.evaluate(() => { const e = [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-acts button')].find(x => /編集/.test(x.textContent)); return e && e.getBoundingClientRect().height < 30 && document.documentElement.scrollWidth <= 390; });
   ck('① 390px でも「編集」が1行のまま・横にはみ出さない', noWrap);
-  await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-drill');
+  await bmActs('AAAAAAAAAAA', 1); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"1\"] .vp-bm-acts .vp-bm-drill');
   await wait(300);
   let card = await pg.evaluate(() => ({ name: document.getElementById('vp-drill-name')?.value, a: document.getElementById('vp-drill-a')?.textContent, b: document.getElementById('vp-drill-b')?.textContent }));
   ck('① その時刻〜次のブックマークが区間・名前はブックマークの題名', card.name === 'デラヒーバフック' && card.a === '1:00' && card.b === '3:20', card);
@@ -160,20 +164,21 @@ const FAKE_YT = () => {
   vp = await pg.evaluate(() => ({ mir: !!window._vpMirrored, slot: document.getElementById('vp-drill-slot').innerHTML }));
   await wait(300);
   ck('③ 閉じたら動画パネルの反転・速度を元に戻す・カードが消える', !vp.mir && (await yt()).rate === 1 && vp.slot === '', { vp, yt: await yt() });
-  ck('① 保存したブックマークの LOOP に印と本数が付く', await pg.evaluate(() => { const b = document.querySelector('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-drill'); return b.classList.contains('on') && /LOOP/.test(b.textContent) && b.querySelector('.drl-bm-n')?.textContent === '1'; }));
+  await bmActs('AAAAAAAAAAA', 1);
+  ck('① 保存したブックマークの LOOP に印と本数が付く', await pg.evaluate(() => { const b = document.querySelector('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-acts .vp-bm-drill'); return b.classList.contains('on') && /LOOP/.test(b.textContent) && b.querySelector('.drl-bm-n')?.textContent === '1'; }));
   console.log('── ②A 同じブックマーク区間から複数（v52.991） ──');
-  await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-drill'); await wait(200);
+  await bmActs('AAAAAAAAAAA', 1); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"1\"] .vp-bm-acts .vp-bm-drill'); await wait(200);
   ck('②A ループがある区間は、押すと小さなメニュー（その区間のループ・▶・直す・＋ もう1本）', await pg.evaluate(() => { const p = document.getElementById('drl-bm-pop'); return !!p && /フックの出し入れ/.test(p.textContent) && !!p.querySelector('[data-run]') && !!p.querySelector('[data-edit]') && /この区間でもう1本/.test(p.textContent); }));
   await pg.click('#drl-bm-pop [data-new]'); await wait(200);
   ck('②A 「＋ この区間でもう1本」で同じ区間のカードが出る', await pg.evaluate(() => document.getElementById('vp-drill-a')?.textContent === '1:00' && document.getElementById('vp-drill-b')?.textContent === '3:20' && !document.getElementById('drl-bm-pop')));
   const b1 = await pg.evaluate(() => document.getElementById('vp-drill-name').value);
   await pg.click('.dr-save'); await wait(200);
-  await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-drill'); await wait(150); await pg.click('#drl-bm-pop [data-new]'); await wait(200);
+  await bmActs('AAAAAAAAAAA', 1); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"1\"] .vp-bm-acts .vp-bm-drill'); await wait(150); await pg.click('#drl-bm-pop [data-new]'); await wait(200);
   const b2 = await pg.evaluate(() => document.getElementById('vp-drill-name').value);
   ck('②A 2本目からは番号（デラヒーバフック → デラヒーバフック 2）', b1 === 'デラヒーバフック' && b2 === 'デラヒーバフック 2', [b1, b2]);
   await pg.click('#vp-drill-slot .dr-x'); await wait(150);
   ck('②A LOOP の本数が2になる', await pg.evaluate(() => document.querySelector('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .drl-bm-n')?.textContent === '2'));
-  await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-drill'); await wait(150);
+  await bmActs('AAAAAAAAAAA', 1); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"1\"] .vp-bm-acts .vp-bm-drill'); await wait(150);
   await pg.evaluate(() => [...document.querySelectorAll('#drl-bm-pop [data-edit]')].pop().click()); await wait(200);
   ck('②A 「直す」でそのループの区間を直すカード', /区間を直す/.test(await pg.textContent('#vp-drill-slot')));
   await pg.click('#vp-drill-slot .dr-x'); await wait(150);
@@ -213,7 +218,7 @@ const FAKE_YT = () => {
   await wait(200);
   ck('⑤ 消した分は番号の数えに入らない', await tap2(300, 320) === 'グリップ');
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
-  await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="3"] .vp-bm-drill'); await wait(200);
+  await bmActs('AAAAAAAAAAA', 3); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"3\"] .vp-bm-acts .vp-bm-drill'); await wait(200);
   ck('① 終わりの時刻があるブックマークはそこまで', await pg.textContent('#vp-drill-b') === '16:00');
   await pg.click('.dr-save'); await wait(200);
   // ── 動画パネルの「ループ」の枠（v53.115・オーナー決定 mock-vp-loops.html の A）──
@@ -249,7 +254,7 @@ const FAKE_YT = () => {
   await setT(12); await loopTap(); await wait(250); await setT(20); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
   ck('⑤ 開始より前にブックマークが無ければ、動画の名前', await pg.evaluate(() => document.getElementById('vp-drill-name')?.value) === '教則B');
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
-  await pg.click('#vp-bm-list-BBBBBBBBBBB [data-bm-idx="0"] .vp-bm-drill'); await wait(200);
+  await bmActs('BBBBBBBBBBB', 0); await pg.click('#vp-bm-list-BBBBBBBBBBB [data-bm-idx=\"0\"] .vp-bm-acts .vp-bm-drill'); await wait(200);
   ck('① 最後のブックマークは動画の終わりまで', await pg.textContent('#vp-drill-b') === '10:00');
   await pg.click('.dr-save'); await wait(200);
   await pg.evaluate(() => window.closeVPanel());
