@@ -56,7 +56,7 @@ const FAKE_YT = () => {
 
 
 {
-  const ctx = await b.newContext({ viewport: { width: 1300, height: 900 }, locale: 'ja-JP' });
+  const ctx = await b.newContext({ viewport: { width: 1300, height: 900 }, locale: 'ja-JP', colorScheme: process.env.DARK ? 'dark' : 'light' });   // DARK=1 で暗い表示の画面を撮る
   await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`), r => r.abort());
   const FB_STUB = `(function(){ if (window.firebase) return;
     const noop=()=>{}; const p=(v)=>Promise.resolve(v);
