@@ -2142,3 +2142,14 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .memo-fol-pop .mfp-seg button.on{background:var(--accent,#e5c47a);color:var(--on-accent,#1a1a1a);font-weight:700}
 .memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
 .vp-bm-tools-pop .vp-bm-pop-edit{border:none;background:var(--surface3,#444);color:var(--text2);border-radius:999px;font-size:11px;padding:7px 10px;margin-top:12px}
+
+/* 小さなメニューを色を抑えてミニマルに（v53.131・オーナー「色がうるさくて目がチカチカする。2枚目（動画の ⚙ の引き出し）を参考に」）:
+   見出しは灰色・選んでいるものは金で塗らず、少し明るい地と白い太字（説明つきの選択肢は右に ✓）だけ */
+.memo-fol-pop .mfp-q{color:var(--text3)}
+.memo-fol-pop .mfp-seg button{background:transparent;color:var(--text2);font-weight:500;border:1px solid var(--border,#3a3a3a)}
+.memo-fol-pop .mfp-seg button.on{background:var(--surface3,#444);color:var(--text);font-weight:700;border-color:transparent}
+.memo-fol-pop .mfp-list button{color:var(--text2);position:relative;padding-right:28px}
+.memo-fol-pop .mfp-list button.on{background:var(--surface3,#444);color:var(--text);font-weight:700}
+.memo-fol-pop .mfp-list button.on::after{content:'✓';position:absolute;right:10px;top:8px;font-size:12px;color:var(--text)}
+.memo-fol-pop .mfp-list button.on small{color:var(--text3)}
+.memo-fol-pop .mfp-list button:hover:not(.on){background:rgba(255,255,255,.04)}
