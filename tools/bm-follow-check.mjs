@@ -63,7 +63,7 @@ await pg.evaluate(([ID, bms]) => {
 await pg.waitForSelector(L); await pg.waitForTimeout(900);
 const bm0 = await pg.evaluate(() => { window.__saves = 0; return JSON.stringify(window.videos[0].bookmarks); });
 const st = () => pg.evaluate((ID) => ({ bm: (ID=>{window.vpBmToolsToggle(ID);const p=document.getElementById('vp-bm-tools-pop');const v=p?.querySelector('[data-k="fol"].on')?.dataset.v;window.vpBmToolsToggle(ID);return v;})(ID) === 'on', bmShown: (ID=>{window.vpBmToolsToggle(ID);const p=document.getElementById('vp-bm-tools-pop');const v=p?.querySelector('[data-k="fol"].on')?.dataset.v;window.vpBmToolsToggle(ID);return v;})(ID) != null,   // v53.127 から ⚙ のメニューの中
-  memo: document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`)?.classList.contains('on'), memoPref: JSON.parse(localStorage.getItem('wk_memoFollow') || '{}').on }), ID);
+  memo: document.querySelector(`#vp-memo-follow-${ID} .vp-memo-gear`)?.classList.contains('act'), /* v53.130 から メモの見出しは ⚙（オンの間は印） */ memoPref: JSON.parse(localStorage.getItem('wk_memoFollow') || '{}').on }), ID);
 const box = `(() => { let e = document.querySelector('${L}').parentElement; while (e && e !== document.body) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 4) return e; e = e.parentElement; } return null; })()`;
 const vis = i => pg.evaluate(([box, L, i]) => { const b = eval(box), r = document.querySelector(`${L} [data-bm-idx="${i}"]`).getBoundingClientRect(), br = b.getBoundingClientRect(); return r.top >= br.top - 1 && r.bottom <= br.bottom + 1; }, [box, L, i]);
 const away = async i => { await pg.evaluate(([L, i]) => document.querySelector(`${L} [data-bm-idx="${i}"]`).scrollIntoView({ block: 'start' }), [L, i]); await pg.mouse.wheel(0, 1); await pg.waitForTimeout(4300); };
@@ -84,7 +84,7 @@ const cls = await pg.evaluate((L) => document.querySelector(`${L} [data-bm-idx="
 ck('④ 再生中の行の色は今までどおり', cls);
 await pg.evaluate((L) => document.querySelector(`${L} [data-bm-idx="2"]`).scrollIntoView({ block: 'start' }), L); await pg.waitForTimeout(150); await at(35 * 60 + 30);
 ck('⑤ 手で動かした直後（4秒）は戻さない', !(await vis(35)));
-await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).click(), ID); await pg.waitForTimeout(300);
+await pg.evaluate((ID) => { document.querySelector(`#vp-memo-follow-${ID} .vp-memo-gear`).click(); const p = document.getElementById('memo-fol-pop'); const on = p.querySelector('[data-q="on"].on')?.dataset.v === '1'; p.querySelector(`[data-q="on"][data-v="${on ? '0' : '1'}"]`).click(); document.getElementById('memo-fol-pop')?.remove(); }, ID); await pg.waitForTimeout(300);
 s = await st();
 ck('⑥ メモをオンにすると、ブックマークの方は自動でオフ', s.memo === true && s.bm === false && JSON.parse(await pg.evaluate(() => localStorage.getItem('wk_bmFollow'))).on === false, s);
 await away(0); await at(38 * 60 + 5);

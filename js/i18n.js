@@ -1032,6 +1032,7 @@
     '再生中の区切りだけ開き、次へ移ったら閉じる':'Open only the playing section; close it when playback moves on',
     'メモを表示（試作）':'Show memo (trial)','ブックマークの説明に、メモの同じ時刻の内容を出す（メモは書き換えません）':'Show the memo lines at the same time inside the bookmark notes (the memo is not changed)',
     '✎ 仕切りを編集':'✎ Edit sections',
+    'メモの表示（再生に合わせる・開き方）':'Memo display (follow playback, how to open)','再生中の所に印を付け、追いかけて、開く（ブックマークの「再生に合わせる」とは同時に使えません）':'Highlight, follow and open the part being played (cannot be used together with the bookmarks’ “Follow playback”)',
     '説明：再生中だけ':'Notes: playing only','説明：全部':'Notes: all','説明：隠す':'Notes: hidden','仕切り：再生中だけ':'Sections: playing only','仕切り：全部開く':'Sections: all open','仕切り：閉じる':'Sections: closed',
     '押すたびに 隠す → 全部 → 再生中だけ':'Each tap: hidden → all → playing only','押すたびに 閉じる → 全部開く → 再生中だけ':'Each tap: closed → all open → playing only',
     '動画パネルの ⚙ の右に出すボタンを4つまで選べます。どの端末でも同じものが出ます。動画パネルの ⚙ ＞ 📌 ショートカット からも選べます。':'Choose up to 4 buttons to show to the right of ⚙ in the video panel. They are the same on every device. You can also choose them from ⚙ › 📌 Shortcuts in the video panel.',

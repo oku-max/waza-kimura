@@ -268,14 +268,15 @@
     // 出す条件は「メモに時刻のリンク（▶ 0:42）があるとき」（v53.087・オーナー「そんなあやふやな条件で決めんな。
     // ユーザーが途中で消すことなんかいくらでもある。タイムスタンプがあるときとか、もっと確実なものに」。前は ✂️ 要約の題があるときだけ）
     const has = !!cur.el.querySelector('a.ts-link[data-sec]'), P = pref(), en = window.WK_LANG?.() === 'en';
-    const html = !has ? '' : `<button class="vp-memo-fol${P.on ? ' on' : ''}" data-f="toggle" title="${en ? 'Highlight, follow and open the part being played' : '再生中の所に印を付け、追いかけて、開く'}">▶ ${en ? 'Follow playback' : '再生に合わせる'}</button><button class="vp-memo-fol-opt" data-f="opt" title="${en ? 'How to open' : '開き方'}">▾</button>`;
+    // v53.130 からブックマークの見出しと同じ ⚙ 1つ（オーナー「こっちも歯車ボタンで統一するべき。デザインの統一って大事」）。
+    // 押すと 再生に合わせる（オン／オフ）・どこまで開くか・再生が次へ移ったら のメニュー。オンの間は ⚙ に印（ブックマークの ⚙ と同じ .act）
+    const html = !has ? '' : `<button class="vp-bm-gear vp-memo-gear${P.on ? ' act' : ''}" data-f="opt" title="${en ? 'Memo display (follow playback, how to open)' : 'メモの表示（再生に合わせる・開き方）'}">⚙</button>`;
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
     box.onclick = ev => {
       const b = ev.target.closest('[data-f]'); if (!b) return;
       ev.preventDefault(); ev.stopPropagation();
-      if (b.dataset.f === 'toggle') { const p = pref(); p.on = !p.on; setPref(p); if (p.on) window.wkBmFollowSet?.(false); autoReset(); renderFollow(); nowSync(true); }
-      else followMenu(b);
+      followMenu(b);
     };
   }
   function followMenu(btn) {
@@ -285,7 +286,11 @@
     const draw = () => {
       const P = pref();
       const opt = (q, v, t, d) => `<button data-q="${q}" data-v="${v}" class="${P[q] === v ? 'on' : ''}">${t}${d ? `<small>${d}</small>` : ''}</button>`;
-      pop.innerHTML = `<div class="mfp-q">${en ? 'What to open' : 'どこまで開くか'}</div><div class="mfp-list">`
+      const onv = P.on ? '1' : '0';
+      pop.innerHTML = `<div class="mfp-q">${en ? 'Follow playback' : '再生に合わせる'}</div><div class="mfp-seg">`
+        + `<button data-q="on" data-v="1" class="${onv === '1' ? 'on' : ''}">${en ? 'On' : 'オン'}</button><button data-q="on" data-v="0" class="${onv === '0' ? 'on' : ''}">${en ? 'Off' : 'オフ'}</button>`
+        + `</div><div class="mfp-n">${en ? 'Highlight, follow and open the part being played (cannot be used together with the bookmarks’ “Follow playback”)' : '再生中の所に印を付け、追いかけて、開く（ブックマークの「再生に合わせる」とは同時に使えません）'}</div>`
+        + `<div class="mfp-q">${en ? 'What to open' : 'どこまで開くか'}</div><div class="mfp-list">`
         + opt('scope', 'dv', en ? 'Divider only' : '仕切りだけ', en ? 'Open the divider. Bookmarks stay closed.' : '再生中の仕切りを開く。中のブックマークは閉じたまま')
         + opt('scope', 'bm', en ? 'Current bookmark only' : '再生中のブックマークだけ', en ? 'Open just the bookmark being played.' : '再生中のブックマークを1つだけ開く')
         + opt('scope', 'all', en ? 'All bookmarks' : 'ブックマークごと', en ? 'Open the divider and every bookmark in it.' : '再生中の仕切りと、中のブックマークを全部開く')
@@ -295,15 +300,21 @@
     };
     draw();
     document.body.appendChild(pop);
-    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = pop.offsetWidth;   // 表示の大きさで割り戻す（v53.034）
-    pop.style.left = Math.max(8, Math.min(r.right / k - w, window.innerWidth / k - w - 8)) + 'px';
-    pop.style.top = (r.bottom / k + 4) + 'px';
+    // 置き場所はブックマークの ⚙ と同じ（v53.130・オーナー「スクロールできなくて見切れてる」。前はボタンの真下に高さの上限なしで置いていた）:
+    // 下に入りきらなければ上へずらし、高さの上限は置いた位置から画面の下まで・入りきらない分は中でスクロール
+    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
+    const vw = window.innerWidth / k, vh = window.innerHeight / k;
+    pop.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+    let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+    pop.style.top = top + 'px'; pop.style.maxHeight = (vh - top - 8) + 'px'; pop.style.overflowY = 'auto';
     pop.addEventListener('click', e => {
       const b = e.target.closest('button[data-q]'); if (!b) return;
-      const p = pref(); p[b.dataset.q] = b.dataset.v; setPref(p); draw();
+      const p = pref();
+      if (b.dataset.q === 'on') { p.on = b.dataset.v === '1'; setPref(p); if (p.on) window.wkBmFollowSet?.(false); autoReset(); renderFollow(); nowSync(true); draw(); return; }
+      p[b.dataset.q] = b.dataset.v; setPref(p); draw();
       if (p.on) { autoReset(); nowSync(true); }
     });
-    const off = e => { if (!e.target.closest('#memo-fol-pop') && e.target !== btn) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
+    const off = e => { if (!e.target.closest('#memo-fol-pop') && !e.target.closest('.vp-memo-gear')) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
   }
 
