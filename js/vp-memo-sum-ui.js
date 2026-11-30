@@ -133,7 +133,7 @@
     const en = window.WK_LANG?.() === 'en';
     L.innerHTML = rows.map((r, i) => `<div class="memo-dv" data-i="${i}" style="top:${r.top}px;left:${left}px;width:${width}px">
       <button class="memo-dv-f" data-a="fold" aria-expanded="${r.bar.open}">${r.bar.open ? '▾' : '▸'}</button>
-      <span class="memo-dv-n" data-a="fold">■ <span data-user-text="1">${esc(r.bar.label || '（名前なし）')}</span></span>
+      <span class="memo-dv-n" data-a="fold"><span data-user-text="1">${esc(r.bar.label || '（名前なし）')}</span></span>
       ${r.bar.open ? '' : `<span class="memo-dv-c">${en ? r.bar.n + ' headings' : r.bar.n + '見出し'}</span>`}
       <button class="memo-dv-all" data-a="all">${r.bar.allOpen ? (en ? 'Close all' : 'すべて閉じる') : (en ? 'Open all' : 'すべて開く')}</button>
       <button class="memo-dv-m" data-a="menu" title="この仕切りの区間で">⋯</button></div>`).join('');

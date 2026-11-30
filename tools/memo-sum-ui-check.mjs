@@ -387,30 +387,30 @@ let s14 = await at14(150);
 const fol = await pg.evaluate((ID) => document.getElementById('vp-memo-follow-' + ID)?.textContent.replace(/\s+/g, ''), ID);
 ck('⑭ Memo の見出しに「▶ 再生に合わせる」と ▾（要約があるとき）・オフなら何も開かない', /再生に合わせる/.test(fol) && !(await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).classList.contains('on'), ID)) && !s14.姿勢 && s14.bars.every(b => /^▸/.test(b)), { fol, s14 });
 await bar14('前半', '.memo-dv-all'); s14 = await S14();
-ck('⑭ 閉じた仕切りの「すべて開く」で仕切りと中のブックマークが全部開き、「すべて閉じる」になる', s14.姿勢 && s14.腕 && !s14.移行 && /^▾■前半すべて閉じる/.test(s14.bars[0]), s14);
+ck('⑭ 閉じた仕切りの「すべて開く」で仕切りと中のブックマークが全部開き、「すべて閉じる」になる', s14.姿勢 && s14.腕 && !s14.移行 && /^▾前半すべて閉じる/.test(s14.bars[0]), s14);
 await bar14('前半', '.memo-dv-all'); s14 = await S14();
-ck('⑭ 「すべて閉じる」で中のブックマークが閉じ、仕切りは開いたまま「すべて開く」', !s14.姿勢 && !s14.腕 && /^▾■前半すべて開く/.test(s14.bars[0]), s14);
+ck('⑭ 「すべて閉じる」で中のブックマークが閉じ、仕切りは開いたまま「すべて開く」', !s14.姿勢 && !s14.腕 && /^▾前半すべて開く/.test(s14.bars[0]), s14);
 // オンにする（再生中のブックマークだけ・前の所を閉じる が既定）
 await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol`).click(), ID); await pg.waitForTimeout(150);
 await open14(); s14 = await at14(150);
-ck('⑭ オン（この端末に覚える）・再生中のブックマークだけ: 2:30 で「姿勢」だけ開く（仕切りも開く・後半は閉じたまま）', s14.姿勢 && !s14.腕 && !s14.移行 && /^▾■前半/.test(s14.bars[0]) && /^▸■後半/.test(s14.bars[1])
+ck('⑭ オン（この端末に覚える）・再生中のブックマークだけ: 2:30 で「姿勢」だけ開く（仕切りも開く・後半は閉じたまま）', s14.姿勢 && !s14.腕 && !s14.移行 && /^▾前半/.test(s14.bars[0]) && /^▸後半/.test(s14.bars[1])
   && await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_memoFollow')).on === true), s14);
 s14 = await at14(320);
 ck('⑭ 5:20 に進むと「姿勢」を閉じ「腕の角度」を開く', !s14.姿勢 && s14.腕 && !s14.移行, s14);
 await press(await idxOf('腕の角度', 'memo-sum-ch'), 'L'); s14 = await at14(330);
 ck('⑭ 再生中の所を手で閉じたら、同じブックマークの間は開き直さない', !s14.腕, s14);
 s14 = await at14(620);
-ck('⑭ 次のブックマークへ移るとまたオートで開く（前の仕切りはオートで開いた分なので閉じる）', s14.移行 && /^▸■前半/.test(s14.bars[0]) && /^▾■後半/.test(s14.bars[1]), s14);
+ck('⑭ 次のブックマークへ移るとまたオートで開く（前の仕切りはオートで開いた分なので閉じる）', s14.移行 && /^▸前半/.test(s14.bars[0]) && /^▾後半/.test(s14.bars[1]), s14);
 await bar14('前半', '.memo-dv-f'); await press(await idxOf('姿勢', 'memo-sum-ch'), 'L');
 s14 = await at14(320); s14 = await at14(630);
-ck('⑭ 手で開いた所（前半の仕切り・姿勢）は、オートが閉じない', s14.姿勢 && /^▾■前半/.test(s14.bars[0]) && !s14.腕 && s14.移行, s14);
+ck('⑭ 手で開いた所（前半の仕切り・姿勢）は、オートが閉じない', s14.姿勢 && /^▾前半/.test(s14.bars[0]) && !s14.腕 && s14.移行, s14);
 // ▾ のメニューで「仕切りだけ」
 await pg.evaluate((ID) => document.querySelector(`#vp-memo-follow-${ID} .vp-memo-fol-opt`).click(), ID); await pg.waitForTimeout(100);
 const pop14 = await pg.evaluate(() => [...document.querySelectorAll('#memo-fol-pop button')].map(b => b.textContent.replace(/\s+/g, '')));
 ck('⑭ ▾ で どこまで開くか（3つ）と 次へ移ったら（2つ）を選べる', ['仕切りだけ', '再生中のブックマークだけ', 'ブックマークごと', '前の所を閉じる', '開いたまま残す'].every(t => pop14.some(x => x.startsWith(t))), pop14);
 await pg.evaluate(() => [...document.querySelectorAll('#memo-fol-pop button')].find(b => b.textContent.startsWith('仕切りだけ')).click());
 await open14(); s14 = await at14(320);
-ck('⑭ 仕切りだけ: 再生中の仕切りが開き、中のブックマークは閉じたまま', !s14.姿勢 && !s14.腕 && /^▾■前半/.test(s14.bars[0]) && /^▸■後半/.test(s14.bars[1]), s14);
+ck('⑭ 仕切りだけ: 再生中の仕切りが開き、中のブックマークは閉じたまま', !s14.姿勢 && !s14.腕 && /^▾前半/.test(s14.bars[0]) && /^▸後半/.test(s14.bars[1]), s14);
 await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('wk_memoFollow')); p.scope = 'all'; localStorage.setItem('wk_memoFollow', JSON.stringify(p)); });
 await open14(); s14 = await at14(320);
 ck('⑭ ブックマークごと: 再生中の仕切りの中のブックマークを全部開く', s14.姿勢 && s14.腕 && !s14.移行, s14);
