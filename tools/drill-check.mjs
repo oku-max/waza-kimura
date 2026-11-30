@@ -95,6 +95,10 @@ const FAKE_YT = () => {
   await pg.waitForFunction(() => window._vpDrillKit.now() != null);
   await pg.evaluate(() => window.vpDivFoldAll?.('AAAAAAAAAAA'));
   const yt = () => pg.evaluate(() => { const p = window.__yt[window.__yt.length - 1]; return { t: p.__st.t, rate: p.__st.rate }; });
+  // v53.118: ループの2回押しの1回目は ⚙ の引き出し（残す ＞ ループを作る）から
+  const loopTap = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="loop"]'); await pg.click('#vp-more-menu [data-k="loop"]'); };
+  const loopTileHasPill = async () => { await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="loop"]');
+    const ok = await pg.evaluate(() => /LOOP/.test(document.querySelector('#vp-more-menu [data-k="loop"] .drl-pill')?.textContent || '')); await pg.evaluate(() => window.wkVpDrawerClose?.()); return ok; };
   const setT = t => pg.evaluate(t => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = t; }); }, t);
   const store = () => pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drills') || '{}'));
   const alive = s => Object.values(s.items || {}).filter(d => !d.del);
@@ -174,7 +178,7 @@ const FAKE_YT = () => {
   ck('②A 「直す」でそのループの区間を直すカード', /区間を直す/.test(await pg.textContent('#vp-drill-slot')));
   await pg.click('#vp-drill-slot .dr-x'); await wait(150);
   { const st0 = await store(); for (const d of alive(st0).filter(d => d.title === 'デラヒーバフック')) await pg.evaluate(id => window.wkDrillDelete(id), d.id); await wait(150); }
-  ck('③D 絵文字ではなく文字の LOOP（行・見出し）', await pg.evaluate(() => !/🏋/.test(document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent) && /LOOP ここから/.test(document.getElementById('vp-drill-tap-AAAAAAAAAAA').textContent)));
+  ck('③D 絵文字ではなく文字の LOOP（行・⚙ の引き出しの「ループを作る」）', await pg.evaluate(() => !/🏋/.test(document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent)) && await loopTileHasPill());
 
   console.log('── ④ 動画のデータに触らない ──');
   let vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length }));
@@ -182,8 +186,8 @@ const FAKE_YT = () => {
 
   console.log('── ⑤ 2回押し ──');
   await setT(300.6);
-  await pg.click('#vp-drill-tap-AAAAAAAAAAA'); await wait(300);
-  ck('⑤ 1回目で「■ ここまで」になる', /ここまで/.test(await pg.textContent('#vp-drill-tap-AAAAAAAAAAA')) && /ここまで/.test(await pg.textContent('#vp-drill-slot')));
+  await loopTap(); await wait(300);
+  ck('⑤ 1回目で「■ ここまで」になる（引き出しの「ループを作る」は「終わりで押す」）', /ここまで/.test(await pg.textContent('#vp-drill-slot')) && await pg.evaluate(() => window.wkDrillTapArmed('AAAAAAAAAAA')));
   await setT(330.2);
   await pg.click('#vp-drill-slot .dr-tap-end'); await wait(300);
   card = await pg.evaluate(() => ({ a: document.getElementById('vp-drill-a')?.textContent, b: document.getElementById('vp-drill-b')?.textContent, name: document.getElementById('vp-drill-name')?.value }));
@@ -191,7 +195,7 @@ const FAKE_YT = () => {
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
   ck('⑤ やめると何も保存しない', alive(await store()).length === 1);
   // 同じトラックから作ると番号をふる（v52.990）。最初の1本は番号なし・今あるドリルの名前は書き換えない
-  const tap2 = async (a, b) => { await setT(a); await pg.click('#vp-drill-tap-AAAAAAAAAAA'); await wait(250); await setT(b); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
+  const tap2 = async (a, b) => { await setT(a); await loopTap(); await wait(250); await setT(b); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
     return pg.evaluate(() => document.getElementById('vp-drill-name')?.value); };
   let nm = await tap2(240, 260); await pg.click('.dr-save'); await wait(200);
   const n2 = await tap2(300.6, 330); await pg.click('.dr-save'); await wait(200);
@@ -236,12 +240,13 @@ const FAKE_YT = () => {
     await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-fold'); await wait(150);
     ck('LP 開くと戻る', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
     ck('LP 枠を押してもループのデータと動画は変わらず、動画の保存も呼ばない', JSON.stringify(await store()) === st0 && await pg.evaluate(() => window.__saves) === sv0);
-    ck('LP 呼び名は「ループ」（LOOP の印・ドリルの文字が無い）', await pg.evaluate(() => { const t = document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent; return !/ドリル|DRILL/.test(t) && /LOOP ここから/.test(t); }));
+    // v53.118 から「LOOP ここから」は見出しに無い（⚙ の引き出しの「ループを作る」）
+    ck('LP 呼び名は「ループ」（LOOP の印・ドリルの文字が無い）', await pg.evaluate(() => { const t = document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent; return !/ドリル|DRILL/.test(t) && /LOOP/.test(t); }) && await loopTileHasPill());
   }
   await pg.evaluate(() => window.closeVPanel());
   await pg.evaluate(() => window.openVPanel('BBBBBBBBBBB')); await pg.waitForSelector('#vp-bm-list-BBBBBBBBBBB');
   await pg.waitForFunction(() => window._vpDrillKit.now() != null);
-  await setT(12); await pg.click('#vp-drill-tap-BBBBBBBBBBB'); await wait(250); await setT(20); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
+  await setT(12); await loopTap(); await wait(250); await setT(20); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
   ck('⑤ 開始より前にブックマークが無ければ、動画の名前', await pg.evaluate(() => document.getElementById('vp-drill-name')?.value) === '教則B');
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
   await pg.click('#vp-bm-list-BBBBBBBBBBB [data-bm-idx="0"] .vp-bm-drill'); await wait(200);

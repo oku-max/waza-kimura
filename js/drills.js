@@ -186,6 +186,8 @@
     if (!(b > a + 1)) b = a + 30;
     openCard({ vid, title: String(name || '').trim() ? numberedName(vid, name) : trackName(vid, a), a, b, from: 'メモ' });
   };
+  // 2回押しの1回目を押した後か（⚙ の引き出し・ショートカットの「ループを作る」が「終わりで押す」と出す。v53.118）
+  window.wkDrillTapArmed = vid => !!(TAP && TAP.vid === vid);
   window.wkDrillTap = function (vid) {
     if (!guard(vid)) return;
     if (MK && MK.vid === vid) { slot()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }

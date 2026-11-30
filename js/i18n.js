@@ -1017,6 +1017,13 @@
     '開始':'Start','終了':'End','微調整':'Fine-tune','現在地':'Now','クリア':'Clear',
     '直接入力できます（例: 1:23:45 / 12:34 / 90）':'You can type it in (e.g. 1:23:45 / 12:34 / 90)',
     'リピート':'Repeat','シャッフル':'Shuffle','リバース':'Mirror','オン':'On','オフ':'Off',
+    // ⚙ の引き出し・ショートカット（v53.118・js/vp-drawer.js）
+    '⚙ プレイヤー':'⚙ Player','📌 ショートカット':'📌 Shortcuts','✓ 選び終わる':'✓ Done','アカウント全体で同じものが出ます。':'The same shortcuts appear on every device.',
+    '再生':'Playback','チャプター':'Chapters','メモに時刻':'Time to memo','写真をメモに':'Photo to memo',
+    '今は使えません':'Not available right now','今は実行できません':'Cannot run right now','終わりで押す':'Press at the end','ループ区間':'Loop section','区間ループ中':'Looping section',
+    'この端末では YouTube の画面を撮れません':'This device cannot capture YouTube frames','この端末では YouTube の画面を撮れません（画面共有が無いため）':'This device cannot capture YouTube frames (no screen sharing)',
+    'プレイヤーのショートカット':'Player shortcuts',
+    '動画パネルの ⚙ の右に出すボタンを4つまで選べます。どの端末でも同じものが出ます。動画パネルの ⚙ ＞ 📌 ショートカット からも選べます。':'Choose up to 4 buttons to show to the right of ⚙ in the video panel. They are the same on every device. You can also choose them from ⚙ › 📌 Shortcuts in the video panel.',
     '再生速度':'Speed',
     '区間ループ中':'Looping section','表示中':'Shown',
     '⭐ お気に入りに追加':'⭐ Added to favorites','お気に入りを解除':'Unfavorited',
@@ -2190,6 +2197,9 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '⚙ の横に出すショートカットを#つまで選べます（いま #/#）。押すと入れる／外す。':'Choose up to # shortcuts to show next to ⚙ (now #/#). Tap to add or remove.',
+    'ショートカットは#つまでです。先にどれかを外してください':'Up to # shortcuts. Remove one first',
+    'いま #/#':'Now #/#',
     // タグの中のタググループ（v53.095）
     '未使用のタグ（#）':'Unused tags (#)','タグ#に使うタグを選んでください。':'Choose a tag for Tag #.','以前の「テクニックの見出し」が#つ残っています。':'# old “technique headings” remain. ',
     'もうほかのタググループに入っている#個は動かしません':'# already in another group stay where they are','選択肢に無い#個は入れません':'# not in the options are skipped','以前の見出しをタググループとして取り込みました（#個）':'Imported the old headings as groups (#)',

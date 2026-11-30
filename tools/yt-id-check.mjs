@@ -53,10 +53,11 @@ raw.length === 0
 
 // 5. AI系の3つが同じ判定で出ること。
 //    片方だけ直すと「要約は出るのに字幕は出ない」のような分かりにくい形になる。
-// v53.024 から3つは「AI」ボタン1つにまとめた。ボタンの出し入れは1つの判定（isGd）だけ、
+// v53.024 から3つは「AI」ボタン1つにまとめた（v53.118 から ⚙ の引き出しの AI）。ボタンの出し入れは1つの判定（isGd）だけ、
 // メニューの中（js/vp-ai.js）は v.ytId を直接読まず、字幕の有無も _vYtId() で見る（_vpAiKit.subsOf）
 const gates = [
-  ['AI（字幕生成・自動チャプター・要約）', /const isGd = _cv\?\.pt === 'gdrive' \|\| !!_vYtId\(_cv\);\n[\s\S]{0,1200}const aiBtn = isGd/],
+  // v53.118 から AI は ⚙ の引き出しの「AI」のかたまり。出し入れは _vpActKit.hasAi の1か所
+  ['AI（字幕生成・自動チャプター・要約）', /hasAi\(id\) \{ const v = [^\n]*return v\?\.pt === 'gdrive' \|\| !!_vYtId\(v\); \}/],
   ['AI の字幕の有無', /const ytId = _vYtId\(v\);\n\s*if \(!ytId\) return \{ ok: false, why: 'none' \};/],
 ];
 {

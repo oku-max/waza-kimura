@@ -51,6 +51,8 @@
     }
     // AI ボタンの件数（窓が開いていても数える）
     document.querySelectorAll('.vp-ai-btn').forEach(b => { b.innerHTML = window._wkAiBtnInner(); });
+    document.querySelectorAll('.vp-gear-ai').forEach(b => { b.innerHTML = window._wkAiGearBadge(); });   // v53.118 から AI は ⚙ の中
+    window.wkVpDrawerRefresh?.();
     const anyRun = ORDER.some(k => jobs[k] && jobs[k].phase === 'run' && jobs[k].start);
     if (anyRun && !clock) clock = setInterval(tick, 1000);
     if (!anyRun && clock) { clearInterval(clock); clock = null; }
@@ -87,6 +89,7 @@
   window._wkAiSubEnd = function (id, r) {
     if (!jobs.sub) return;   // 何も始めなかった（言語の選択・確認でやめた）
     const v = (window.videos || []).find(x => x.id === id);
+    if (r && r.ok) window.wkAiRowsForget?.(id);
     if (r && r.ok) set('sub', { phase: 'done', head: '字幕ができました', label: r.target || '', title: v?.title || '', go: '', ttl: 20000 });
     else if (r && r.skipped) clear('sub');
     else set('sub', { phase: 'fail', head: '字幕を作れませんでした', label: r?.error || '', title: v?.title || '', go: '' });
@@ -115,9 +118,10 @@
     (K ? K.subsOf(id) : Promise.resolve({ ok: false, why: 'error' })).then(r => { if (menuId === id) { subs = r; renderMenu(); } });
   };
 
-  function renderMenu() {
-    if (!menuEl || !menuId) return;
-    const id = menuId, K = window._vpAiKit || {};
+  // 1行ずつの中身（AI のメニューと ⚙ の引き出しが同じものを使う。v53.118）
+  //   dis … 押せない／busy … 作成中（start は経過の起点）／run … 押したとき（今までのボタンと同じ関数）
+  function rowsFor(id, subs) {
+    const K = window._vpAiKit || {};
     const v = (window.videos || []).find(x => x.id === id);
     const isGd = v?.pt === 'gdrive';
     // 始められない理由（ログイン・Drive の認証）は、字幕の有無より先に言う
@@ -135,6 +139,7 @@
       else if (has) { st = `${subs.labels.join(' / ')} の字幕がすでに存在しています。再度作成する場合は上書きされます。`; cls = 'warn'; }
       else if (subs && !subs.ok && subs.why === 'error') st = '字幕の有無を確かめられませんでした';
       rows.push({ k: 'sub', ic: '💬', nm: '字幕生成', ds: '音声を文字起こしして字幕を作ります。', st, cls,
+        dis: !!(block || (jobs.sub && jobs.sub.phase === 'run')), busy: !!j, start: j?.start,   // 作成中は押せない（今までどおり）
         btn: j ? `<button class="vp-ai-run busy" disabled><span class="vp-flow-spin"></span>${el(j.start)}</button>`
                : `<button class="vp-ai-run" data-run="sub" ${block || (jobs.sub && jobs.sub.phase === 'run') ? 'disabled' : ''}>実行</button>` });
     }
@@ -154,7 +159,8 @@
         : mine && cj.phase === 'ready' ? `<button class="vp-ai-run" data-run="chap">確認する</button>`
         : mine ? `<button class="vp-ai-run" data-run="chap">開く</button>`
         : `<button class="vp-ai-run" data-run="chap" ${block ? 'disabled' : ''}>実行</button>`;
-      rows.push({ k: 'chap', ic: '📑', nm: '自動チャプター', ds: '話の区切りを見つけて、ブックマークにします。', st, cls: '', btn });
+      rows.push({ k: 'chap', ic: '📑', nm: '自動チャプター', ds: '話の区切りを見つけて、ブックマークにします。', st, cls: '', btn,
+        dis: !!(block && !mine), busy: !!(mine && cj.phase === 'run'), start: mine ? cj.start : 0, go: mine && cj.phase === 'ready' ? '確認する' : mine ? '開く' : '' });
     }
     {
       const sj = window.vpSumRangeBusy?.();
@@ -164,22 +170,43 @@
       else if (has === false) { st = '先に字幕生成が必要です'; cls = 'warn'; dis = true; }
       const btn = sj ? `<button class="vp-ai-run busy" data-run="sum"><span class="vp-flow-spin"></span>${el(sj.at)}</button>`
         : `<button class="vp-ai-run" data-run="sum" ${dis ? 'disabled' : ''}>実行</button>`;
-      rows.push({ k: 'sum', ic: '✨', nm: '要約', ds: '選んだ部分の字幕を要約して、メモに入れます。', st, cls, btn });
+      rows.push({ k: 'sum', ic: '✨', nm: '要約', ds: '選んだ部分の字幕を要約して、メモに入れます。', st, cls, btn,
+        dis: !!(dis && !sj), busy: !!sj, start: sj?.at });
     }
+    return rows;
+  }
+  function renderMenu() {
+    if (!menuEl || !menuId) return;
+    const id = menuId;
+    const rows = rowsFor(id, subs);
 
     menuEl.innerHTML = `<div class="vp-ai-mt"><b>AI</b><button class="vp-ai-mx" data-close title="閉じる">✕</button></div>`
       + rows.map(r => `<div class="vp-ai-it" data-k="${r.k}"><div class="vp-ai-ic">${r.ic}</div><div class="vp-ai-bd"><div class="vp-ai-nm">${r.nm}</div>`
         + `<div class="vp-ai-ds">${r.ds}</div>${r.st ? `<div class="vp-ai-st ${r.cls}">${esc(r.st)}</div>` : ''}</div>${r.btn}</div>`).join('');
     menuEl.querySelector('[data-close]').onclick = close;
-    menuEl.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
-      const k = b.dataset.run, vid = id;
-      close();
-      if (k === 'sub') window.vpGenSubtitle?.(vid);
-      else if (k === 'chap') window.vpGenChapters?.(vid);
-      else if (k === 'sum') { if (window.vpSumRangeBusy?.()) window.vpSumRangeShow?.(); else window.vpSumRangeOpen?.(vid); }
-    });
+    menuEl.querySelectorAll('[data-run]').forEach(b => b.onclick = () => { const k = b.dataset.run; close(); runAi(k, id); });
     place();
   }
+  // 実行は今までのボタンを押したのと同じ関数を id だけで呼ぶ
+  function runAi(k, vid) {
+    if (k === 'sub') window.vpGenSubtitle?.(vid);
+    else if (k === 'chap') window.vpGenChapters?.(vid);
+    else if (k === 'sum') { if (window.vpSumRangeBusy?.()) window.vpSumRangeShow?.(); else window.vpSumRangeOpen?.(vid); }
+  }
+  // ⚙ の引き出し（js/vp-drawer.js）から: 字幕の有無を確かめ（同じ動画なら1回だけ）、行の中身を返す。確かめ終わったら onReady
+  const subsCache = {};
+  window.wkAiRows = function (id, onReady) {
+    let c = subsCache[id];
+    if (!c || (c.at && Date.now() - c.at > 60000)) {   // ほかの所（一括処理など）で作った字幕も、少したてば拾う
+      c = subsCache[id] = { r: { loading: true } };
+      const K = window._vpAiKit;
+      (K ? K.subsOf(id) : Promise.resolve({ ok: false, why: 'error' })).then(r => { c.r = r; c.at = Date.now(); onReady?.(); });
+    }
+    return rowsFor(id, c.r);
+  };
+  // 字幕を作った・別の動画を開いた後は確かめ直す
+  window.wkAiRowsForget = id => { if (id) delete subsCache[id]; else Object.keys(subsCache).forEach(k => delete subsCache[k]); };
+  window.wkAiRun = runAi;
   function place() {
     if (!menuEl || menuEl.classList.contains('sheet')) return;
     // 表示の大きさ（body.style.zoom）で割り戻す（v53.034。割らないと 1.3 倍ずれて下にはみ出した）
@@ -192,10 +219,13 @@
     menuEl.style.left = Math.max(m, Math.min(r ? r.right - w : m, vw - w - m)) + 'px';
   }
   // 字幕生成の言語のメニューは、押したボタン（今は AI）の下に出す（vpanel.js の _askSubtitleLang が読む）
-  window._wkAiAnchor = id => document.getElementById('vp-ai-' + id);
+  // v53.118 から AI ボタンは ⚙ の中。押したショートカット（あれば）→ ⚙ の下に出す
+  window._wkAiAnchor = id => document.getElementById('vp-ai-' + id) || document.querySelector(`#vp-sc-${CSS.escape(id)} [data-sc="sub"]`) || document.getElementById('vp-more-btn');
   window._wkAiMenuClose = close;
   window._wkAiMenuRefresh = () => renderMenu();
   // 動画パネルを作り直すとき、ボタンの中身（作成中の件数）を同じに出す
+  window._wkAiGearBadge = () => { const n = ORDER.filter(k => jobs[k] && jobs[k].phase === 'run').length;
+    return n ? `<span class="vp-ai-n">${n}</span>` : ''; };
   window._wkAiBtnInner = () => { const n = ORDER.filter(k => jobs[k] && jobs[k].phase === 'run').length;
     return 'AI' + (n ? ` <span class="vp-flow-spin"></span><span class="vp-ai-n">${n}</span>` : ''); };
 })();

@@ -369,6 +369,7 @@ window.vpCycleRepeat  = vpCycleRepeat;
 window.vpToggleShuffle = vpToggleShuffle;
 
 function _refreshRepeatBtn() {
+  setTimeout(() => window.wkVpScRender?.(), 0);   // ⚙ の右のショートカットの印（v53.118）
   document.querySelectorAll('.vp-repeat-btn').forEach(btn => {
     btn.dataset.state = _vpRepeat;
     if (_vpRepeat === 'off')  { btn.style.background='var(--surface2)'; btn.style.borderColor='var(--border)'; btn.style.color='var(--text3)'; }
@@ -379,6 +380,7 @@ function _refreshRepeatBtn() {
   });
 }
 function _refreshShuffleBtn() {
+  setTimeout(() => window.wkVpScRender?.(), 0);
   document.querySelectorAll('.vp-shuffle-btn').forEach(btn => {
     if (_vpShuffle) { btn.style.background='#111'; btn.style.borderColor='#111'; btn.style.color='#fff'; }
     else { btn.style.background='var(--surface2)'; btn.style.borderColor='var(--border)'; btn.style.color='var(--text3)'; }
@@ -546,6 +548,7 @@ function _abRefresh(id) {
   // ABバーを再描画
   const html = _abBarHTML();
   window.wkLoopsRefresh?.();   // 動画パネルの「ループ」の枠の再生中の印（v53.115）
+  setTimeout(() => window.wkVpScRender?.(), 0);   // ⚙ の右のショートカットの印（v53.118）
   // Search VP が開いている場合はそちらを優先
   const abArea = window._srVpOpen
     ? document.getElementById('yt-sr-vp-ab-area')
@@ -1583,26 +1586,13 @@ window._wkVYtId = _vYtId;   // 他のファイルからも同じ判定を使え�
 // （AIタグ付けも読んでいたが v52.806 で廃止。Notion「タグシステム再考」項目01）
 
 function _bookmarkSectionHTML(id) {
-  const hasAB = _ab.a != null && _ab.b != null && _ab.loop;
-  const bmBtnLabel = hasAB ? '＋ ループ区間をブックマーク' : '＋ 現在位置でブックマーク';
-  const bmBtnOnclick = hasAB ? `vpAddAbBm('${id}')` : `vpAddBm('${id}')`;
-  const bmBtnStyle = hasAB
-    ? 'font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;font-weight:600;'
-    : 'font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;';
-  // 自動チャプターは Drive動画 と YouTube動画（字幕／動画をAIに読ませられるもの）
+  // YouTube動画は、パネルを開いた時点でYouTubeのチャプターの有無を調べる（v52.932。オーナー「開いた瞬間に判断するべき」）。
+  // 結果は ⚙ の引き出しの AI（自動チャプター）に文で出る。押す前に分かる・押したときは待たずに出る
   const _cv = (window.videos||[]).find(v => v.id === id);
-  const isGd = _cv?.pt === 'gdrive' || !!_vYtId(_cv);
-  // YouTube動画は、パネルを開いた時点でYouTubeのチャプターの有無を調べ、あればボタンに数を出す（v52.932。
-  // オーナー「開いた瞬間に判断するべき」）。押す前に分かる・押したときのメニューは待たずに出る
   const _ytid = _vYtId(_cv);
   const _peek = _ytid ? _ytChapCache.get(_ytid) : undefined;
   if (_ytid && _peek === undefined) setTimeout(() => _ytChapPrecheck(id), 0);
-  // AI ボタン（v53.024・オーナー決定 mock-ai-menu.html。v53.025 から「DRILL ここから」の右＝1行目の右端。「＋ 現在位置でブックマーク」は幅が足りないと2行目に回るので、その前に置く）。字幕生成・自動チャプター・要約を1つにまとめ、押すと選べる（js/vp-ai.js）。
-  // 以前の「📑 自動チャプター」「✨ 要約」（ここ）と「💬 字幕生成」（メモの見出し）はこのボタンに入った
-  const aiBtn = isGd
-    ? `<button onclick="vpAiMenu('${id}', this)" id="vp-ai-${id}" class="vp-ai-btn" title="AIで 字幕生成・自動チャプター・要約"
-         style="font-size:11px;padding:3px 11px;border-radius:6px;border:1.5px solid var(--text);background:transparent;color:var(--text);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;font-weight:800;display:inline-flex;align-items:center;gap:5px">${window._wkAiBtnInner ? window._wkAiBtnInner() : 'AI'}</button>`
-    : '';
+  // 「LOOP ここから」「AI」「＋ 現在位置でブックマーク」は v53.118 で ⚙ の引き出しへ（オーナー決定 mock-vp-drawer.html）
   return `
     <div class="vp-row" id="vp-bm-section-${id}">
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
@@ -1614,10 +1604,7 @@ function _bookmarkSectionHTML(id) {
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
           ${_divBtnHTML(id)}
-          <button onclick="wkDrillTap('${id}')" id="vp-drill-tap-${id}" title="再生しながら、ループにしたい所の始まりで1回・終わりでもう1回押す"
-            style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;"><span class="drl-pill">LOOP</span> ここから</button>
-          ${aiBtn}
-          <button onclick="${bmBtnOnclick}" id="vp-bm-add-btn-${id}" style="${bmBtnStyle}">${bmBtnLabel}</button>
+          ${''/* LOOP ここから・AI・＋ 現在位置でブックマーク は v53.118 で ⚙ の引き出し（残す・AI）へ。ショートカットにも出せる */}
         </span>
       </div>
       <div style="width:100%">
@@ -2172,8 +2159,8 @@ export function openVPanel(id) {
             ${chName ? `<span style="flex:1;min-width:0;font-size:9px;font-weight:600;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${chName}</span>` : ''}
           </div>
         </div>
-        <button id="vp-more-btn" onclick="vpTogMoreMenu(event,'${id}')" title="字幕・再生・その他" style="${navBtn};display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
-        <button id="vp-drill-hd-${id}" class="vp-drill-hd" onclick="wkDrillTap('${id}')" title="ループを作る: 始まりで1回・終わりでもう1回押す（ブックマークの見出しの「LOOP ここから」と同じ）" style="${navBtn};padding:0"><span class="drl-pill">LOOP</span></button>
+        <button id="vp-more-btn" onclick="vpTogMoreMenu(event,'${id}')" title="字幕・再生・残す・AI・その他" style="${navBtn};display:inline-flex;align-items:center;justify-content:center;position:relative"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span class="vp-gear-ai">${window._wkAiGearBadge?.() || ''}</span></button>
+        <span id="vp-sc-${id}" class="vp-sc-slot">${window.wkVpScHTML?.(id) || ''}</span>
         <button id="vp-list-btn" onclick="(window._srVpListAction || window.vpOpenNextList)?.()" title="リスト表示" style="${navBtn}"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></button>
         <button id="vp-journal-btn" onclick="window.vpJournalHere?.('${id}')" title="Journal に書く" style="${navBtn};display:inline-flex;align-items:center;justify-content:center"><span style="width:15px;height:15px;display:block">${window._murmursIcon || '+'}</span></button>
         <button id="vp-tut-btn" onclick="window.vpStartTutorial?.()" title="使い方" style="${navBtn}">?</button>
@@ -2606,6 +2593,7 @@ window.vpToggleMirror = function () {
     document.head.appendChild(st);
   }
   _vpMirrorProgressToggle(on);
+  setTimeout(() => window.wkVpScRender?.(), 0);
 
   // YouTube: controls:0/1 で再初期化
   if (_ytPlayer && _ytPlayerReady) {
@@ -9967,198 +9955,79 @@ function _menuItem(iconHtml, label, sub, hasArrow = false) {
   return el;
 }
 
+// ── ⚙ の引き出し（v53.118・オーナー決定 mock-vp-drawer.html）──────────────
+// 字幕／再生／残す／AI／その他 を1つの引き出しにまとめた。描くのは js/vp-drawer.js。
+// ここは「押したら何をするか」「いまの状態」だけを渡す窓口（中身は今までのボタンと同じ関数を呼ぶ）。
+// ショートカット（⚙ の右に4つまで）も同じ窓口を通る＝引き出しで押したのと同じ動き。
+const _vpActSvg = {
+  repeat: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
+};
+window._vpActKit = {
+  plat: () => _vpCurrentPlat,
+  inLib: id => (window.videos || []).some(x => x.id === id),   // ライブラリにある動画か（残す＝その動画のデータに書くもの）
+  // 各項目のいまの状態: { on, st（小さな説明・状態があるときだけ）, off（押せない）, why（押せない理由） }
+  state(k, id) {
+    const v = (window.videos || []).find(x => x.id === id);
+    const hasAB = _ab.a != null && _ab.b != null && _ab.loop;
+    switch (k) {
+      case 'rep':  return { on: _vpRepeat !== 'off', st: _vpRepeat === 'list' ? 'リスト全体' : _vpRepeat === 'one' ? 'この動画のみ' : '' };
+      case 'shuf': return { on: !!_vpShuffle, st: _vpShuffle ? 'オン' : '' };
+      case 'mir':  return { on: !!window._vpMirrored, st: window._vpMirrored ? 'オン' : '' };
+      case 'ab':   return { on: !!(_ab.loop || window._vpLoopVisible), st: _ab.loop ? '区間ループ中' : (window._vpLoopVisible ? '表示中' : '') };
+      case 'bm':   return { on: false, st: hasAB ? 'ループ区間' : '' };
+      case 'loop': { const arm = !!window.wkDrillTapArmed?.(id); return { on: arm, st: arm ? '終わりで押す' : '' }; }
+      case 'ts':   return { on: false, st: '' };
+      case 'shot': { const ok = _canShootNow(v); return { on: false, st: '', off: !ok, why: ok ? '' : 'この端末では YouTube の画面を撮れません（画面共有が無いため）' }; }
+      case 'list': return { on: false, st: '', off: !(window.cvPickListFor && v) };
+      case 'drv':  return { on: false, st: '', off: !(id || '').startsWith('gd-') };
+      case 'srch': case 'ttl': return { on: false, st: '' };
+    }
+    return { on: false, st: '' };
+  },
+  // 押したとき。戻り値 true＝引き出しは開いたまま（状態の切り替え）
+  run(k, id, anchor) {
+    switch (k) {
+      case 'rep':  vpCycleRepeat(); return true;
+      case 'shuf': vpToggleShuffle(); return true;
+      case 'mir':  window.vpToggleMirror?.(); return true;
+      case 'ab':
+        // 押した時だけ既存の場所にループ再生バーを表示。ループ動作中は OFF 操作を残すため隠さない
+        window._vpLoopVisible = !window._vpLoopVisible;
+        if (!window._vpLoopVisible && _ab.loop) window._vpLoopVisible = true;
+        _abRefresh(id); return true;
+      case 'bm':   { const hasAB = _ab.a != null && _ab.b != null && _ab.loop; hasAB ? vpAddAbBm(id) : vpAddBm(id); return false; }
+      case 'loop': window.wkDrillTap?.(id); return false;
+      case 'ts':   window.vpMemoInsertTs?.(id); return false;
+      case 'shot': {
+        const v = (window.videos || []).find(x => x.id === id);
+        if (!_canShootNow(v)) { window.toast?.('この端末では YouTube の画面を撮れません'); return true; }
+        window.vpMemoSnapNow?.(id); return false;
+      }
+      case 'srch': window.vpTogSearchMenu?.({ stopPropagation() {}, currentTarget: anchor, target: anchor }, id); return false;
+      case 'ttl':  vpEditTitle(id); return false;
+      case 'list': if (window.cvPickListFor) window.cvPickListFor([id], anchor); return false;
+      case 'drv':  { const f = (id || '').replace(/^gd-/, ''); if ((id || '').startsWith('gd-')) window.open(`https://drive.google.com/file/d/${f}/view`, '_blank', 'noopener'); return false; }
+    }
+    return false;
+  },
+  // 再生速度（X の埋め込みは速度を制御できないので出さない）
+  rates: () => (_vpCurrentPlat === 'x' ? [] : VP_RATES.slice()),
+  rate: () => _vpGetRate(),
+  rateLabel: r => _vpRateLabel(r),
+  setRate: r => window.vpSetRate(r),
+  // 字幕のかたまり（今までの ⚙ の字幕と同じもの）
+  subBlock: (box, close) => {
+    window.wkSubMenuSync = () => _subMenuBlock(box, close);   // 字幕が後から見つかったら描き直す
+    _subMenuBlock(box, close);
+  },
+  // AI のかたまりを出すか（今までの AI ボタンと同じ決まり: Drive の動画と YouTube の動画）
+  hasAi(id) { const v = (window.videos || []).find(x => x.id === id); return v?.pt === 'gdrive' || !!_vYtId(v); },
+};
 window.vpTogMoreMenu = function(e, id) {
-  e.stopPropagation();
-  const existing = document.getElementById('vp-more-menu');
-  if (existing) { existing.remove(); return; }
-
-  const btn = e.currentTarget || document.getElementById('vp-more-btn');
-  if (!btn) return;
-
-  const isGd = (id || '').startsWith('gd-');
-  const gdFileId = isGd ? id.replace(/^gd-/, '') : '';
-  const vObj = (window.videos || []).find(x => x.id === id) || {};
-
-  const menu = document.createElement('div');
-  menu.id = 'vp-more-menu';
-  menu.className = 'vp-search-menu';
-  menu.style.paddingTop = '34px';
-
-  let onOutside;
-  const closeMenu = () => {
-    menu.remove();
-    window.wkSubMenuSync = null;     // 閉じたメニューを描き直しにいかない
-    document.removeEventListener('click', onOutside, true);
-    document.removeEventListener('pointerdown', onOutside, true);
-  };
-
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'vp-more-close';
-  closeBtn.textContent = '閉じる ✕';
-  closeBtn.onclick = (ev) => { ev.stopPropagation(); closeMenu(); };
-  menu.appendChild(closeBtn);
-
-  const mkSvg = (path, w=14) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="currentColor">${path}</svg>`;
-  const repeatSvg  = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
-  const shuffleSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 3 21 6 17 9"/><path d="M2 19H5C9 19 15 6 21 6"/><polyline points="17 15 21 18 17 21"/><path d="M2 5H5C9 5 15 18 21 18"/></svg>`;
-  const mirrorSvg  = `<span style="font-size:11px;font-weight:800;font-family:Georgia,serif;letter-spacing:-1px">R|Я</span>`;
-  const searchSvg  = mkSvg('<path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>');
-  const editSvg    = mkSvg('<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>');
-  const driveSvg   = mkSvg('<path d="M7.71 3.5L1.15 15l3.43 5.5h15.84l3.43-5.5L18.29 3.5H7.71zm.71 9.5l3.58-6h4l3.58 6H8.42z"/>');
-
-  const addDivider = () => { const d = document.createElement('div'); d.className = 'vp-smenu-divider'; menu.appendChild(d); };
-
-  // 「現在位置でブックマーク」はこのメニューには置かない（v52.944・オーナー
-  // 「このパネル内には必要ない」）。右のブックマーク欄に同じボタンがある。
-
-  // ── 字幕（v52.915・オーナー決定「案B」）────────────────────
-  // 映像の上の CC/⚙ をやめた代わりに、切替はここで1タップでできるようにする。
-  // 選択肢は縦に1行ずつ（横に流すと「字幕なし」と言語が並んで見分けがつかない）。
-  // 細かい設定は長いので、ここには展開せず別のポップアップで開く。
-  const subBox = document.createElement('div');
-  menu.appendChild(subBox);
-  const drawSubs = () => _subMenuBlock(subBox, closeMenu);
-  window.wkSubMenuSync = drawSubs;   // 字幕が後から見つかったら描き直す
-  drawSubs();
-  addDivider();
-
-  const animItem = (el) => {
-    el.classList.remove('vp-smenu-anim');
-    void el.offsetWidth;
-    el.classList.add('vp-smenu-anim');
-    setTimeout(() => el.classList.remove('vp-smenu-anim'), 450);
-  };
-
-  // ── リピート（3段階: off → list → one → off）──
-  const repeatSub = _vpRepeat === 'off' ? 'オフ' : _vpRepeat === 'list' ? 'リスト全体' : 'この動画のみ';
-  const ri = _menuItem(repeatSvg, 'リピート', repeatSub);
-  if (_vpRepeat === 'list') ri.classList.add('vp-smenu-on-list');
-  else if (_vpRepeat === 'one') ri.classList.add('vp-smenu-on');
-  const riSub = ri.querySelector('.vp-smenu-sub');
-  ri.onclick = () => {
-    vpCycleRepeat();
-    ri.classList.remove('vp-smenu-on', 'vp-smenu-on-list');
-    if (_vpRepeat === 'list') { ri.classList.add('vp-smenu-on-list'); riSub.textContent = 'リスト全体'; }
-    else if (_vpRepeat === 'one') { ri.classList.add('vp-smenu-on'); riSub.textContent = 'この動画のみ'; }
-    else { riSub.textContent = 'オフ'; }
-    animItem(ri);
-  };
-  menu.appendChild(ri);
-
-  // ── シャッフル ──
-  const si = _menuItem(shuffleSvg, 'シャッフル', _vpShuffle ? 'オン' : 'オフ');
-  if (_vpShuffle) si.classList.add('vp-smenu-on');
-  const siSub = si.querySelector('.vp-smenu-sub');
-  si.onclick = () => {
-    vpToggleShuffle();
-    si.classList.toggle('vp-smenu-on', !!_vpShuffle);
-    siSub.textContent = _vpShuffle ? 'オン' : 'オフ';
-    animItem(si);
-  };
-  menu.appendChild(si);
-
-  // ── リバース ──
-  const mi = _menuItem(mirrorSvg, 'リバース', window._vpMirrored ? 'オン' : 'オフ');
-  if (window._vpMirrored) mi.classList.add('vp-smenu-on');
-  const miSub = mi.querySelector('.vp-smenu-sub');
-  mi.onclick = () => {
-    window.vpToggleMirror?.();
-    const nowOn = !!window._vpMirrored;
-    mi.classList.toggle('vp-smenu-on', nowOn);
-    miSub.textContent = nowOn ? 'オン' : 'オフ';
-    animItem(mi);
-  };
-  menu.appendChild(mi);
-
-  // ── ループ再生（A-B区間ループ）: 押した時だけ既存の場所にループ再生バーを表示 ──
-  const loopMenuSub = _ab.loop ? '区間ループ中' : (window._vpLoopVisible ? '表示中' : 'オフ');
-  const lpi = _menuItem(repeatSvg, 'ループ再生', loopMenuSub);
-  if (_ab.loop || window._vpLoopVisible) lpi.classList.add('vp-smenu-on');
-  const lpiSub = lpi.querySelector('.vp-smenu-sub');
-  lpi.onclick = () => {
-    // トグル表示。ただしループ動作中は OFF 操作を残すため隠さない。
-    window._vpLoopVisible = !window._vpLoopVisible;
-    if (!window._vpLoopVisible && _ab.loop) window._vpLoopVisible = true;
-    _abRefresh(id);
-    lpi.classList.toggle('vp-smenu-on', _ab.loop || window._vpLoopVisible);
-    lpiSub.textContent = _ab.loop ? '区間ループ中' : (window._vpLoopVisible ? '表示中' : 'オフ');
-    animItem(lpi);
-  };
-  menu.appendChild(lpi);
-
-  // ── 再生速度（X の埋め込みは速度を制御できないので出さない）──
-  if (_vpCurrentPlat !== 'x') {
-    const speedSvg = mkSvg('<path d="M12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6V4z"/><path d="M13 3h6v2h-6zM11.3 12.7a1.6 1.6 0 1 0 2.2-2.3l4.1-4.5-3.2 5.2a1.6 1.6 0 0 1-3.1 1.6z"/>');
-    const spi = _menuItem(speedSvg, '再生速度', _vpRateLabel(_vpGetRate()));
-    spi.style.cursor = 'default';
-    const spiSub  = spi.querySelector('.vp-smenu-sub');
-    const chipBox = document.createElement('div');
-    chipBox.className = 'vp-rate-chips';
-    const syncChips = () => {
-      const cur = _vpGetRate();
-      chipBox.querySelectorAll('.vp-rate-chip').forEach(c => {
-        c.classList.toggle('on', Math.abs(parseFloat(c.dataset.rate) - cur) < 0.001);
-      });
-      spiSub.textContent = _vpRateLabel(cur);
-      spi.classList.toggle('vp-smenu-on', Math.abs(cur - 1) > 0.001);
-    };
-    VP_RATES.forEach(r => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'vp-rate-chip';
-      b.dataset.rate = String(r);
-      b.textContent = _vpRateLabel(r);
-      b.onclick = (ev) => { ev.stopPropagation(); window.vpSetRate(r); syncChips(); animItem(spi); };
-      chipBox.appendChild(b);
-    });
-    spi.querySelector('.vp-smenu-texts').appendChild(chipBox);
-    syncChips();
-    menu.appendChild(spi);
-  }
-
-  addDivider();
-
-  // 練習回数のカウンターは v52.890 で廃止（古いカウンター。数えるのはカスタム列の「± カウンター」）
-
-
-  // 「リスト表示」は v52.910 で ••• の外（Journal ボタンの隣 #vp-list-btn）へ出した（オーナー「使う頻度が高い」）
-
-  const sci = _menuItem(searchSvg, 'YouTube検索', '関連動画を探す');
-  sci.onclick = (ev) => { closeMenu(); window.vpTogSearchMenu?.(ev, id); };
-  menu.appendChild(sci);
-
-  addDivider();
-
-  const ei = _menuItem(editSvg, 'タイトル編集', '名前を変更する');
-  ei.onclick = () => { closeMenu(); vpEditTitle(id); };
-  menu.appendChild(ei);
-
-  // 手で選んだリストに入れる／外す（v53.098・custom-view.js の cvPickListFor。ライブラリにある動画だけ）
-  if (window.cvPickListFor && (window.videos || []).some(x => x.id === id)) {
-    const listSvg = mkSvg('<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h10v-2H7v2zm0 4h10v-2H7v2zM7 7v2h10V7H7zm12 6v-2h-2v2h-2v2h2v2h2v-2h2v-2h-2z"/>');
-    const nIn = (window.cvListsHaving?.(id) || []).length;
-    const li = _menuItem(listSvg, 'リストに追加', nIn ? `${nIn}つのリストに入っています` : '手で選んだリストに入れる');
-    li.onclick = () => { closeMenu(); window.cvPickListFor([id], btn); };
-    menu.appendChild(li);
-  }
-
-  if (gdFileId) {
-    const di = _menuItem(driveSvg, 'Drive を開く', 'Google Drive で確認');
-    di.onclick = () => { closeMenu(); window.open(`https://drive.google.com/file/d/${gdFileId}/view`, '_blank', 'noopener'); };
-    menu.appendChild(di);
-  }
-
-  _positionMenu(menu, btn);
-
-  onOutside = (ev) => {
-    if (!menu.contains(ev.target) && ev.target !== btn) closeMenu();
-  };
-  // タップだと click が出ない/遅れる場面がある（動画のネイティブコントロール上、
-  // 指が少し動いたタップなど）。pointerdown はマウス・タッチ・ペン共通で出る。
-  setTimeout(() => {
-    document.addEventListener('click', onOutside, true);
-    document.addEventListener('pointerdown', onOutside, true);
-  }, 0);
+  e?.stopPropagation?.();
+  // 押したボタンのそばに出す（YouTube検索の動画パネルの ••• からも呼ばれる）
+  const a = e?.currentTarget && e.currentTarget.isConnected ? e.currentTarget : document.getElementById('vp-more-btn');
+  window.wkVpDrawerToggle?.(id, a);
 };
 
 function _positionMenu(menu, anchor) {

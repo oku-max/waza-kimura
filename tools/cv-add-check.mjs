@@ -153,8 +153,9 @@ await A.evaluate(() => window._closePicker?.()); await A.waitForTimeout(300);
 // ── B: 動画パネルの ⚙ の「リストに追加」──
 await A.evaluate(() => window.openVPanel('v7')); await A.waitForTimeout(1500);
 await A.evaluate(() => document.getElementById('vp-more-btn').click()); await A.waitForTimeout(400);
-const hasItem = await A.evaluate(() => { const it = [...document.querySelectorAll('#vp-more-menu .vp-smenu-item')].find(x => x.querySelector('.vp-smenu-label')?.textContent === 'リストに追加'); if (it) it.click(); return !!it; });
-ck('B: ⚙ のメニューに「リストに追加」がある', hasItem); await A.waitForTimeout(400);
+// v53.118 から ⚙ は引き出し（その他 ＞ リストに追加）
+const hasItem = await A.evaluate(() => { const it = document.querySelector('#vp-more-menu .vpd-tile[data-k="list"]'); if (it) it.click(); return !!it; });
+ck('B: ⚙ の引き出しに「リストに追加」がある', hasItem); await A.waitForTimeout(400);
 const lpNames = () => A.evaluate(() => [...document.querySelectorAll('#cv-listpick button[data-vid]')].map(b => ({ id: b.dataset.vid, on: b.classList.contains('on') })));
 const lp1 = await lpNames();
 ck('B: 窓に出るのは手で選んだリストだけ（ST・SC）', JSON.stringify(lp1.map(r => r.id).sort()) === JSON.stringify(['SC','ST']), JSON.stringify(lp1));

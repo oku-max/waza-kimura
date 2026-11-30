@@ -81,7 +81,7 @@ await pg.evaluate(() => {
   };
 });
 await pg.evaluate(() => window.openVPanel('AAAAAAAAAAA'));
-await pg.waitForSelector('#vp-ai-AAAAAAAAAAA');
+await pg.waitForSelector('#vp-more-btn');   // v53.118 から AI は ⚙ の引き出しの中
 await pg.waitForTimeout(600);
 const st = () => pg.evaluate(() => {
   const w = document.getElementById('vp-flow-win'); const box = w?.querySelector('.vp-flow-box'); const r = box?.getBoundingClientRect();
@@ -92,12 +92,15 @@ const st = () => pg.evaluate(() => {
     outside: ['vp-chapgen-menu','vp-subgen-menu'].filter(x => document.getElementById(x)).concat(
       ['vp-chap-grain-bg','vp-chap-in-bg','vp-chap-rv-bg'].filter(x => { const e = document.getElementById(x); return e && !e.closest('#vp-flow-win'); })),
     chip: document.getElementById('vp-ai-dock')?.textContent.replace(/\s+/g, ' ') || '',
-    btn: document.getElementById('vp-ai-AAAAAAAAAAA')?.textContent.replace(/\s+/g, ' ').trim() || '',
+    // 作成中の件数は ⚙ の数字（v53.118）。前の「AI 1」と同じ形に読む
+    btn: ('AI ' + (document.querySelector('#vp-more-btn .vp-gear-ai')?.textContent.trim() || '')).trim(),
     bms: (window.videos.find(v => v.id === 'AAAAAAAAAAA')?.bookmarks || []).length };
 });
 const until = async (fn, ms = 6000) => { for (let t = 0; t < ms; t += 100) { const r = await st(); if (fn(r)) return r; await pg.waitForTimeout(100); } return st(); };
 // AI のメニューから自動チャプターを始める（v53.024。以前の「📑 自動チャプター」ボタンはこのメニューに入った）
-const startChap = async () => { await pg.click('#vp-ai-AAAAAAAAAAA'); await pg.waitForSelector('#vp-ai-menu [data-run="chap"]'); await pg.click('#vp-ai-menu [data-run="chap"]'); };
+// v53.118 から入口は ⚙ の引き出しの AI ＞ チャプター
+const openAi = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="chap"]:not(.off)'); };
+const startChap = async () => { await openAi(); await pg.click('#vp-more-menu [data-k="chap"]'); };
 
 // ④ 字幕が無い動画: 「字幕から検出」を押すと、字幕の言語を同じ窓で聞き、字幕を作ってから検出へ進む
 //    （v52.955 の形。v53.024 で押せなくしていたのを v53.086 で戻した＝オーナー「前はそれできてたはず」）
@@ -158,10 +161,10 @@ await pg.evaluate(() => window.openVPanel('AAAAAAAAAAA')); await pg.waitForTimeo
 let s7 = await st();
 ck('⑤ パネルを閉じて開き直しても、帯も AI ボタンの件数も消えない', /チャプター作成中/.test(s7.chip) && /AI\s*1/.test(s7.btn), s7);
 // ⑩ もう一度押しても新しく始めない
-await pg.click('#vp-ai-AAAAAAAAAAA'); await pg.waitForSelector('#vp-ai-menu [data-run="chap"]');
-const rowTxt = await pg.evaluate(() => document.querySelector('#vp-ai-menu [data-k="chap"]')?.textContent.replace(/\s+/g, ' '));
-ck('⑩ 作業中は AI のメニューの自動チャプターの行に経過が出る', /\d:\d\d/.test(rowTxt) && !/実行/.test(rowTxt), rowTxt);
-await pg.click('#vp-ai-menu [data-run="chap"]');
+await openAi();
+const rowTxt = await pg.evaluate(() => document.querySelector('#vp-more-menu [data-k="chap"]')?.textContent.replace(/\s+/g, ' '));
+ck('⑩ 作業中は ⚙ の引き出しのチャプターに経過が出る', /\d:\d\d/.test(rowTxt) && !/実行/.test(rowTxt), rowTxt);
+await pg.click('#vp-more-menu [data-k="chap"]');
 let s8 = await until(r => r.visible);
 ck('⑩ 作業中にメニューから押すと、新しく始めずに今の窓（作成中）が開く・帯は消える', s8.visible && /閉じて続ける/.test(s8.body) && !s8.chip, s8);
 // ⑥ やめる

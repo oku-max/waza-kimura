@@ -71,10 +71,12 @@ console.log('── 開いただけで分かる ──');
 const openPanel = async (id) => {
   await pg.evaluate(id => window.openVPanel(id), id);
   for (let i = 0; i < 25; i++) { await pg.waitForTimeout(200); if (await pg.evaluate(id => window._vpAiKit.ytChaps(id) !== undefined, id)) break; }
-  if (!await pg.evaluate(id => !!document.getElementById('vp-ai-' + id), id)) return null;
-  await pg.click(`#vp-ai-${id}`); await pg.waitForSelector('#vp-ai-menu [data-k="chap"]');
-  const r = await pg.evaluate(id => ({ btn: true, row: document.querySelector('#vp-ai-menu [data-k="chap"]')?.textContent.replace(/\s+/g, ' ') || '',
-    badge: !!document.querySelector(`#vp-ai-${id} .vp-ytchap-badge`) || /YouTube/.test(document.getElementById('vp-ai-' + id)?.textContent || '') }), id);
+  // v53.118 から AI は ⚙ の引き出し。チャプターの注意は AI のかたまりの下に文で出る
+  await pg.evaluate(() => window.wkVpDrawerClose?.());
+  await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="chap"]');
+  const r = await pg.evaluate(id => ({ btn: true,
+    row: [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div')].filter(d => d.querySelector('b')?.textContent === 'チャプター').map(d => d.textContent).join(' ').replace(/\s+/g, ' '),
+    badge: /YouTube/.test(document.getElementById('vp-more-btn')?.textContent || '') || /YouTube/.test(document.querySelector('#vp-more-menu [data-k="chap"]')?.textContent || '') }), id);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
   return r;
 };
