@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.136</title>
+<title>WAZA KIMURA v53.137</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -899,7 +899,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 }
 .vp-sub-pick .cog:hover { background: var(--hover, rgba(255,255,255,.1)); color: var(--text, #fff); }
 
-.vp-sub-pick.on { border-color: var(--accent, #4a90d9); background: var(--accent-soft, rgba(74,144,217,.12)); }
+.vp-sub-pick.on { border-color: var(--accent, #4a90d9); background: var(--sel-bg); }   /* 地は小さなメニューと同じ色なし（v53.137。前は定義の無い --accent-soft で青） */
 /* 左の丸は字幕の番号。出ているものは塗りつぶす（選択の印も兼ねる） */
 .vp-sub-pick .mk {
   flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%;

@@ -115,12 +115,11 @@ const FAKE_YT = () => {
   const gC = await pg.evaluate(() => { const p = document.getElementById('vp-bm-tools-pop');
     const on = p.querySelector('.mfp-list button.on'), off = p.querySelector('.mfp-list button:not(.on)'), sOn = p.querySelector('.mfp-seg button.on'), sOff = p.querySelector('.mfp-seg button:not(.on)');
     const st = e => { const c = getComputedStyle(e); return { w: [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth], col: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor], bg: c.backgroundColor }; };
-    return { on: st(on), off: st(off), sOn: st(sOn), sOff: st(sOff), acc: getComputedStyle(document.body).getPropertyValue('--accent').trim() }; });
+    return { on: st(on), off: st(off), sOn: st(sOn), sOff: st(sOff), acc: (() => { const t = document.createElement('i'); t.style.color = 'var(--accent)'; document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; })() }; });
   const rgb = s => (s.match(/[\d.]+/g) || []).map(Number);
-  const gray = s => { const [r, g, b] = rgb(s); return Math.max(r, g, b) - Math.min(r, g, b) <= 2; };
-  const gold = s => { const [r, g, b] = rgb(s); return r > 200 && g > 170 && b < 150; };
-  const box = (x, isOn) => new Set(x.w).size === 1 && parseFloat(x.w[0]) >= 1 && x.col.every(c => isOn ? gold(c) : gray(c)) && gray(x.bg);
-  ck('⓪ 選んでいるものは金の枠で四辺とも囲む・選んでいないものは灰の枠・地に色を付けない（2択・選択肢とも）', box(gC.on, true) && box(gC.off, false) && box(gC.sOn, true) && box(gC.sOff, false), gC);
+  const gray = s => { const [r, g, b] = rgb(s); return Math.max(r, g, b) - Math.min(r, g, b) <= 6; };   // 灰（ライトの枠 #e0e0dc も入る）・青や黄は入らない
+  const box = (x, isOn) => new Set(x.w).size === 1 && parseFloat(x.w[0]) >= 1 && x.col.every(c => isOn ? c === gC.acc : (c !== gC.acc && gray(c))) && gray(x.bg);
+  ck('⓪ 選んでいるものは --accent（暗い表示は金・明るい表示は黒）の枠で四辺とも囲む・選んでいないものは灰の枠・地に色を付けない（2択・選択肢とも）', box(gC.on, true) && box(gC.off, false) && box(gC.sOn, true) && box(gC.sOff, false), gC);
   await pg.click(`#vp-bm-gear-${ID}`); await wait(150);
   ck('⓪ もう一度 ⚙ で閉じる', await pg.evaluate(() => !document.getElementById('vp-bm-tools-pop')));
 

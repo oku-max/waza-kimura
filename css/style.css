@@ -1,6 +1,6 @@
 ﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap');
-:root{--red:#c0392b;--red-soft:#fdecea;--danger:#c0392b;--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--surface3:#e8e8e5;--accent:#111;--gold:#7a6200;--gold-soft:#fdf8e8;--on-accent:#fff;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--border2:#eaeae6;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8;--purple:#3a3a7a;--purple-soft:#f0f0f8;--radius:8px;--shadow:0 1px 4px rgba(0,0,0,.06);--shadow-lg:0 8px 24px rgba(0,0,0,.12);--sbw:0px;}
-body.dark{--red:#ff8080;--red-soft:#3a2020;--danger:#ff8080;--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--gold:#e5c47a;--gold-soft:#2e2a1e;--on-accent:#1a1a1a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--border2:#3a3a3c;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530;--purple:#a090d0;--purple-soft:#28253a;--shadow:0 1px 4px rgba(0,0,0,.3);--shadow-lg:0 8px 24px rgba(0,0,0,.5);}
+:root{--red:#c0392b;--red-soft:#fdecea;--danger:#c0392b;--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--surface3:#e8e8e5;--accent:#111;--gold:#7a6200;--gold-soft:#fdf8e8;--on-accent:#fff;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--border2:#eaeae6;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8;--purple:#3a3a7a;--purple-soft:#f0f0f8;--radius:8px;--shadow:0 1px 4px rgba(0,0,0,.06);--shadow-lg:0 8px 24px rgba(0,0,0,.12);--sbw:0px;--sel-bg:rgba(0,0,0,.04);}
+body.dark{--red:#ff8080;--red-soft:#3a2020;--danger:#ff8080;--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--gold:#e5c47a;--gold-soft:#2e2a1e;--on-accent:#1a1a1a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--border2:#3a3a3c;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530;--purple:#a090d0;--purple-soft:#28253a;--shadow:0 1px 4px rgba(0,0,0,.3);--shadow-lg:0 8px 24px rgba(0,0,0,.5);--sel-bg:rgba(255,255,255,.05);}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;font-size:14px;transition:background .3s,color .3s;}
 .header{display:none;}
@@ -2055,16 +2055,16 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vpd-g + .vpd-g,[data-groups] > .vpd-g:first-child{border-top:1px solid var(--border,#3a3a3a)}
 .vpd-subg{padding-top:2px}
 .vpd-subg .vp-sub-group{margin:0}
-.vpd-gh{font-size:10px;font-weight:800;letter-spacing:.08em;padding:0 2px 6px;color:var(--vpd-c)}
+.vpd-gh{font-size:10px;font-weight:800;letter-spacing:.08em;padding:0 2px 6px;color:#4a8fe0}   /* 見出しはどれも小さなメニューと同じ青（v53.137） */
 .vpd-g-play{--vpd-c:var(--vpd-play)}.vpd-g-rec{--vpd-c:var(--vpd-rec)}.vpd-g-ai{--vpd-c:var(--vpd-ai)}.vpd-g-etc{--vpd-c:var(--vpd-etc)}
 .vpd-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.vpd-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;padding:5px 2px 4px;border:none;border-radius:9px;background:transparent;color:var(--text);font-family:inherit;font-size:10.5px;line-height:1.25;text-align:center;cursor:pointer;min-width:0}
+.vpd-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;padding:5px 2px 4px;border:1.5px solid transparent;border-radius:9px;background:transparent;color:var(--text);font-family:inherit;font-size:10.5px;line-height:1.25;text-align:center;cursor:pointer;min-width:0}
 .vpd-tile:hover{background:var(--surface3,#444)}
 .vpd-tile .vpd-ic{color:var(--text2);height:20px;display:flex;align-items:center;justify-content:center}
 .vpd-tile .vpd-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vpd-tile .vpd-st{font-size:9px;color:var(--vpd-c);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vpd-tile.on{background:color-mix(in srgb,var(--vpd-c) 15%,transparent)}
-.vpd-tile.on .vpd-ic{color:var(--vpd-c)}
+.vpd-tile .vpd-st{font-size:9px;color:var(--text3);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpd-tile.on{background:var(--sel-bg);border-color:var(--accent)}   /* 入っているものも金（ライトは黒）の枠だけ・色で塗らない（v53.137） */
+.vpd-tile.on .vpd-ic{color:var(--text)}
 .vpd-tile.off{opacity:.38;cursor:not-allowed}
 .vpd-pn{position:absolute;top:2px;right:4px;font-size:9px;display:none}
 .vp-drawer.edit .vpd-tile{outline:1px dashed var(--border,#3a3a3a);outline-offset:-1px}
@@ -2073,7 +2073,8 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-drawer.edit .vpd-tile.pinned .vpd-ic{color:var(--vpd-rec)}
 .vpd-mir{font-family:Georgia,serif;font-size:12px;font-weight:800;letter-spacing:-1px}
 .vpd-speed{display:flex;gap:4px;margin-top:6px}
-.vpd-speed .vp-rate-chip{flex:1;padding:5px 0;border:none}
+.vp-drawer .vpd-speed .vp-rate-chip{flex:1;padding:5px 0;border:1.5px solid var(--border);border-radius:8px;background:transparent;color:var(--text)}
+.vp-drawer .vpd-speed .vp-rate-chip.on{border-color:var(--accent);background:var(--sel-bg);color:var(--text)}
 .vpd-notes{margin-top:6px;font-size:10.5px;line-height:1.55;color:var(--text3)}
 .vpd-notes b{color:var(--text2);font-weight:700}
 .vpd-notes .warn{color:#d9a23a}
@@ -2147,14 +2148,8 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .memo-fol-pop .mfp-seg button{text-align:center}
 .memo-fol-pop .mfp-list button:hover,.memo-fol-pop .mfp-seg button:hover{background:var(--hover,rgba(255,255,255,.07))}
 /* 選んだ地は色を付けない（v53.136・オーナー「なんでいきなり青つかうんだよ」。--accent-soft はどこにも定義が無く、代わりの青で描かれていた） */
-.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:rgba(255,255,255,.05);color:var(--text,#fff)}
-body:not(.dark) .memo-fol-pop .mfp-list button.on,body:not(.dark) .memo-fol-pop .mfp-seg button.on{background:rgba(0,0,0,.04)}
+.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:var(--sel-bg);color:var(--text,#fff)}
 .memo-fol-pop button small{display:block;font-size:10px;font-weight:500;color:var(--text3,#888);opacity:1;margin-top:1px}
 .memo-fol-pop button[disabled]{opacity:.4;cursor:not-allowed}
 .memo-fol-pop button[disabled]:hover{background:transparent}
 .memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
-/* 速度の「1×」も同じ: 塗らずに枠 */
-.vp-rate-chip.on{background:rgba(255,255,255,.05);border:1.5px solid var(--accent,#e5c47a);color:var(--text,#fff)}
-body:not(.dark) .vp-rate-chip.on{background:rgba(0,0,0,.04)}
-.vpd-speed .vp-rate-chip{border:1.5px solid transparent}
-.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#e5c47a)}
