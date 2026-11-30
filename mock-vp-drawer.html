@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MOCK — ⚙ を1つの引き出しに（再生／残す／AI／その他）＋ よく使うボタンを3つまで出す</title>
+<title>MOCK — ⚙ を1つの引き出しに（再生／残す／AI／その他）＋ ショートカットを4つまで</title>
 <!--
   見本の画面。本物のデータには一切書き込まない。押した結果はこのページの中だけ。
   オーナー（2026-11-30）:「歯車ボタンの中に入れられないかな。ループも含めて」
@@ -106,7 +106,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <body>
 <div class="banner">
   見本です（押しても本物のデータは変わりません）。<b>⚙ を押すと引き出しが開きます。</b><br>
-  引き出しの「📌 ボタンを選ぶ」で、よく使うものを3つまで ⚙ の横に出せます（最初は LOOP・🔖・📷）。
+  引き出しの「📌 ショートカット」で、よく使うものを4つまで ⚙ の横に出せます（最初は何も出ていません）。
 </div>
 <div class="opts">
   <span>動画:</span>
@@ -132,8 +132,8 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <p class="note">
   <b>引き出しの中身</b>（上から）: 字幕／<span style="color:var(--c-play)">再生</span>（リピート・シャッフル・リバース・ループ再生＋速度）／
   <span style="color:var(--c-rec)">残す</span>（ブックマーク・ループを作る・時刻・写真）／<span style="color:var(--c-ai)">AI</span>（字幕生成・自動チャプター・要約）／その他（YouTube検索・タイトル編集・リストに追加・Drive）。<br>
-  <b>今の画面から消えるもの</b>: 上の列の LOOP（引き出しと、最初の3つのボタンに入る）、ブックマークの見出しの AI ボタン（引き出しの AI に入る）。<br>
-  <b>出すボタンを選ぶ場所</b>: 引き出しの中で選べるようにしました（設定の画面まで行かずに済む）。設定の画面にも同じものを置くこともできます。選んだボタンはこの端末だけに覚えます。
+  <b>今の画面から消えるもの</b>: 上の列の LOOP（引き出しの中に入る。ショートカットにも出せる）、ブックマークの見出しの AI ボタン（引き出しの AI に入る）。<br>
+  <b>ショートカット</b>: 引き出しの「📌 ショートカット」で4つまで選ぶ。選んだものはこの端末だけに覚えます。
 </p>
 <div class="toast" id="toast"></div>
 
@@ -142,7 +142,7 @@ const $ = id => document.getElementById(id);
 const fmt = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let src='gd', sec=157, drOpen=false, edit=false;
 let st = { rep:0, shuf:false, mir:false, ab:false, speed:1, sub:1, loopArm:false };
-let pins = ['loop','bm','shot'];
+let pins = [];   // 最初は何も出さない（オーナー 2026-11-30）
 let bms = [[148,'ラッソーの基本'],[528,'ドリル練習の提案']];
 const canShoot = () => src==='gd';
 const toast = t => { const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>e.classList.remove('on'),1700); };
@@ -180,7 +180,7 @@ function tap(k){
   if (edit){
     const i = pins.indexOf(k);
     if (i>=0) pins.splice(i,1);
-    else if (pins.length>=3) { toast('出せるのは3つまでです。先にどれかを外してください'); return; }
+    else if (pins.length>=4) { toast('出せるのは4つまでです。先にどれかを外してください'); return; }
     else pins.push(k);
     draw(); return;
   }
@@ -200,8 +200,8 @@ function drawDrawer(){
   d.classList.toggle('on',drOpen); d.classList.toggle('edit',edit);
   if (!drOpen) return;
   const subs=['オフ','日本語（生成）','English（生成）'];
-  d.innerHTML = `<div class="drh"><b>⚙ プレイヤー</b><button class="ed${edit?' on':''}" onclick="edit=!edit;draw()">${edit?'✓ 選び終わる':'📌 ボタンを選ぶ'}</button><button class="x" onclick="drOpen=false;edit=false;draw()">閉じる ✕</button></div>
-    <div class="edhint">⚙ の横に出すボタンを3つまで選べます（いま ${pins.length}/3）。押すと入れる／外す。</div>
+  d.innerHTML = `<div class="drh"><b>⚙ プレイヤー</b><button class="ed${edit?' on':''}" onclick="edit=!edit;draw()">${edit?'✓ 選び終わる':'📌 ショートカット'}</button><button class="x" onclick="drOpen=false;edit=false;draw()">閉じる ✕</button></div>
+    <div class="edhint">⚙ の横に出すショートカットを4つまで選べます（いま ${pins.length}/4）。押すと入れる／外す。</div>
     <div class="grp" style="--gc:var(--c-play)"><div class="gh">字幕</div>
       <div class="sub">${subs.map((s,i)=>`<button class="${st.sub===i?'on':''}" onclick="st.sub=${i};draw()">${s}</button>`).join('')}<button class="cfg" onclick="toast('（字幕の設定）')">⚙</button></div></div>
     ${GROUPS.map(([g,name,gc,keys,hint])=>`<div class="grp" style="--gc:var(${gc})"><div class="gh">${name}${hint?`<small>${hint}</small>`:''}</div>
