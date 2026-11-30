@@ -101,6 +101,32 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .toast.on{opacity:.9}
 .note{margin:10px 12px 0;font-size:11.5px;line-height:1.8;color:var(--text2)}
 .note b{color:var(--text)}
+
+/* ── スッキリ版（2026-11-30 オーナー「もう少しスッキリ」「横線を入れるかなんかで」）── */
+.dr{padding:6px 10px 8px}
+.dr .grp{margin-top:0;padding:9px 0 8px}
+.dr .gh{padding:0 2px 6px;font-size:10px;color:var(--gc);letter-spacing:.08em}
+.dr .gh::before{display:none}
+.dr .tile{border:none;background:transparent;min-height:50px;padding:5px 2px 4px;gap:4px;border-radius:9px}
+.dr .tile .ic{font-size:17px}
+.dr .tile .st{display:none}
+.dr .tile.act .st,.dr .tile.arm .st{display:block}
+.dr .tile.act{background:color-mix(in srgb,var(--gc) 15%,transparent)}
+.dr .tile:active{background:var(--surface2)}
+.dr .speed button{border:none;background:var(--surface);padding:5px 0}
+.dr .sub button{border:none;background:var(--surface)}
+.dr .sub button.on{background:rgba(127,177,240,.16)}
+.dr.edit .tile{outline:1px dashed var(--border);outline-offset:-1px;border:none}
+.dr.edit .tile.pinned{outline:1.5px solid var(--accent);box-shadow:none}
+/* 線で区切る */
+.dr.s-line .grp + .grp{border-top:1px solid var(--border)}
+/* ブロックで区切る */
+.dr.s-block .grp{background:rgba(255,255,255,.035);border-radius:11px;padding:8px 6px 7px;margin-top:6px}
+.dr.s-block .grp:first-of-type{margin-top:2px}
+.dr .tile .ic{color:var(--text2);height:20px}
+.dr .tile.act .ic,.dr.edit .tile.pinned .ic{color:var(--gc)}
+.dr .speed button.on{background:var(--accent);color:var(--on-accent)}
+.nb.pin svg{width:15px;height:15px}
 </style>
 </head>
 <body>
@@ -112,6 +138,11 @@ button{font-family:inherit;cursor:pointer;color:inherit}
   <span>動画:</span>
   <label><input type="radio" name="src" value="gd" checked> Drive</label>
   <label><input type="radio" name="src" value="yt"> YouTube（スマホ）</label>
+</div>
+<div class="opts">
+  <span>区切り:</span>
+  <label><input type="radio" name="look" value="line" checked> 線で区切る</label>
+  <label><input type="radio" name="look" value="block"> ブロックで区切る</label>
 </div>
 
 <div class="vp" id="vp">
@@ -140,7 +171,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <script>
 const $ = id => document.getElementById(id);
 const fmt = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-let src='gd', sec=157, drOpen=false, edit=false;
+let look='line', src='gd', sec=157, drOpen=false, edit=false;
 let st = { rep:0, shuf:false, mir:false, ab:false, speed:1, sub:1, loopArm:false };
 let pins = [];   // 最初は何も出さない（オーナー 2026-11-30）
 let bms = [[148,'ラッソーの基本'],[528,'ドリル練習の提案']];
@@ -150,28 +181,28 @@ const tick = () => { sec+=11; $('ptime').textContent=fmt(sec)+' / 9:35'; };
 
 // 機能の一覧（引き出しのタイルとピン留めのボタンは同じものを呼ぶ）
 const F = {
-  rep:  { g:'play', ic:'🔁', name:'リピート', st:()=>['オフ','リスト全体','この動画'][st.rep], act:()=>st.rep>0, run(){ st.rep=(st.rep+1)%3; toast('リピート: '+this.st()); }, keep:true },
-  shuf: { g:'play', ic:'🔀', name:'シャッフル', st:()=>st.shuf?'オン':'オフ', act:()=>st.shuf, run(){ st.shuf=!st.shuf; }, keep:true },
+  rep:  { g:'play', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>', name:'リピート', st:()=>['オフ','リスト全体','この動画'][st.rep], act:()=>st.rep>0, run(){ st.rep=(st.rep+1)%3; toast('リピート: '+this.st()); }, keep:true },
+  shuf: { g:'play', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 3 21 6 17 9"/><path d="M2 19H5C9 19 15 6 21 6"/><polyline points="17 15 21 18 17 21"/><path d="M2 5H5C9 5 15 18 21 18"/></svg>', name:'シャッフル', st:()=>st.shuf?'オン':'オフ', act:()=>st.shuf, run(){ st.shuf=!st.shuf; }, keep:true },
   mir:  { g:'play', ic:'<b style="font-family:Georgia,serif;font-size:12px">R|Я</b>', name:'リバース', st:()=>st.mir?'オン':'オフ', act:()=>st.mir, run(){ st.mir=!st.mir; $('player').classList.toggle('mir',st.mir); }, keep:true },
-  ab:   { g:'play', ic:'🔂', name:'ループ再生', st:()=>st.ab?'表示中':'オフ', act:()=>st.ab, run(){ st.ab=!st.ab; $('abbar').classList.toggle('on',st.ab); }, keep:true },
-  bm:   { g:'rec', ic:'🔖', name:'ブックマーク', st:()=>'いまの時刻', run(){ bms.push([sec,'']); bms.sort((a,b)=>a[0]-b[0]); drawBm(sec); toast('🔖 '+fmt(sec)+' を記録しました'); tick(); } },
-  loop: { g:'rec', ic:'<span class="pill">LOOP</span>', name:'ループを作る', st:()=>st.loopArm?'終わりで押す':'始まりで押す', act:()=>st.loopArm,
+  ab:   { g:'play', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13a3 3 0 0 1 3 3v1"/><polyline points="14 4 17 7 14 10"/><path d="M20 17H7a3 3 0 0 1-3-3v-1"/><polyline points="10 20 7 17 10 14"/></svg>', name:'ループ再生', st:()=>st.ab?'表示中':'オフ', act:()=>st.ab, run(){ st.ab=!st.ab; $('abbar').classList.toggle('on',st.ab); }, keep:true },
+  bm:   { g:'rec', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>', name:'ブックマーク', st:()=>'', run(){ bms.push([sec,'']); bms.sort((a,b)=>a[0]-b[0]); drawBm(sec); toast('🔖 '+fmt(sec)+' を記録しました'); tick(); } },
+  loop: { g:'rec', ic:'<span class="pill">LOOP</span>', name:'ループを作る', st:()=>st.loopArm?'終わりで押す':'', act:()=>st.loopArm,
           run(){ if(!st.loopArm){ st.loopArm=true; toast('ループの始まり '+fmt(sec)+'。終わりでもう一度'); } else { st.loopArm=false; toast('↻ ループを作りました'); } tick(); } },
-  ts:   { g:'rec', ic:'⏱', name:'メモに時刻', st:()=>'いまの時刻', run(){ $('memo').insertAdjacentHTML('beforeend','<div class="new"><span class="ts">▶'+fmt(sec)+'</span></div>'); toast('⏱ '+fmt(sec)+' をメモに入れました'); tick(); } },
-  shot: { g:'rec', ic:'📷', name:'写真をメモに', st:()=>canShoot()?'いまの画面':'スマホのYouTubeは不可', off:()=>!canShoot(),
+  ts:   { g:'rec', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/></svg>', name:'メモに時刻', st:()=>'', run(){ $('memo').insertAdjacentHTML('beforeend','<div class="new"><span class="ts">▶'+fmt(sec)+'</span></div>'); toast('⏱ '+fmt(sec)+' をメモに入れました'); tick(); } },
+  shot: { g:'rec', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>', name:'写真をメモに', st:()=>'', off:()=>!canShoot(),
           run(){ if(!canShoot()){ toast('スマホの YouTube は撮れません'); return; } const f=$('flash'); f.classList.add('on'); setTimeout(()=>f.classList.remove('on'),30);
                  $('memo').insertAdjacentHTML('beforeend','<div class="new"><span class="ts">▶'+fmt(sec)+'</span><span class="sh"></span></div>'); toast('📷 '+fmt(sec)+' をメモに入れました'); tick(); } },
-  gsub: { g:'ai', ic:'💬', name:'字幕生成', st:()=>'', run(){ toast('（今の「字幕生成」と同じ画面が開きます）'); } },
-  chap: { g:'ai', ic:'📑', name:'チャプター', st:()=>'', run(){ toast('（今の「自動チャプター」と同じ窓が開きます）'); } },
-  sum:  { g:'ai', ic:'✨', name:'要約', st:()=>'', run(){ toast('（今の「要約」と同じ窓が開きます）'); } },
-  srch: { g:'etc', ic:'🔍', name:'YouTube検索', st:()=>'', run(){ toast('（YouTube検索）'); } },
-  ttl:  { g:'etc', ic:'✏️', name:'タイトル編集', st:()=>'', run(){ toast('（タイトル編集）'); } },
-  list: { g:'etc', ic:'📋', name:'リストに追加', st:()=>'', run(){ toast('（リストに追加）'); } },
-  drv:  { g:'etc', ic:'▲', name:'Drive を開く', st:()=>'', off:()=>src!=='gd', run(){ toast('（Drive を開く）'); } },
+  gsub: { g:'ai', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/></svg>', name:'字幕生成', st:()=>'', run(){ toast('（今の「字幕生成」と同じ画面が開きます）'); } },
+  chap: { g:'ai', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>', name:'チャプター', st:()=>'', run(){ toast('（今の「自動チャプター」と同じ窓が開きます）'); } },
+  sum:  { g:'ai', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>', name:'要約', st:()=>'', run(){ toast('（今の「要約」と同じ窓が開きます）'); } },
+  srch: { g:'etc', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', name:'YouTube検索', st:()=>'', run(){ toast('（YouTube検索）'); } },
+  ttl:  { g:'etc', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>', name:'タイトル編集', st:()=>'', run(){ toast('（タイトル編集）'); } },
+  list: { g:'etc', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 15v6M15 18h6"/></svg>', name:'リストに追加', st:()=>'', run(){ toast('（リストに追加）'); } },
+  drv:  { g:'etc', ic:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4h7l6 10.5-3.5 6h-12l-3.5-6z"/><path d="M8.5 4l6 10.5H21.5M2.5 14.5L9 4"/></svg>', name:'Drive を開く', st:()=>'', off:()=>src!=='gd', run(){ toast('（Drive を開く）'); } },
 };
 const GROUPS = [
   ['play','再生','--c-play',['rep','shuf','mir','ab']],
-  ['rec','残す','--c-rec',['bm','loop','ts','shot'],'押した時刻で残します'],
+  ['rec','残す','--c-rec',['bm','loop','ts','shot']],
   ['ai','AI','--c-ai',['gsub','chap','sum']],
   ['etc','その他','--c-etc',['srch','ttl','list','drv']],
 ];
@@ -197,7 +228,7 @@ function tileHTML(k,gc){
 }
 function drawDrawer(){
   const d=$('dr');
-  d.classList.toggle('on',drOpen); d.classList.toggle('edit',edit);
+  d.classList.toggle('on',drOpen); d.classList.toggle('s-line',look==='line'); d.classList.toggle('s-block',look==='block'); d.classList.toggle('edit',edit);
   if (!drOpen) return;
   const subs=['オフ','日本語（生成）','English（生成）'];
   d.innerHTML = `<div class="drh"><b>⚙ プレイヤー</b><button class="ed${edit?' on':''}" onclick="edit=!edit;draw()">${edit?'✓ 選び終わる':'📌 ショートカット'}</button><button class="x" onclick="drOpen=false;edit=false;draw()">閉じる ✕</button></div>
@@ -230,6 +261,7 @@ function tap2(k){ const e=edit; edit=false; const o=drOpen; F[k].run(); edit=e; 
 $('dr').addEventListener('click',e=>e.stopPropagation());
 document.addEventListener('click',e=>{ if(drOpen && !e.target.closest('#dr') && !e.target.closest('.gear')){ drOpen=false; edit=false; draw(); } });
 document.querySelectorAll('input[name=src]').forEach(r=>r.onchange=()=>{ src=r.value; draw(); });
+document.querySelectorAll('input[name=look]').forEach(r=>r.onchange=()=>{ look=r.value; drOpen=true; draw(); });
 draw();
 </script>
 </body>
