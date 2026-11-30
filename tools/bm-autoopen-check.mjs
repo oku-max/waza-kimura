@@ -103,7 +103,7 @@ const FAKE_YT = () => {
   console.log('── ⓪ 見出しのボタンは ⚙ 1つ・押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.126〜127）──');
   const g0 = await pg.evaluate(id => ({ btns: [...document.querySelectorAll(`#vp-bm-section-${id} > div:nth-child(2) button`)].filter(b => b.offsetParent !== null).map(b => b.textContent.trim()),
     inSec: !!document.querySelector(`#vp-bm-section-${id} #vp-bm-list-${id}`) }), ID);
-  ck('⓪ 見出しのボタンは ⚙ だけ・一覧はブックマークの枠の中', JSON.stringify(g0.btns) === '["⚙"]' && g0.inSec, g0);
+  ck('⓪ 見出しのボタンは 畳む ▾（v53.138）と ⚙ だけ・一覧はブックマークの枠の中', JSON.stringify(g0.btns) === '["▾","⚙"]' && g0.inSec, g0);
   await pg.click(`#vp-bm-gear-${ID}`); await pg.waitForSelector('#vp-bm-tools-pop');
   const g1 = await pg.evaluate(() => { const p = document.getElementById('vp-bm-tools-pop'); const r = p.getBoundingClientRect();
     return { cls: p.className, qs: [...p.querySelectorAll('.mfp-q')].map(e => e.textContent), opts: [...p.querySelectorAll('.mfp-list button')].map(b => b.firstChild.textContent + '|' + (b.querySelector('small')?.textContent ? 'd' : '')), edit: !!p.querySelector('[data-k="edit"]'),

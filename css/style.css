@@ -2049,6 +2049,22 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vpd-ed{font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid var(--vpd-rec);background:transparent;color:var(--vpd-rec);font-family:inherit;cursor:pointer;white-space:nowrap}
 .vpd-ed.on{background:var(--vpd-rec);color:var(--on-accent,#1a1a1a)}
 .vpd-x{margin-left:auto;font-size:11px;padding:4px 10px;border-radius:999px;border:none;background:var(--surface3,#444);color:var(--text2);font-family:inherit;cursor:pointer;white-space:nowrap}
+/* タグ・情報（v53.138）: 引き出しの中に動画パネルの下の欄（#vp-info-ID）をそのまま移して見せる。見出しは引き出しと同じ青の小さな字 */
+.vpd-back{display:none;font-size:11px;padding:4px 10px;border-radius:999px;border:none;background:var(--surface3,#444);color:var(--text2);font-family:inherit;cursor:pointer;white-space:nowrap}
+.vp-drawer.info .vpd-back{display:inline-block}
+.vp-drawer.info [data-ed],.vp-drawer.info [data-hint],.vp-drawer.info .vpd-subg,.vp-drawer.info [data-groups]{display:none}
+.vp-drawer [data-info] .vpd-gh{padding-top:4px}
+.vpd-ttlrow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.vpd-ttltx{flex:1;min-width:0;font-size:12px;font-weight:700;color:var(--text);border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;overflow-wrap:anywhere}
+.vp-drawer [data-info] .fsec{border:none;padding:0;margin:0;background:transparent}
+.vp-drawer [data-info] .fsec-title,.vp-drawer [data-info] .vp-sec-title{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;padding:9px 2px 6px;margin:0;border-top:1px solid var(--border,#3a3a3a)}
+/* ブックマーク・メモを畳む（v53.138）: 見出しの左の ▾ と、畳んだときの件数・再生中 */
+.vp-fold{flex-shrink:0;width:20px;height:20px;padding:0;margin-right:2px;border:none;background:transparent;color:var(--text3);font-size:12px;line-height:20px;cursor:pointer;font-family:inherit}
+.vp-fold:hover{color:var(--text)}
+.vp-fold-sum{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none}
+.vp-fold-sum:empty{display:none}
+.vp-fold-n{color:var(--text3);white-space:nowrap}
+.vp-fold-now{color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .vpd-hint{font-size:11px;line-height:1.6;color:var(--vpd-rec);background:color-mix(in srgb,var(--vpd-rec) 10%,transparent);border-radius:8px;padding:6px 9px;margin-bottom:6px}
 .vpd-hint:empty{display:none}
 .vpd-g{padding:9px 0 8px}

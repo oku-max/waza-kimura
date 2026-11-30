@@ -323,7 +323,7 @@
   function follow(kids, show) {
     if (document.activeElement === cur.el || Date.now() - lastUser < 4000) return;
     const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I' || kind(kids[j]) === 'O') ?? idx[0]];
-    if (!target) return;
+    if (!target || !target.offsetParent) return;   // メモを畳んでいる（v53.138）ときは追いかけない
     let box = cur.el.parentElement;
     while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
     if (!box || box === document.body) return;

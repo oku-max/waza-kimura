@@ -4,6 +4,7 @@
 //   ② ⚙ で引き出し: 字幕／再生／残す／AI／その他・線で区切る・画面に収まる・字幕が無ければ要約は押せない
 //   ③ 再生の切り替えは開いたまま・速度　④ ブックマーク・ループを作る（2回押し）は今までのボタンと同じ
 //   ⑤ この端末で撮れないなら写真は押せない　⑥ ショートカットは4つまで・⚙ と ☰ の間・押すと同じ動き・アカウントに送る
+//   ⑩ 残すの「タグ・情報」で下の欄を引き出しの中へ　⑪ ブックマーク・メモを畳む
 //   ⑦ 設定の画面でも選べる　⑧ 新しい方を採る・既定（何も選んでいない）は送らない・ほかのアカウントの控えは使わない
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
@@ -120,7 +121,7 @@ for (const width of W ? [W] : [1300, 390]) {
       sumOff: m.querySelector('[data-k="sum"]')?.classList.contains('off'), notes: m.querySelector('.vpd-notes')?.textContent || '' };
   });
   ck('② 見出しが 再生・残す・AI・その他 の順・字幕のかたまりが一番上', JSON.stringify(d0.heads) === '["再生","残す","AI","その他"]' && d0.sub, d0.heads);
-  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ループ再生','ブックマーク','ループを作る','メモに時刻','写真をメモに','字幕生成','チャプター','要約','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
+  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ループ再生','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','チャプター','要約','YouTube検索','リストに追加']), d0.tiles);
   ck('② かたまりの間は線で区切る', d0.lines.every(s => s === 'solid'), d0.lines);
   ck('② 速度は1行', d0.speed === '0.5× 0.75× 1× 1.25× 1.5× 2×', d0.speed);
   ck('② 画面の中に収まる・横にはみ出さない', d0.inView && d0.sw <= d0.iw, d0);
@@ -250,7 +251,57 @@ for (const width of W ? [W] : [1300, 390]) {
     await pg.setViewportSize({ width, height: 900 });
   }
 
-  ck('動画のデータはブックマークのほかは変えない', await pg.evaluate(() => JSON.stringify(window.videos.map(v => ({ ...v, bookmarks: 0, lastPlayed: 0, playCount: 0 }))) === JSON.stringify(JSON.parse(window.__snapV).map(v => ({ ...v, bookmarks: 0, lastPlayed: 0, playCount: 0 })))));
+  console.log('── ⑩ 残すの「タグ・情報」: 下の欄をそのまま引き出しの中へ（v53.138）──');
+  await pg.evaluate(() => window.wkVpDrawerClose?.());
+  await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await wait(200);
+  await pg.click('#vp-more-menu [data-k="info"]'); await wait(250);
+  await shot(pg, 'info-' + width);
+  const i1 = await pg.evaluate(id => { const m = document.getElementById('vp-more-menu'), r = m.getBoundingClientRect(), n = document.getElementById('vp-info-' + id);
+    return { inDrawer: !!n && m.contains(n), count: document.querySelectorAll('[id="vp-info-' + id + '"]').length, title: m.querySelector('[data-ttl]').textContent,
+      groupsHidden: getComputedStyle(m.querySelector('[data-groups]')).display === 'none', ttl: m.querySelector('.vpd-ttltx')?.textContent,
+      btns: [...n.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => /Notes|アーカイブ|タグリセット/.test(t)),
+      ch: !!n.querySelector('#vp-pl-badge-' + id), inView: r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 }; }, ID);
+  ck('⑩ 押すと下の欄（チャンネル・プレイリスト・タグ・Notes・アーカイブ・タグリセット）が引き出しの中に移る（同じ部品が2つにならない）', i1.inDrawer && i1.count === 1 && i1.ch && i1.btns.length === 3, i1);
+  ck('⑩ 見出しは「タグ・情報」・上にタイトル・ほかのかたまりは隠れる・画面の中', i1.title === 'タグ・情報' && i1.ttl === '教則A' && i1.groupsHidden && i1.inView, i1);
+  await pg.click('#vp-more-menu [data-back]'); await wait(200);
+  const i2 = await pg.evaluate(id => { const m = document.getElementById('vp-more-menu'), n = document.getElementById('vp-info-' + id);
+    return { back: !!m && !m.contains(n) && !!document.getElementById('vpanel')?.contains(n), groups: !!m?.querySelector('[data-k="info"]'), title: m?.querySelector('[data-ttl]').textContent }; }, ID);
+  ck('⑩ 「← 戻る」で欄は元の場所へ・引き出しのかたまりに戻る', i2.back && i2.groups && i2.title === '⚙ プレイヤー', i2);
+  await pg.click('#vp-more-menu [data-k="info"]'); await wait(150);
+  await pg.click('#vp-more-menu [data-x]'); await wait(150);
+  ck('⑩ 閉じても欄は元の場所へ戻る', await pg.evaluate(id => !document.getElementById('vp-more-menu') && !!document.getElementById('vpanel')?.contains(document.getElementById('vp-info-' + id)), ID));
+  // 「その他」にタイトル編集は無い・中の「✎ 編集」が今までのタイトル編集
+  await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await wait(150);
+  const noTtl = await pg.evaluate(() => !document.querySelector('#vp-more-menu [data-k="ttl"]'));
+  await pg.click('#vp-more-menu [data-k="info"]'); await wait(150);
+  await pg.click('#vp-more-menu [data-ttl-ed]'); await wait(250);
+  const i3 = await pg.evaluate(id => ({ closed: !document.getElementById('vp-more-menu'), inp: !!document.querySelector('#vp-title-inp-' + id + ', #vpanel-title-area input'), back: !!document.getElementById('vpanel')?.contains(document.getElementById('vp-info-' + id)) }), ID);
+  ck('⑩ 「その他」にタイトル編集は無く、「✎ 編集」で今までのタイトル編集が開く', noTtl && i3.closed && i3.inp && i3.back, { noTtl, ...i3 });
+  await pg.evaluate(() => document.activeElement?.blur?.()); await wait(250);
+
+  console.log('── ⑪ ブックマーク・メモを畳む（v53.138）──');
+  await setT(100);
+  const f0 = await pg.evaluate(() => ({ saves: window.__saves, ls: localStorage.getItem('wk_vpFold') }));
+  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(700);
+  await pg.click('#vp-memo-row-' + ID + ' .vp-fold'); await wait(300);
+  await shot(pg, 'fold-' + width);
+  const f1 = await pg.evaluate(id => ({ list: getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, memo: getComputedStyle(document.getElementById('vp-memo-' + id)).display,
+    ts: document.getElementById('vp-ts-btn-' + id)?.offsetParent !== null, bmSum: document.getElementById('vp-fold-sum-bm-' + id)?.textContent, memoSum: document.getElementById('vp-fold-sum-memo-' + id)?.textContent,
+    ls: JSON.parse(localStorage.getItem('wk_vpFold') || '{}'), saves: window.__saves }), ID);
+  ck('⑪ ▾ で一覧とメモが隠れ、⏱ は見えたまま', f1.list === 'none' && f1.memo === 'none' && f1.ts, f1);
+  ck('⑪ 畳んだ見出しに 件数＋再生中のブックマーク名／行数', /^3件▶ 1:35/.test(f1.bmSum) && /\d+行/.test(f1.memoSum), f1);
+  ck('⑪ この端末だけに覚える・保存を呼ばない', f1.ls.bm === true && f1.ls.memo === true && f1.saves === f0.saves, f1);
+  await pg.evaluate(id => window.openVPanel(id), ID); await pg.waitForSelector('#vp-bm-list-' + ID, { state: 'attached' }); await wait(200);
+  ck('⑪ 開き直しても畳んだまま', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display === 'none' && document.querySelector('#vp-bm-section-' + id + ' .vp-fold').textContent === '▸', ID));
+  await pg.click('#vp-ts-btn-' + ID); await wait(250);
+  ck('⑪ 畳んだまま ⏱ を押すとメモが開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display !== 'none' && JSON.parse(localStorage.getItem('wk_vpFold')).memo === false, ID));
+  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(200);
+  ck('⑪ もう一度押すと開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display !== 'none', ID));
+
+  const dd = await pg.evaluate(() => { const a = window.videos[0], b = JSON.parse(window.__snapV)[0];
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
+  // ブックマーク（④で足した）とメモ（⑪で ⏱ を押した）のほかは変えない
+  ck('動画のデータはブックマーク・メモのほかは変えない', dd.every(k => ['bookmarks', 'memo', 'lastPlayed', 'playCount'].includes(k)), dd);
   ck('JSエラーなし', errs.length === 0, errs);
   await ctx.close();
 }

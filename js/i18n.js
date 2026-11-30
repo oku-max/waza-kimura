@@ -1119,6 +1119,7 @@
     '✎ 一括編集':'✎ Bulk edit',
     '✎ 一括編集する':'✎ Bulk edit',
     '✎ 編集':'✎ Edit',
+    'タグ・情報':'Tags & info','ブックマークを畳む／開く':'Collapse / expand bookmarks','メモを畳む／開く':'Collapse / expand memo',
     '✏️ ペン':'✏️ Pen',
     '✓ 保存':'✓ Save',
     '✓ 確定':'✓ Confirm',
@@ -2294,6 +2295,7 @@
     // ── タグ設定 案A（v52.812）──
     '#個': '#',
     '#件': '#',
+    '#行': '# lines',
     '#本': '#',
     '#個・表示していない': '# · hidden',
     '#個・#個はすでにある': '# · # already there',

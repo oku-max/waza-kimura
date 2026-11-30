@@ -32,18 +32,19 @@
     srch: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
     ttl: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
     list: svg('<path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 15v6M15 18h6"/>'),
+    info: svg('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>'),
     drv: svg('<path d="M8.5 4h7l6 10.5-3.5 6h-12l-3.5-6z"/><path d="M8.5 4l6 10.5H21.5M2.5 14.5L9 4"/>'),
   };
   const NAME = { rep: 'リピート', shuf: 'シャッフル', mir: 'リバース', ab: 'ループ再生', bm: 'ブックマーク', loop: 'ループを作る', ts: 'メモに時刻', shot: '写真をメモに',
-    sub: '字幕生成', chap: 'チャプター', sum: '要約', srch: 'YouTube検索', ttl: 'タイトル編集', list: 'リストに追加', drv: 'Drive を開く' };
+    sub: '字幕生成', chap: 'チャプター', sum: '要約', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
   const GROUPS = [
     ['play', '再生', ['rep', 'shuf', 'mir', 'ab']],
-    ['rec', '残す', ['bm', 'loop', 'ts', 'shot']],
+    ['rec', '残す', ['bm', 'loop', 'ts', 'shot', 'info']],
     ['ai', 'AI', ['sub', 'chap', 'sum']],
-    ['etc', 'その他', ['srch', 'ttl', 'list', 'drv']],
+    ['etc', 'その他', ['srch', 'list', 'drv']],   // タイトル編集は「タグ・情報」の中へ（v53.138。前にショートカットに選んだ ttl はそのまま使える）
   ];
   const AI = new Set(['sub', 'chap', 'sum']);
-  const REC = new Set(['bm', 'loop', 'ts', 'shot']);
+  const REC = new Set(['bm', 'loop', 'ts', 'shot', 'info']);
   const MAX = 4;
 
   // ── ショートカットの保存 ──
@@ -84,7 +85,8 @@
   function applies(k, id) {
     const K = kit(); if (!K) return false;
     if (AI.has(k)) return K.hasAi(id) && aiRow(k, id) != null;
-    if (REC.has(k) && !K.inLib(id)) return false;   // ライブラリに無い動画（YouTube検索の動画パネル）には書く先が無い
+    if (REC.has(k) && !K.inLib(id)) return false;
+    if (k === 'info') return !!document.getElementById('vp-info-' + id);   // 動画パネルの下の欄がある時だけ   // ライブラリに無い動画（YouTube検索の動画パネル）には書く先が無い
     if (k === 'drv' || k === 'list') return !K.state(k, id).off;   // Drive の動画だけ・ライブラリにある動画だけ（今までと同じ）
     return true;
   }
@@ -106,6 +108,10 @@
     const s = stateOf(k, id);
     if (s.off) { window.toast?.(s.why || (AI.has(k) ? '今は実行できません' : '今は使えません')); return true; }
     if (AI.has(k)) { closeDrawer(); window.wkAiRun?.(k, id); return false; }
+    if (k === 'info') {   // ショートカットから押したときは引き出しを開いてから
+      if (!D || D.id !== id || !D.el.isConnected) window.wkVpDrawerToggle(id, document.getElementById('vp-more-btn') || el);
+      showInfo(); return true;
+    }
     const keep = K.run(k, id, el);
     return keep;
   }
@@ -130,8 +136,37 @@
 
   // ── 引き出し ──
   let D = null;   // { id, el, anchor, edit, onOut, onKey }
+  // ── タグ・情報（v53.138・オーナー決定 mock-vp-drawer-edit.html）──
+  // 動画パネルの下の欄（チャンネル・プレイリスト・タグ・Notes に追加・アーカイブ・タグリセット＝#vp-info-ID）を、
+  // 作り直さずにそのまま引き出しの中へ移して見せる（同じ id の部品を2つ作ると、押した操作が見えない方に効くため）。
+  // 「← 戻る」・閉じる・パネルの作り直しで元の場所へ戻す。上にタイトルと「✎ 編集」（今までのタイトル編集と同じ）。
+  function showInfo() {
+    if (!D) return;
+    const node = document.getElementById('vp-info-' + D.id); if (!node) return;
+    if (!D.info) { const ph = document.createComment('vp-info'); node.before(ph); D.info = { node, ph }; }
+    const v = (window.videos || []).find(x => x.id === D.id) || {};
+    const box = D.el.querySelector('[data-info]');
+    box.innerHTML = `<div class="vpd-gh">タイトル</div><div class="vpd-ttlrow"><span class="vpd-ttltx">${esc(v.title || '')}</span>`
+      + `<button type="button" class="vp-pl-btn" data-ttl-ed>✎ 編集</button></div><div data-slot></div>`;
+    box.querySelector('[data-slot]').appendChild(node);
+    box.querySelector('[data-ttl-ed]').onclick = ev => { ev.stopPropagation(); const id = D.id; closeDrawer(); kit()?.run('ttl', id); };
+    D.el.classList.add('info');
+    D.el.querySelector('[data-ttl]').textContent = 'タグ・情報';
+    D.el.scrollTop = 0;
+    place();
+  }
+  function hideInfo() {
+    if (!D || !D.info) return;
+    const { node, ph } = D.info;
+    if (ph.isConnected) ph.replaceWith(node); else node.remove();   // パネルが作り直されていたら古い方は捨てる
+    D.info = null;
+    D.el.classList.remove('info');
+    D.el.querySelector('[data-info]').innerHTML = '';
+    D.el.querySelector('[data-ttl]').textContent = '⚙ プレイヤー';
+  }
   function closeDrawer() {
     if (!D) return;
+    hideInfo();
     D.el.remove();
     document.removeEventListener('pointerdown', D.onOut, true);
     document.removeEventListener('click', D.onOut, true);
@@ -149,16 +184,17 @@
     const el = document.createElement('div');
     el.id = 'vp-more-menu';          // 以前の ⚙ メニューと同じ id（検査・ほかの所が探す）
     el.className = 'vp-drawer';
-    el.innerHTML = `<div class="vpd-h"><b>⚙ プレイヤー</b>`
+    el.innerHTML = `<div class="vpd-h"><button type="button" class="vpd-back" data-back>← 戻る</button><b data-ttl>⚙ プレイヤー</b>`
       + `<button type="button" class="vpd-ed" data-ed>📌 ショートカット</button>`
       + `<button type="button" class="vpd-x" data-x>閉じる ✕</button></div>`
       + `<div class="vpd-hint" data-hint></div>`
       + `<div class="vpd-g vpd-subg"><div class="vpd-subbox"></div></div>`
-      + `<div data-groups></div>`;
+      + `<div data-groups></div><div data-info></div>`;
     document.body.appendChild(el);
     D = { id, el, anchor, edit: false };
     el.addEventListener('click', e => e.stopPropagation());
     el.querySelector('[data-x]').onclick = () => closeDrawer();
+    el.querySelector('[data-back]').onclick = () => { hideInfo(); drawGroups(); };
     el.querySelector('[data-ed]').onclick = () => { D.edit = !D.edit; drawGroups(); };
     kit().subBlock(el.querySelector('.vpd-subbox'), closeDrawer);
     drawGroups();

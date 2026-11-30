@@ -1218,8 +1218,59 @@ function _divMetaHTML(f) {
 // 変わったときだけ印を付け替える（一覧を作り直さない）。閉じた区切りの中なら、その仕切りの文字を同じ色にする（「再生中」の文字は出さない。v52.958 オーナー「いらん」）。
 // 印は画面の中だけ（動画のデータに書かない）
 let _bmNowKey = '';
+// ── ブックマーク・メモを畳む（v53.138・オーナー決定 mock-vp-drawer-edit.html「ブックマークやメモをアコーディオンで閉じられるように」）──
+// 見出しの左の ▾ で畳む。畳んだ見出しは 件数＋再生中のブックマーク名（ブックマーク）／行数（メモ）。
+// 開いているかどうかはこの端末だけ（localStorage wk_vpFold）。動画のデータには書かない・保存を呼ばない。
+// 隠すのは <style id="vp-fold-style"> だけ（一覧・メモを作り直しても畳んだまま・メモの中身に何も足さない）。
+const _FOLD_KEY = 'wk_vpFold';
+function _foldGet() { try { const o = JSON.parse(localStorage.getItem(_FOLD_KEY) || '{}') || {}; return { bm: o.bm === true, memo: o.memo === true }; } catch (_) { return { bm: false, memo: false }; } }
+function _foldApply() {
+  const f = _foldGet();
+  let st = document.getElementById('vp-fold-style');
+  if (!st) { st = document.createElement('style'); st.id = 'vp-fold-style'; document.head.appendChild(st); }
+  st.textContent = (f.bm ? '[id^="vp-bm-list-"]{display:none!important}' : '')
+    + (f.memo ? '[id^="vp-memo-row-"] > :not(.vp-memo-stickyhead),[id^="vp-memo-row-"] .vp-memo-stickyhead > :not(.vp-lbl){display:none!important}' : '');
+  document.querySelectorAll('.vp-fold[data-fold]').forEach(b => { const c = f[b.dataset.fold]; b.textContent = c ? '▸' : '▾'; b.setAttribute('aria-expanded', String(!c)); });
+  _foldSum();
+}
+function _foldSum() {
+  const id = window.openVPanelId; if (!id) return;
+  const f = _foldGet();
+  const bs = document.getElementById('vp-fold-sum-bm-' + id);
+  if (bs) {
+    let h = '';
+    if (f.bm) {
+      const bms = _getBookmarks(id), t = _getCurrentTime();
+      let cur = null;
+      if (t != null) bms.forEach(b => { if (Number(b.time) <= t && (!cur || Number(b.time) >= Number(cur.time))) cur = b; });
+      h = `<span class="vp-fold-n">${bms.length}件</span>` + (cur ? `<span class="vp-fold-now">▶ ${_fmtSec(Math.floor(Number(cur.time) || 0))} ${_escHtml(cur.label || '')}</span>` : '');
+    }
+    if (bs._h !== h) { bs._h = h; bs.innerHTML = h; }
+  }
+  const ms = document.getElementById('vp-fold-sum-memo-' + id);
+  if (ms) {
+    let h = '';
+    if (f.memo) {
+      const m = document.getElementById('vp-memo-' + id);
+      const n = m ? [...m.childNodes].filter(x => String(x.textContent || '').trim() || x.querySelector?.('img')).length : 0;
+      h = `<span class="vp-fold-n">${n}行</span>`;
+    }
+    if (ms._h !== h) { ms._h = h; ms.innerHTML = h; }
+  }
+}
+window.wkVpFold = function (k) {
+  const f = _foldGet(); f[k] = !f[k];
+  try { localStorage.setItem(_FOLD_KEY, JSON.stringify(f)); } catch (_) {}
+  _foldApply();
+};
+// メモに何か入れたときは開いて見せる（畳んだまま入れると、入ったのが見えない）
+window.wkVpFoldOpen = function (k) { if (_foldGet()[k]) window.wkVpFold(k); };
+_foldApply();
+const _foldBtn = k => { const c = _foldGet()[k]; return `<button type="button" class="vp-fold" data-fold="${k}" onclick="event.stopPropagation();wkVpFold('${k}')" aria-expanded="${!c}" title="${k === 'bm' ? 'ブックマーク' : 'メモ'}を畳む／開く">${c ? '▸' : '▾'}</button>`; };
+
 function _bmNowSync(force) {
   const id = window.openVPanelId; if (!id) return;
+  _foldSum();
   const el = document.getElementById('vp-bm-list-' + id); if (!el) return;
   const t = _getCurrentTime();
   const bms = _getBookmarks(id);
@@ -1753,7 +1804,7 @@ function _bookmarkSectionHTML(id) {
     <div class="vp-row" id="vp-bm-section-${id}">
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
       <div style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
-        <span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span>
+        ${_foldBtn('bm')}<span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span><span class="vp-fold-sum" id="vp-fold-sum-bm-${id}"></span>
         ${''/* 見出しのボタンは ⚙ 1つ（v53.126）。押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.127・オーナー「こういう感じのわかりやすい見方にすればいいじゃん」） */}
         <span id="vp-bm-divedit-${id}" style="margin-left:auto;display:${_divEditing(id) ? 'inline-flex' : 'none'}">${_divBtnHTML(id)}</span>
         <button id="vp-bm-gear-${id}" class="vp-bm-gear${_bmToolsActive(id) ? ' act' : ''}" onclick="vpBmToolsToggle('${id}', this)" title="ブックマークの表示（再生に合わせる・説明・仕切り）">⚙</button>
@@ -2203,7 +2254,7 @@ export function openVPanel(id) {
   window.wkCardPreviewStop?.();   // カードのプレビューは閉じる（2本同時に流さない）
   // 前の動画で開いていた字幕の見た目・⚙メニューは持ち越さない
   window.wkSubOptsClose?.();
-  document.getElementById('vp-more-menu')?.remove();
+  window.wkVpDrawerClose?.(); document.getElementById('vp-more-menu')?.remove();
   const v = (window.videos||[]).find(v => v.id === id);
   if (!v) return;
   // カード要素がなければ（Organizeタブ等）ビデオオブジェクトから算出
@@ -2435,7 +2486,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid)
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl" style="display:flex;align-items:center;width:100%">Memo${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
+            <span class="vp-lbl" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}Memo<span class="vp-fold-sum" id="vp-fold-sum-memo-${vid}"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="true"
@@ -2770,7 +2821,7 @@ export function closeVPanel() {
     // 指で閉じるとは限らない（Androidの戻る＝popstate でもここに来る）ので、
     // 「外を押したら閉じる」だけに任せない。残すと画面に出ないまま操作を食う。
     window.wkSubOptsClose?.();
-    document.getElementById('vp-more-menu')?.remove();
+    window.wkVpDrawerClose?.(); document.getElementById('vp-more-menu')?.remove();
     _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _ab.a = null; _ab.b = null;
     window._vpLoopVisible = false; // ループ再生UIは既定で非表示に戻す
     _stopTimeDisplay();
@@ -7858,7 +7909,8 @@ export function buildDrawerHTML(id) {
   const v = (window.videos||[]).find(v => v.id === id);
   if (!v) return '';
 
-  return `
+  // 1つの箱（vp-info-ID）にまとめる: ⚙ の引き出しの「タグ・情報」がこの箱をそのまま中へ移して見せる（v53.138。同じ部品を2つ作らない）
+  return `<div class="vp-info-blk" id="vp-info-${id}">
     <div class="fsec">
       <div class="fsec-title">チャンネル・プレイリスト</div>
       <div class="vp-row">
@@ -7922,7 +7974,7 @@ export function buildDrawerHTML(id) {
       </button>
     </div>
     <div id="vp-autosave-${id}" style="text-align:center;font-size:10px;color:var(--text3);opacity:0;transition:opacity .3s;padding:4px 0 8px;letter-spacing:.5px;">✓ 自動保存済み</div>
-  `;
+  </div>`;
 }
 
 // ── Playlist operations ──
@@ -8912,6 +8964,7 @@ function _vpMemoFocus(on) {
   }
 }
 window.vpMemoFocusToggle = function() {
+  window.wkVpFoldOpen?.('memo');
   const inner = document.getElementById('vpanelInner');
   _vpMemoFocus(!inner?.classList.contains('vp-memo-focus'));
 };
@@ -9216,6 +9269,7 @@ function _pickImageFile() {
 
 // 入口。どちらにするか選ばせる。
 window.vpMemoInsertImage = function(id) {
+  window.wkVpFoldOpen?.('memo');
   const v = (window.videos || []).find(x => x.id === id);
   const canShoot = _canShootNow(v);
   const ov = document.createElement('div');
@@ -9299,6 +9353,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
 }
 
 window.vpMemoSnapNow = async function(id) {
+  window.wkVpFoldOpen?.('memo');
   // 「押しても何も起きない」と言われたときに、どこで止まったかが分かるようにする。
   // 黙って return する枝を残さない（無言の終了が一番たちが悪い）。
   const _v0 = (window.videos||[]).find(x => x.id === id);
@@ -9404,6 +9459,7 @@ window.vpMemoSize = function(id, size) {
 };
 
 window.vpMemoInsertTs = function(id) {
+  window.wkVpFoldOpen?.('memo');
   const sec = _getCurrentTime();
   if (sec == null) { window.toast?.('動画を再生してから挿入してください'); return; }
   const el = document.getElementById('vp-memo-' + id);
@@ -10164,7 +10220,7 @@ window._vpActKit = {
       case 'shot': { const ok = _canShootNow(v); return { on: false, st: '', off: !ok, why: ok ? '' : 'この端末では YouTube の画面を撮れません（画面共有が無いため）' }; }
       case 'list': return { on: false, st: '', off: !(window.cvPickListFor && v) };
       case 'drv':  return { on: false, st: '', off: !(id || '').startsWith('gd-') };
-      case 'srch': case 'ttl': return { on: false, st: '' };
+      case 'srch': case 'ttl': case 'info': return { on: false, st: '' };
     }
     return { on: false, st: '' };
   },
