@@ -111,6 +111,16 @@ const FAKE_YT = () => {
   ck('⓪ ⚙ を押すとメモと同じ形のメニュー（.memo-fol-pop）: 再生に合わせる・説明・仕切り の見出し、選択肢ごとに1行の説明・✎ 仕切りを編集・画面の中', /memo-fol-pop/.test(g1.cls) && JSON.stringify(g1.qs) === '["再生に合わせる","説明","仕切り","仕切りの編集"]'
     && JSON.stringify(g1.opts) === '["隠す|d","全部表示|d","再生中だけ|d","閉じる|d","全部開く|d","再生中だけ|d","✎ 仕切りを編集|d"]' && g1.edit && g1.inView, g1);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/gear.png' });
+  // 選んでいるもの: 枠は金で上下左右とも同じ太さ・地に色（青・黄）を付けない（v53.136・オーナー「しっかり囲め」「オフにも黄色」「いきなり青」）
+  const gC = await pg.evaluate(() => { const p = document.getElementById('vp-bm-tools-pop');
+    const on = p.querySelector('.mfp-list button.on'), off = p.querySelector('.mfp-list button:not(.on)'), sOn = p.querySelector('.mfp-seg button.on'), sOff = p.querySelector('.mfp-seg button:not(.on)');
+    const st = e => { const c = getComputedStyle(e); return { w: [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth], col: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor], bg: c.backgroundColor }; };
+    return { on: st(on), off: st(off), sOn: st(sOn), sOff: st(sOff), acc: getComputedStyle(document.body).getPropertyValue('--accent').trim() }; });
+  const rgb = s => (s.match(/[\d.]+/g) || []).map(Number);
+  const gray = s => { const [r, g, b] = rgb(s); return Math.max(r, g, b) - Math.min(r, g, b) <= 2; };
+  const gold = s => { const [r, g, b] = rgb(s); return r > 200 && g > 170 && b < 150; };
+  const box = (x, isOn) => new Set(x.w).size === 1 && parseFloat(x.w[0]) >= 1 && x.col.every(c => isOn ? gold(c) : gray(c)) && gray(x.bg);
+  ck('⓪ 選んでいるものは金の枠で四辺とも囲む・選んでいないものは灰の枠・地に色を付けない（2択・選択肢とも）', box(gC.on, true) && box(gC.off, false) && box(gC.sOn, true) && box(gC.sOff, false), gC);
   await pg.click(`#vp-bm-gear-${ID}`); await wait(150);
   ck('⓪ もう一度 ⚙ で閉じる', await pg.evaluate(() => !document.getElementById('vp-bm-tools-pop')));
 

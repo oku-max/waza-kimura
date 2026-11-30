@@ -2146,12 +2146,15 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .memo-fol-pop .mfp-list button{text-align:left}
 .memo-fol-pop .mfp-seg button{text-align:center}
 .memo-fol-pop .mfp-list button:hover,.memo-fol-pop .mfp-seg button:hover{background:var(--hover,rgba(255,255,255,.07))}
-.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#4a90d9);background:var(--accent-soft,rgba(74,144,217,.12));color:var(--text,#fff)}
+/* 選んだ地は色を付けない（v53.136・オーナー「なんでいきなり青つかうんだよ」。--accent-soft はどこにも定義が無く、代わりの青で描かれていた） */
+.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:rgba(255,255,255,.05);color:var(--text,#fff)}
+body:not(.dark) .memo-fol-pop .mfp-list button.on,body:not(.dark) .memo-fol-pop .mfp-seg button.on{background:rgba(0,0,0,.04)}
 .memo-fol-pop button small{display:block;font-size:10px;font-weight:500;color:var(--text3,#888);opacity:1;margin-top:1px}
 .memo-fol-pop button[disabled]{opacity:.4;cursor:not-allowed}
 .memo-fol-pop button[disabled]:hover{background:transparent}
 .memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
 /* 速度の「1×」も同じ: 塗らずに枠 */
-.vp-rate-chip.on{background:var(--accent-soft,rgba(74,144,217,.12));border:1.5px solid var(--accent,#4a90d9);color:var(--text,#fff)}
+.vp-rate-chip.on{background:rgba(255,255,255,.05);border:1.5px solid var(--accent,#e5c47a);color:var(--text,#fff)}
+body:not(.dark) .vp-rate-chip.on{background:rgba(0,0,0,.04)}
 .vpd-speed .vp-rate-chip{border:1.5px solid transparent}
-.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#4a90d9)}
+.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#e5c47a)}
