@@ -37,8 +37,8 @@ await page.evaluate(()=>vpBmNoteAll('bm1')); const r3=await st();
 const saved=await page.evaluate(()=>JSON.stringify(window.videos[0].bookmarks));
 const C=[['説明は最初は閉じていて、説明のある行にだけ ⌄ が出る',r0.notes===0&&r0.togs===3],
  ['⌄ で1行だけ開き、文字は小さい（11px。PCでも指定が効いている）',r1.notes===1&&r1.fs==='11px'],
- ['1つのボタンで全部開き、表示が「全部隠す」に変わる',r2.notes===3&&r2.btn==='説明を全部隠す'],
- ['もう一度押すと全部閉じ、「全部表示」に戻る',r3.notes===0&&r3.btn==='説明を全部表示'],
+ ['全部開くと全部開き、ボタンは今の状態「説明：全部」（v53.122 から文字は今の状態）',r2.notes===3&&r2.btn==='説明：全部'],
+ ['もう一度で全部閉じ、「説明：隠す」に戻る',r3.notes===0&&r3.btn==='説明：隠す'],
  ['開閉の状態を動画のデータに書かない',!saved.includes('open')]];
 const bad=errs.filter(e=>/Error/.test(e)); let f=0;
 for(const [n,ok] of C){console.log((ok?'✓ ':'✗ ')+n);if(!ok)f++}

@@ -59,13 +59,13 @@ const fold=()=>page.evaluate(()=>({btn:document.querySelector('[data-div-foldall
 let f0=await fold();
 ck('⑪ 最初は区切りが閉じていて、最初の仕切りより前のブックマークと仕切りだけが出る・仕切りに中の本数',
   JSON.stringify(o)===JSON.stringify(['0:00','|クローズドガード','|デラヒーバ編']) && JSON.stringify(f0.n)==='["2件","3件"]', {o,f0});
-ck('⑪ 見出しに「仕切りを全部開く」が出る（説明の一括ボタンと同じ形）', f0.btn==='仕切りを全部開く' && !f0.hidden, f0);
+ck('⑪ 見出しに仕切りの一括ボタン（今の状態「仕切り：閉じる」。v53.122 から文字は今の状態）', f0.btn==='仕切り：閉じる' && !f0.hidden, f0);
 await page.evaluate(()=>window.vpDivFold('dv1',0)); o=await order();
 ck('⑪ 仕切りを押すと、その区切りだけが開く', JSON.stringify(o)===JSON.stringify(['0:00','|クローズドガード','1:40','4:05','|デラヒーバ編']), o);
 await page.evaluate(()=>window.vpDivFold('dv1',0)); o=await order();
 ck('⑪ もう一度押すと閉じる', JSON.stringify(o)===JSON.stringify(['0:00','|クローズドガード','|デラヒーバ編']), o);
 await page.evaluate(()=>window.vpDivFoldAll('dv1')); let f1=await fold();
-ck('⑪ 一括ボタンで全部開き、表示が「仕切りを全部閉じる」に変わる', f1.btn==='仕切りを全部閉じる', f1);
+ck('⑪ 全部開くと、表示が「仕切り：全部開く」に変わる', f1.btn==='仕切り：全部開く', f1);
 ck('⑪ 開閉の状態を動画のデータに書かない', f1.saved===f0.saved && !/open|fold/i.test(f1.saved));
 o=await order();
 ck('① 仕切りが「その時刻以降の最初のブックマーク」の直前に出る',

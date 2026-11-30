@@ -214,6 +214,8 @@ function _getCurrentTime() {
 
 // 指定秒数にシーク
 function _seekTo(sec) {
+  // 止まっている間は 0.5 秒ごとの確認が止まるので、動かした所の「再生中」の印・「再生中だけ」の開閉をすぐ合わせる（v53.122）
+  setTimeout(() => _bmNowSync(), 400);
   // Search VP が開いている場合は SR プレイヤーを優先
   if (window._srYtSeekTo) { window._srYtSeekTo(sec); return; }
   if (_gdVideoEl) {
@@ -885,16 +887,32 @@ function _bmNoteAllState(id) {
   const open = _bmNoteOpenSet(id);
   return { any: withNote.length > 0, allOpen: withNote.length > 0 && withNote.every(b => open.has(_bmNoteKey(b))) };
 }
+// ── 「再生中だけ」（v53.122・オーナー「再生中のブックマークのパートだけ説明を表示する、再生中の仕切りだけ開くモードも」）──
+// 見出しの2つのボタンは押すたびに 隠す（閉じる）→ 全部 → 再生中だけ → 隠す と回る。文字は今の状態を出す。
+// 「再生中だけ」の間は、再生中のブックマーク（仕切り）が変わるたびに、そこだけを開いてほかを閉じる（_bmNowSync）。
+// 変わるまでは手で開閉したものはそのまま。好みはこの端末だけ（localStorage wk_bmAutoOpen = {note, div}）。
+// 開閉の状態は今までどおり画面の中だけ（動画のデータに書かない・保存を呼ばない）。
+const _BMA_KEY = 'wk_bmAutoOpen';
+let _bmAutoKey = '';
+function _bmAuto(k) { try { return JSON.parse(localStorage.getItem(_BMA_KEY) || '{}')?.[k] === true; } catch (_) { return false; } }
+function _bmAutoSet(k, on) {
+  try { const o = JSON.parse(localStorage.getItem(_BMA_KEY) || '{}') || {}; o[k] = !!on; localStorage.setItem(_BMA_KEY, JSON.stringify(o)); } catch (_) {}
+  _bmAutoKey = '';   // 次の _bmNowSync で今の所を開き直す
+}
+const _BTN_CSS = 'font-size:11px;padding:3px 10px;border-radius:6px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;';
+const _autoCss = on => on ? 'border:1px solid var(--accent);background:var(--gold-soft);color:var(--accent);font-weight:700;' : 'border:1px solid var(--border);background:transparent;color:var(--text2);';
+function _bmNoteLabel(id) { return _bmAuto('note') ? '説明：再生中だけ' : _bmNoteAllState(id).allOpen ? '説明：全部' : '説明：隠す'; }
 function _bmNoteAllBtnHTML(id) {
   const st = _bmNoteAllState(id);
-  return `<button data-bm-alltog="${id}" onclick="vpBmNoteAll('${id}')" ${st.any ? '' : 'hidden'}
-    style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;">${st.allOpen ? '説明を全部隠す' : '説明を全部表示'}</button>`;
+  return `<button data-bm-alltog="${id}" onclick="vpBmNoteCycle('${id}')" ${st.any ? '' : 'hidden'} title="押すたびに 隠す → 全部 → 再生中だけ"
+    style="${_BTN_CSS}${_autoCss(_bmAuto('note'))}">${_bmNoteLabel(id)}</button>`;
 }
 function _bmNoteAllSync(id) {
   const st = _bmNoteAllState(id);
   document.querySelectorAll(`[data-bm-alltog="${id}"]`).forEach(b => {
     b.hidden = !st.any;
-    b.textContent = st.allOpen ? '説明を全部隠す' : '説明を全部表示';
+    b.textContent = _bmNoteLabel(id);
+    b.style.cssText = _BTN_CSS + _autoCss(_bmAuto('note'));
   });
 }
 window.vpBmNoteToggle = function(id, i) {
@@ -903,7 +921,17 @@ window.vpBmNoteToggle = function(id, i) {
   set.has(k) ? set.delete(k) : set.add(k);
   _refreshBmList(id);
 };
+// 見出しのボタン: 隠す → 全部 → 再生中だけ → 隠す
+window.vpBmNoteCycle = function(id) {
+  const set = _bmNoteOpenSet(id);
+  if (_bmAuto('note')) { _bmAutoSet('note', false); set.clear(); _refreshBmList(id); return; }
+  if (_bmNoteAllState(id).allOpen) { _bmAutoSet('note', true); _bmNowSync(true); _refreshBmList(id); return; }
+  _getBookmarks(id).forEach((b, i) => { if (_bmHasDesc(id, b, i)) set.add(_bmNoteKey(b)); });
+  _refreshBmList(id);
+};
+// 全部開く ⇄ 全部閉じる（「再生中だけ」はやめる）。検査・ほかの所から呼ぶ
 window.vpBmNoteAll = function(id) {
+  _bmAutoSet('note', false);
   const set = _bmNoteOpenSet(id);
   if (_bmNoteAllState(id).allOpen) set.clear();
   else _getBookmarks(id).forEach((b, i) => { if (_bmHasDesc(id, b, i)) set.add(_bmNoteKey(b)); });
@@ -1199,6 +1227,16 @@ function _bmNowSync(force) {
   if (t != null) bms.forEach((b, i) => { if (Number(b.time) <= t && (bi < 0 || Number(b.time) >= Number(bms[bi].time))) bi = i; });
   const divs = _divSorted(id), k = t != null ? _divSecOf(divs, t) : -1, sdi = k >= 0 ? divs[k].di : -1;
   const key = `${id}|${bi}|${sdi}`;
+  // 「再生中だけ」（v53.122）: 再生中のブックマーク・仕切りが変わったときだけ、そこだけを開く（作り直した一覧でまたここを通るが、同じ key なので2回目は何もしない）
+  const aN = _bmAuto('note'), aD = _bmAuto('div') && !_divEditing(id);
+  if ((aN || aD) && key !== _bmAutoKey) {
+    _bmAutoKey = key;
+    if (aN) { const set = _bmNoteOpenSet(id); set.clear(); if (bi >= 0 && _bmHasDesc(id, bms[bi], bi)) set.add(_bmNoteKey(bms[bi])); }
+    if (aD) { const set = _divOpenSet(id); set.clear(); if (k >= 0) set.add(_divKey(divs[k].d)); }
+    _bmNowKey = '';
+    _refreshBmList(id);
+    return;
+  }
   if (!force && key === _bmNowKey) { if (_bmFollowOn()) _bmFollow(el); return; }   // 追いかけは毎回見る（v53.090）
   _bmNowKey = key;
   el.querySelectorAll('.vp-bm-now').forEach(e => e.classList.remove('vp-bm-now'));
@@ -1273,19 +1311,31 @@ function _divFoldState(id) {
   const divs = _divSorted(id), set = _divOpenSet(id);
   return { any: divs.length > 0 && !_divEditing(id), allOpen: divs.length > 0 && divs.every(x => set.has(_divKey(x.d))) };
 }
+function _divFoldLabel(id) { return _bmAuto('div') ? '仕切り：再生中だけ' : _divFoldState(id).allOpen ? '仕切り：全部開く' : '仕切り：閉じる'; }
 function _divFoldBtnHTML(id) {
   const st = _divFoldState(id);
-  return `<button data-div-foldall="${id}" onclick="vpDivFoldAll('${id}')" ${st.any ? '' : 'hidden'}
-    style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;">${st.allOpen ? '仕切りを全部閉じる' : '仕切りを全部開く'}</button>`;
+  return `<button data-div-foldall="${id}" onclick="vpDivFoldCycle('${id}')" ${st.any ? '' : 'hidden'} title="押すたびに 閉じる → 全部開く → 再生中だけ"
+    style="${_BTN_CSS}${_autoCss(_bmAuto('div'))}">${_divFoldLabel(id)}</button>`;
 }
 function _divFoldBtnSync(id) {
   const st = _divFoldState(id);
   document.querySelectorAll(`[data-div-foldall="${id}"]`).forEach(b => {
     b.hidden = !st.any;
-    b.textContent = st.allOpen ? '仕切りを全部閉じる' : '仕切りを全部開く';
+    b.textContent = _divFoldLabel(id);
+    b.style.cssText = _BTN_CSS + _autoCss(_bmAuto('div'));
   });
 }
+// 見出しのボタン: 閉じる → 全部開く → 再生中だけ → 閉じる（v53.122）
+window.vpDivFoldCycle = function(id) {
+  const set = _divOpenSet(id);
+  if (_bmAuto('div')) { _bmAutoSet('div', false); set.clear(); _refreshBmList(id); return; }
+  if (_divFoldState(id).allOpen) { _bmAutoSet('div', true); _bmNowSync(true); _refreshBmList(id); return; }
+  _divSorted(id).forEach(x => set.add(_divKey(x.d)));
+  _refreshBmList(id);
+};
+// 全部開く ⇄ 全部閉じる（「再生中だけ」はやめる）。検査・ほかの所から呼ぶ
 window.vpDivFoldAll = function(id) {
+  _bmAutoSet('div', false);
   const set = _divOpenSet(id);
   if (_divFoldState(id).allOpen) set.clear();
   else _divSorted(id).forEach(x => set.add(_divKey(x.d)));

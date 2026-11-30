@@ -1023,6 +1023,8 @@
     '今は使えません':'Not available right now','今は実行できません':'Cannot run right now','終わりで押す':'Press at the end','ループ区間':'Loop section','区間ループ中':'Looping section',
     'この端末では YouTube の画面を撮れません':'This device cannot capture YouTube frames','この端末では YouTube の画面を撮れません（画面共有が無いため）':'This device cannot capture YouTube frames (no screen sharing)',
     'プレイヤーのショートカット':'Player shortcuts',
+    '説明：再生中だけ':'Notes: playing only','説明：全部':'Notes: all','説明：隠す':'Notes: hidden','仕切り：再生中だけ':'Sections: playing only','仕切り：全部開く':'Sections: all open','仕切り：閉じる':'Sections: closed',
+    '押すたびに 隠す → 全部 → 再生中だけ':'Each tap: hidden → all → playing only','押すたびに 閉じる → 全部開く → 再生中だけ':'Each tap: closed → all open → playing only',
     '動画パネルの ⚙ の右に出すボタンを4つまで選べます。どの端末でも同じものが出ます。動画パネルの ⚙ ＞ 📌 ショートカット からも選べます。':'Choose up to 4 buttons to show to the right of ⚙ in the video panel. They are the same on every device. You can also choose them from ⚙ › 📌 Shortcuts in the video panel.',
     '再生速度':'Speed',
     '区間ループ中':'Looping section','表示中':'Shown',
