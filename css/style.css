@@ -2160,3 +2160,9 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-memo div:has(> img.snap-ref){display:flex;flex-wrap:wrap;align-items:center;column-gap:2px;row-gap:4px}
 .vp-memo div:has(> img.snap-ref) > .snap-cap{flex:1 1 12em;max-width:none;min-width:0}
 .vp-memo.snap-ins div:has(> img.snap-ref){display:block}   /* 差し込む間だけ前の並べ方（js の _shotInsert） */
+
+/* 色を抜きすぎたので、動画の ⚙ の引き出しと同じ量に戻す（v53.133・オーナー「ちょっとひきすぎじゃない？」）:
+   見出しは引き出しの「再生」と同じ青・2択の選んでいる方は速度の「1×」と同じ金・選択肢は落ち着いたまま ✓ だけ金 */
+.memo-fol-pop .mfp-q{color:#4a8fe0}
+.memo-fol-pop .mfp-seg button.on{background:var(--accent,#e5c47a);color:var(--on-accent,#1a1a1a);border-color:transparent}
+.memo-fol-pop .mfp-list button.on::after{color:var(--accent,#e5c47a)}
