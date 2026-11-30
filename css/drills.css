@@ -158,15 +158,16 @@ body.dark .drr-ctl2 .did{color:#111}
 .drl-thumb-row{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:6px 2px 10px;margin-bottom:8px;border-bottom:1px solid var(--border)}
 
 /* ── 動画パネルの「ループ」の枠（v53.115・mock-vp-loops.html の A）: ブックマークの見出しの上 ── */
-.vp-loops{border:1.5px solid var(--green);background:var(--green-soft);border-radius:9px;padding:5px 10px 3px;margin:0 0 10px}
+/* v53.123（オーナー決定 mock-vp-loops-color.html の D「緑のまま抑えめ」）: 背景なし・細い灰の枠。緑は見出しと ↻ の記号・ループ中だけ */
+.vp-loops{border:1px solid var(--border);background:transparent;border-radius:9px;padding:5px 10px 3px;margin:0 0 10px}
 .vp-loops-hd{display:flex;align-items:center;gap:6px;padding:2px 0}
 .vp-loops-lbl{font-size:11px;font-weight:700;color:var(--green);letter-spacing:.04em}
 .vp-loops-n{font-size:10.5px;color:var(--text3)}
 .vp-loops-fold{margin-left:auto;border:none;background:none;color:var(--text3);font-size:11px;padding:2px 4px;cursor:pointer;font-family:inherit}
 .vp-loop-row{display:flex;align-items:center;gap:7px;padding:6px 0;border-top:1px solid var(--border)}
-.vp-loop-t{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1.5px solid var(--green);color:var(--green);font-size:11.5px;background:transparent;white-space:nowrap;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums}
-.vp-loop-t::before{content:'↻';font-size:12px}
-.vp-loop-t.on{background:var(--green);color:var(--surface)}
+.vp-loop-t{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);color:var(--text);font-size:11.5px;background:transparent;white-space:nowrap;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums}
+.vp-loop-t::before{content:'↻';font-size:12px;color:var(--green)}
+.vp-loop-t.on{border-color:var(--green);color:var(--green)}
 .vp-loop-nm{flex:1;min-width:0}
 .vp-loop-nm b{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vp-loop-nm small{display:block;font-size:10px;color:var(--text3);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
