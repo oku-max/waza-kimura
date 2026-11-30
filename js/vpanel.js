@@ -1221,7 +1221,11 @@ function _bmFollowBtnSync(id) {
 // しかも欄がまだスクロールできない時（パネルを開いた直後など）に一度試すと「済み」にしていたので、そのまま二度と動かなかった）。
 // 手でスクロールした直後（4秒）と、ブックマークの欄で入力中は動かさない。4秒たてば再生中の所へ戻す。
 function _bmFollow(el, force) {
-  const row = [...el.querySelectorAll('.vp-bm-now, .vp-bm-div-now')].find(e => e.offsetParent !== null);
+  // 見せるのは再生中のブックマークの行。閉じた仕切りの中で行が見えないときだけ、仕切りの行（v53.117・オーナー「見切れてるじゃん」。
+  // 前は2つを文書の順に探していたので、開いた仕切りの見出し（いつも行より上にある）を先に見つけ、それが見えているので動かなかった）
+  const vis = e => e && e.offsetParent !== null;
+  const now = el.querySelector('.vp-bm-now'), dv = el.querySelector('.vp-bm-div-now');
+  const row = vis(now) ? now : vis(dv) ? dv : null;
   if (!row) return;
   if (!force && Date.now() - _bmFolUser < 4000) return;
   const ae = document.activeElement;

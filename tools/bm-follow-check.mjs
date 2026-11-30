@@ -106,6 +106,31 @@ await away(0);
 for (let k = 0; k < 3; k++) { await pg.evaluate(async () => (await import('/js/vpanel.js'))._chapDivTest.nowSync()); await pg.waitForTimeout(200); }
 ck('⑪ 手でスクロールして4秒たつと、同じブックマークのままでも再生中の所へ戻る', await vis(36));
 await pg.mouse.wheel(0, -1); await pg.evaluate(async () => (await import('/js/vpanel.js'))._chapDivTest.nowSync());
+// ⑬ 再生中の行が下の端で見切れているときも見せる（v53.117・オーナーの画面「見切れてるじゃん」。表示の大きさ 1.0 / 1.25）
+const cut = async (i, z) => {
+  await pg.evaluate((z) => { document.body.style.zoom = z; }, z); await pg.waitForTimeout(200);
+  await pg.evaluate(([box, L, i]) => { const b = eval(box); b.scrollTop = 0; const r = document.querySelector(`${L} [data-bm-idx="${i}"]`); const br = b.getBoundingClientRect(), rr = r.getBoundingClientRect();
+    b.scrollTop = (rr.top + rr.height / 2 - br.bottom) / ((window.wkZoomK?.() || 1)); }, [box, L, i]);   // 行の下半分だけ欄の外
+  await pg.waitForTimeout(4300);
+  const before = await vis(i);
+  await at(i * 60 + 7);
+  const after = await vis(i);
+  await pg.evaluate(() => { document.body.style.zoom = ''; });
+  return { before, after };
+};
+let c13 = await cut(30, '1'); ck('⑬ 下の端で見切れている再生中の行を、全部見える所まで出す', !c13.before && c13.after, c13);
+c13 = await cut(34, '1.25'); ck('⑬ 表示の大きさ 1.25 でも、下の端で見切れている行を出す', !c13.before && c13.after, c13);
+// ⑭ 仕切りがあって開いているとき、仕切りの行ではなく再生中のブックマークの行を見せる（v53.117・オーナーの画面: 仕切り「…0:00–2:12」が一番上に見えていて、2:05 の行は画面の外のまま）
+await pg.evaluate(async (ID) => { const v = window.videos[0]; v.bmDividers = [{ time: 0, label: '前半ぜんぶ' }]; window._vpDivOpen = window._vpDivOpen || {};
+  (await import('/js/vpanel.js'))._chapDivTest.refresh(ID); }, ID);
+await pg.waitForTimeout(200);
+const divOpen = await pg.evaluate((L) => { const f = document.querySelector(L + ' .vp-bm-div-fold'); if (f && !document.querySelector(L + ' [data-bm-idx="25"]')?.offsetParent) f.click(); return !!f; }, L);
+await pg.waitForTimeout(200);
+await pg.evaluate((box) => { eval(box).scrollTop = 0; }, box); await pg.mouse.wheel(0, 0); await pg.waitForTimeout(4300);
+await at(25 * 60 + 5);
+const dv14 = await pg.evaluate((L) => ({ div: document.querySelector(L + ' .vp-bm-div-now') ? 1 : 0, row: document.querySelector(L + ' .vp-bm-now')?.dataset.bmIdx }), L);
+ck('⑭ 仕切りの中で再生中: 仕切りの行が見えていても、再生中のブックマークの行まで出す', divOpen && dv14.div === 1 && dv14.row === '25' && await vis(25), dv14);
+await pg.evaluate(async (ID) => { delete window.videos[0].bmDividers; (await import('/js/vpanel.js'))._chapDivTest.refresh(ID); }, ID);
 await shot('bm-follow');
 const after = await pg.evaluate(() => ({ bm: JSON.stringify(window.videos[0].bookmarks) })); after.saves = savesBefore;
 ck('⑧ 動画のデータ（ブックマーク）は1文字も変わらず、保存も呼ばない', after.bm === bm0 && after.saves === 0, after);
