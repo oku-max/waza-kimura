@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — 動画パネルのループの枠の色（4案）</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない。押した結果はこのページの中だけ。
+  オーナー（2026-11-30）:「ループパートの緑色のハイライトがちょっと強すぎる。もう少し抑えめに。同系色でいいんじゃないの？ブックマークと」
+  色はアプリと同じ値（css/style.css の body.dark・既定）。ブックマークの時刻ボタンは --accent の金の枠。
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--surface3:#e8e8e4;--accent:#111;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--green:#2d6a4f;--green-soft:#edf5f1;--orange:#c8831a}
+body.dark{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--green:#6bc490;--green-soft:#1e2e24;--orange:#e0a040}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;max-width:620px;margin:0 auto;padding-bottom:60px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 16px}
+.tabs{display:flex;gap:5px;padding:10px 12px 4px;flex-wrap:wrap}
+.tab{flex:1;min-width:120px;padding:7px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:11px;color:var(--text2);text-align:left;line-height:1.4}
+.tab b{display:block;font-size:12px;color:var(--text)}
+.tab.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opts{display:flex;gap:12px;align-items:center;padding:8px 14px;font-size:11px;color:var(--text3)}
+.opts label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.desc{margin:6px 12px 10px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.75;color:var(--text2)}
+.desc b{color:var(--text)}
+.panel{margin:0 12px;background:var(--surface);border-radius:10px;padding:12px}
+/* ブックマーク（今のアプリの見た目に合わせた見本） */
+.bmhd{display:flex;align-items:center;gap:6px;margin:4px 0 6px;flex-wrap:wrap}
+.vp-lbl{font-size:11px;color:var(--text3);letter-spacing:.04em}
+.hb{font-size:11px;padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2)}
+.hb.fol{border-color:var(--orange);color:var(--orange)}
+.dv{display:flex;align-items:center;gap:8px;padding:10px 4px 6px;border-bottom:2px solid var(--text3);font-size:12.5px;font-weight:700}
+.dv small{margin-left:auto;font-weight:400;color:var(--text3);font-size:10.5px}
+.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border);padding:6px 4px}
+.t{flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);color:var(--accent);font-size:12px;min-width:58px;text-align:center;background:transparent}
+.nm{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:8.5px;font-weight:800;border:1.4px solid var(--text3);color:var(--text3);border-radius:4px;padding:0 3px}
+.ed{padding:2px 7px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--text3);font-size:9.5px}
+/* ループの枠（共通の部品） */
+.lbox{margin:0 0 10px}
+.lhd{display:flex;align-items:center;gap:6px;padding:2px 0}
+.llbl{font-size:11px;font-weight:700;letter-spacing:.04em}
+.ln{font-size:10.5px;color:var(--text3)}
+.lfold{margin-left:auto;border:none;background:none;color:var(--text3);font-size:11px;padding:2px 4px}
+.lrow{display:flex;align-items:center;gap:7px;padding:6px 0}
+.lt{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:2px 9px;font-size:12px;background:transparent;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lt::before{content:'↻';font-size:12px}
+.lnm{flex:1;min-width:0}
+.lnm b{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnm small{display:block;font-size:10px;color:var(--text3);margin-top:1px}
+.lmore{flex-shrink:0;border:none;background:none;color:var(--text3);font-size:15px;padding:0 4px}
+/* 今（v53.115） */
+.v-now .lbox{border:1.5px solid var(--green);background:var(--green-soft);border-radius:9px;padding:5px 10px 3px}
+.v-now .llbl{color:var(--green)}
+.v-now .lrow{border-top:1px solid var(--border)}
+.v-now .lt{border:1.5px solid var(--green);color:var(--green);border-radius:999px;padding:3px 9px}
+.v-now .lt.on{background:var(--green);color:var(--surface)}
+/* A: ブックマークと同じ見た目（枠なし・見出しの形も同じ・時刻は金の枠） */
+.v-a .llbl{color:var(--text3);font-weight:400}
+.v-a .lrow{border-bottom:1px solid var(--border);padding:6px 4px}
+.v-a .lt{border:1.5px solid var(--accent);color:var(--accent);border-radius:5px;min-width:58px;justify-content:center}
+.v-a .lt.on{background:var(--accent);color:var(--surface)}
+.v-a .lbox{margin-bottom:14px}
+/* B: 薄い面（ブックマークと同じ色・背景を少しだけ明るく・枠は灰） */
+.v-b .lbox{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:5px 10px 3px}
+.v-b .llbl{color:var(--text2)}
+.v-b .lrow{border-top:1px solid var(--border)}
+.v-b .lt{border:1.5px solid var(--accent);color:var(--accent);border-radius:5px}
+.v-b .lt.on{background:var(--accent);color:var(--surface)}
+/* C: 左の細い金の線だけ */
+.v-c .lbox{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+.v-c .llbl{color:var(--accent)}
+.v-c .lrow{border-top:1px solid var(--border)}
+.v-c .lt{border:1.5px solid var(--accent);color:var(--accent);border-radius:999px}
+.v-c .lt.on{background:var(--accent);color:var(--surface)}
+/* D: 緑のまま抑えめ（背景なし・細い灰の枠・緑は見出しと ↻ だけ） */
+.v-d .lbox{border:1px solid var(--border);border-radius:9px;padding:5px 10px 3px}
+.v-d .llbl{color:var(--green)}
+.v-d .lrow{border-top:1px solid var(--border)}
+.v-d .lt{border:1px solid var(--border);color:var(--text);border-radius:999px}
+.v-d .lt::before{color:var(--green)}
+.v-d .lt.on{border-color:var(--green);color:var(--green)}
+</style>
+</head>
+<body class="dark">
+<div class="banner">見本です。本物のデータには何も書きません。<br>動画パネルの「ループ」の枠の色を4案並べました（いちばん左は今の緑）。<b>↻ 時刻</b> を押すと「ループ中」の見た目になります。</div>
+<div class="tabs" id="tabs"></div>
+<div class="opts"><label><input type="checkbox" id="dk" checked> 暗い表示</label></div>
+<div class="desc" id="desc"></div>
+<div class="panel" id="panel"></div>
+<script>
+const PLANS = {
+  now: ['今', '緑の枠＋緑の背景（v53.115）', '比べる用。いまの本番の見た目。'],
+  a: ['A', 'ブックマークと同じ見た目', '枠も背景も無し。見出しは「🔖 ブックマーク」と同じ灰の小さな文字、時刻はブックマークと同じ<b>金の四角い枠</b>（↻ 付き）。ループ中は金で塗る。ブックマークとの違いは ↻ と見出しだけ。'],
+  b: ['B', '薄い面で囲う', 'ブックマークと同じ金の時刻ボタン。ループの所だけ背景を少し明るい灰にして、細い灰の枠で囲う。まとまりは分かるが目立たない。'],
+  c: ['C', '左の金の線', '枠は無し。左に細い金の線と金の見出し。時刻は金の丸い枠。ブックマークと同じ色の仲間で、区切りは線1本。'],
+  d: ['D', '緑のまま抑えめ', '緑は見出しと ↻ の記号だけ。背景なし・細い灰の枠・時刻ボタンは灰の枠。ループ中だけ緑。今の色の意味は残しつつ静かに。'],
+};
+let plan = 'a', playing = -1;
+const LOOPS = [['3:34–4:20', 'ラッソーで間合いが遠い時', '0:45 · まだやっていない'], ['1:02–1:30', 'スパイダーの足の置き方', '0:28 · 計4回 · 昨日']];
+function render() {
+  tabs.innerHTML = Object.entries(PLANS).map(([k, [h, t]]) => `<button class="tab${plan === k ? ' on' : ''}" onclick="plan='${k}';playing=-1;render()"><b>${h}</b>${t}</button>`).join('');
+  desc.innerHTML = PLANS[plan][2];
+  panel.className = 'panel v-' + plan;
+  panel.innerHTML = `<div class="lbox"><div class="lhd"><span class="llbl">${plan === 'a' ? '↻ ループ' : '↻ ループ'}</span><span class="ln">${LOOPS.length}本</span><button class="lfold">畳む ▾</button></div>
+    ${LOOPS.map((l, i) => `<div class="lrow"><button class="lt${playing === i ? ' on' : ''}" onclick="playing=${playing === i ? -1 : i};render()">${l[0]}</button><span class="lnm"><b>${l[1]}</b><small>${l[2]}</small></span><button class="lmore">⋯</button></div>`).join('')}</div>
+    <div class="bmhd"><span class="vp-lbl">🔖 ブックマーク</span><span style="margin-left:auto;display:flex;gap:5px;flex-wrap:wrap"><button class="hb fol">▶ 再生に合わせる</button><button class="hb">説明を全部隠す</button><button class="hb">✎ 仕切り</button></span></div>
+    <div class="dv">▶ ガード距離の重要性と片袖片襟の限界<small>0:00–2:12 · 2分 · 9件</small></div>
+    <div class="row"><button class="t">0:00</button><span class="nm">導入</span><span class="pill">LOOP</span><span>☆</span><button class="ed">編集</button></div>
+    <div class="row"><button class="t">1:02</button><span class="nm">スパイダーの足の置き方</span><span class="pill">LOOP</span><span>☆</span><button class="ed">編集</button></div>
+    <div class="row"><button class="t">3:34</button><span class="nm">ラッソーで間合いが遠い時</span><span class="pill">LOOP</span><span>☆</span><button class="ed">編集</button></div>`;
+}
+dk.onchange = () => document.body.classList.toggle('dark', dk.checked);
+render();
+</script>
+</body>
+</html>
