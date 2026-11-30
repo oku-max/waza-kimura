@@ -2125,35 +2125,6 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-bm-tools-pop button[disabled]{opacity:.4;cursor:not-allowed}
 .vp-bm-tools-pop .vp-bm-pop-edit{display:block;width:100%;margin-top:10px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer;text-align:center}
 
-/* ── 小さなメニュー（.memo-fol-pop: メモの「再生に合わせる ▾」・ブックマークの ⚙）を動画の ⚙ の引き出しと同じ見た目に（v53.129・オーナー「再生セッティングの方を正として」）──
-   背景・角・見出し（小さく太い色の文字）・かたまりは線で区切る・2択は速度のボタンと同じ丸いボタン・説明つきの選択肢は枠なしで選んでいるものに薄い色 */
-.memo-fol-pop{background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 10px 10px;font-size:12px}
-.memo-fol-pop .mfp-q{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;margin:0;padding:9px 2px 6px}
-.memo-fol-pop .mfp-q:not(:first-child){border-top:1px solid var(--border,#3a3a3a);margin-top:9px}
-.memo-fol-pop .mfp-list,.memo-fol-pop .mfp-seg{border:none;border-radius:0;overflow:visible;gap:4px}
-.memo-fol-pop .mfp-list button+button{border-top:none}
-.memo-fol-pop .mfp-seg button+button{border-left:none}
-.memo-fol-pop button{border-radius:9px;color:var(--text);font-size:12px;padding:7px 10px}
-.memo-fol-pop .mfp-list button:hover{background:var(--surface3,#444)}
-.memo-fol-pop .mfp-list button.on{background:color-mix(in srgb,var(--accent,#e5c47a) 15%,transparent);color:var(--accent,#c8831a);font-weight:700}
-.memo-fol-pop button small{font-size:10px;font-weight:400;color:var(--text3);opacity:1;margin-top:2px}
-.memo-fol-pop .mfp-list button.on small{color:var(--text2)}
-.memo-fol-pop .mfp-seg button{border-radius:999px;background:var(--surface,#2c2c2e);font-weight:600;padding:6px 0}
-.memo-fol-pop .mfp-seg button.on{background:var(--accent,#e5c47a);color:var(--on-accent,#1a1a1a);font-weight:700}
-.memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
-.vp-bm-tools-pop .vp-bm-pop-edit{border:none;background:var(--surface3,#444);color:var(--text2);border-radius:999px;font-size:11px;padding:7px 10px;margin-top:12px}
-
-/* 小さなメニューを色を抑えてミニマルに（v53.131・オーナー「色がうるさくて目がチカチカする。2枚目（動画の ⚙ の引き出し）を参考に」）:
-   見出しは灰色・選んでいるものは金で塗らず、少し明るい地と白い太字（説明つきの選択肢は右に ✓）だけ */
-.memo-fol-pop .mfp-q{color:var(--text3)}
-.memo-fol-pop .mfp-seg button{background:transparent;color:var(--text2);font-weight:500;border:1px solid var(--border,#3a3a3a)}
-.memo-fol-pop .mfp-seg button.on{background:var(--surface3,#444);color:var(--text);font-weight:700;border-color:transparent}
-.memo-fol-pop .mfp-list button{color:var(--text2);position:relative;padding-right:28px}
-.memo-fol-pop .mfp-list button.on{background:var(--surface3,#444);color:var(--text);font-weight:700}
-.memo-fol-pop .mfp-list button.on::after{content:'✓';position:absolute;right:10px;top:8px;font-size:12px;color:var(--text)}
-.memo-fol-pop .mfp-list button.on small{color:var(--text3)}
-.memo-fol-pop .mfp-list button:hover:not(.on){background:rgba(255,255,255,.04)}
-
 /* 写真の行（▶時刻・写真・その写真の説明）: 説明は残りの幅をいっぱいに使う（v53.132・オーナー「この隙間なんなの」）。
    前は説明の幅の上限を「行の幅 − 150px」にしていたので、狭い列では細い列で何行にも折れ、右が空いた。
    横に約12文字ぶん入らなければ説明だけ写真の下の行へ回して全幅で出す。見た目だけ（メモの中身は変えない） */
@@ -2161,24 +2132,26 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-memo div:has(> img.snap-ref) > .snap-cap{flex:1 1 12em;max-width:none;min-width:0}
 .vp-memo.snap-ins div:has(> img.snap-ref){display:block}   /* 差し込む間だけ前の並べ方（js の _shotInsert） */
 
-/* 色を抜きすぎたので、動画の ⚙ の引き出しと同じ量に戻す（v53.133・オーナー「ちょっとひきすぎじゃない？」）:
-   見出しは引き出しの「再生」と同じ青・2択の選んでいる方は速度の「1×」と同じ金・選択肢は落ち着いたまま ✓ だけ金 */
-.memo-fol-pop .mfp-q{color:#4a8fe0}
-.memo-fol-pop .mfp-seg button.on{background:var(--accent,#e5c47a);color:var(--on-accent,#1a1a1a);border-color:transparent}
-.memo-fol-pop .mfp-list button.on::after{color:var(--accent,#e5c47a)}
-
-/* 選んでいるものは塗らずに囲む。字幕の選択（.vp-sub-pick.on）と同じ形（v53.134・オーナー「選択はこれだろ」「ボタンの塗りつぶしもうるさいから同じく囲み」）:
-   金の枠＋ごく薄い地・文字は白のまま。✓ は付けない（枠が印）。速度の「1×」も同じ。 */
-.memo-fol-pop .mfp-list button{border:1.5px solid transparent}
-.memo-fol-pop .mfp-list button.on{border-color:var(--accent,#e5c47a);background:var(--accent-soft,rgba(229,196,122,.12));color:var(--text)}
-.memo-fol-pop .mfp-list button.on::after{content:none}
-.memo-fol-pop .mfp-seg button{border-width:1.5px}
-.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:var(--accent-soft,rgba(229,196,122,.12));color:var(--text);font-weight:700}
-.memo-fol-pop .mfp-seg button.on+button,.memo-fol-pop .mfp-seg button+button.on{border-left:1.5px solid var(--accent,#e5c47a)}
-.vp-rate-chip.on{background:var(--accent-soft,rgba(229,196,122,.12));border:1.5px solid var(--accent,#e5c47a);color:var(--text)}
+/* ── 小さなメニュー（.memo-fol-pop: メモの ⚙・ブックマークの ⚙）の見た目。1か所にまとめた（v53.135）──
+   選択肢は、動画の ⚙ の引き出しの字幕の選択（index.html の .vp-sub-pick）とまったく同じ値:
+   どの選択肢も灰の枠 1.5px・角 8px・地なし／選んでいるものは枠が金・地は .vp-sub-pick.on と同じ（オーナー「三枚目と全く同じに」）。
+   前の版の上書き（v53.129〜134）を重ねていたので、上の線が消えたり、オフの左の線が金になったりしていた */
+.memo-fol-pop{background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 10px 10px;font-size:12px}
+.memo-fol-pop .mfp-q{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;margin:0;padding:9px 2px 6px}
+.memo-fol-pop .mfp-q:not(:first-child){border-top:1px solid var(--border,#3a3a3a);margin-top:9px}
+.memo-fol-pop .mfp-list,.memo-fol-pop .mfp-seg{border:none;border-radius:0;overflow:visible;gap:4px}
+.memo-fol-pop .mfp-list button,.memo-fol-pop .mfp-seg button,.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit{
+  border:1.5px solid var(--border,#3a3a3a);border-radius:8px;background:transparent;color:var(--text,#fff);
+  padding:7px 9px;margin:0;font-size:11.5px;font-weight:700;line-height:1.35;transition:background .12s}
+.memo-fol-pop .mfp-list button{text-align:left}
+.memo-fol-pop .mfp-seg button{text-align:center}
+.memo-fol-pop .mfp-list button:hover,.memo-fol-pop .mfp-seg button:hover{background:var(--hover,rgba(255,255,255,.07))}
+.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#4a90d9);background:var(--accent-soft,rgba(74,144,217,.12));color:var(--text,#fff)}
+.memo-fol-pop button small{display:block;font-size:10px;font-weight:500;color:var(--text3,#888);opacity:1;margin-top:1px}
+.memo-fol-pop button[disabled]{opacity:.4;cursor:not-allowed}
+.memo-fol-pop button[disabled]:hover{background:transparent}
+.memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
+/* 速度の「1×」も同じ: 塗らずに枠 */
+.vp-rate-chip.on{background:var(--accent-soft,rgba(74,144,217,.12));border:1.5px solid var(--accent,#4a90d9);color:var(--text,#fff)}
 .vpd-speed .vp-rate-chip{border:1.5px solid transparent}
-.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#e5c47a)}
-
-/* 「✎ 仕切りを編集」も選択肢と同じ形（見出し＋1行の説明）。ボタンだけでは何のことか分からなかった（v53.134・オーナー「このボタンもわかんないじゃん」） */
-.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit{border:1.5px solid transparent;background:transparent;border-radius:9px;color:var(--text2);font-size:12px;padding:7px 10px;margin-top:0;text-align:left}
-.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit:hover{background:rgba(255,255,255,.04)}
+.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#4a90d9)}
