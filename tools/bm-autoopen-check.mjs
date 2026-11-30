@@ -108,8 +108,8 @@ const FAKE_YT = () => {
   const g1 = await pg.evaluate(() => { const p = document.getElementById('vp-bm-tools-pop'); const r = p.getBoundingClientRect();
     return { cls: p.className, qs: [...p.querySelectorAll('.mfp-q')].map(e => e.textContent), opts: [...p.querySelectorAll('.mfp-list button')].map(b => b.firstChild.textContent + '|' + (b.querySelector('small')?.textContent ? 'd' : '')), edit: !!p.querySelector('[data-k="edit"]'),
       inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight + 1 }; });
-  ck('⓪ ⚙ を押すとメモと同じ形のメニュー（.memo-fol-pop）: 再生に合わせる・説明・仕切り の見出し、選択肢ごとに1行の説明・✎ 仕切りを編集・画面の中', /memo-fol-pop/.test(g1.cls) && JSON.stringify(g1.qs) === '["再生に合わせる","説明","仕切り"]'
-    && JSON.stringify(g1.opts) === '["隠す|d","全部表示|d","再生中だけ|d","閉じる|d","全部開く|d","再生中だけ|d"]' && g1.edit && g1.inView, g1);
+  ck('⓪ ⚙ を押すとメモと同じ形のメニュー（.memo-fol-pop）: 再生に合わせる・説明・仕切り の見出し、選択肢ごとに1行の説明・✎ 仕切りを編集・画面の中', /memo-fol-pop/.test(g1.cls) && JSON.stringify(g1.qs) === '["再生に合わせる","説明","仕切り","仕切りの編集"]'
+    && JSON.stringify(g1.opts) === '["隠す|d","全部表示|d","再生中だけ|d","閉じる|d","全部開く|d","再生中だけ|d","✎ 仕切りを編集|d"]' && g1.edit && g1.inView, g1);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/gear.png' });
   await pg.click(`#vp-bm-gear-${ID}`); await wait(150);
   ck('⓪ もう一度 ⚙ で閉じる', await pg.evaluate(() => !document.getElementById('vp-bm-tools-pop')));

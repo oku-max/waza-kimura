@@ -2166,3 +2166,19 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .memo-fol-pop .mfp-q{color:#4a8fe0}
 .memo-fol-pop .mfp-seg button.on{background:var(--accent,#e5c47a);color:var(--on-accent,#1a1a1a);border-color:transparent}
 .memo-fol-pop .mfp-list button.on::after{color:var(--accent,#e5c47a)}
+
+/* 選んでいるものは塗らずに囲む。字幕の選択（.vp-sub-pick.on）と同じ形（v53.134・オーナー「選択はこれだろ」「ボタンの塗りつぶしもうるさいから同じく囲み」）:
+   金の枠＋ごく薄い地・文字は白のまま。✓ は付けない（枠が印）。速度の「1×」も同じ。 */
+.memo-fol-pop .mfp-list button{border:1.5px solid transparent}
+.memo-fol-pop .mfp-list button.on{border-color:var(--accent,#e5c47a);background:var(--accent-soft,rgba(229,196,122,.12));color:var(--text)}
+.memo-fol-pop .mfp-list button.on::after{content:none}
+.memo-fol-pop .mfp-seg button{border-width:1.5px}
+.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:var(--accent-soft,rgba(229,196,122,.12));color:var(--text);font-weight:700}
+.memo-fol-pop .mfp-seg button.on+button,.memo-fol-pop .mfp-seg button+button.on{border-left:1.5px solid var(--accent,#e5c47a)}
+.vp-rate-chip.on{background:var(--accent-soft,rgba(229,196,122,.12));border:1.5px solid var(--accent,#e5c47a);color:var(--text)}
+.vpd-speed .vp-rate-chip{border:1.5px solid transparent}
+.vpd-speed .vp-rate-chip.on{border-color:var(--accent,#e5c47a)}
+
+/* 「✎ 仕切りを編集」も選択肢と同じ形（見出し＋1行の説明）。ボタンだけでは何のことか分からなかった（v53.134・オーナー「このボタンもわかんないじゃん」） */
+.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit{border:1.5px solid transparent;background:transparent;border-radius:9px;color:var(--text2);font-size:12px;padding:7px 10px;margin-top:0;text-align:left}
+.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit:hover{background:rgba(255,255,255,.04)}

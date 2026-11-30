@@ -1709,7 +1709,7 @@ function _bmToolsDraw() {
     h += `<div class="mfp-q">メモを表示（試作）</div><div class="mfp-seg">` + opt('mir', 'on', mo, 'オン', '', !any) + opt('mir', 'off', mo, 'オフ', '', !any) + `</div>`
       + `<div class="mfp-n">${any ? 'ブックマークの説明に、メモの同じ時刻の内容を出す（メモは書き換えません）' : 'メモに、時刻（▶時刻・写真）の付いた行がありません'}</div>`;
   }
-  if (bms.length || _divSorted(id).length) h += `<button class="vp-bm-pop-edit" data-k="edit">✎ 仕切りを編集</button>`;
+  if (bms.length || _divSorted(id).length) h += `<div class="mfp-q">仕切りの編集</div><div class="mfp-list"><button class="vp-bm-pop-edit" data-k="edit">✎ 仕切りを編集<small>ブックマークをまとめる見出し（仕切り）を足す・名前を変える・並べ替える・消す</small></button></div>`;
   el.innerHTML = h;
 }
 window.vpBmToolsToggle = function(id, btn) {
