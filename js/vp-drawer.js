@@ -227,6 +227,7 @@
       refreshAll();
     });
     box.querySelectorAll('[data-rate]').forEach(b => b.onclick = ev => { ev.stopPropagation(); K.setRate(Number(b.dataset.rate)); drawGroups(); });
+    place();   // 中身が変わったら（AI の注意・ショートカットの説明が出た等）位置と高さを測り直す
   }
   function togglePin(k) {
     const pins = wkVpSc.list();
@@ -241,18 +242,20 @@
     const el = D.el, a = D.anchor;
     const k = window.wkZoomK?.() || 1;   // 表示の大きさ（body.style.zoom）で割り戻す（v53.034 と同じ）
     const vw = window.innerWidth / k, vh = window.innerHeight / k, m = 8;
-    el.style.maxHeight = Math.floor(vh - m * 2) + 'px';
     const w = Math.min(420, vw - m * 2);
     el.style.width = w + 'px';
+    el.style.maxHeight = 'none';
+    const full = el.scrollHeight;                      // 中身の本当の高さ
     const r0 = a?.isConnected ? a.getBoundingClientRect() : null;
     const r = r0 && { top: r0.top / k, bottom: r0.bottom / k, left: r0.left / k, right: r0.right / k };
-    const h = el.offsetHeight;
-    // ⚙ の下に出す。入らなければ上、それでも入らなければ画面の中に収める（中はスクロール）
+    // ⚙ の下に出す。下に入りきらなければ、下の端が画面の中に来るまで上へずらす（v53.119。
+    // 前は上限を画面全体の高さにして ⚙ の下に置いたので、スマホで下の端が画面の外に出てスクロールもできなかった）
     let top = r ? r.bottom + 6 : m;
-    if (r && top + h > vh - m) top = (r.top - 6 - h >= m) ? r.top - 6 - h : Math.max(m, vh - h - m);
+    if (top + full > vh - m) top = Math.max(m, vh - m - full);
+    el.style.top = top + 'px';
+    el.style.maxHeight = Math.floor(vh - m - top) + 'px';   // 入りきらない分は中でスクロール
     let left = r ? r.right - w : (vw - w) / 2;
     left = Math.max(m, Math.min(left, vw - w - m));
-    el.style.top = top + 'px';
     el.style.left = left + 'px';
   }
 

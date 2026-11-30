@@ -56,7 +56,7 @@ const FAKE_YT = () => {
 const W = Number(process.env.W || 0);
 for (const width of W ? [W] : [1300, 390]) {
   console.log(`\n═══ 幅 ${width}px ═══`);
-  const ctx = await b.newContext({ viewport: { width, height: 900 }, locale: 'ja-JP' });
+  const ctx = await b.newContext({ viewport: { width, height: 900 }, locale: 'ja-JP', ...(width <= 400 ? { hasTouch: true, isMobile: true } : {}) });
   await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`), r => r.abort());
   const FB_STUB = `(function(){ if (window.firebase) return;
     const noop=()=>{}; const p=(v)=>Promise.resolve(v);
@@ -222,6 +222,33 @@ for (const width of W ? [W] : [1300, 390]) {
   const r10 = await pg2.evaluate(() => { window._firebaseCurrentUser = () => ({ uid: 'u1' }); const S = window.wkVpSc; const before = S.list(); const push = S.applyRemote(null, 'u1', true); return { before, push, after: S.list() }; });
   ck('⑧ ほかのアカウントの控えは出さない・送らない', r10.before.length === 0 && r10.push === null && r10.after.length === 0, r10);
   await pg2.close();
+
+  console.log('── ⑨ 背の低い画面でも下の端が画面の中・指で一番下まで動かせる（v53.119）──');
+  // オーナーのスマホ: ⚙ の下に置いて上限を画面全体の高さにしていたので、下の端が画面の外に出てスクロールもできなかった
+  if (width <= 400) {
+    await pg.setViewportSize({ width, height: 700 }); await wait(200);
+    await pg.evaluate(() => window.wkVpDrawerClose?.());
+    await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await wait(300);
+    await pg.click('#vp-more-menu [data-ed]'); await wait(300);   // 説明が出て背が伸びる
+    const g = await pg.evaluate(() => { const m = document.getElementById('vp-more-menu'), r = m.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, vh: innerHeight, sh: m.scrollHeight, ch: m.clientHeight }; });
+    ck('⑨ 引き出しの上下の端が画面の中', g.top >= 0 && g.bottom <= g.vh + 1, g);
+    ck('⑨ 入りきらない分は中でスクロールできる', g.sh > g.ch, g);
+    // 本物の指と同じ触り方（置く・動かす・離す）で上へ払う
+    const cdp = await ctx.newCDPSession(pg);
+    const box = await pg.evaluate(() => { const r = document.getElementById('vp-more-menu').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.75, y2: r.top + 30 }; });
+    for (let i = 0; i < 4; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x, y: box.y }] });
+      for (let s2 = 1; s2 <= 8; s2++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x, y: box.y - (box.y - box.y2) * s2 / 8 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await wait(250);
+    }
+    const last = await pg.evaluate(() => { const t = [...document.querySelectorAll('#vp-more-menu .vpd-tile')].at(-1).getBoundingClientRect(); return { top: t.top, bottom: t.bottom, vh: innerHeight, st: document.getElementById('vp-more-menu').scrollTop }; });
+    ck('⑨ 指で払うと一番下（その他）まで見える', last.st > 0 && last.bottom <= last.vh && last.top >= 0, last);
+    await shot(pg, 'short-' + width);
+    await pg.evaluate(() => window.wkVpDrawerClose?.());
+    await pg.setViewportSize({ width, height: 900 });
+  }
 
   ck('動画のデータはブックマークのほかは変えない', await pg.evaluate(() => JSON.stringify(window.videos.map(v => ({ ...v, bookmarks: 0, lastPlayed: 0, playCount: 0 }))) === JSON.stringify(JSON.parse(window.__snapV).map(v => ({ ...v, bookmarks: 0, lastPlayed: 0, playCount: 0 })))));
   ck('JSエラーなし', errs.length === 0, errs);

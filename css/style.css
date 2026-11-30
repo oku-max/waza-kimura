@@ -2035,7 +2035,7 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
 .memo-fol-pop .mfp-n{font-size:11px;color:var(--text3);margin-top:8px}
 
 /* ── ⚙ の引き出し（v53.118・オーナー決定 mock-vp-drawer.html の「線で区切る」）── js/vp-drawer.js */
-.vp-drawer{position:fixed;z-index:10005;background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:6px 10px 8px;overflow-y:auto;animation:vpSmenuIn .15s ease-out;
+.vp-drawer{position:fixed;z-index:10005;background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:6px 10px 8px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;animation:vpSmenuIn .15s ease-out;
   --vpd-play:#4a8fe0;--vpd-rec:var(--accent,#e5c47a);--vpd-ai:#a06ad8;--vpd-etc:var(--text3,#999)}
 .vpd-h{display:flex;align-items:center;gap:6px;padding:2px 0 6px}
 .vpd-h b{font-size:12px;color:var(--text)}
