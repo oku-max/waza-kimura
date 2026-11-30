@@ -8424,6 +8424,26 @@ function _shotRowHtml(snapId, sec, thumbDataUrl) {
   return `<div style="margin:4px 0">${tsHtml}${_thumbHtml(snapId, sec ?? '', thumbDataUrl, 'inline')}&nbsp;`
     + `<span class="snap-cap" data-snap-id="${snapId}">${_CAP_ZW}</span></div>`;
 }
+// 画像の行を入れる前に、カーソルが既存の画像の行の中（その画像のメモ欄・サムネの後ろ）にあれば、その行のすぐ後ろへ出す（v53.120）。
+// 入れた直後はカーソルが前の画像のメモ欄（.snap-cap・幅に上限のある inline-block）にあるので、続けて撮ると
+// 新しい行がその欄の中に入り、時刻・サムネ・メモ欄が1つずつ改行されていた（オーナーの Android の画面。
+// デスクトップの Chrome では欄の外に分けて入るが、サムネの直後にカーソルがあると欄だけが前の行に残った）。
+// カーソルがメモの外なら、メモの最後に入れる。
+function _shotCaretOut(memoEl) {
+  const sel = window.getSelection();
+  const n = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+  const r = document.createRange();
+  if (!n || !memoEl.contains(n) || n === memoEl) {
+    if (!n || !memoEl.contains(n)) { r.selectNodeContents(memoEl); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+    return;
+  }
+  let top = n; while (top.parentNode && top.parentNode !== memoEl) top = top.parentNode;
+  const el = n.nodeType === 1 ? n : n.parentElement;
+  const inRow = !!el?.closest?.('.snap-cap') || (top.nodeType === 1 && !!top.querySelector?.('img.snap-ref'));
+  if (!inRow) return;
+  r.setStartAfter(top); r.collapse(true);
+  sel.removeAllRanges(); sel.addRange(r);
+}
 // 入れた行のメモ欄にカーソルを置く（そのまま説明を打てる）
 function _focusShotCap(memoEl, snapId) {
   const cap = memoEl.querySelector(`.snap-cap[data-snap-id="${snapId}"]`);
@@ -9100,6 +9120,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
       const sel = window.getSelection();
       sel.removeAllRanges(); sel.addRange(opts.range);
     }
+    _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
     document.execCommand('insertHTML', false, rows.map(r => r.html).join(''));
     _bindTsLinks(memoEl);
     vpSaveMemo(id);
@@ -9149,6 +9170,7 @@ window.vpMemoSnapNow = async function(id) {
     if (cap?.fullBlob && window.snapAddBlob) {
       const snapId = await window.snapAddBlob(id, cap.fullBlob, sec, '');
       memoEl.focus();
+      _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
       document.execCommand('insertHTML', false, _shotRowHtml(snapId, sec, cap.thumbDataUrl));
       _bindTsLinks(memoEl);
       vpSaveMemo(id);

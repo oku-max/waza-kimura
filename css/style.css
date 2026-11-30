@@ -890,6 +890,8 @@ body.dark .vp-bm-star.on,[data-theme="dark"] .vp-bm-star.on{color:#f2c94c;}
 .vp-bm-div-star{color:#d9a400;font-weight:700;margin-left:6px;}
 /* 画像の行のメモ（書いた文はその画像の拡大表示のメモにも写る） */
 .vp-memo .snap-cap{display:inline-block;min-width:6em;max-width:calc(100% - 150px);vertical-align:middle;padding:1px 5px;border-bottom:1px dashed var(--border);white-space:pre-wrap;}
+/* 前の版で画像のメモ欄の中に入ってしまった画像の行（v53.120 より前）は、見た目だけ普通の行に戻す（メモの中身は変えない） */
+.vp-memo .snap-cap:has(img.snap-ref){display:block;max-width:none;min-width:0;padding:0;border-bottom:none}
 /* 以前の貼り付けで原寸のまま入った画像（snap-ref でない img）も、表示だけ小さくする。保存されたメモは書き換えない */
 .vp-memo img:not(.snap-ref){max-width:160px;max-height:120px;width:auto;height:auto;object-fit:contain;border-radius:4px;border:1px solid var(--border);vertical-align:middle;}
 /* ダークモード: 蛍光ペン(明るい背景色)に白文字が乗ると読めなくなるため、ハイライト部分は濃い文字色にする。
