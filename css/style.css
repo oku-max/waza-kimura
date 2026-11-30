@@ -1891,6 +1891,11 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-bm-div-car{flex-shrink:0;width:14px;font-size:10px;color:var(--text3);transition:transform .15s;}
 .vp-bm-div-fold.open .vp-bm-div-car{transform:rotate(90deg);}
 .vp-bm-div-n{flex-shrink:0;font-size:10.5px;font-weight:400;color:var(--text3);white-space:nowrap;}
+/* 狭い列（スマホの横向きの右の列など）では、名前を1行目に広く・範囲・長さ・件数は下の行の右へ（v53.125・オーナー「2列なんか見にくい」。
+   前は名前と右の情報を横に並べたままで、名前が4行に折れ、右の情報も見切れていた）。広い列では今までどおり1行 */
+.vp-bm-div-fold{flex-wrap:wrap;row-gap:2px;}
+.vp-bm-div-fold .vp-bm-div-t{flex:1 1 55%;}
+.vp-bm-div-fold .vp-bm-div-n{margin-left:auto;}
 @media (prefers-reduced-motion: reduce){.vp-bm-div-car{transition:none;}}
 /* 仕切りの右側（v52.957）: 範囲 · 長さ · 件数 */
 .vp-bm-div-range{font-family:'DM Mono',ui-monospace,monospace;font-weight:600;color:var(--text2);}

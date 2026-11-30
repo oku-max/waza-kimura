@@ -3,6 +3,7 @@
 // 使い方: node tools/bm-autoopen-check.mjs。本物の index.html で（YouTube は時刻だけ進む偽物）:
 //   ① 説明のボタンは押すたびに 隠す → 全部 → 再生中だけ → 隠す。再生中だけの間は、再生中のブックマークが変わるたびにその説明だけ開く・手で開いたものは次に移るまでそのまま
 //   ② 仕切りのボタンも 閉じる → 全部開く → 再生中だけ → 閉じる
+//   ④ 狭い列（スマホの横向き）では仕切りの名前を1行目に広く・範囲と件数は下の行（v53.125）
 //   ③ 好みはこの端末だけ（wk_bmAutoOpen）・開き直しても続く・動画のデータを書かない
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
@@ -127,6 +128,26 @@ const FAKE_YT = () => {
   ck('② 後半に移ると後半だけ開く（前半は閉じる）', s.rows === 'C,D', s);
   await pg.click(`[data-div-foldall="${ID}"]`); await wait(200); s = await S();
   ck('② 3回: 「仕切り：閉じる」に戻る', s.div === '仕切り：閉じる' && s.rows === '', s);
+
+  console.log('── ④ 狭い列では仕切りの名前を1行目に広く・範囲と件数は下の行（v53.125）──');
+  const lay = w => pg.evaluate(([id, w]) => {
+    const sec = document.getElementById('vp-bm-section-' + id); sec.style.width = w ? w + 'px' : '';
+    const L = 'シッティングと仰向けガードの理論と崩しの基礎';
+    window.videos[0].bmDividers[0].label = L; window.vpDivFold && window.vpBmNoteAll && 0;
+    return new Promise(r => requestAnimationFrame(() => {
+      const d = document.querySelector(`#vp-bm-list-${id} .vp-bm-div-fold`); const t = d.querySelector('.vp-bm-div-t'), n = d.querySelector('.vp-bm-div-n');
+      const tr = t.getBoundingClientRect(), nr = n.getBoundingClientRect(), dr = d.getBoundingClientRect();
+      r({ lines: Math.round(tr.height / (parseFloat(getComputedStyle(t).fontSize) * 1.5)), below: nr.top >= tr.bottom - 2, inside: nr.right <= dr.right + 1 && nr.left >= dr.left - 1, tw: Math.round(tr.width) });
+    }));
+  }, [ID, w]);
+  await pg.evaluate(id => { window.videos[0].bmDividers[0].label = 'シッティングと仰向けガードの理論と崩しの基礎'; window.vpDivFoldAll(id); window.vpDivFoldAll(id); }, ID); await wait(200);
+  const n270 = await lay(270);
+  if (process.env.SHOT) await pg.locator(`#vp-bm-section-${ID}`).screenshot({ path: process.env.SHOT + '/div270.png' });
+  ck('④ 270px の列: 名前は2行まで・範囲と件数は名前の下の行・はみ出さない', n270.lines <= 2 && n270.below && n270.inside, n270);
+  await pg.evaluate(id => { window.videos[0].bmDividers[0].label = '前半'; window.vpDivFoldAll(id); window.vpDivFoldAll(id); }, ID); await wait(200);
+  const wide = await lay(0);
+  ck('④ 広い列で短い名前なら今までどおり1行（範囲と件数は右）', wide.lines === 1 && !wide.below && wide.inside, wide);
+  await pg.evaluate(id => { document.getElementById('vp-bm-section-' + id).style.width = ''; const d = window.videos[0].bmDividers[0]; d.label = JSON.parse(window.__snapV)[0].bmDividers[0].label; }, ID);
 
   console.log('── ③ この端末に覚える・動画のデータは変えない ──');
   await pg.click(`[data-div-foldall="${ID}"]`); await pg.click(`[data-div-foldall="${ID}"]`); await wait(200);
