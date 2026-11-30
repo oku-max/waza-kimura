@@ -1667,10 +1667,13 @@ function _bookmarkSectionHTML(id) {
         <span style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
           <button id="vp-bm-follow-${id}" class="vp-memo-fol vp-bm-fol${_bmFollowOn() ? ' on' : ''}" onclick="vpBmFollowToggle()" ${_getBookmarks(id).length ? '' : 'hidden'} title="再生中のブックマークを追いかけて表示する（メモの「再生に合わせる」とは同時に使えません）">▶ 再生に合わせる</button>
           ${window.wkBmMirror?.btnHTML(id, _getBookmarks(id)) || ''}
+          ${''/* LOOP ここから・AI・＋ 現在位置でブックマーク は v53.118 で ⚙ の引き出し（残す・AI）へ。ショートカットにも出せる */}
+        </span>
+        <span class="vp-bm-hd2" style="display:flex;align-items:center;gap:5px;width:100%;flex-wrap:wrap;justify-content:flex-end">
+          ${''/* 2段目: 説明・仕切りの開閉と ✎ 仕切り（v53.123・オーナー「説明のボタンも2段目のほうがスッキリする」） */}
           ${_bmNoteAllBtnHTML(id)}
           ${_divFoldBtnHTML(id)}
           ${_divBtnHTML(id)}
-          ${''/* LOOP ここから・AI・＋ 現在位置でブックマーク は v53.118 で ⚙ の引き出し（残す・AI）へ。ショートカットにも出せる */}
         </span>
       </div>
       <div style="width:100%">
