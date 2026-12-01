@@ -1697,6 +1697,7 @@
     // 手で選んだリストに、あとから動画を足す（v53.098）
     "リストに追加": "Add to list",
     "📋 リストに追加": "📋 Add to list",
+    "新しいリストを作って追加": "Create a new list and add to it",
     "＋ 動画": "＋ Video",
     "動画を追加": "Add videos",
     "このリストに動画を追加": "Add videos to this list",
@@ -2581,6 +2582,8 @@
     [/^ドラッグすると両方に入ります。スマホはカードの「(.+) ▾」で付け外し。動かすと動画のタグが変わります（直後のお知らせの「元に戻す」・上の「1つ戻す」・⌘Z \/ Ctrl\+Z で戻せます）。$/, (m, a) => ` while dragging to put it in both. On a phone use “${a} ▾” on the card. Moving changes the video's tags (undo with “Undo” in the notice, “Undo one” above, or ⌘Z / Ctrl+Z).`],
     // 手で選んだリストに追加（v53.098）
     [/^「(.+)」に動画を追加$/, (m, n) => `Add videos to “${n}”`],
+    [/^📋「(.+)」を作って追加しました$/, (m, n) => `📋 Created “${n}” and added the video`],
+    [/^📋「(.+)」を作って(\d+)本を追加しました$/, (m, n, c) => `📋 Created “${n}” and added ${c}`],
     [/^📋「(.+)」に追加しました$/, (m, n) => `📋 Added to “${n}”`],
     [/^📋「(.+)」に(\d+)本を追加しました$/, (m, n, c) => `📋 Added ${c} to “${n}”`],
     [/^「(.+)」から外しました$/, (m, n) => `Removed from “${n}”`],

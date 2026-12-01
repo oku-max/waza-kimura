@@ -156,11 +156,11 @@ ck('B: 引き出しの「リストに追加」が押せる（ライブラリに�
 await A.evaluate(() => window._vpActKit.run('list', 'v7', document.body)); await A.waitForTimeout(500);
 const rowsOf = () => A.evaluate(() => { const ov = document.getElementById('cv-picker-overlay'); if (!ov || ov.style.display === 'none') return null;
   return [...ov.querySelectorAll('.cv-picker-item')].map(r => ({ id: (/'([^']+)'\)/.exec(r.getAttribute('onclick') || '') || [])[1], on: r.classList.contains('active'), meta: r.querySelector('.cv-picker-meta')?.textContent || '' })); });
-const lp1 = await rowsOf();
+const lp1 = (await rowsOf() || []).filter(r => r.id);
 ck('B: 開くのは今までのリストの窓（#cv-picker-overlay・.cv-picker-modal）で、自作の窓は無い', !!lp1 && await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-modal.cv-picker-addmode') && !document.getElementById('cv-listpick')));
 ck('B: 窓の題は「リストに追加」', await A.evaluate(() => document.querySelector('#cv-picker-overlay .cv-picker-header').textContent.includes('リストに追加')));
 ck('B: 並ぶのは手で選んだリストだけ（ST・SC。マスター・条件のリスト・新しく作る・編集は無い）', JSON.stringify((lp1 || []).map(r => r.id).sort()) === JSON.stringify(['SC','ST'])
-  && await A.evaluate(() => !document.querySelector('#cv-picker-overlay .cv-picker-edit-btn, #cv-picker-overlay .cv-picker-new')), JSON.stringify(lp1));
+  && await A.evaluate(() => !document.querySelector('#cv-picker-overlay .cv-picker-edit-btn, #cv-picker-overlay .cv-picker-new:not(.cv-picker-addnew)')), JSON.stringify(lp1));
 ck('B: 並べ替え（手動の並び・リスト名…）は今までどおり出る', await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-sort')));
 const clickLp = id => A.evaluate(id => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => (r.getAttribute('onclick') || '').includes(`'${id}'`)).click(), id);
 const scBefore = await idsOf('SC');
@@ -194,6 +194,31 @@ await clickLp('SC'); await A.waitForTimeout(400);
 ck('C: 全部入っているリストをもう一度押しても外さない', JSON.stringify(await idsOf('SC')) === JSON.stringify(scA));
 await A.evaluate(() => { window._closePicker(); window.exitBulk?.(); });
 
+// ── 新しいリストを作って追加（v53.150・オーナー「新しいビューを新規に作成して、そこに追加」）──
+// 今までの「新しいビューを作成」の窓（名前 → テンプレート）を使う。動画の追加方法は聞かない・作ったら開かずに追加の窓へ戻る。
+const nBefore = (await views(A)).length;
+const curB = await A.evaluate(() => window._cvCurId?.() ?? null);
+await A.evaluate(() => window.cvPickListFor(['v13', 'v14', 'nope', 'v13']));  await A.waitForTimeout(400);
+ck('新規: 窓の題の本数はライブラリにある動画だけ・重ねない（2本）', await A.evaluate(() => document.querySelector('#cv-picker-overlay .cv-picker-header').textContent.includes('2本')));
+ck('新規: 追加の窓の最後に「新しいリストを作って追加」', await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-addnew')));
+await A.evaluate(() => document.querySelector('#cv-picker-overlay .cv-picker-addnew').click()); await A.waitForTimeout(300);
+ck('新規: 今までの「新しいビューを作成」の窓が追加の窓の上に出る', await A.evaluate(() => { const m = document.getElementById('cv-new-modal'), ov = document.getElementById('cv-picker-overlay');
+  return m.style.display === 'flex' && document.getElementById('cv-step1').style.display !== 'none' && +getComputedStyle(m).zIndex > +getComputedStyle(ov).zIndex; }));
+ck('新規: 「動画の追加方法」は聞かない', await A.evaluate(() => document.getElementById('cv-sel-manual-lbl').offsetParent === null));
+await A.fill('#cv-new-name', '新しく作ったリスト');
+await A.evaluate(() => window.cvGoStep2()); await A.waitForTimeout(300);
+ck('新規: 次はテンプレートを選ぶ（今までと同じ）', await A.evaluate(() => document.getElementById('cv-step3').style.display !== 'none'));
+await A.evaluate(() => window.cvConfirm()); await A.waitForTimeout(600);
+const made = (await views(A)).find(v => v.label === '新しく作ったリスト');
+ck('新規: 手動リストが1つ増え、選んだ動画が入る（ライブラリに無い id は入れない）', (await views(A)).length === nBefore + 1 && !!made && JSON.stringify(made.ids) === JSON.stringify(['v13','v14'])
+  && await A.evaluate(id => window._cvViews.find(v => v.id === id).saveMode === 'static', made && made.id), JSON.stringify(made));
+ck('新規: 作ってもそのリストは開かず、条件の編集画面も出ない', (await A.evaluate(() => window._cvCurId?.() ?? null)) === curB && await A.evaluate(() => !document.querySelector('#uni-popup.open, #uni-popup[style*="flex"]')));
+ck('新規: 窓は閉じて、追加の窓に ✓ 付きで並ぶ', await A.evaluate(() => document.getElementById('cv-new-modal').style.display === 'none') && (await rowsOf())?.find(r => r.id === made?.id)?.on, JSON.stringify(await rowsOf()));
+await A.evaluate(() => window._closePicker()); await A.waitForTimeout(200);
+await A.evaluate(() => window.cvOpenNewModal()); await A.waitForTimeout(200);
+ck('新規: ふつうに「新しいビューを作成」を開くと「動画の追加方法」は今までどおり出る', await A.evaluate(() => document.getElementById('cv-sel-manual-lbl').offsetParent !== null && !document.getElementById('cv-new-modal').style.zIndex));
+await A.evaluate(() => window.cvCloseModal()); await A.waitForTimeout(200);
+
 // ── 取り消しは、その後の変更を消さない ──
 const base = await idsOf('ST');
 const r = await A.evaluate(() => window._cvChangeIds('ST', ['v13', 'v14'], []));
@@ -207,7 +232,7 @@ ck('ライブラリに無い id は足さない', (await A.evaluate(() => window
 const stNow = await idsOf('ST'), scNow = await idsOf('SC');
 await wait(2500); await reload(A);
 ck('再読み込みしても足した分が残る（ST・SC）', JSON.stringify(await idsOf('ST')) === JSON.stringify(stNow) && JSON.stringify(await idsOf('SC')) === JSON.stringify(scNow), JSON.stringify([await idsOf('ST'), await idsOf('SC')]));
-ck('ほかのリストを1文字も変えない', JSON.stringify((await views(A)).filter(v => !['ST','SC'].includes(v.id))) === otherBefore);
+ck('ほかのリストを1文字も変えない', JSON.stringify((await views(A)).filter(v => !['ST','SC'].includes(v.id) && v.label !== '新しく作ったリスト')) === otherBefore);
 { const now = await A.evaluate(() => window.videos); const was = JSON.parse(vids);
   const diff = now.map((v, i) => { const o = was[i] || {}; return Object.keys({ ...v, ...o }).filter(k => JSON.stringify(v[k]) !== JSON.stringify(o[k])).map(k => v.id + '.' + k); }).flat()
     .filter(k => !['v7.lastPlayed', 'v7.playCount'].includes(k));   // 検査で動画パネルを開いた記録（もとからある動き）
