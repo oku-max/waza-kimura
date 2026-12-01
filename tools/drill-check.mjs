@@ -240,16 +240,27 @@ const FAKE_YT = () => {
     await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t').nth(1).click(); await wait(200);
     await pg.evaluate(() => window.vpAbToggleLoop()); await wait(200);
     ck('LP ループのバーの方で止めても、枠の印が消える', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t.on').count() === 0);
-    await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-fold'); await wait(150);
-    ck('LP 畳める（この端末だけに覚える）', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === 0 && await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs') || '{}').vpFold) === true);
-    await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-fold'); await wait(150);
-    ck('LP 開くと戻る', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
+    // v53.148: 見出しはブックマーク・メモと同じ帯（.vp-sec-hd）と丸い ＋／−
+    const hd = await pg.evaluate(() => { const h = document.querySelector('#vp-loops-AAAAAAAAAAA .vp-sec-hd'), b = document.querySelector('#vp-bm-section-AAAAAAAAAAA > .vp-sec-hd');
+      return { band: !!h, bg: h && getComputedStyle(h).backgroundColor, bmBg: b && getComputedStyle(b).backgroundColor, btn: h?.querySelector('.vp-fold')?.textContent,
+        x: [h?.querySelector('.vp-fold')?.getBoundingClientRect().left, b?.querySelector('.vp-fold')?.getBoundingClientRect().left].map(Math.round) }; });
+    ck('LP 見出しはブックマークと同じ帯・丸い −・＋／− の左の端がそろう（v53.148）', hd.band && hd.bg === hd.bmBg && hd.btn === '−' && hd.x[0] === hd.x[1], hd);
+    await pg.click('#vp-loops-AAAAAAAAAAA .vp-fold'); await wait(150);
+    ck('LP 畳める（この端末だけに覚える）・畳むと ＋ と「N本」', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === 0 && await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs') || '{}').vpFold) === true
+      && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-fold') === '＋' && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-loops-n') === mine.length + '本');
+    await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-lbl'); await wait(150);
+    ck('LP 「↻ ループ」の文字を押しても開く', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
     ck('LP 枠を押してもループのデータと動画は変わらず、動画の保存も呼ばない', JSON.stringify(await store()) === st0 && await pg.evaluate(() => window.__saves) === sv0);
     // v53.118 から「LOOP ここから」は見出しに無い（⚙ の引き出しの「ループを作る」）
     ck('LP 呼び名は「ループ」（LOOP の印・ドリルの文字が無い）', await pg.evaluate(() => { const t = document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent; return !/ドリル|DRILL/.test(t) && /LOOP/.test(t); }) && await loopTileHasPill());
   }
   await pg.evaluate(() => window.closeVPanel());
   await pg.evaluate(() => window.openVPanel('BBBBBBBBBBB')); await pg.waitForSelector('#vp-bm-list-BBBBBBBBBBB');
+  {
+    const n0 = alive(await store()).filter(d => d.vid === 'BBBBBBBBBBB').length;
+    const em = await pg.evaluate(() => ({ box: !!document.querySelector('#vp-loops-BBBBBBBBBBB .vp-loops .vp-sec-hd'), n: document.querySelector('#vp-loops-BBBBBBBBBBB .vp-loops-n')?.textContent, hint: document.querySelector('#vp-loops-BBBBBBBBBBB .vp-loops-empty')?.textContent || '' }));
+    ck('LP ループが0本の動画でも枠を出し、作り方を一言（v53.148・オーナー「デフォルトでループも表示」）', n0 === 0 && em.box && em.n === '0本' && /ループを作る/.test(em.hint), [n0, em]);
+  }
   await pg.waitForFunction(() => window._vpDrillKit.now() != null);
   await setT(12); await loopTap(); await wait(250); await setT(20); await pg.click('#vp-drill-slot .dr-tap-end'); await wait(250);
   ck('⑤ 開始より前にブックマークが無ければ、動画の名前', await pg.evaluate(() => document.getElementById('vp-drill-name')?.value) === '教則B');
