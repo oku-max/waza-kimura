@@ -80,11 +80,11 @@ ok(by('x') && !by('x').btn, 'x には無い');
 
 const labels = await page.$$eval('.card-pv-btn', bs => bs.map(b => b.textContent.trim()));
 ok(labels.length && labels.every(t => t === 'プレビュー'), `ボタンは「プレビュー」の文字だけ（▶ を付けない。長さのバッジの ▶ と紛れる）: ${[...new Set(labels)].join(',')}`);
-console.log('② 押すと音なしの埋め込みが重なる');
+console.log('② 押すと埋め込みが重なる（v53.170 から音あり＝mute を付けない）');
 const yt = plats.filter(x => x.plat === 'yt');
 await page.click(`#card-${yt[0].id} .card-pv-btn`);
 const src1 = await page.getAttribute(`#thumb-${yt[0].id} .card-pv-layer iframe`, 'src').catch(() => null);
-ok(src1 && src1.includes('/embed/') && src1.includes('mute=1') && src1.includes('autoplay=1'), `YouTube: ${src1}`);
+ok(src1 && src1.includes('/embed/') && !/mute/.test(src1) && src1.includes('autoplay=1'), `YouTube: ${src1}`);
 ok((await page.evaluate(() => window.opened.length)) === 0, 'プレビューのボタンでは動画パネルを開かない');
 
 console.log('③ 同時に1本だけ・✕で閉じる');
@@ -97,7 +97,7 @@ ok((await page.evaluate(() => window.opened.length)) === 0, '✕ でも動画パ
 const vm = by('vm');
 await page.click(`#card-${vm.id} .card-pv-btn`);
 const src2 = await page.getAttribute(`#thumb-${vm.id} .card-pv-layer iframe`, 'src');
-ok(src2.includes('player.vimeo.com') && src2.includes('muted=1'), `Vimeo: ${src2}`);
+ok(src2.includes('player.vimeo.com') && !/muted/.test(src2), `Vimeo: ${src2}`);
 await page.evaluate(() => window.wkCardPreviewStop());
 
 console.log('④ サムネそのものは今までどおり');
@@ -164,8 +164,8 @@ await page.setViewportSize({ width: 390, height: 900 });
   const hang = () => {};   // 読み込み中のままにする（<video> の形だけを見る）
   await page.route('**/api/drive**', hang);
   await page.evaluate(id => window.wkCardPreview(id), gd.id);
-  const r = await page.$eval(`#thumb-${gd.id}`, t => { const v = t.querySelector('.card-pv-layer video'); return v && { src: v.getAttribute('src'), muted: v.muted, auto: v.autoplay, pi: v.hasAttribute('playsinline'), iframe: !!t.querySelector('iframe'), w: t.clientWidth, h: t.clientHeight }; });
-  ok(r && r.src === '/api/drive?fileId=FILE1&token=TKN' && r.muted && r.auto && r.pi && !r.iframe, `ログイン中の Drive は <video>（${r && r.src}・音なし・自動再生）`);
+  const r = await page.$eval(`#thumb-${gd.id}`, t => { const v = t.querySelector('.card-pv-layer video'); return v && { src: v.getAttribute('src'), muted: v.hasAttribute('muted'), auto: v.autoplay, pi: v.hasAttribute('playsinline'), iframe: !!t.querySelector('iframe'), w: t.clientWidth, h: t.clientHeight }; });
+  ok(r && r.src === '/api/drive?fileId=FILE1&token=TKN' && !r.muted && r.auto && r.pi && !r.iframe, `ログイン中の Drive は <video>（${r && r.src}・音あり・自動再生）`);
   ok(r && Math.abs(r.h - r.w * 9 / 16) <= 2, `<video> のときは 16:9 のまま（${r && r.w}×${r && r.h}）`);
   await page.evaluate(() => window.wkCardPreviewStop());
   ok(!(await page.$(`#thumb-${gd.id} video`)), '閉じると <video> も消える');
