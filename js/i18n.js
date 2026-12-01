@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    'このノードの区間':'This node\'s section','ブックマークはまだありません':'No bookmarks yet','動画パネルで開く':'Open in video panel',' 動画パネルで開く':' Open in video panel','＋ 今の位置':'+ Current position','今の位置でブックマーク':'Bookmark the current position','● このノード':'● This node','名前なし':'Untitled','名前（空でもよい）':'Name (optional)','ループはありません':'No loops','この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）':'No loops for this video yet. Create or edit them in the video panel (⚙ > Keep > Make a loop)',
     'この列を消す':'Delete this column',
     // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
     'タグを押すと、名前の変更・まとめる・消すができます':'Tap a tag to rename, merge or remove it','✓ まとめて選ぶ（終える）':'✓ Select several (done)','まとめて選ぶ':'Select several','すべて畳む':'Collapse all',

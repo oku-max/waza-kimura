@@ -1459,6 +1459,9 @@
     html(nd){ return _nodeHTML(nd); },
     wire(el, nd){ _wireNode(el, nd); if(nd.content?.videoId && _getAb(nd.id).vidOpen===true) setTimeout(()=>_initVidNode(nd.id),100); },
     drop: _dropPlayer,
+    // マインドマップの再生の段が、ループとブックマークを自分で描くための窓口（v53.151）。今の位置を読む・その位置へ飛ぶだけ
+    time: _curTime,
+    seek: _seekTo,
     // 既存のマップと同じ画像の選び方（ファイル・貼り付け／動画のスナップショット）。選んだ画像 {type:'image', src} を cb に渡す（v53.094）
     pickImage(cb){
       _onImgInsert=()=>{ const c=_pendingContent; _pendingContent=null; if(c) cb(c); };

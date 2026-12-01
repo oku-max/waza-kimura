@@ -17,6 +17,7 @@
 //  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146・⑲d 列を消す v53.147）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
+//  ⑥c 再生の段はループとブックマークだけ（v53.151）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
 //  ⑮ 枝ごとの並べ方（v53.102）
 //  ⑭ 表で見る（v53.101）
@@ -131,19 +132,19 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
   const ex=await page.evaluate(()=>{ const d=document.getElementById('mm-dock'); const r=d.getBoundingClientRect(); const n=document.querySelector('.mm-node[data-id="n5"]'); const nr=n.getBoundingClientRect();
     return { open: document.getElementById('mm-overlay').classList.contains('mm-docked'), wrap: !!d.querySelector('#fc-vid-wrap-n5') && d.querySelector('#fc-vid-body-n5')?.style.display!=='none',
       w:[n.offsetWidth,n.offsetHeight], side: r.left>innerWidth/2, nodeOutside: nr.right<=r.left+1, playing: n.classList.contains('playing'), btn: n.querySelector('.mm-vplay')?.textContent,
-      bm: d.querySelector('.bm-hdr-label')?.textContent||'', full: !!document.querySelector('#vpanel.open') }; });
+      bm: d.querySelector('#mm-dlist')?.textContent||'', full: !!document.querySelector('#vpanel.open') }; });
   if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-vid-open.png`});
   ok('⑥ ▶ で再生の段が開く（PC は右側）・中に既存の部品のプレーヤー', ex.open && ex.wrap && ex.side && !ex.full && await page.evaluate(()=>window.__opened)==null, ex);
   const pw1=await page.evaluate(()=>({p:document.querySelector('#mm-dock .fc-node').getBoundingClientRect().width, d:document.getElementById('mm-dock').getBoundingClientRect().width}));
   ok('⑥ 段の中のプレーヤーは段の幅いっぱい（PC）', pw1.p>=pw1.d-2, pw1);
   ok('⑥ ノードの大きさは変わらない・再生中の印と ■', ex.w[0]===w0[0] && ex.w[1]===w0[1] && ex.playing && ex.btn==='■', {w0,...ex});
   ok('⑥ 押したノードは段の外（見える所）に来る', ex.nodeOutside, ex);
-  ok('⑥ ループ・ブックマークの欄が段に出て、ライブラリのブックマークを持ってくる', /ブックマーク \(1\)/.test(ex.bm), ex.bm);
+  ok('⑥ 動画の下はループとブックマークの欄・ライブラリの動画のブックマークを出す', /ループ/.test(ex.bm) && /ブックマーク1件/.test(ex.bm) && /0:03b/.test(ex.bm), ex.bm);
   await page.click('#mm-dock .node-menu-btn'); await page.waitForTimeout(100);
   ok('⑥ 段の ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
   await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(50);
   ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル', await page.evaluate(()=>window.__opened)==='v1');
-  await page.click('#mm-dock .bm-hdr'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
+  await page.click('#mm-dlist .mm-dhd'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
   ok('⑥ 段を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
   await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(350);
   ok('⑥ もう一度 ■ で段が閉じる', await page.evaluate(()=>!document.getElementById('mm-overlay').classList.contains('mm-docked') && !document.querySelector('#mm-dock #fc-vid-wrap-n5')));
@@ -278,7 +279,7 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
 // ⑫ スマホでは再生の段が下に出て、押したノードはその上の見える所に来る（v53.096）
 //    動画は段の高さから大きさを決めて見切れない・つまみで段の大きさを変えられ、この端末に覚える（v53.097）
 const fitInfo=page=>page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), b=document.getElementById('mm-dock-body').getBoundingClientRect(),
-  bm=document.querySelector('#mm-dock .bm-hdr')?.getBoundingClientRect();
+  bm=document.getElementById('mm-dlist')?.getBoundingClientRect();
   return { dTop:d.top, dBot:d.bottom, dH:d.height, dW:d.width, wTop:w.top, wBot:w.bottom, wH:w.height, wW:w.width, bTop:b.top, bmBot:bm?bm.bottom:0, ratio:w.width/w.height }; });
 for (const vp of [{width:390,height:800},{width:690,height:880}]){
   const nodes=[{id:'n1',x:0,y:0,name:'クローズドガード'}], edges=[];
@@ -294,7 +295,7 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok(`⑫ ${tag}: 押したノードは段の上の見える所`, r.nBot<=r.dTop && r.nTop>40, r);
   ok(`⑫ ${tag}: ノードの大きさは変わらない・横にはみ出さない`, r.nH===h0 && !r.over, r);
   let f=await fitInfo(page);
-  ok(`⑫ ${tag}: 動画は段の中に全部見える（上も下も見切れない）・ループとブックマークの見出しも段の中`, f.wTop>=f.bTop-1 && f.wBot<=f.dBot+1 && f.bmBot<=f.dBot+1 && f.bmBot>0, f);
+  ok(`⑫ ${tag}: 動画は段の中に全部見える（上も下も見切れない）・ループとブックマークの欄も段の中（下の端が段の下の端より上）`, f.wTop>=f.bTop-1 && f.wBot<=f.dBot+1 && f.bmBot<=f.dBot+1 && f.bmBot>0, f);
   ok(`⑫ ${tag}: 動画は 16:9 のまま・段の高さから大きさを決める`, Math.abs(f.ratio-16/9)<0.03 && f.wW<=f.dW+1, f);
   // つまみで高さを変える
   const g=await page.locator('#mm-dock .mm-dock-grip').boundingBox();
@@ -319,6 +320,58 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   const f2=await fitInfo(page);
   ok('⑫ PC: 左の縁のつまみで段の幅を変えられ、動画も広がる・見切れない', f2.dW>f.dW+120 && f2.wW>f.wW+100 && f2.wBot<=f2.dBot+1 && Math.abs(f2.ratio-16/9)<0.03, {f,f2});
   ok('⑫ PC: 幅をこの端末に覚える', Math.abs((await page.evaluate(()=>JSON.parse(localStorage.getItem('wk_mmDock')||'{}').w))-f2.dW)<3);
+  await ctx.close();
+}
+// ⑥c 再生の段の中身はループとブックマークだけ（v53.151・オーナー決定 mock-mm-dock.html）
+//    ブックマークはライブラリの動画のものを毎回読む（前は付けた瞬間に写して持ち、後から足したものが出ず、ここで足すと古い写しで書き直していた）
+{ const many=Array.from({length:14},(_,i)=>({time:100+i*10,label:'追加'+i}));
+  const {ctx,page}=await open({width:1280,height:640},{mode:'mind',name:'D',abState:{n2:{a:10,b:20,looping:false,bookmarks:[{a:3,label:'古い写し'}]},n3:{bookmarks:[{a:5,label:'ノードの分'}]}},
+    nodes:[{id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'V',content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ'}},
+      {id:'n3',x:0,y:0,name:'W',content:{type:'video',videoId:'zzzzzzzzzzz',platform:'youtube',ytId:'zzzzzzzzzzz'}}],
+    edges:[{id:'e1',from:'n1',to:'n2',label:''},{id:'e2',from:'n1',to:'n3',label:''}]});
+  await page.evaluate(m=>{ window.videos=[{id:'v1',ytId:'dQw4w9WgXcQ',title:'動画1',pt:'youtube',bookmarks:[{time:3,label:'b',star:2},{time:40,label:'c'}].concat(m),bmDividers:[{time:30,label:'後半'}]}];
+    window.wkDrills={list:()=>[{id:'d1',vid:'v1',title:'スイープ練習',a:10,b:20},{id:'d2',vid:'v1',title:'別のループ',a:50,b:60},{id:'d3',vid:'other',title:'ほかの動画',a:1,b:2}]};
+    window.__t=0; window.__seeks=[]; window.__dsave=0; window.debounceSave=()=>{window.__dsave++;}; window.openVPanel=id=>{window.__opened=id;}; }, many);
+  await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  await page.evaluate(()=>{ window._fcVidKit.time=()=>window.__t; window._fcVidKit.seek=(id,x)=>{window.__t=x; window.__seeks.push(x);}; });
+  const L=()=>page.evaluate(()=>{ const b=document.getElementById('mm-dlist'); return { loops:[...b.querySelectorAll('.vp-loop-row')].map(r=>r.querySelector('b').textContent+(r.querySelector('.mm-dmine')?'*':'')+(r.querySelector('.vp-loop-t.on')?'!':'')),
+    rows:[...b.querySelectorAll('.mm-dbm, .mm-ddiv')].map(r=>r.classList.contains('mm-ddiv')?'|'+r.textContent:(r.querySelector('.vp-bm-ttl')?.textContent||'')+(r.querySelector('.mm-dstar')?.textContent||'')+(r.classList.contains('now')?'@':'')),
+    hidden:[...document.querySelectorAll('#mm-dock .ab-section,#mm-dock .bm-section,#mm-dock .node-hdr')].every(e=>e.offsetParent===null), vp:getComputedStyle(document.getElementById('mm-dock-vp')).display!=='none' }; });
+  let l=await L();
+  ok('⑥c 動画の下はループとブックマークだけ（前の部品のループ再生・ブックマークの欄・見出しは出ない）・「動画パネルで開く」が見出しに', l.hidden && l.vp, l);
+  ok('⑥c ブックマークはライブラリの動画のもの（ノードの古い写しは出ない）・星・仕切りは「その時刻以降の最初のブックマークの直前」', l.rows.slice(0,4).join()==='b★★,|後半,c,追加0' && !l.rows.some(r=>r.includes('古い写し')), l.rows.slice(0,5));
+  ok('⑥c ループはこの動画のループだけ・ノードの区間と同じものに「このノード」', JSON.stringify(l.loops)==='["スイープ練習*","別のループ"]', l.loops);
+  await page.evaluate(()=>window.videos[0].bookmarks.splice(2,0,{time:20,label:'後から'})); await page.waitForTimeout(700);
+  l=await L(); ok('⑥c 開いている間に動画パネル等で足したブックマークも出る', l.rows.slice(0,3).join()==='b★★,後から,|後半', l.rows.slice(0,4));
+  await page.evaluate(()=>{ window.__t=25.37; }); await page.click('#mm-dlist .mm-dadd'); await page.waitForTimeout(150);
+  ok('⑥c ＋ 今の位置で名前の欄が開く', await page.evaluate(()=>document.activeElement?.classList.contains('mm-dname')));
+  await page.keyboard.type('足した'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  const bms=await page.evaluate(()=>window.videos[0].bookmarks.map(b=>b.time+':'+b.label));
+  ok('⑥c 足すのはライブラリの動画に1件だけ・前からあるブックマーク（後から足した分も）は1つも消えない', bms.length===18 && bms.slice(0,4).join()==='3:b,20:後から,25.3:足した,40:c' && await page.evaluate(()=>window.__dsave)>=1, bms.slice(0,5));
+  await page.click('#mm-dlist .mm-dbm[data-t="40"] .mm-dt'); await page.waitForTimeout(150);
+  ok('⑥c 時刻を押すとその位置へ', await page.evaluate(()=>window.__seeks.at(-1))===40);
+  await page.evaluate(()=>{ window.__t=41; }); await page.waitForTimeout(650);
+  l=await L(); ok('⑥c 再生中のブックマークに色（0.5秒ごと）', l.rows.filter(r=>r.endsWith('@')).join()==='c@', l.rows.slice(0,6));
+  await page.click('#mm-dlist .vp-loop-t[data-la="50"]'); await page.waitForTimeout(150);
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-list.png`});
+  l=await L(); ok('⑥c ↻ でその区間をくり返す（頭へ飛ぶ・ノードの区間になる）', await page.evaluate(()=>window.__seeks.at(-1))===50 && JSON.stringify(l.loops)==='["スイープ練習","別のループ*!"]', l.loops);
+  await page.click('#mm-dlist .vp-loop-t[data-la="50"]'); await page.waitForTimeout(150);
+  l=await L(); ok('⑥c もう一度押すと止まる', JSON.stringify(l.loops)==='["スイープ練習","別のループ*"]', l.loops);
+  const fi=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), b=document.getElementById('mm-dlist'), br=b.getBoundingClientRect();
+    return { dBot:d.bottom, wBot:w.bottom, lTop:br.top, lBot:br.bottom, lH:br.height, sh:b.scrollHeight, ch:b.clientHeight }; });
+  ok('⑥c 低い画面でも、動画の下の欄は段の中に収まり、その中だけでスクロールする（見切れない）', fi.lBot<=fi.dBot+1 && fi.wBot<=fi.lTop+1 && fi.lH>=140 && fi.sh>fi.ch, fi);
+  await page.click('#mm-dock-vp'); await page.waitForTimeout(80);
+  ok('⑥c 「動画パネルで開く」でライブラリの動画パネル', await page.evaluate(()=>window.__opened)==='v1');
+  await page.click('#mm-dock-x'); await page.waitForTimeout(300);
+  // ライブラリに無い動画は書く先が無いので、今までどおりノードの中のブックマーク
+  await page.click('.mm-node[data-id="n3"] .mm-vplay'); await page.waitForTimeout(650);
+  await page.evaluate(()=>{ window._fcVidKit.time=()=>7; window._fcVidKit.seek=()=>{}; });
+  l=await L(); ok('⑥c ライブラリに無い動画はノードの中のブックマーク・「動画パネルで開く」は出ない', l.rows.join().replace('@','')==='ノードの分' && !l.vp, l);
+  await page.click('#mm-dlist .mm-dadd'); await page.keyboard.type('n3に'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  await page.click('#mm-dock-x'); await page.waitForTimeout(200);
+  await closeEd(page); const sv=await last(page);
+  ok('⑥c ライブラリに無い動画で足した分はノードの中に入る', JSON.stringify(sv.abState.n3.bookmarks.map(b=>b.label))==='["ノードの分","n3に"]', sv.abState.n3);
+  ok('⑥c ライブラリの動画のノードの古い写しは書き換えない・止めたループの区間はノードに残る', JSON.stringify(sv.abState.n2.bookmarks)==='[{"a":3,"label":"古い写し"}]' && sv.abState.n2.a===50 && sv.abState.n2.b===60 && !sv.abState.n2.looping, sv.abState.n2);
   await ctx.close();
 }
 // ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード

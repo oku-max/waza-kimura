@@ -169,7 +169,7 @@
   <button id="mm-sh-remove">このノードから外す</button>
 </div>
 <div id="mm-menu"></div>
-<div id="mm-dock"><div class="mm-dock-grip" title="ドラッグで大きさを変える"></div><div class="mm-dock-hd"><span id="mm-dock-ttl" data-user-text></span><button id="mm-dock-x" title="閉じる">✕</button></div><div id="mm-dock-body"></div></div>`;
+<div id="mm-dock"><div class="mm-dock-grip" title="ドラッグで大きさを変える"></div><div class="mm-dock-hd"><span id="mm-dock-ttl" data-user-text></span><button id="mm-dock-vp" title="動画パネルで開く">⛶<span> 動画パネルで開く</span></button><button id="mm-dock-menu" class="node-menu-btn" title="メニュー">⋮</button><button id="mm-dock-x" title="閉じる">✕</button></div><div id="mm-dock-body"></div></div>`;
     document.body.appendChild(o);
     _wire();
   }
@@ -192,7 +192,7 @@
     _wireTable();
     _wireGrids();
     $('dock-x').onclick = _closeDock;
-    _wireDockGrip();
+    _wireDockGrip(); _wireDlist();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
     // 段の中の ⋮ は、この画面のメニュー（動画パネルで開く・変える・外す）
     $('dock').addEventListener('click', e => { const b = e.target.closest('.node-menu-btn'); if (!b || !_dockId) return; e.stopPropagation(); e.preventDefault(); _vidMenu(_dockId, b); }, true);
@@ -1309,6 +1309,99 @@
     return `<div class="mm-vrow" title="${on ? '閉じる' : '再生'}"><span class="mm-vth">${th ? `<img src="${esc(th)}" alt="" loading="lazy" draggable="false" onerror="this.style.visibility='hidden'">` : ''}</span>` +
       `<span class="mm-vt" data-user-text>${esc(t)}</span><button class="mm-vplay" tabindex="-1">${on ? '■' : '▶'}</button></div>`;
   }
+  // ── 再生の段の中身: ループとブックマークだけ（v53.151・オーナー決定 mock-mm-dock.html）──────────────
+  // 「フル機能は要らない。それなら動画パネルを出す。ブックマークとループぐらいは」。見た目は動画パネルの部品のクラスを使う。
+  // ブックマークはライブラリの動画のもの（v.bookmarks）を毎回読む。前はノードに付けた瞬間に写して持ち（abState.bookmarks）、
+  // 後から動画パネルで足したものが出ず、ここで足すと古い写しでライブラリのブックマークを丸ごと書き直していた。
+  // 足すときは1件足すだけ。ライブラリに無い動画（URL で付けた）は書く先が無いので、今までどおりノードの写しを使う。
+  // ループはこの動画のループ（drills.js・読むだけ）とノードの区間（abState の a・b）。↻ でノードの区間に入れてくり返す（今までのループ再生と同じ欄）
+  let _dlTick = null, _dlEdit = null, _dlSig = '';
+  const _fmtT = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  function _dlData(){
+    const n = node(_dockId); if (!n?.content?.videoId) return null;
+    const v = _libVid(n.content.videoId), st = _abState[n.id] || {};
+    const same = d => st.a != null && st.b != null && Math.abs(st.a - d.a) < 0.6 && Math.abs(st.b - d.b) < 0.6;
+    const loops = (v && window.wkDrills?.list ? window.wkDrills.list().filter(d => d.vid === v.id) : [])
+      .sort((x, y) => x.a - y.a).map(d => ({ a: +d.a, b: +d.b, name: d.title || 'ループ', mine: same(d) }));
+    if (st.a != null && st.b != null && !loops.some(r => r.mine)) loops.unshift({ a: +st.a, b: +st.b, name: 'このノードの区間', mine: true });
+    const bms = v ? (v.bookmarks || []).map((b, i) => ({ t: +b.time || 0, label: b.label || '', star: b.star === true ? 1 : (+b.star || 0), i }))
+      : (st.bookmarks || []).map((b, i) => ({ t: +b.a || 0, label: b.label || '', star: 0, i }));
+    bms.sort((x, y) => x.t - y.t || x.i - y.i); // 出すのは時刻の順（データの並びは変えない）
+    const divs = v && Array.isArray(v.bmDividers) ? v.bmDividers.filter(d => d && Number.isFinite(+d.time)).slice().sort((a, b) => a.time - b.time) : [];
+    return { n, v, st, loops, bms, divs };
+  }
+  function _dlRender(){
+    const box = document.getElementById('mm-dlist'); const D = _dlData(); if (!box || !D) return;
+    const { v, st, loops, bms, divs } = D;
+    _dlSig = JSON.stringify([bms.map(b => [b.t, b.label, b.star]), divs.map(d => [d.time, d.label]), loops.map(r => [r.a, r.b, r.name])]);
+    const lp = loops.map(r => { const on = r.mine && st.looping;
+      return `<div class="vp-loop-row"><button class="vp-loop-t${on ? ' on' : ''}" data-la="${r.a}" data-lb="${r.b}" title="${on ? 'ループを止める' : 'この区間をくり返し再生'}">${_fmtT(r.a)}–${_fmtT(r.b)}</button>` +
+        `<span class="vp-loop-nm"><b data-user-text>${esc(r.name)}</b><small>${_fmtT(r.b - r.a)}${r.mine ? ' · <span class="mm-dmine">● このノード</span>' : ''}</small></span></div>`; }).join('');
+    let di = 0, rows = '';
+    bms.forEach(b => {
+      // 仕切りは「その時刻以降の最初のブックマークの直前」（動画パネルと同じ決まり）
+      while (di < divs.length && divs[di].time <= b.t + 0.001){ rows += `<div class="mm-ddiv" data-user-text>${esc(divs[di].label || '')}</div>`; di++; }
+      const ed = _dlEdit === b.i;
+      rows += `<div class="vp-bm-rowwrap mm-dbm" data-bi="${b.i}" data-t="${b.t}"><div class="vp-bm-line"><button class="vp-bm-tbtn mm-dt" data-t="${b.t}" title="ここから再生">${_fmtT(b.t)}</button>` +
+        (ed ? `<input class="mm-dname" value="${esc(b.label)}" placeholder="名前（空でもよい）" data-user-text>` : `<span class="vp-bm-ttl" data-user-text>${esc(b.label) || '<i class="mm-dnone">名前なし</i>'}</span>`) +
+        (b.star ? `<span class="mm-dstar">${'★'.repeat(Math.min(3, b.star))}</span>` : '') + `</div></div>`;
+    });
+    box.innerHTML =
+      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本</span></div>` +
+        (lp || `<div class="mm-dempty">${v ? 'この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）' : 'ループはありません'}</div>`) + `</div>` +
+      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl">🔖 ブックマーク</span><span class="mm-dn">${bms.length}件</span><button class="mm-dadd" title="今の位置でブックマーク">＋ 今の位置</button></div>` +
+        (rows || `<div class="mm-dempty">ブックマークはまだありません</div>`) + `</div>`;
+    const inp = box.querySelector('.mm-dname'); if (inp){ inp.focus(); inp.select(); }
+    _dlNow(true);
+  }
+  function _dlNow(force){
+    const box = document.getElementById('mm-dlist'); const kit = window._fcVidKit; if (!box || !_dockId || !kit?.time) return;
+    const t = kit.time(_dockId); let cur = null;
+    box.querySelectorAll('.mm-dbm').forEach(r => { if (+r.dataset.t <= t + 0.25) cur = r; });
+    box.querySelectorAll('.mm-dbm.now').forEach(r => { if (r !== cur) r.classList.remove('now'); });
+    if (cur && !cur.classList.contains('now')) cur.classList.add('now');
+  }
+  function _dlStart(){ _dlStop(); _dlTick = setInterval(() => {
+    if (!_dockId) return _dlStop();
+    if (_dlEdit == null){ const D = _dlData(); if (D){ const sig = JSON.stringify([D.bms.map(b => [b.t, b.label, b.star]), D.divs.map(d => [d.time, d.label]), D.loops.map(r => [r.a, r.b, r.name])]); if (sig !== _dlSig) return _dlRender(); } }
+    _dlNow(); }, 500); }
+  function _dlStop(){ if (_dlTick){ clearInterval(_dlTick); _dlTick = null; } }
+  function _dlName(val, cancel){
+    const D = _dlData(); const i = _dlEdit; _dlEdit = null; if (!D || i == null){ _dlRender(); return; }
+    const txt = String(val || '').trim();
+    if (!cancel && txt){
+      if (D.v){ const b = D.v.bookmarks?.[i]; if (b && b.label !== txt){ b.label = txt; window.debounceSave?.(); } }
+      else { const b = D.st.bookmarks?.[i]; if (b && b.label !== txt){ b.label = txt; changed(); } }
+    }
+    _dlRender();
+  }
+  function _wireDlist(){
+    const body = $('dock-body');
+    body.addEventListener('click', e => {
+      const box = e.target.closest('#mm-dlist'); if (!box || !_dockId) return; const kit = window._fcVidKit; const id = _dockId;
+      const lt = e.target.closest('.vp-loop-t');
+      if (lt){ const st = _abState[id] || (_abState[id] = { a: null, b: null, looping: false, activeTab: 'a', bookmarks: [], abOpen: false });
+        const a = +lt.dataset.la, b = +lt.dataset.lb;
+        if (lt.classList.contains('on')) st.looping = false;
+        else { st.a = a; st.b = b; st.looping = true; kit?.seek?.(id, a); }
+        changed(); _dlRender(); return; }
+      const tb = e.target.closest('.mm-dt'); if (tb){ kit?.seek?.(id, +tb.dataset.t); setTimeout(() => _dlNow(), 120); return; }
+      if (e.target.closest('.mm-dadd')){
+        const D = _dlData(); if (!D) return; const t = Math.max(0, Math.floor((kit?.time?.(id) || 0) * 10) / 10);
+        if (D.v){ if (!Array.isArray(D.v.bookmarks)) D.v.bookmarks = [];
+          const o = { time: t, endTime: null, label: '', note: '' }; D.v.bookmarks.push(o); D.v.bookmarks.sort((x, y) => x.time - y.time);
+          _dlEdit = D.v.bookmarks.indexOf(o); window.debounceSave?.(); }
+        else { if (!Array.isArray(D.st.bookmarks)) D.st.bookmarks = [];
+          const o = { label: '', a: t }; D.st.bookmarks.push(o); D.st.bookmarks.sort((x, y) => (x.a || 0) - (y.a || 0));
+          _dlEdit = D.st.bookmarks.indexOf(o); changed(); }
+        toast('🔖 ブックマークを追加しました'); _dlRender(); return; }
+    });
+    body.addEventListener('keydown', e => { const i = e.target.closest('.mm-dname'); if (!i) return; e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter'){ e.preventDefault(); _dlName(i.value); } else if (e.key === 'Escape'){ e.preventDefault(); _dlName('', true); } });
+    body.addEventListener('focusout', e => { const i = e.target.closest?.('.mm-dname'); if (i && _dlEdit != null) setTimeout(() => { if (_dlEdit != null && document.activeElement !== i) _dlName(i.value); }, 0); });
+    $('dock-vp').addEventListener('click', e => { e.stopPropagation(); if (_dockId) _openVP(_dockId); });
+  }
   function _toggleDock(id){ if (_dockId === id) _closeDock(); else _openDock(id); }
   function _openDock(id){
     const kit = window._fcVidKit; const n = node(id); if (!kit || !n || n.content?.type !== 'video' || !n.content.videoId) return;
@@ -1325,7 +1418,11 @@
     $('dock').dataset.vid = String(n.content.videoId);
     const w = document.createElement('div'); w.className = 'fc-node vid-node'; w.id = 'fc-node-' + id; w.innerHTML = kit.html(n);
     $('dock-body').innerHTML = ''; $('dock-body').appendChild(w); kit.wire(w, n);
+    // 動画の下はループとブックマークだけ（v53.151・オーナー決定 mock-mm-dock.html。前の部品のループ再生・ブックマークの欄は CSS で隠す）
+    const dl = document.createElement('div'); dl.className = 'mm-dlist'; dl.id = 'mm-dlist'; $('dock-body').appendChild(dl);
+    $('dock-vp').style.display = v && window.openVPanel ? '' : 'none';
     _dockId = id; ov.classList.add('mm-docked');
+    _dlEdit = null; _dlRender(); _dlStart();
     render();
     _fitDockVideo(); requestAnimationFrame(_fitDockVideo);
     setTimeout(() => { if (_dockId === id) _focusNode(id); }, 260);
@@ -1333,6 +1430,7 @@
   function _closeDock(quiet){
     if (!_dockId) return;
     const id = _dockId; _dockId = null;
+    _dlStop(); _dlEdit = null;
     window._fcVidKit?.drop(id);
     if (_abState[id]) _abState[id].vidOpen = false;
     $('dock-body').innerHTML = ''; delete $('dock').dataset.vid;
@@ -1359,8 +1457,10 @@
     const ratio = wrap.dataset.platform === 'gdrive' ? 4 / 3 : 16 / 9;
     const dock = $('dock'); let used = 0;
     if (!_dockSide()) used += dock.querySelector('.mm-dock-grip')?.offsetHeight || 0; // PC ではつまみは左の縁に重なるので高さを取らない
-    [dock.querySelector('.mm-dock-hd'), body.querySelector('.node-hdr'), body.querySelector('.ab-hdr'), body.querySelector('.bm-hdr')].forEach(e => { used += e ? e.offsetHeight : 0; });
-    const bw = body.clientWidth; const hMax = Math.max(90, dock.clientHeight - used - 8); // 区切りの線のぶん少し残す
+    used += dock.querySelector('.mm-dock-hd')?.offsetHeight || 0;
+    // 下のループとブックマークの欄に、段の4割（最低150px）を残す。欄はその中だけでスクロールするので、どの高さでも下が切れない（v53.151）
+    const keep = Math.max(150, dock.clientHeight * 0.4);
+    const bw = body.clientWidth; const hMax = Math.max(90, dock.clientHeight - used - keep);
     const h = Math.min(hMax, bw / ratio), w = h * ratio;
     wrap.style.aspectRatio = 'auto'; wrap.style.height = Math.floor(h) + 'px'; wrap.style.width = Math.floor(w) + 'px'; wrap.style.margin = '0 auto';
   }
