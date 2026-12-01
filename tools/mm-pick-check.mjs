@@ -183,7 +183,7 @@ await A.evaluate(() => window.uniClose()); await A.waitForTimeout(1600);
 await attach('n2'); await A.click('#mm-menu >> text=カスタムリストから'); await A.waitForTimeout(400);
 await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('語で作ったリスト')).click()); await A.waitForTimeout(700);
 ps = await pickState(); const dwIds = await A.evaluate(() => window.videos.filter(v => !v.archived && v.title.includes('beta')).map(v => v.id).sort().join());
-ck('カスタムリストから: 語で作ったリスト（beta）は語に当たる動画だけ（v53.159 まで全部の動画が出ていた）', ps.rows.slice().sort().join() === dwIds, JSON.stringify({ ps, dwIds }));
+ck('カスタムリストから: 語で作ったリスト（beta）は語に当たる動画だけ（v53.160 まで全部の動画が出ていた）', ps.rows.slice().sort().join() === dwIds, JSON.stringify({ ps, dwIds }));
 await A.evaluate(() => window.uniClose()); await A.waitForTimeout(1600);
 ck('カスタムリストから: 閉じるとライブラリは元のまま', JSON.stringify(await libState()) === JSON.stringify(before), JSON.stringify(await libState()));
 ck('選ぶ窓を開いて閉じても、開いているリストの「前回の絞り込み」をクラウドに書かない', JSON.stringify(CLOUD['users/u1/data/cvFilters'] || null) === cvfBefore);
