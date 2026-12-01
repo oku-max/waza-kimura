@@ -230,7 +230,7 @@
     k.setRate(MK.sp); k.setMirror(MK.mir);
     // 2回押しの「ここまで」から開いたときは頭へ飛ばさず、そのまま続きを再生する（v53.115・オーナー「終了ボタンおすとループの先頭にジャンプするのやめて」）。
     // 再生位置が区間に入ったら（頭から・端を動かした・手で戻した）ふつうのループになる
-    if (!MK.hold) k.seek(MK.a);
+    if (!MK.hold) { MK.seekAt = Date.now(); k.seek(MK.a); }
     renderSlot(); startTimer();
     slot()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     document.getElementById('drl-bm-pop')?.remove();
@@ -254,16 +254,25 @@
       }
       if (TAP) { const el = document.getElementById('vp-drill-tapnow'); if (el) el.textContent = fmt(KIT().now() ?? 0); return; }
       const t = KIT().now(); if (t == null) return;
-      if (MK.seekAt && Date.now() - MK.seekAt < 900) return;   // 移動した直後は、プレイヤーがまだ前の時刻を返すことがある（それを見て頭へ飛ばさない）
+      // 手で動かしたか（スキップ・シークバー）: 前の見回りからの進みが、ふつうの再生より大きい
+      const pt = MK.pt, pAt = MK.pAt, nowMs = Date.now(); MK.pt = t; MK.pAt = nowMs;
+      const jumped = pt != null && Math.abs(t - pt) > (nowMs - pAt) / 1000 * 2.5 + 0.6;
+      if (MK.seekAt && nowMs - MK.seekAt < 900) return;   // 自分で移動した直後は、プレイヤーがまだ前の時刻を返すことがある（それを見て頭へ飛ばさない）
+      const lab = x => { const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = x; };
       if (MK.hold) {
         if (!(t >= MK.a && t < MK.b - 0.3)) return;
-        MK.hold = false;
-        const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = `🔁 ${MK.loops + 1}回目`;
+        MK.hold = false; lab(`🔁 ${MK.loops + 1}回目`);
       }
-      if (t >= MK.b || t < MK.a - 1.5) {
-        if (t >= MK.b) MK.loops++;
+      // 区間の外へ手で動かしたら、引き戻さない（v53.158・オーナー「終わりをもっと先に伸ばしたいのにそれ以上先を再生できない」）。
+      // そのまま再生し、「今の位置」で端を決められる。再生位置が区間に入ったらふつうのループに戻る
+      if (t < MK.a - 1.5 || (t >= MK.b && (pt == null ? t - MK.b > 1.5 : jumped))) {
+        MK.hold = true; lab('▶ 区間の外を再生中');
+        return;
+      }
+      if (t >= MK.b) {
+        MK.loops++; MK.seekAt = nowMs - 500; MK.pt = null;
         KIT().seek(MK.a);
-        const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = `🔁 ${MK.loops + 1}回目`;
+        lab(`🔁 ${MK.loops + 1}回目`);
       }
     }, 200);
   }
@@ -307,10 +316,11 @@
     // 終了を今の位置にしたら、そのまま続きを再生し、再生位置が区間に入ったらふつうのループに戻る（2回押しの「ここまで」と同じ）
     if (now) {
       MK.hold = k === 'b';
+      MK.pt = null;
       const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`;
       return;
     }
-    MK.hold = false; MK.seekAt = Date.now();
+    MK.hold = false; MK.seekAt = Date.now(); MK.pt = null;
     KIT().seek(k === 'a' ? MK.a : Math.max(MK.a, MK.b - 3));   // ± で終わりを動かしたら、終わりの3秒前から見せる
   }
   window.wkDrillNudge = function (k, d) {

@@ -146,9 +146,18 @@ const FAKE_YT = () => {
   // 終了を「今の位置」で決めた瞬間に頭へ飛ばない（v53.157・オーナー「おしりのほうを確定した瞬間にループの頭にいきなりジャンプするのやめて」）
   await wait(700);
   ck('② 終了を「今の位置」で決めても頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 120 && /続きを再生中/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
-  await setT(100); await wait(450); await setT(121); await wait(500);
+  await setT(100); await wait(450); await setT(119.6); await wait(900);
   ck('② 再生位置が区間に入ったら、ふつうのループに戻る（終わりで頭へ）', (await yt()).t < 62, await yt());
-  // ループ再生のバー（_ab）でも同じ: ループ中に終了を現在地にしても頭へ飛ばない
+  // 終わりより先へ手で動かしたら引き戻さない → 「今の位置」で終わりを先へ伸ばせる（v53.158・オーナー「終わりをもっと先に伸ばしたいのにそれ以上先を再生できない」）
+  await setT(100); await wait(450); await setT(140); await wait(900);
+  ck('② 終わりより先へ手で動かしても引き戻さない（区間の外を再生中）', (await yt()).t >= 140 && /区間の外/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
+  await pg.evaluate(() => window.wkDrillSetNow('b')); await wait(500);
+  ck('② そこで「今の位置」を押すと終わりが先へ伸び、頭へ飛ばない', /^2:2[01]$/.test(await pg.textContent('#vp-drill-b')) && (await yt()).t >= 140, [await pg.textContent('#vp-drill-b'), await yt()]);
+  await setT(30); await wait(900);
+  ck('② 始まりより前へ手で動かしても引き戻さない', (await yt()).t < 40, await yt());
+  await setT(100); await wait(450);
+  ck('② 区間に戻ると、ふつうのループ', /回目/.test(await pg.textContent('#vp-drill-loops')), await pg.textContent('#vp-drill-loops'));
+    // ループ再生のバー（_ab）でも同じ: ループ中に終了を現在地にしても頭へ飛ばない
   await pg.evaluate(() => window.wkDrillCancel());
   const abOk = await pg.evaluate(async () => {
     const k = window._vpDrillKit, w = ms => new Promise(r => setTimeout(r, ms));
@@ -227,7 +236,7 @@ const FAKE_YT = () => {
   // 2回押しの「ここまで」で頭へ飛ばない（v53.115・オーナー「終了ボタンおすとループの先頭にジャンプするのやめて」）
   await wait(700);
   ck('⑤ 「ここまで」を押しても区間の頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 279.5 && /続きを再生中/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
-  await setT(260); await wait(450); await setT(281); await wait(500);
+  await setT(260); await wait(450); await setT(279.6); await wait(900);
   ck('⑤ 再生位置が区間に入ったら、ふつうのループに戻る（終わりで頭へ）', (await yt()).t < 252, await yt());
   ck('⑤ 同じトラックから作るたびに番号をふる（グリップ → グリップ 2 → グリップ 3）', nm === 'グリップ' && n2 === 'グリップ 2' && n3 === 'グリップ 3', [nm, n2, n3]);
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
