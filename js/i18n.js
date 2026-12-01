@@ -194,10 +194,11 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    'つなぐ':'Link','ほかの操作':'More','並べ方':'Layout','✓ 右へ':'✓ Right','✓ 左右へ':'✓ Both sides','✓ 自由配置':'✓ Free layout','✓ ☰ 表で見る':'✓ ☰ Table view','右へ ▾':'Right ▾','左右へ ▾':'Both sides ▾','自由配置 ▾':'Free layout ▾',
     // マインドマップの動画の一覧（試作 v53.158）
-    '🎬 動画の一覧':'🎬 Video list','動画の一覧を横に出す。ドラッグでマップへ':'Show the video list beside the map. Drag videos onto the map','📋 リスト':'📋 List','ループ・動画の名前で探す':'Search loops and videos','タイトル・チャンネルで探す':'Search title, channel','🔍 絞り込み':'🔍 Filter','🔍 絞り込み中':'🔍 Filtered','プレイリスト・タグなどで絞り込む（フィルターの窓）':'Filter by playlist, tag… (filter window)','動画の一覧':'Video list','リストを変える':'Change list','リスト：':'List: ','絞り込みを外す':'Clear the filter','ドラッグでマップへ':'Drag onto the map','選んでいるノードに付ける':'Attach to the selected node','落としたときの動き':'What happens on drop','空いた所に落としたとき':'Dropped on empty space','独立したノード':'Independent node','中心のテーマの子':'Child of the central topic','動画が付いたノードに落としたとき':'Dropped on a node with a video','子として足す':'Add as a child','動画を差し替える':'Replace the video','動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）':'Dropping on a node without a video attaches it there. Trial setting (this device only)','リストを選んでください':'Choose a list','ループがありません':'No loops','一致する動画がありません':'No matching videos','ここに新しいノードを作る':'Create a new node here','動画のノードを作りました（↶ で戻せます）':'Created a video node (↶ to undo)','ループのフィルターの窓を開けませんでした':'Couldn’t open the loop filter window','フィルターの窓を開けませんでした':'Couldn’t open the filter window',
+    '🎬 動画の一覧':'🎬 Video list','動画の一覧を横に出す。ドラッグでマップへ':'Show the video list beside the map. Drag videos onto the map','📋 リスト':'📋 List','ループ・動画の名前で探す':'Search loops and videos','タイトル・チャンネルで探す':'Search title, channel','🔍 絞り込み':'🔍 Filter','🔍 絞り込み中':'🔍 Filtered','プレイリスト・タグなどで絞り込む（フィルターの窓）':'Filter by playlist, tag… (filter window)','動画の一覧':'Video list','リストを変える':'Change list','リスト：':'List: ','絞り込みを外す':'Clear the filter','ドラッグでマップへ':'Drag onto the map','押すと見る・ドラッグでマップへ':'Tap to watch · drag onto the map','選んでいるノードに付ける':'Attach to the selected node','落としたときの動き':'What happens on drop','空いた所に落としたとき':'Dropped on empty space','独立したノード':'Independent node','中心のテーマの子':'Child of the central topic','動画が付いたノードに落としたとき':'Dropped on a node with a video','子として足す':'Add as a child','動画を差し替える':'Replace the video','動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）':'Dropping on a node without a video attaches it there. Trial setting (this device only)','リストを選んでください':'Choose a list','ループがありません':'No loops','一致する動画がありません':'No matching videos','ここに新しいノードを作る':'Create a new node here','動画のノードを作りました（↶ で戻せます）':'Created a video node (↶ to undo)','ループのフィルターの窓を開けませんでした':'Couldn’t open the loop filter window','フィルターの窓を開けませんでした':'Couldn’t open the filter window',
     'このノードの区間':'This node\'s section','ブックマークはまだありません':'No bookmarks yet','動画パネルで開く':'Open in video panel',' 動画パネルで開く':' Open in video panel','＋ 今の位置':'+ Current position','今の位置でブックマーク':'Bookmark the current position','● このノード':'● This node','名前なし':'Untitled','名前（空でもよい）':'Name (optional)','ループはありません':'No loops','この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）':'No loops for this video yet. Create or edit them in the video panel (⚙ > Keep > Make a loop)',
-    'この列を消す':'Delete this column',
+    'この行を消す':'Delete this row','この列を消す':'Delete this column',
     // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
     'タグを押すと、名前の変更・まとめる・消すができます':'Tap a tag to rename, merge or remove it','✓ まとめて選ぶ（終える）':'✓ Select several (done)','まとめて選ぶ':'Select several','すべて畳む':'Collapse all',
     '＋ タググループ':'＋ Group','タググループの並び':'Group order','タグを押して選び、下の欄からタググループへ移します。ドラッグでも動かせます。':'Tap tags to select them, then move them to a group from the bar below. You can also drag them.',
@@ -2547,6 +2548,8 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    [/^行「(.+)」を消すと、中の(\d+)個のノードも消えます（↶ で戻せます）。消しますか？$/, (m, a, n) => `Deleting row “${a}” also deletes ${n} node(s) inside (↶ to undo). Delete?`],
+    [/^行「(.+)」を消しました（↶ で戻せます）$/, (m, a) => `Deleted row “${a}” (↶ to undo)`],
     [/^「(.+)」に動画を付ける$/, (m, a) => `Attach the video to “${a}”`],
     [/^「(.+)」の動画を差し替える$/, (m, a) => `Replace the video of “${a}”`],
     [/^「(.+)」の子として作る$/, (m, a) => `Create as a child of “${a}”`],

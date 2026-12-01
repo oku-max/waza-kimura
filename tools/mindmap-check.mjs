@@ -14,7 +14,7 @@
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
 //  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144・㉑d 自由配置の線の形 v53.146）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
-//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146・⑲d 列を消す v53.147）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146・⑲d 列を消す v53.147・⑲e 行を消す v53.167）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑥c 再生の段はループとブックマークだけ（v53.151）
@@ -292,7 +292,9 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   const r=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), n=document.querySelector('.mm-node[data-id="n2"]').getBoundingClientRect(), bar=document.getElementById('mm-bar').getBoundingClientRect();
     return { dTop:d.top, dBot:d.bottom, barTop:bar.top, nTop:n.top, nBot:n.bottom, nH:document.querySelector('.mm-node[data-id="n2"]').offsetHeight, over:document.documentElement.scrollWidth>innerWidth+1, w:d.width }; });
   if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-${vp.width}.png`});
-  ok(`⑫ ${tag}: 再生の段は下（下のボタンの上）・横幅いっぱい`, Math.abs(r.dBot-r.barTop)<2 && r.w>=vp.width-1 && r.dTop>200, r);
+  // スマホ（幅 560px 以下）は下のボタンが浮かぶ列になり、段が出ている間は隠す＝段は画面のいちばん下まで（v53.167）。広い画面は今までどおり下のボタンの上
+  const compact=vp.width<=560;
+  ok(`⑫ ${tag}: 再生の段は下（${compact?'画面のいちばん下まで・浮かぶ列は隠れる':'下のボタンの上'}）・横幅いっぱい`, (compact ? (r.dBot>=vp.height-1 && r.barTop===0) : Math.abs(r.dBot-r.barTop)<2) && r.w>=vp.width-1 && r.dTop>200, r);
   ok(`⑫ ${tag}: 押したノードは段の上の見える所`, r.nBot<=r.dTop && r.nTop>40, r);
   ok(`⑫ ${tag}: ノードの大きさは変わらない・横にはみ出さない`, r.nH===h0 && !r.over, r);
   let f=await fitInfo(page);
@@ -494,7 +496,7 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑭ 表は保存しない（画面の中だけ）・子を足した枝は開く（マップと同じ）', !JSON.stringify(s).includes('table') && !n('n2').collapsed);
   await page.setViewportSize({width:390,height:760});
   await page.evaluate(d=>window.fcOpenEditor(d,()=>{}), data); await page.waitForTimeout(200);
-  await page.click('#mm-tbl-btn'); await page.waitForTimeout(120);
+  await page.click('#mm-more'); await page.waitForTimeout(80); await page.click('#mm-menu >> text=表で見る'); await page.waitForTimeout(120); // スマホは ⋯ の中（v53.167）
   ok('⑭ スマホ幅: 表は画面の中（横にはみ出しても表の中で動くだけ）', await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.getElementById('mm-table').getBoundingClientRect().right<=innerWidth));
   await ctx.close();
 }
@@ -686,6 +688,27 @@ for (const lay of ['free','right']) {
   await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
   await closeEd(page); const s=await last(page); const nd=i=>s.nodes.find(n=>n.id===i);
   ok('⑲d ↶ 2回で最初の形（列・col が元のまま）', JSON.stringify(nd('m').matrixCols)==='["A列","B列","C列","D列"]' && nd('c2').col===2 && nd('c3').col===3 && nd('c0').col==null, {mc:nd('m').matrixCols});
+  await ctx.close();
+}
+// ⑲e 行を消す（v53.167・オーナー「行や列の削除の仕方がいまいちわかんない」）: 行の見出しの × ・空の行はすぐ・中にノードがあれば確かめて枝ごと・↶ 1回で戻る。× はマウスを乗せなくても見える
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'E',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['A列','B列']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},{id:'r3',x:0,y:0,name:'行C'},
+    {id:'c1',x:0,y:0,name:'中1'},{id:'c1k',x:0,y:0,name:'中1の子',col:1}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['m','r3'],['r2','c1'],['c1','c1k']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  let asked=0; page.on('dialog', d=>{ asked++; d.accept(); });
+  ok('⑲e 行の × も列の × も、マウスを乗せなくても見える', await page.evaluate(()=>[...document.querySelectorAll('.mm-gdel-r,.mm-gdel-c')].length===5 && [...document.querySelectorAll('.mm-gdel-r,.mm-gdel-c')].every(b=>+getComputedStyle(b).opacity>=0.7)));
+  const rows=()=>page.evaluate(()=>[...document.querySelectorAll('.mm-grh')].map(h=>h.dataset.row).join());
+  await page.click('.mm-gdel-r[data-row="r1"]'); await page.waitForTimeout(250);
+  ok('⑲e 空の行（行A）は確かめずに消える', asked===0 && await rows()==='r2,r3', {asked, r:await rows()});
+  await page.click('.mm-gdel-r[data-row="r2"]'); await page.waitForTimeout(250);
+  ok('⑲e ノードのある行（行B）は確かめてから・中のノードも枝ごと消える', asked===1 && await rows()==='r3' && !(await page.$('.mm-node[data-id="c1k"]')), {asked, r:await rows()});
+  ok('⑲e 行が1つだけなら × は出ない', !(await page.$('.mm-gdel-r')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  ok('⑲e ↶ 1回で行も中のノードも戻る', await rows()==='r2,r3' && !!(await page.$('.mm-node[data-id="c1k"]')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  await closeEd(page); const s=await last(page);
+  ok('⑲e ↶ 2回で最初の形（3行・線も元のまま）', ['r1','r2','r3','c1','c1k'].every(i=>s.nodes.some(n=>n.id===i)) && s.edges.length===6);
   await ctx.close();
 }
 { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'D1',abState:{},nodes:[{id:'r',x:0,y:0,name:'表',ly:'matrix',matrixCols:['だけ']},{id:'a',x:0,y:0,name:'行'}],edges:[{id:'e0',from:'r',to:'a',label:''}]});
