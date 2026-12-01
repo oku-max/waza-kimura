@@ -424,6 +424,10 @@
   // ほかの画面がループを1つ選ぶ・絞るために窓を開いている間（マインドマップ）は、今までどおりループだけ
   const loopsOnly = () => !!(shelfHook || window._drillUni?.pick);
   let sel = new Set();
+  // テーブル表示の再生の段（下の dockOpen）の状態。画面の中だけ
+  const tabOn = () => !!document.getElementById('drillsTab')?.classList.contains('active');
+  const P = { kind: null, vid: null, yt: null, ytReady: false, video: null };
+  let DOCK = null, dockTimer = null, dockSig = '';
   const F = { platform: new Set(), channel: new Set(), playlist: new Set(), videoIds: new Set() };   // タグの集合は tagFilter が足す
   const ST = { mir: false };
   if (!['card', 'table'].includes(prefs.view)) prefs.view = 'card';
@@ -737,6 +741,7 @@
   const KMARK = d => isStar(d) ? `<span class="drl-k-star">${'★'.repeat(d.star)}</span>` : `<span class="drl-k-loop">${PILL}</span>`;
   function renderMain() {
     const body = document.getElementById('drl-body'); if (!body) return;
+    if (DOCK) { if (prefs.view !== 'table') dockClose(); else setTimeout(dockPlace, 0); }
     const arr = shown(), all = scope().filter(kindOk);   // 本数は、いま並べている種類（すべて／★／ループ）の中で数える
     const rc = document.getElementById('drl-rc');
     if (rc) rc.textContent = arr.length === all.length ? `${all.length}本` : `${arr.length} / ${all.length}本`;
@@ -776,7 +781,7 @@
         ${man ? '<th class="org-th" style="width:28px"></th>' : ''}${L.bulk ? '<th class="org-th" style="width:40px"></th>' : ''}${tn0 ? '<th class="org-th" style="width:76px"></th>' : ''}
         ${th('title', '名前')}${vis.map(k => th(k, colLabel(k))).join('')}<th class="org-th" style="width:44px"></th></tr></thead><tbody>
         ${arr.map(d => { const v = videoOf(d.vid), tn = thumbOf(v);
-          return `<tr class="org-tr"${man ? ` data-cv-sort="drillrows" data-cv-id="${esc(d.id)}"` : ''}>
+          return `<tr class="org-tr${DOCK && DOCK.id === d.id ? ' drl-dk-on' : ''}" data-id="${esc(d.id)}"${man ? ` data-cv-sort="drillrows" data-cv-id="${esc(d.id)}"` : ''}>
             ${man ? '<td class="org-td" style="padding:0 2px"><div class="cv-drag-handle" title="つかんで並べ替え"></div></td>' : ''}
             ${L.bulk ? `<td class="org-td" style="padding:6px"><input type="checkbox" ${sel.has(d.id) ? 'checked' : ''} onchange="wkDrillSel('${esc(d.id)}',this.checked)" style="accent-color:var(--accent);width:16px;height:16px"></td>` : ''}
             ${tn0 ? `<td class="org-td" style="padding:6px 8px">${tn ? `<img class="org-thumb" src="${esc(tn)}" onclick="wkDrillOpen('${esc(d.id)}')" onerror="this.style.background='var(--surface3)'">` : ''}</td>` : ''}
@@ -797,13 +802,15 @@
       return;
     }
     body.innerHTML = `<div class="card-list">${arr.map(d => { const v = videoOf(d.vid), th = thumbOf(v);
-      return `<div class="card-wrap"><div class="card" data-id="${esc(d.id)}">
+      const E = v && window.wkCardEmb ? window.wkCardEmb(v) : null, K = 'pk-' + d.id;
+      return `<div class="card-wrap"><div class="card" id="card-${esc(K)}" data-id="${esc(d.id)}"${E && E.emb ? ` data-emb="${esc(E.emb)}" data-plat="${E.plat}"` : ''}>
         <div class="card-sel-ov ${L.bulk ? 'vis' : ''}"><div class="sel-circle ${sel.has(d.id) ? 'chk' : ''}" onclick="event.stopPropagation();wkDrillSel('${esc(d.id)}',${!sel.has(d.id)})">${sel.has(d.id) ? '✓' : ''}</div></div>
-        <div class="card-main"><div class="card-tcol"><div class="card-thumb" onclick="${L.bulk ? `wkDrillSel('${esc(d.id)}',${!sel.has(d.id)})` : `wkDrillOpen('${esc(d.id)}')`}">
+        <div class="card-main"><div class="card-tcol"><div class="card-thumb" id="thumb-${esc(K)}" onclick="${L.bulk ? `wkDrillSel('${esc(d.id)}',${!sel.has(d.id)})` : `wkDrillOpen('${esc(d.id)}')`}">
           ${th ? `<img src="${esc(th)}" onerror="this.style.display='none'">` : ''}
           <div class="play-ov"><div class="play-btn">▶</div></div>
           ${d.mir ? '<span class="drl-mir-badge">⇋ 反転</span>' : ''}
-          <div class="dur-badge">${fmt(d.a)}–${fmt(d.b)} · ${fmt(d.b - d.a)}</div></div></div>
+          <div class="dur-badge">${fmt(d.a)}–${fmt(d.b)} · ${fmt(d.b - d.a)}</div></div>
+          ${E && E.emb ? `<button class="card-pv-btn" id="pvb-${esc(K)}" onclick="event.stopPropagation();wkDrillPreview('${esc(d.id)}')" title="プレビュー">プレビュー</button>` : ''}</div>
           <div class="card-body"><div class="card-title">${KMARK(d)}<span data-user-text="1">${esc(d.title)}</span></div>
             <div class="drl-card-meta" data-user-text="1">${v ? esc(v.title) : '<span style="color:var(--danger)">元の動画がありません</span>'}</div>
             ${d.sp && d.sp !== 1 ? `<div class="drl-card-meta">×${d.sp}</div>` : ''}</div></div>
@@ -852,13 +859,148 @@
       clearInterval(iv); setTimeout(() => { if (window.openVPanelId === d.vid) go(); }, 600);
     }, 150);
   }
+  // カードの「プレビュー」（v53.169・オーナー「カードビューでは通常リストと同じようにプレビューボタン」）: ライブラリのカードと同じ部品。
+  // その区間の頭から音なしで流し、「開く」で見ていた位置から動画パネル
+  window.wkDrillPreview = function (id) {
+    const d = item(id); if (!d || !window.wkCardPreview) return;
+    window.wkCardPreview('pk-' + id, { vid: d.vid, start: d.a, go: t => { NAV = null; window._vpNavHook = null; (window.vpOpenAt || window.openVPanel)?.(d.vid, t >= 1 ? t : d.a); } });
+  };
   window.wkDrillOpen = function (id) {
     const d = item(id); if (!d) return;
+    // テーブル表示では、右に小さな再生の段を出す（一覧は見えたまま）
+    if (prefs.view === 'table' && tabOn() && document.getElementById('drl-body')) return dockOpen(d);
     const ids = shown().map(x => x.id), i = ids.indexOf(id);
     NAV = i >= 0 && ids.length > 1 ? { ids, i } : null;
     window._vpNavHook = NAV ? navHook : null;
     openItem(d);
   };
+  // ── テーブル表示の「再生の段」（v53.169・オーナー「リストビューではマインドマップでつくったプレビューを右に」）──
+  // 行を押すと、一覧は見えたまま右（狭い画面は下）に動画が出る。下にその動画のブックマークとループ（読むだけ・書かない）。
+  // ループの行は区間をくり返す・★は設定どおり。別の行で替わる・同じ行でもう一度押すと閉じる。
+  function destroyPlayer() {
+    try { P.yt?.destroy(); } catch (e) {}
+    try { P.video?.pause(); P.video?.removeAttribute('src'); P.video?.load(); } catch (e) {}
+    Object.assign(P, { kind: null, vid: null, yt: null, ytReady: false, video: null });
+  }
+  const pnow = () => { try { if (P.kind === 'yt' && P.ytReady) return P.yt.getCurrentTime(); if (P.kind === 'gd' && P.video && P.video.readyState > 0) return P.video.currentTime; } catch (e) {} return null; };
+  const pseek = t => { try { if (P.kind === 'yt' && P.ytReady) { P.yt.seekTo(t, true); P.yt.playVideo(); } if (P.kind === 'gd' && P.video) { P.video.currentTime = t; P.video.play().catch(() => {}); } } catch (e) {} };
+  const pbox = () => document.getElementById('drl-dk-player');
+  function withYtApi(fn) {
+    if (window.YT && window.YT.Player) return fn();
+    if (!document.getElementById('yt-iframe-api-script')) {
+      const tag = document.createElement('script'); tag.id = 'yt-iframe-api-script'; tag.src = 'https://www.youtube.com/iframe_api'; tag.async = true;
+      document.head.appendChild(tag);
+    }
+    let n = 0; const iv = setInterval(() => { if (window.YT && window.YT.Player) { clearInterval(iv); fn(); } else if (++n > 75) { clearInterval(iv); const b = pbox(); if (b) b.innerHTML = '<div class="drl-dk-msg">YouTube を読み込めませんでした</div>'; } }, 200);
+  }
+  function mountPlayer(d) {
+    const v = videoOf(d.vid), b = pbox(); if (!b) return;
+    if (P.vid === d.vid && ((P.kind === 'yt' && P.ytReady) || (P.kind === 'gd' && P.video))) { pseek(d.a); return; }   // 同じ動画ならその位置へ移るだけ
+    destroyPlayer(); P.vid = d.vid;
+    const ytId = v ? window._wkVYtId?.(v) : '';
+    if (ytId) {
+      P.kind = 'yt'; b.innerHTML = '<div id="drl-dk-yt"></div>';
+      const vid = d.vid, a = d.a;
+      withYtApi(() => {
+        if (!DOCK || P.vid !== vid || !document.getElementById('drl-dk-yt')) return;
+        P.yt = new window.YT.Player('drl-dk-yt', { videoId: ytId, width: '100%', height: '100%',
+          playerVars: { start: Math.floor(a), autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+          events: { onReady: e => { P.ytReady = true; try { const c = DOCK; if (c) e.target.seekTo(c.a, true); e.target.playVideo(); } catch (er) {} } } });
+      });
+      return;
+    }
+    if (v && v.pt === 'gdrive') {
+      P.kind = 'gd'; const fileId = String(v.id).replace(/^gd-/, ''), token = window.getDriveTokenIfAvailable?.();
+      if (!token) {
+        b.innerHTML = '<div class="drl-dk-auth"></div>';
+        if (window._showGDriveAuthUI) window._showGDriveAuthUI(b.querySelector('.drl-dk-auth'), fileId, () => { if (DOCK && P.vid === d.vid) { P.vid = null; mountPlayer(DOCK); } });
+        else b.innerHTML = '<div class="drl-dk-msg">Googleにログインしてください</div>';
+        return;
+      }
+      const el = document.createElement('video');
+      el.src = `/api/drive?fileId=${encodeURIComponent(fileId)}&token=${encodeURIComponent(token)}#t=${Math.floor(d.a)}`;
+      el.autoplay = true; el.controls = true; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
+      el.addEventListener('loadedmetadata', () => { const c = DOCK; if (c && Math.abs(el.currentTime - c.a) > 1.5) el.currentTime = c.a; });
+      b.innerHTML = ''; b.appendChild(el); P.video = el; el.play().catch(() => {});
+      return;
+    }
+    P.kind = 'none';
+    b.innerHTML = `<div class="drl-dk-msg">${v ? 'この動画はここでは再生できません。' : '元の動画がライブラリにありません。'}</div>`;
+  }
+  function dockEl() {
+    let el = document.getElementById('drl-dock');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'drl-dock';
+      el.innerHTML = `<div class="drl-dk-hd"><span class="drl-dk-ttl" id="drl-dk-ttl" data-user-text="1"></span>
+        <button id="drl-dk-vp" title="いつもの動画パネルで開く（見ていた位置から）">⛶ <span>動画パネルで開く</span></button><button id="drl-dk-x" title="閉じる">✕</button></div>
+        <div class="drl-dk-video"><div id="drl-dk-player"></div></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
+      document.body.appendChild(el);
+      el.querySelector('#drl-dk-x').onclick = () => dockClose();
+      el.querySelector('#drl-dk-vp').onclick = () => { const c = DOCK; if (!c) return; const t = pnow(); dockClose(); NAV = null; window._vpNavHook = null; (window.vpOpenAt || window.openVPanel)?.(c.vid, t != null && t >= 1 ? t : c.a); };
+      el.querySelector('#drl-dk-list').addEventListener('click', e => {
+        const c = DOCK; if (!c) return;
+        const tb = e.target.closest('[data-t]'), lb = e.target.closest('[data-la]');
+        if (lb) { const a = Number(lb.dataset.la), b = Number(lb.dataset.lb);
+          if (c.loop && Math.abs(c.a - a) < 0.6 && Math.abs(c.b - b) < 0.6) c.loop = false; else { c.a = a; c.b = b; c.loop = true; pseek(a); }
+          dockList(true); }
+        else if (tb) { c.loop = false; pseek(Number(tb.dataset.t)); dockList(true); }
+      });
+    }
+    return el;
+  }
+  function dockPlace() {
+    const el = document.getElementById('drl-dock'), body = document.getElementById('drl-body'); if (!el || !body) return;
+    const k = window.wkZoomK?.() || 1, side = window.matchMedia('(min-width:900px)').matches;
+    el.classList.toggle('side', side);
+    const nav = document.getElementById('mnav-drills')?.parentElement, navH = nav && nav.offsetParent ? nav.getBoundingClientRect().height / k : 0;
+    if (side) { el.style.top = Math.max(0, body.getBoundingClientRect().top / k) + 'px'; el.style.bottom = '0px'; }
+    else { el.style.top = ''; el.style.bottom = navH + 'px'; }
+    body.classList.add('drl-docked'); body.classList.toggle('drl-docked-side', side);
+  }
+  function dockList(force) {
+    const box = document.getElementById('drl-dk-list'), c = DOCK; if (!box || !c) return;
+    const v = videoOf(c.vid), t = pnow() || 0;
+    const bms = v ? (v.bookmarks || []).map((b, i) => ({ t: toSec(b.time), label: String(b.label || ''), star: starN(b), i })).sort((x, y) => x.t - y.t || x.i - y.i) : [];
+    const loops = vidLoops(c.vid);
+    let cur = null; bms.forEach(b => { if (b.t <= t + 0.25) cur = b; });
+    const sig = JSON.stringify([bms.map(b => [b.t, b.label, b.star]), loops.map(d => [d.a, d.b, d.title]), cur ? cur.i : null, c.loop, c.a, c.b]);
+    if (!force && sig === dockSig) return; dockSig = sig;
+    const top = box.scrollTop;
+    const rows = bms.map(b => `<div class="vp-bm-rowwrap mm-dbm${cur && cur.i === b.i ? ' now' : ''}"><div class="vp-bm-line"><button class="vp-bm-tbtn drl-dk-t" data-t="${b.t}" title="ここから再生">${fmt(b.t)}</button><span class="vp-bm-ttl" data-user-text="1">${esc(b.label) || '<i class="mm-dnone">名前なし</i>'}</span>${b.star ? `<span class="mm-dstar">${'★'.repeat(b.star)}</span>` : ''}</div></div>`).join('');
+    const lp = loops.map(d => { const on = c.loop && Math.abs(c.a - d.a) < 0.6 && Math.abs(c.b - d.b) < 0.6;
+      return `<div class="vp-loop-row"><button class="vp-loop-t${on ? ' on' : ''}" data-la="${d.a}" data-lb="${d.b}" title="${on ? 'ループを止める' : 'この区間をくり返し再生'}">${fmt(d.a)}–${fmt(d.b)}</button><span class="vp-loop-nm"><b data-user-text="1">${esc(d.title)}</b><small>${fmt(d.b - d.a)}</small></span></div>`; }).join('');
+    box.innerHTML = `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl">🔖 ブックマーク</span><span class="mm-dn">${bms.length}件</span></div>${rows || '<div class="mm-dempty">ブックマークはまだありません</div>'}</div>
+      <div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本${c.loop ? ` <span class="mm-dcur">↻ ${fmt(c.a)}–${fmt(c.b)}</span>` : ''}</span></div>${lp || '<div class="mm-dempty">この動画のループはまだありません。</div>'}</div>`;
+    box.scrollTop = top;
+  }
+  function dockOpen(d) {
+    if (DOCK && DOCK.id === d.id) return dockClose();
+    if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
+    if (window.openVPanelId) window.closeVPanel?.();
+    window.wkCardPreviewStop?.();
+    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: !isStar(d) || !!prefs.starLoop, title: d.title };
+    const el = dockEl(); el.classList.add('open');
+    document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
+    dockPlace(); mountPlayer(d); dockList(true); markRow();
+    if (!dockTimer) dockTimer = setInterval(() => {
+      const c = DOCK; if (!c) return;
+      if (!tabOn() || prefs.view !== 'table' || window.openVPanelId) return dockClose();
+      const t = pnow();
+      if (t != null && c.loop && (t >= c.b || t < c.a - 1.5)) pseek(c.a);
+      dockList(false);
+    }, 250);
+  }
+  function dockClose() {
+    clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = '';
+    destroyPlayer();
+    const el = document.getElementById('drl-dock'); if (el) { el.classList.remove('open'); const b = pbox(); if (b) b.innerHTML = ''; }
+    document.getElementById('drl-body')?.classList.remove('drl-docked', 'drl-docked-side');
+    markRow();
+  }
+  function markRow() { document.querySelectorAll('#drillsTab tr.org-tr[data-id]').forEach(tr => tr.classList.toggle('drl-dk-on', !!DOCK && tr.dataset.id === DOCK.id)); }
+  window.addEventListener('resize', () => { if (DOCK) dockPlace(); });
+  window.wkDrillDockState = () => DOCK ? { id: DOCK.id, vid: DOCK.vid, a: DOCK.a, b: DOCK.b, loop: DOCK.loop, t: pnow() } : null;
+  window.wkDrillDockClose = dockClose;
   function navHook(dir) {
     if (!NAV) return false;
     const curIt = item(NAV.ids[NAV.i]);

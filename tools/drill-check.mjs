@@ -78,7 +78,7 @@ const FAKE_YT = () => {
   await ctx.addInitScript(FAKE_YT);
   const pg = await ctx.newPage();
   const errs = [];
-  pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
+  pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|google is not|Failed to read the 'localStorage' property/i.test(s)) errs.push(s.split('\n')[0]); });   // プレビューの埋め込み枠（止めてある外部のページ）の中で検査用の下ごしらえが動いたときの SecurityError は数えない
   let promptAns = [];
   pg.on('dialog', d => { if (d.type() === 'prompt') d.accept(promptAns.length ? promptAns.shift() : undefined).catch(() => {}); else d.accept().catch(() => {}); });
   await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
@@ -524,6 +524,41 @@ const FAKE_YT = () => {
   ck('⑦ ⏮ で元の ★ の区間へ戻る', l0.open === 'AAAAAAAAAAA' && l0.on && Math.abs(l0.a - 60) < 1, l0);
   await pg.evaluate(() => { window.closeVPanel?.(); window.wkDrillStarLoop(false); }); await wait(200);
   ck('⑦ パネルを閉じると ⏮ ⏭ の一覧は外れる', await pg.evaluate(() => !window._vpNavHook));
+  // カードの「プレビュー」（v53.169・オーナー「カードビューでは通常リストと同じようにプレビューボタン」）: ライブラリのカードと同じ部品
+  ck('⑦ カードに「プレビュー」（ライブラリと同じ .card-pv-btn・サムネの下）', await pg.evaluate(() => { const c = [...document.querySelectorAll('#drillsTab .card-list .card')]; return c.length === 3 && c.every(x => { const b = x.querySelector('.card-tcol > .card-pv-btn'); return b && b.textContent === 'プレビュー'; }); }));
+  await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-btn`); await wait(300);
+  let pv = await pg.evaluate(sid => { const c = document.querySelector(`#drillsTab .card[data-id="${sid}"]`), f = c.querySelector('.card-pv-layer iframe'); return { src: f?.src || '', pair: !!c.querySelector('.card-pv-pair'), panel: window.openVPanelId || null }; }, sid);
+  ck('⑦ 押すとサムネの上で、その区間の頭（1:00）から音なしで流れる・動画パネルは開かない', /embed\/AAAAAAAAAAA/.test(pv.src) && /mute=1/.test(pv.src) && /start=60/.test(pv.src) && pv.pair && !pv.panel, pv);
+  await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-go`); await wait(1500);
+  ck('⑦ 「開く」で動画パネルがその位置から開き、プレビューは消える', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !document.querySelector('#drillsTab .card-pv-layer')) && (await yt()).t >= 59 && (await yt()).t < 80, await yt());
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
+  // テーブル表示: 行を押すと右に再生の段（v53.169・オーナー「リストビューではマインドマップでつくったプレビューを右に」）
+  await pg.setViewportSize({ width: 1300, height: 850 });
+  await pg.evaluate(() => window.wkDrillView('table')); await wait(250);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(900);
+  let dk = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), r = el?.getBoundingClientRect(), tb = document.querySelector('#drillsTab .org-table-wrap')?.getBoundingClientRect();
+    return { st: window.wkDrillDockState(), open: el?.classList.contains('open'), right: r && Math.round(window.innerWidth - r.right), left: r && r.left, tbRight: tb && tb.right, panel: window.openVPanelId || null,
+      bm: document.querySelectorAll('#drl-dk-list .mm-dbm').length, lp: document.querySelectorAll('#drl-dk-list .vp-loop-row').length, on: document.querySelector('#drillsTab tr.drl-dk-on')?.dataset.id, ttl: document.getElementById('drl-dk-ttl')?.textContent }; });
+  ck('⑦ テーブルの行を押すと、右に再生の段が出る（一覧は見えたまま・動画パネルは開かない）', dk.open && dk.right === 0 && dk.left > 600 && dk.tbRight <= dk.left + 1 && !dk.panel && dk.on === sid && /デラヒーバフック/.test(dk.ttl), dk);
+  ck('⑦ 段はその位置（1:00）から再生し、下にその動画のブックマークとループが並ぶ', dk.st && dk.st.vid === 'AAAAAAAAAAA' && !dk.st.loop && dk.st.t >= 59 && dk.st.t < 75 && dk.bm === 4 && dk.lp >= 1, dk);
+  const loopRow = await pg.evaluate(() => { const ids = [...document.querySelectorAll('#drillsTab tr.org-tr[data-id]')].map(t => t.dataset.id).filter(id => !id.startsWith('bm|')); const it = JSON.parse(localStorage.getItem('wk_drills')).items[ids[0]]; return { id: it.id, vid: it.vid, a: it.a, b: it.b }; });
+  await pg.click(`#drillsTab tr.org-tr[data-id="${loopRow.id}"] td[data-col="title"]`); await wait(1200);
+  dk = await pg.evaluate(() => window.wkDrillDockState());
+  ck('⑦ 別の行（ループ）を押すと段がそのループに替わり、区間をくり返す', dk && dk.id === loopRow.id && dk.loop && Math.abs(dk.a - loopRow.a) < 1 && Math.abs(dk.b - loopRow.b) < 1, [dk, loopRow]);
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b + 0.5; }); }, loopRow.b); await wait(700);
+  dk = await pg.evaluate(() => window.wkDrillDockState());
+  ck('⑦ 段のループは、終わりに着いたら頭へ戻る', dk && dk.t < loopRow.a + 3, dk);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${loopRow.id}"] td[data-col="title"]`); await wait(300);
+  ck('⑦ 同じ行をもう一度押すと段を閉じ、再生も止める', await pg.evaluate(() => !window.wkDrillDockState() && !document.getElementById('drl-dock').classList.contains('open') && !document.querySelector('#drl-dk-player iframe, #drl-dk-player video, #drl-dk-yt')));
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(900);
+  await pg.click('#drl-dk-vp'); await wait(1500);
+  ck('⑦ 段の「動画パネルで開く」で、段を閉じていつもの動画パネルへ', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !window.wkDrillDockState()));
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(500);
+  await pg.evaluate(() => window.switchTab('home')); await wait(600);
+  ck('⑦ ほかのタブへ移ると段は閉じる', await pg.evaluate(() => !window.wkDrillDockState()));
+  await pg.evaluate(() => { window.switchTab('drills'); window.wkDrillView('card'); }); await wait(300);
+  await pg.setViewportSize({ width: 390, height: 844 });
   // 自分のリストに ★ も入れられる
   await pg.evaluate(([sid, mid]) => window.wkDrillToMenu(sid, mid), [sid, em.id]); await wait(150);
   await pg.evaluate(id => window.wkDrillPick(id), em.id); await wait(200);
