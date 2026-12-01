@@ -282,7 +282,7 @@ for (const width of W ? [W] : [1300, 390]) {
   console.log('── ⑪ ブックマーク・メモを畳む（v53.138）──');
   await setT(100);
   const f0 = await pg.evaluate(() => ({ saves: window.__saves, ls: localStorage.getItem('wk_vpFold') }));
-  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(700);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-fold'); await wait(700);
   await pg.click('#vp-memo-row-' + ID + ' .vp-fold'); await wait(300);
   await shot(pg, 'fold-' + width);
   const f1 = await pg.evaluate(id => ({ list: getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, memo: getComputedStyle(document.getElementById('vp-memo-' + id)).display,
@@ -292,29 +292,29 @@ for (const width of W ? [W] : [1300, 390]) {
   ck('⑪ 畳んだ見出しに 件数＋再生中のブックマーク名／行数', /^3件▶ 1:35/.test(f1.bmSum) && /\d+行/.test(f1.memoSum), f1);
   ck('⑪ この端末だけに覚える・保存を呼ばない', f1.ls.bm === true && f1.ls.memo === true && f1.saves === f0.saves, f1);
   await pg.evaluate(id => window.openVPanel(id), ID); await pg.waitForSelector('#vp-bm-list-' + ID, { state: 'attached' }); await wait(200);
-  ck('⑪ 開き直しても畳んだまま', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display === 'none' && document.querySelector('#vp-bm-section-' + id + ' .vp-fold').textContent === '＋', ID));
+  ck('⑪ 開き直しても畳んだまま', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display === 'none' && document.querySelector('#vp-bm-section-' + id + ' > .vp-sec-hd .vp-fold').textContent === '＋', ID));
   await pg.click('#vp-ts-btn-' + ID); await wait(250);
   ck('⑪ 畳んだまま ⏱ を押すとメモが開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display !== 'none' && JSON.parse(localStorage.getItem('wk_vpFold')).memo === false, ID));
-  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(200);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-fold'); await wait(200);
   ck('⑪ もう一度押すと開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display !== 'none', ID));
   // 見出しの文字を押しても畳める（v53.139・オーナー「たためない」。▾ は小さく指で外しやすい）
-  await pg.click('#vp-bm-section-' + ID + ' .vp-lbl.vp-fold-hit'); await wait(200);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-lbl.vp-fold-hit'); await wait(200);
   const lb1 = await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, ID);
   await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
   const lm1 = await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display, ID);
-  await pg.click('#vp-bm-section-' + ID + ' .vp-lbl.vp-fold-hit'); await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-lbl.vp-fold-hit'); await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
   const back = await pg.evaluate(id => [getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, getComputedStyle(document.getElementById('vp-memo-' + id)).display], ID);
   ck('⑪ 「🔖 ブックマーク」「Memo」の文字を押しても畳む・もう一度で開く', lb1 === 'none' && lm1 === 'none' && back.every(d => d !== 'none'), { lb1, lm1, back });
-  ck('⑪ 畳むボタンは左の丸い ＋／−（B・v53.140）・押せる範囲 26px 以上', await pg.evaluate(id => { const b = document.querySelector('#vp-bm-section-' + id + ' .vp-fold'), r = b.getBoundingClientRect(); return r.width >= 26 && b.textContent === '−' && getComputedStyle(b).borderRadius === '50%'; }, ID));
+  ck('⑪ 畳むボタンは左の丸い ＋／−（B・v53.140）・押せる範囲 26px 以上', await pg.evaluate(id => { const b = document.querySelector('#vp-bm-section-' + id + ' > .vp-sec-hd .vp-fold'), r = b.getBoundingClientRect(); return r.width >= 26 && b.textContent === '−' && getComputedStyle(b).borderRadius === '50%'; }, ID));
   // スナップショット・タグも畳む（v53.140）
   await wait(700);
   const sp0 = await pg.evaluate(id => ({ snapBtn: !!document.querySelector('#vp-snap-section-' + id + ' .fsec-title .vp-fold'), infoBtn: !!document.querySelector('#vpanel #vp-info-' + id + ' > .vp-info-hd .vp-fold'),
     tagTitle: getComputedStyle(document.querySelector('#vp-tag-fsec-' + id + ' > .fsec-title')).display }), ID);
   ck('⑫ スナップショットと「チャンネル・プレイリスト・タグ」（1つの欄・v53.141）に ＋／−・中の「タグ」の小見出しは出さない', sp0.snapBtn && sp0.infoBtn && sp0.tagTitle === 'none', sp0);
   // 見出しは同じ帯で、＋／− と名前の左の端がそろう（v53.141・オーナー「頭が揃ってない」）
-  const al = await pg.evaluate(id => { const hs = [document.querySelector('#vp-bm-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-memo-row-' + id + ' .vp-sec-hd'), document.querySelector('#vp-snap-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-info-' + id + ' .vp-info-hd')];
+  const al = await pg.evaluate(id => { const hs = [document.querySelector('#vp-loops-' + id + ' .vp-sec-hd'), document.querySelector('#vp-bm-section-' + id + ' > .vp-sec-hd'), document.querySelector('#vp-memo-row-' + id + ' .vp-sec-hd'), document.querySelector('#vp-snap-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-info-' + id + ' .vp-info-hd')];
     return { n: hs.filter(Boolean).length, btnX: [...new Set(hs.map(h => Math.round(h?.querySelector('.vp-fold')?.getBoundingClientRect().left)))], hdX: [...new Set(hs.map(h => Math.round(h?.getBoundingClientRect().left)))], bg: [...new Set(hs.map(h => h && getComputedStyle(h).backgroundColor))] }; }, ID);
-  ck('⑫ 4つの見出しは同じ帯（地の色が同じ）で、帯と ＋／− の左の端がそろう', al.n === 4 && al.btnX.length === 1 && al.hdX.length === 1 && al.bg.length === 1 && al.bg[0] !== 'rgba(0, 0, 0, 0)', al);
+  ck('⑫ 5つの見出し（ループ・v53.144 を含む）は同じ帯（地の色が同じ）で、帯と ＋／− の左の端がそろう', al.n === 5 && al.btnX.length === 1 && al.hdX.length === 1 && al.bg.length === 1 && al.bg[0] !== 'rgba(0, 0, 0, 0)', al);
   await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-info-' + ID + ' .vp-info-hd .vp-fold-lbl'); await wait(700);
   const sp1 = await pg.evaluate(id => { const sec = document.querySelector('#vp-snap-section-' + id + ' .fsec'), body = document.querySelector('#vp-info-' + id + ' .vp-info-body');
     return { snapHidden: [...sec.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), snapTitle: getComputedStyle(sec.querySelector('.fsec-title')).display !== 'none',
@@ -328,11 +328,11 @@ for (const width of W ? [W] : [1300, 390]) {
   await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-info-' + ID + ' .vp-info-hd .vp-fold'); await wait(200);
   // 狭い列でも見出しの名前は折れない（「ブックマ／ク」・v53.121 と同じ考え方）
   await pg.evaluate(id => { const v = window.videos[0]; v.bookmarks.push({ time: 99, label: 'とても長いブックマークの名前で見出しの横の幅を使い切るくらいの長さ', note: '' }); }, ID);
-  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await setT(100); await wait(800);
-  const nw = await pg.evaluate(id => { const l = document.querySelector('#vp-bm-section-' + id + ' .vp-lbl'), s = document.getElementById('vp-fold-sum-bm-' + id);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-fold'); await setT(100); await wait(800);
+  const nw = await pg.evaluate(id => { const l = document.querySelector('#vp-bm-section-' + id + ' > .vp-sec-hd .vp-lbl'), s = document.getElementById('vp-fold-sum-bm-' + id);
     const lh = parseFloat(getComputedStyle(l).lineHeight) || 16; return { lblH: l.getBoundingClientRect().height, lh, sumLines: Math.round(s.getBoundingClientRect().height / (parseFloat(getComputedStyle(s).lineHeight) || 15)) }; }, ID);
   ck('⑫ 畳んだ見出しの「ブックマーク」は1行・件数と再生中は2行まで', nw.lblH < nw.lh * 1.6 && nw.sumLines <= 2, nw);
-  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(150);
+  await pg.click('#vp-bm-section-' + ID + ' > .vp-sec-hd .vp-fold'); await wait(150);
 
   const dd = await pg.evaluate(() => { const a = window.videos[0], b = JSON.parse(window.__snapV)[0];
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
