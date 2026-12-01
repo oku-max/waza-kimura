@@ -14,7 +14,7 @@
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
 //  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
-//  ⑲ マトリックスは mukuri と同じ格子（v53.111）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
@@ -527,6 +527,38 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await closeEd(page); const s=await last(page);
   ok('⑱ 保存は ly と、その枝の fx, fy だけ（ほかのノードの fx, fy は元のまま）', s.layout==='free' && s.nodes.find(n=>n.id==='n2').ly==='down' && ['n1','n3'].every(id=>{const a=s.nodes.find(n=>n.id===id), o=data.nodes.find(n=>n.id===id); return a.fx===o.fx&&a.fy===o.fy;}), s.nodes);
   await ctx.close();
+}
+// ⑲b 外のノード（ほかの枝・独立したノード）をドラッグでマスに入れる（v53.145・オーナー「既存のノードをマトリックスのセルの中に入れられない」）
+for (const lay of ['free','right']) {
+  const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'X',layout:lay,abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},{id:'c1',x:0,y:0,name:'既にある',col:0},
+    {id:'x',x:0,y:0,fx:200,fy:260,name:'外のノード'},{id:'xk',x:0,y:0,fx:360,fy:260,name:'その子'},
+    {id:'f',x:0,y:0,fx:-200,fy:200,name:'独立'}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['n1','x'],['x','xk']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const drag=async(id,row,j)=>{ const a=await page.evaluate(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},id);
+    const t=await page.evaluate(([row,j])=>{const r=document.querySelector(`.mm-gc[data-row="${row}"][data-j="${j}"]`).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},[row,j]);
+    await page.mouse.move(a[0],a[1]); await page.mouse.down(); await page.mouse.move(a[0]+15,a[1]+15,{steps:3}); await page.mouse.move(t[0],t[1],{steps:12}); await page.mouse.up(); await page.waitForTimeout(350); };
+  const bad=await page.evaluate(()=>{const g=document.querySelector('.mm-grid').getBoundingClientRect(); return [...document.querySelectorAll('.mm-gc')].filter(c=>c.getBoundingClientRect().bottom>g.bottom+1).map(c=>[c.dataset.row,c.dataset.j,c.getBoundingClientRect().height|0]);});
+  ok(`⑲b ${lay}: 空いたマスが格子の枠からはみ出さない（アプリ全体の .empty の余白が当たっていた）`, bad.length===0, bad);
+  await drag('x','r2',1);
+  await closeEd(page); let s=await last(page); const par=(s,i)=>s.edges.filter(e=>!e.rel&&e.to===i).map(e=>e.from);
+  ok(`⑲b ${lay}: ほかの枝のノードを落としたマス（行B×スイープ）に入る・子もついてくる`, JSON.stringify(par(s,'x'))==='["r2"]' && s.nodes.find(n=>n.id==='x').col===1 && JSON.stringify(par(s,'xk'))==='["x"]', {px:par(s,'x'), col:s.nodes.find(n=>n.id==='x').col});
+  await ctx.close();
+  // 独立したノード・↶
+  const o=await open({width:1280,height:820},{mode:'mind',name:'X',layout:lay,abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'c1',x:0,y:0,name:'既にある',col:0},{id:'f',x:0,y:0,fx:-200,fy:200,name:'独立'}],
+    edges:[['n1','m'],['m','r1'],['r1','c1']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const pg=o.page; const before=await pg.evaluate(()=>1);
+  const a=await pg.evaluate(()=>{const r=document.querySelector('.mm-node[data-id="f"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
+  const t=await pg.evaluate(()=>{const r=document.querySelector('.mm-gc[data-row="r1"][data-j="1"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
+  await pg.mouse.move(a[0],a[1]); await pg.mouse.down(); await pg.mouse.move(a[0]+15,a[1]+15,{steps:3}); await pg.mouse.move(t[0],t[1],{steps:12}); await pg.mouse.up(); await pg.waitForTimeout(350);
+  ok(`⑲b ${lay}: 独立したノードもマスに入る`, await pg.evaluate(()=>{const g=document.querySelector('.mm-gc[data-row="r1"][data-j="1"]').getBoundingClientRect(), r=document.querySelector('.mm-node[data-id="f"]').getBoundingClientRect(); return r.left>=g.left-1&&r.right<=g.right+1&&r.top>=g.top-1&&r.bottom<=g.bottom+1;}));
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
+  await closeEd(pg); s=await last(pg);
+  ok(`⑲b ${lay}: ↶ 1回で元に戻る（親なし・列なし）`, !s.edges.some(e=>e.to==='f') && s.nodes.find(n=>n.id==='f').col==null, s.edges);
+  await o.ctx.close();
 }
 // ⑲ マトリックスの操作（v53.111・mukuri の MindmapEditor.tsx と同じ）: 列を足す・列の見出しを直す・空いたマスに書く・マスをドラッグで別の行×列へ・行を足す
 { const data={mode:'mind',name:'X',abState:{},nodes:[

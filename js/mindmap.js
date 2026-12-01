@@ -1043,18 +1043,22 @@
     box.addEventListener('focusout', e => { if (e.target.classList?.contains('mm-glab')) setTimeout(() => { _gridHTML = ''; _drawGrids(); }, 0); });
   }
   // マスのノードをドラッグで落とした所の行×列へ（mukuri の onNodeDragStop と同じ）。格子の外なら null（ふだんの動き）
+  // マトリックスのマスへ落とす。v53.145 から、マスの外のノード（ほかの枝・独立したノード）も落とした所の行×列に入る
+  // （オーナー「既存のノードをマトリックスのセルの中に入れられない」。前はそのマトリックスのマスのノードだけが対象で、外のノードは格子の上に置かれるだけだった）
   function _gridDrop(id, ev){
-    const pid = parentOf(id), gid = pid != null ? parentOf(pid) : null;
-    if (gid == null || lyOf(gid) !== 'matrix') return false;
-    const g = _grids.find(x => x.id === gid); if (!g) return false;
+    if (_tree.roots[0] === id) return false; // 中心のテーマはマスに入れない
+    const pid = parentOf(id);
     const k = K(), wx = (ev.clientX / k - _panX) / _zoom, wy = (ev.clientY / k - _panY) / _zoom;
-    if (wx < g.x || wx > g.x + g.w || wy < g.y + g.titleH + g.labelH || wy > g.y + g.h) return false;
+    const mine = new Set(_subtree(id));
+    const g = _grids.find(x => !mine.has(x.id) && pid !== x.id && lyOf(x.id) === 'matrix'      // 自分の枝の中の格子・自分が行の見出しの格子は対象外（今までどおり）
+      && wx >= x.x && wx <= x.x + x.w && wy >= x.y + x.titleH + x.labelH && wy <= x.y + x.h);
+    if (!g) return false;
     let j = 0, ax = g.x + g.col0W; g.colW.forEach((w, i) => { if (wx >= ax) j = i; ax += w; });
     let row = g.rows[0]?.id, ay = g.y + g.titleH + g.labelH; g.rows.forEach(r => { if (wy >= ay) row = r.id; ay += r.h; });
     if (!row) return false;
     const n = node(id); if (row === pid && colOf(id) === j){ doLayout(); return true; } // 同じマス
     snap();
-    if (row !== pid){ const e = treeEdge(pid, id); if (e) _edges.splice(_edges.indexOf(e), 1); _newEdge(row, id); }
+    if (row !== pid){ const e = pid != null ? treeEdge(pid, id) : null; if (e) _edges.splice(_edges.indexOf(e), 1); _newEdge(row, id); } // 親の無いノードは線を足すだけ
     if (j > 0) n.col = j; else delete n.col;
     _sel = id; changed(); render(); return true;
   }
