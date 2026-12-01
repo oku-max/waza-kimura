@@ -886,9 +886,9 @@ export function renderOrg() {
         ${bulkOrg ? `<input type="checkbox" id="org-cb-${v.id}" ${selIds.has(v.id)?'checked':''} onchange="orgTogSel('${v.id}',this)" onclick="event.stopPropagation()" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer">` : ''}
       </td>
       <td class="org-td org-td-fixed org-td-fixed-thumb" style="left:${_chkW}px;width:${_thumbW}px;min-width:${_thumbW}px;${_orgThumbVisible?'padding:6px 8px':'display:none'}">
-        ${_orgThumbVisible ? `<img class="org-thumb" src="${thumb}" onerror="this.style.background='var(--surface3)'" onclick="openVPanel('${v.id}')">` : ''}
+        ${_orgThumbVisible ? `<img class="org-thumb" src="${thumb}" onerror="this.style.background='var(--surface3)'" onclick="(window.wkRowDock||openVPanel)('${v.id}')">` : ''}
       </td>
-      <td class="org-td org-td-fixed org-td-fixed-title org-col-sep" style="left:${_titleL}px;width:${_titleW}px;min-width:${_titleW}px;max-width:${_titleW}px" onclick="openVPanel('${v.id}')">
+      <td class="org-td org-td-fixed org-td-fixed-title org-col-sep" style="left:${_titleL}px;width:${_titleW}px;min-width:${_titleW}px;max-width:${_titleW}px" onclick="(window.wkRowDock||openVPanel)('${v.id}')">
         <div class="org-title-text">${v.title}</div>
       </td>
       ${scrollCells}

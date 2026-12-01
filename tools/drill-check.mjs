@@ -528,7 +528,7 @@ const FAKE_YT = () => {
   ck('⑦ カードに「プレビュー」（ライブラリと同じ .card-pv-btn・サムネの下）', await pg.evaluate(() => { const c = [...document.querySelectorAll('#drillsTab .card-list .card')]; return c.length === 3 && c.every(x => { const b = x.querySelector('.card-tcol > .card-pv-btn'); return b && b.textContent === 'プレビュー'; }); }));
   await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-btn`); await wait(300);
   let pv = await pg.evaluate(sid => { const c = document.querySelector(`#drillsTab .card[data-id="${sid}"]`), f = c.querySelector('.card-pv-layer iframe'); return { src: f?.src || '', pair: !!c.querySelector('.card-pv-pair'), panel: window.openVPanelId || null }; }, sid);
-  ck('⑦ 押すとサムネの上で、その区間の頭（1:00）から音なしで流れる・動画パネルは開かない', /embed\/AAAAAAAAAAA/.test(pv.src) && /mute=1/.test(pv.src) && /start=60/.test(pv.src) && pv.pair && !pv.panel, pv);
+  ck('⑦ 押すとサムネの上で、その区間の頭（1:00）から音ありで流れる（v53.170・mute を付けない）・動画パネルは開かない', /embed\/AAAAAAAAAAA/.test(pv.src) && !/mute/.test(pv.src) && /start=60/.test(pv.src) && pv.pair && !pv.panel, pv);
   await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-go`); await wait(1500);
   ck('⑦ 「開く」で動画パネルがその位置から開き、プレビューは消える', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !document.querySelector('#drillsTab .card-pv-layer')) && (await yt()).t >= 59 && (await yt()).t < 80, await yt());
   await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
@@ -557,6 +557,25 @@ const FAKE_YT = () => {
   await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(500);
   await pg.evaluate(() => window.switchTab('home')); await wait(600);
   ck('⑦ ほかのタブへ移ると段は閉じる', await pg.evaluate(() => !window.wkDrillDockState()));
+  // ライブラリのテーブル表示でも同じ段（v53.170・オーナー「通常のライブラリのリストビューでも採用して」）
+  await pg.evaluate(() => window._libView('org')); await wait(500);
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lib-before.png' });
+  await pg.evaluate(() => document.querySelector('#org-row-AAAAAAAAAAA .org-td-fixed-title').click()); await wait(900);
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lib-dock.png' });
+  let ld = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), r = el?.getBoundingClientRect(), tb = document.getElementById('org-table-wrap')?.getBoundingClientRect();
+    return { st: window.wkDrillDockState(), open: el?.classList.contains('open'), right: r && Math.round(window.innerWidth - r.right), left: r && r.left, tbRight: tb && tb.right, panel: window.openVPanelId || null,
+      bm: document.querySelectorAll('#drl-dk-list .mm-dbm').length, on: document.querySelector('#orgList tr.drl-dk-on')?.id, hit: (() => { const b = document.getElementById('drl-dk-x').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.id; })() }; });
+  ck('⑦ ライブラリのテーブルの行を押すと、右に同じ再生の段（表は見えたまま・動画パネルは開かない・頭から）', ld.open && ld.st?.lib && ld.st.vid === 'AAAAAAAAAAA' && !ld.st.loop && ld.right === 0 && ld.left > 600 && ld.tbRight <= ld.left + 1 && !ld.panel && ld.bm === 4 && ld.on === 'org-row-AAAAAAAAAAA' && ld.hit === 'drl-dk-x', ld);
+  await pg.evaluate(() => window.renderOrg?.()); await wait(500);
+  ck('⑦ 表を描き直しても、再生中の行の印は付いたまま', await pg.evaluate(() => document.querySelector('#orgList tr.drl-dk-on')?.id === 'org-row-AAAAAAAAAAA'));
+  await pg.click('#drl-dk-vp'); await wait(1500);
+  ck('⑦ ライブラリの段の「動画パネルで開く」でいつもの動画パネルへ', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !window.wkDrillDockState() && !document.getElementById('libMain').classList.contains('drl-docked')));
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
+  await pg.evaluate(() => document.querySelector('#org-row-AAAAAAAAAAA .org-td-fixed-title').click()); await wait(500);
+  await pg.evaluate(() => window._libView('card')); await wait(600);
+  ck('⑦ カード表示に切り替えると段は閉じる・カードは今までどおり', await pg.evaluate(() => !window.wkDrillDockState()));
+  vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length }));
+  ck('⑦ ライブラリの段は動画のデータを書かない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
   await pg.evaluate(() => { window.switchTab('drills'); window.wkDrillView('card'); }); await wait(300);
   await pg.setViewportSize({ width: 390, height: 844 });
   // 自分のリストに ★ も入れられる
