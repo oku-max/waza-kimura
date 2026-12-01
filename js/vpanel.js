@@ -1579,7 +1579,7 @@ function _divAutoDialog(id, bms, divs, cost) {
     bg.id = 'vp-divai-bg';
     bg.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
     bg.innerHTML = `
-      <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
+      <div class="vp-chap-rv-card" style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
           <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">🤖 AIで仕切りを入れる</div>
@@ -1588,7 +1588,7 @@ function _divAutoDialog(id, bms, divs, cost) {
             autoN ? `<span>前に自動で入れた仕切り${autoN}本は置き換えます。</span>` : ''}${
             handN ? `<span>手で入れた・直した仕切り${handN}本はそのまま残します。</span>` : ''}${cost ? `<span> · $${cost.toFixed(3)}</span>` : ''}</div>
         </div>
-        <div style="flex:1;overflow-y:auto;padding:4px 14px 8px;min-height:60px">${rows}</div>
+        <div class="vp-chap-rv-list" style="flex:1;overflow-y:auto;padding:4px 14px 8px;min-height:60px">${rows}</div>
         <div style="padding:9px 14px 12px;display:flex;gap:7px;justify-content:flex-end;border-top:0.5px solid var(--border,#444)">
           <button id="vp-divai-cancel" style="${_adjBtnStyle()};padding:6px 12px;font-size:11.5px">キャンセル</button>
           <button id="vp-divai-ok" style="${_adjBtnStyle('var(--accent)','var(--on-accent)')};padding:6px 12px;font-size:11.5px">✔ 仕切りを入れる</button>
@@ -6346,7 +6346,7 @@ function _chapReviewDialog(chaps, info) {
       </div>`).join('');
 
     bg.innerHTML = `
-      <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
+      <div class="vp-chap-rv-card" style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
           <div class="vp-flow-dup" style="font-size:13px;font-weight:700;color:var(--text,#eee)">📑 自動チャプター</div>
@@ -6379,7 +6379,7 @@ function _chapReviewDialog(chaps, info) {
           <button id="vp-chap-all"  style="${_adjBtnStyle()}">すべて選択</button>
           <button id="vp-chap-none" style="${_adjBtnStyle()}">すべて解除</button>
         </div>
-        <div style="flex:1;overflow-y:auto;padding:4px 14px 8px;min-height:60px">${rows}</div>
+        <div class="vp-chap-rv-list" style="flex:1;overflow-y:auto;padding:4px 14px 8px;min-height:60px">${rows}</div>
         <div style="padding:8px 14px;border-top:0.5px solid var(--border,#444);display:flex;flex-direction:column;gap:6px">
           ${divAt.size ? `<label style="display:flex;align-items:flex-start;gap:7px;font-size:11px;color:var(--text2,#bbb);cursor:pointer">
             <input type="checkbox" id="vp-chap-divs" checked style="accent-color:var(--accent);margin-top:1px;flex-shrink:0">
@@ -10378,4 +10378,4 @@ function _vpGoSearchFree() {
 }
 
 // 検査（tools/bm-divider-check.mjs）が自動チャプターの確認画面と書き込みを直接踏むための入口。画面からは使わない
-export const _chapDivTest = { review: _chapReviewDialog, apply: _applyChapters, sections: _chapSections, indexed: _divFromIndexed, refresh: _refreshBmList, nowSync: _bmNowSync };
+export const _chapDivTest = { review: _chapReviewDialog, divAuto: _divAutoDialog, apply: _applyChapters, sections: _chapSections, indexed: _divFromIndexed, refresh: _refreshBmList, nowSync: _bmNowSync };

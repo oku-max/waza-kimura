@@ -2197,3 +2197,13 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .memo-fol-pop button[disabled]{opacity:.4;cursor:not-allowed}
 .memo-fol-pop button[disabled]:hover{background:transparent}
 .memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
+
+/* 背の低い画面（スマホの横向き）では、窓の中身を1本の縦スクロールにする（v53.143・オーナー「仕切りパネルがスクロールできない。こういうの多すぎる」）:
+   自動チャプターの確認・AIで仕切りを入れる は一覧だけが小さくスクロールし、下の「追加しない」「ブックマークに追加」が窓の外に切れて届かなかった。
+   要約の窓は「AIで要約してメモに入れる」が下に貼り付いて、項目の数のボタンにかぶっていた。検査 scroll-reach-check */
+@media (max-height:520px){
+  .vp-chap-rv-card{overflow-y:auto!important;max-height:calc(100dvh - 16px)!important}
+  .vp-chap-rv-card > *{flex-shrink:0}
+  .vp-chap-rv-list{flex:none!important;overflow:visible!important;min-height:0!important}
+  .vsr-go{position:static}
+}
