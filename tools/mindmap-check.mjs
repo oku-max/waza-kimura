@@ -361,6 +361,26 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   const fi=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), b=document.getElementById('mm-dlist'), br=b.getBoundingClientRect();
     return { dBot:d.bottom, wBot:w.bottom, lTop:br.top, lBot:br.bottom, lH:br.height, sh:b.scrollHeight, ch:b.clientHeight }; });
   ok('⑥c 低い画面でも、動画の下の欄は段の中に収まり、その中だけでスクロールする（見切れない）', fi.lBot<=fi.dBot+1 && fi.wBot<=fi.lTop+1 && fi.lH>=140 && fi.sh>fi.ch, fi);
+  // 畳む（v53.154・オーナー「ブックマーク、ループそれぞれたためるように」）
+  const vh0=await page.evaluate(()=>document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect().height);
+  await page.evaluate(()=>{ window.__t=41; }); await page.click('#mm-dlist .mm-dfold[data-fold="bm"]'); await page.waitForTimeout(200);
+  let fo=await page.evaluate(()=>({ rows:document.querySelectorAll('#mm-dlist .mm-dbm').length, loops:document.querySelectorAll('#mm-dlist .vp-loop-row').length,
+    sum:document.querySelector('#mm-dlist .mm-dsec .mm-dn')?.textContent||'', btn:document.querySelector('#mm-dlist .mm-dfold[data-fold="bm"]').textContent,
+    pref:JSON.parse(localStorage.getItem('wk_mmDockFold')||'{}'), vh:document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect().height }));
+  ok('⑥c ブックマークを − で畳める（行が消え ＋ に・件数と再生中の名前・ループはそのまま）・この端末に覚える', fo.rows===0 && fo.loops===2 && fo.btn==='＋' && /18件/.test(fo.sum) && /0:40 c/.test(fo.sum) && fo.pref.bm===true && fo.pref.lp===false, fo);
+  await page.click('#mm-dlist .mm-dfhit[data-fold="lp"]'); await page.waitForTimeout(200);
+  fo=await page.evaluate(()=>({ loops:document.querySelectorAll('#mm-dlist .vp-loop-row').length, pref:JSON.parse(localStorage.getItem('wk_mmDockFold')||'{}'), vh:document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect().height, vw:document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect().width, dw:document.getElementById('mm-dock-body').clientWidth,
+    dBot:document.getElementById('mm-dock').getBoundingClientRect().bottom, lBot:document.getElementById('mm-dlist').getBoundingClientRect().bottom }));
+  ok('⑥c ループも畳める（名前を押しても）・両方畳むと動画が大きくなる（横幅いっぱいならそこまで）・下は切れない', fo.loops===0 && fo.pref.lp===true && (fo.vh>vh0+20 || fo.vw>=fo.dw-2) && fo.lBot<=fo.dBot+1, {vh0,...fo});
+  await page.click('#mm-dock-x'); await page.waitForTimeout(250); await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  await page.evaluate(()=>{ window._fcVidKit.time=()=>window.__t; window._fcVidKit.seek=(id,x)=>{window.__t=x; window.__seeks.push(x);}; });
+  ok('⑥c 開き直しても畳んだまま', await page.evaluate(()=>document.querySelectorAll('#mm-dlist .mm-dbm, #mm-dlist .vp-loop-row').length===0));
+  await page.click('#mm-dlist .mm-dadd'); await page.waitForTimeout(150);
+  ok('⑥c 畳んでいても ＋ 今の位置で足すとブックマークが開いて名前を打てる', await page.evaluate(()=>document.activeElement?.classList.contains('mm-dname')));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.click('#mm-dlist .mm-dfold[data-fold="lp"]'); await page.waitForTimeout(150);
+  ok('⑥c ＋ で開く', await page.evaluate(()=>document.querySelectorAll('#mm-dlist .vp-loop-row').length===2 && document.querySelectorAll('#mm-dlist .mm-dbm').length>0));
+  ok('⑥c 畳むのは画面の中だけ（マップの保存を呼ばない）', !JSON.stringify(await page.evaluate(()=>window.__saves)).includes('mmDockFold'));
   ok('⑥c ブックマークが上・ループが下', await page.evaluate(()=>[...document.querySelectorAll('#mm-dlist .mm-dlbl')].map(e=>e.textContent).join()==='🔖 ブックマーク,↻ ループ'));
   await page.evaluate(()=>{ window.__t=33; window.__vpat=null; window.vpOpenAt=(id,t)=>{window.__vpat=[id,t];}; });
   await page.click('#mm-dock-vp'); await page.waitForTimeout(300);
@@ -375,6 +395,18 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   await closeEd(page); const sv=await last(page);
   ok('⑥c ライブラリに無い動画で足した分はノードの中に入る', JSON.stringify(sv.abState.n3.bookmarks.map(b=>b.label))==='["ノードの分","n3に"]', sv.abState.n3);
   ok('⑥c ライブラリの動画のノードの古い写しは書き換えない・止めたループの区間はノードに残る', JSON.stringify(sv.abState.n2.bookmarks)==='[{"a":3,"label":"古い写し"}]' && sv.abState.n2.a===50 && sv.abState.n2.b===60 && !sv.abState.n2.looping, sv.abState.n2);
+  await ctx.close();
+}
+// ⑥c スマホ: 両方畳むと、空いたぶん動画が大きくなる（v53.154）
+{ const {ctx,page}=await open({width:390,height:760},{mode:'mind',name:'P',abState:{},nodes:[{id:'n1',x:0,y:0,name:'中心'},{id:'n2',x:0,y:0,name:'V',content:{type:'video',videoId:'dQw4w9WgXcQ',platform:'youtube',ytId:'dQw4w9WgXcQ'}}],edges:[{id:'e1',from:'n1',to:'n2',label:''}]});
+  await page.evaluate(()=>{ window.videos=[{id:'v1',ytId:'dQw4w9WgXcQ',title:'動画1',pt:'youtube',bookmarks:Array.from({length:12},(_,i)=>({time:i*10,label:'b'+i}))}]; window.wkDrills={list:()=>[{id:'d1',vid:'v1',title:'L',a:1,b:9}]}; });
+  await page.click('.mm-node[data-id="n2"] .mm-vplay'); await page.waitForTimeout(650);
+  const m=()=>page.evaluate(()=>{ const w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), d=document.getElementById('mm-dock').getBoundingClientRect(), l=document.getElementById('mm-dlist').getBoundingClientRect(); return {vh:w.height, wBot:w.bottom, lTop:l.top, lBot:l.bottom, dBot:d.bottom}; });
+  const a=await m();
+  await page.click('#mm-dlist .mm-dfold[data-fold="bm"]'); await page.click('#mm-dlist .mm-dfold[data-fold="lp"]'); await page.waitForTimeout(250);
+  const c=await m();
+  if(process.env.SHOT) await page.screenshot({path:`${process.env.SHOT}/mm-dock-fold-390.png`});
+  ok('⑥c 390px: 両方畳むと動画が大きくなり、見出しは段の中に残る', c.vh>a.vh+30 && c.wBot<=c.lTop+1 && c.lBot<=c.dBot+1, {a,c});
   await ctx.close();
 }
 // ⑬ 見た目と設定（v53.100）: 文字・形・塗り・枝の色と太さ・背景・すべて畳む／開く・枝のコピー／貼り付け・独立ノード

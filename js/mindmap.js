@@ -1315,7 +1315,7 @@
   // 後から動画パネルで足したものが出ず、ここで足すと古い写しでライブラリのブックマークを丸ごと書き直していた。
   // 足すときは1件足すだけ。ライブラリに無い動画（URL で付けた）は書く先が無いので、今までどおりノードの写しを使う。
   // ループはこの動画のループ（drills.js・読むだけ）とノードの区間（abState の a・b）。↻ でノードの区間に入れてくり返す（今までのループ再生と同じ欄）
-  let _dlTick = null, _dlEdit = null, _dlSig = '';
+  let _dlTick = null, _dlEdit = null, _dlSig = '', _dlCur = null;
   const _fmtT = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   function _dlData(){
     const n = node(_dockId); if (!n?.content?.videoId) return null;
@@ -1347,14 +1347,23 @@
         (b.star ? `<span class="mm-dstar">${'★'.repeat(Math.min(3, b.star))}</span>` : '') + `</div></div>`;
     });
     // ブックマークが上・ループが下（v53.152・オーナー「ループはブックマークの下に配置」）
+    // それぞれ見出しの丸い ＋／− で畳める（v53.154・動画パネルの見出しと同じ形）。畳んだかはこの端末だけ（wk_mmDockFold）
+    const F = _dlFold(), cur = (() => { const t = window._fcVidKit?.time?.(_dockId) || 0; let c = null; bms.forEach(b => { if (b.t <= t + 0.25) c = b; }); return c; })();
+    const playLp = loops.find(r => r.mine && st.looping);
+    const fb = (k, sum) => `<button class="mm-dfold" data-fold="${k}" aria-expanded="${!F[k]}" title="${F[k] ? '開く' : '畳む'}">${F[k] ? '＋' : '−'}</button>`;
     box.innerHTML =
-      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl">🔖 ブックマーク</span><span class="mm-dn">${bms.length}件</span><button class="mm-dadd" title="今の位置でブックマーク">＋ 今の位置</button></div>` +
-        (rows || `<div class="mm-dempty">ブックマークはまだありません</div>`) + `</div>` +
-      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本</span></div>` +
-        (lp || `<div class="mm-dempty">${v ? 'この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）' : 'ループはありません'}</div>`) + `</div>`;
+      `<div class="mm-dsec${F.bm ? ' folded' : ''}"><div class="mm-dhd">${fb('bm')}<span class="mm-dlbl mm-dfhit" data-fold="bm">🔖 ブックマーク</span><span class="mm-dn mm-dfhit" data-fold="bm">${bms.length}件${F.bm && cur ? ` <span class="mm-dcur">▶ ${_fmtT(cur.t)} ${esc(cur.label)}</span>` : ''}</span><button class="mm-dadd" title="今の位置でブックマーク">＋ 今の位置</button></div>` +
+        (F.bm ? '' : (rows || `<div class="mm-dempty">ブックマークはまだありません</div>`)) + `</div>` +
+      `<div class="mm-dsec${F.lp ? ' folded' : ''}"><div class="mm-dhd">${fb('lp')}<span class="mm-dlbl mm-dlbl-lp mm-dfhit" data-fold="lp">↻ ループ</span><span class="mm-dn mm-dfhit" data-fold="lp">${loops.length}本${F.lp && playLp ? ` <span class="mm-dcur">↻ ${esc(playLp.name)}</span>` : ''}</span></div>` +
+        (F.lp ? '' : (lp || `<div class="mm-dempty">${v ? 'この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）' : 'ループはありません'}</div>`)) + `</div>`;
+    _dlCur = cur ? cur.i : null;
     const inp = box.querySelector('.mm-dname'); if (inp){ inp.focus(); inp.select(); }
     _dlNow(true);
+    _fitDockVideo();
   }
+  const DFOLD_KEY = 'wk_mmDockFold';
+  function _dlFold(){ try { const o = JSON.parse(localStorage.getItem(DFOLD_KEY) || '{}'); return { bm: !!o.bm, lp: !!o.lp }; } catch (e) { return { bm: false, lp: false }; } }
+  function _dlFoldToggle(k){ const f = _dlFold(); f[k] = !f[k]; try { localStorage.setItem(DFOLD_KEY, JSON.stringify(f)); } catch (e) {} _dlRender(); }
   function _dlNow(force){
     const box = document.getElementById('mm-dlist'); const kit = window._fcVidKit; if (!box || !_dockId || !kit?.time) return;
     const t = kit.time(_dockId); let cur = null;
@@ -1365,6 +1374,7 @@
   function _dlStart(){ _dlStop(); _dlTick = setInterval(() => {
     if (!_dockId) return _dlStop();
     if (_dlEdit == null){ const D = _dlData(); if (D){ const sig = JSON.stringify([D.bms.map(b => [b.t, b.label, b.star]), D.divs.map(d => [d.time, d.label]), D.loops.map(r => [r.a, r.b, r.name])]); if (sig !== _dlSig) return _dlRender(); } }
+    if (_dlFold().bm && _dlEdit == null){ const t = window._fcVidKit?.time?.(_dockId) || 0; const D = _dlData(); let c = null; D?.bms.forEach(b => { if (b.t <= t + 0.25) c = b.i; }); if (c !== _dlCur) return _dlRender(); }
     _dlNow(); }, 500); }
   function _dlStop(){ if (_dlTick){ clearInterval(_dlTick); _dlTick = null; } }
   function _dlName(val, cancel){
@@ -1380,6 +1390,7 @@
     const body = $('dock-body');
     body.addEventListener('click', e => {
       const box = e.target.closest('#mm-dlist'); if (!box || !_dockId) return; const kit = window._fcVidKit; const id = _dockId;
+      const fd = e.target.closest('[data-fold]'); if (fd){ _dlFoldToggle(fd.dataset.fold); return; }
       const lt = e.target.closest('.vp-loop-t');
       if (lt){ const st = _abState[id] || (_abState[id] = { a: null, b: null, looping: false, activeTab: 'a', bookmarks: [], abOpen: false });
         const a = +lt.dataset.la, b = +lt.dataset.lb;
@@ -1388,7 +1399,9 @@
         changed(); _dlRender(); return; }
       const tb = e.target.closest('.mm-dt'); if (tb){ kit?.seek?.(id, +tb.dataset.t); setTimeout(() => _dlNow(), 120); return; }
       if (e.target.closest('.mm-dadd')){
-        const D = _dlData(); if (!D) return; const t = Math.max(0, Math.floor((kit?.time?.(id) || 0) * 10) / 10);
+        const D = _dlData(); if (!D) return;
+        if (_dlFold().bm){ const f = _dlFold(); f.bm = false; try { localStorage.setItem(DFOLD_KEY, JSON.stringify(f)); } catch (err) {} } // 足したら名前を打てるように開く
+        const t = Math.max(0, Math.floor((kit?.time?.(id) || 0) * 10) / 10);
         if (D.v){ if (!Array.isArray(D.v.bookmarks)) D.v.bookmarks = [];
           const o = { time: t, endTime: null, label: '', note: '' }; D.v.bookmarks.push(o); D.v.bookmarks.sort((x, y) => x.time - y.time);
           _dlEdit = D.v.bookmarks.indexOf(o); window.debounceSave?.(); }
@@ -1460,7 +1473,9 @@
     if (!_dockSide()) used += dock.querySelector('.mm-dock-grip')?.offsetHeight || 0; // PC ではつまみは左の縁に重なるので高さを取らない
     used += dock.querySelector('.mm-dock-hd')?.offsetHeight || 0;
     // 下のループとブックマークの欄に、段の4割（最低150px）を残す。欄はその中だけでスクロールするので、どの高さでも下が切れない（v53.151）
-    const keep = Math.max(150, dock.clientHeight * 0.4);
+    // 畳んで中身が少ないときは、そのぶん動画を大きくする（v53.154）
+    const dl = document.getElementById('mm-dlist'); const need = dl ? [...dl.children].reduce((a, c) => a + c.offsetHeight, 0) + 22 : 150;
+    const keep = Math.min(Math.max(150, dock.clientHeight * 0.4), Math.max(60, need));
     const bw = body.clientWidth; const hMax = Math.max(90, dock.clientHeight - used - keep);
     const h = Math.min(hMax, bw / ratio), w = h * ratio;
     wrap.style.aspectRatio = 'auto'; wrap.style.height = Math.floor(h) + 'px'; wrap.style.width = Math.floor(w) + 'px'; wrap.style.margin = '0 auto';

@@ -244,3 +244,10 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-overlay .mm-dlist .vp-loop-t{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:500;box-shadow:none}
 #mm-overlay .mm-dlist .vp-loop-t.on{border-color:var(--green);color:var(--green);background:transparent}
 .mm-dlist .vp-bm-ttl{font-size:12px}
+
+/* 畳む（v53.154・動画パネルの見出しと同じ丸い ＋／−） */
+#mm-overlay .mm-dfold{flex-shrink:0;width:26px;height:26px;padding:0;border-radius:50%;border:1.5px solid var(--border);background:#1f1f21;color:var(--text);font-size:15px;line-height:22px;text-align:center}
+.mm-dfhit{cursor:pointer}
+.mm-dn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.mm-dcur{color:#c8831a;margin-left:6px}
+.mm-dsec.folded .mm-dhd{margin-bottom:0}
