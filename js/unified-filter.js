@@ -35,6 +35,11 @@
   let _autoScrolled = false;
   let _noteMode = null; // null = 通常, noteId = ノートに追加モード
   let _noteScope = null;
+  let _noteOnChange = null; // 絞り込みが変わるたびに、いまの該当動画を渡す（マインドマップの動画の一覧・その場で合わせる v53.161）
+  function _noteNotify(){ if (!_noteOnChange) return; let vids = [], on = false;
+    try { vids = _ctxVideos(null); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) { return; }
+    try { _noteOnChange(vids, on); } catch (e) { console.warn('[uni] onChange', e); } }
+  let _noteOnClose = null; // 閉じるときに、絞り込んだ動画と条件を渡す（マインドマップの動画の一覧・試作 v53.158）
   let _noteFresh = null;  // 何も絞っていないライブラリから選ぶ（v53.146・マインドマップ）。開く前の絞り込みの控え。閉じたら戻す // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
   let _vlBlockTarget = null; // null = 通常, { noteId, path } = vidlistブロック条件編集モード
@@ -158,9 +163,9 @@
 #uni-popup .uni-col:last-child{border-right:none}
 #uni-popup .uni-col.narrow{flex:0 0 auto;width:clamp(100px,12vw,140px)}
 #uni-popup .uni-col.wide{flex:1.5 0 240px}
-#uni-popup .uni-col-hdr{padding:8px 12px 6px;font-size:10px;font-weight:700;color:var(--text3);background:var(--surface2);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;letter-spacing:.3px;flex-shrink:0}
-#uni-popup .uni-col-hdr select{font-size:10px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;background:var(--surface);color:var(--text2);font-family:inherit}
-#uni-popup .uni-col-body{flex:1;overflow-y:auto;padding:2px 0;min-height:0;-webkit-overflow-scrolling:touch}
+:is(#uni-popup,#mm-shelf) .uni-col-hdr{padding:8px 12px 6px;font-size:10px;font-weight:700;color:var(--text3);background:var(--surface2);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;letter-spacing:.3px;flex-shrink:0}
+:is(#uni-popup,#mm-shelf) .uni-col-hdr select{font-size:10px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;background:var(--surface);color:var(--text2);font-family:inherit}
+:is(#uni-popup,#mm-shelf) .uni-col-body{flex:1;overflow-y:auto;padding:2px 0;min-height:0;-webkit-overflow-scrolling:touch}
 #uni-popup .uni-row{padding:7px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;border-left:3px solid transparent;color:var(--text)}
 #uni-popup .uni-row:hover{background:var(--surface2)}
 #uni-popup .uni-row.on{background:rgba(107,63,212,.14);border-left-color:var(--accent);color:var(--accent);font-weight:700}
@@ -241,38 +246,38 @@
 #uni-save-modal .usm-ok{padding:7px 18px;border-radius:7px;border:none;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 #uni-save-modal .usm-ok:disabled{background:var(--surface3);color:var(--text2);cursor:not-allowed}
 /* スクロールバー常時表示 — style.css の ::-webkit-scrollbar{display:none} を上書き */
-#uni-popup .uni-col-body::-webkit-scrollbar{display:block;width:7px}
-#uni-popup .uni-col-body::-webkit-scrollbar-track{background:var(--surface3)}
-#uni-popup .uni-col-body::-webkit-scrollbar-thumb{background:#9090a8;border-radius:4px}
-#uni-popup .uni-col-body::-webkit-scrollbar-thumb:hover{background:#6060a0}
+:is(#uni-popup,#mm-shelf) .uni-col-body::-webkit-scrollbar{display:block;width:7px}
+:is(#uni-popup,#mm-shelf) .uni-col-body::-webkit-scrollbar-track{background:var(--surface3)}
+:is(#uni-popup,#mm-shelf) .uni-col-body::-webkit-scrollbar-thumb{background:#9090a8;border-radius:4px}
+:is(#uni-popup,#mm-shelf) .uni-col-body::-webkit-scrollbar-thumb:hover{background:#6060a0}
 #uni-popup .uni-cols::-webkit-scrollbar{display:block;height:7px}
 #uni-popup .uni-cols::-webkit-scrollbar-track{background:var(--surface3)}
 #uni-popup .uni-cols::-webkit-scrollbar-thumb{background:#9090a8;border-radius:4px}
 #uni-popup .uni-cols::-webkit-scrollbar-thumb:hover{background:#6060a0}
-#uni-popup .uni-col-body{scrollbar-width:thin;scrollbar-color:#9090a8 #dddde5}
+:is(#uni-popup,#mm-shelf) .uni-col-body{scrollbar-width:thin;scrollbar-color:#9090a8 #dddde5}
 #uni-popup .uni-cols{scrollbar-width:thin;scrollbar-color:#9090a8 #dddde5}
 /* ── 該当動画カラム ── */
 #uni-popup .uni-col-vc{flex:0 0 280px;border-left:2px solid rgba(107,63,212,.2);background:rgba(107,63,212,.02)}
-#uni-popup .uni-vc-row{padding:6px 10px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;gap:8px;align-items:center}
-#uni-popup .uni-vc-row:hover{background:var(--surface2)}
-#uni-popup .uni-vc-thumb{width:64px;min-width:64px;height:36px;border-radius:4px;background:var(--surface3);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#uni-popup .uni-vc-info{flex:1;min-width:0}
-#uni-popup .uni-vc-title{font-size:11px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
-#uni-popup .uni-vc-meta{font-size:10px;color:var(--text3);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#uni-popup .uni-vc-notice{padding:7px 10px;font-size:10px;color:var(--text3);background:rgba(107,63,212,.06);border-bottom:1px solid rgba(107,63,212,.12);text-align:center;line-height:1.5}
-#uni-popup .uni-vc-notice-sm{background:none;border-bottom:1px solid var(--border);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:space-between}
-#uni-popup .uni-vc-addall-btn{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid rgba(59,130,246,.4);background:rgba(59,130,246,.1);color:#93c5fd;cursor:pointer;white-space:nowrap;font-family:inherit}
-#uni-popup .uni-vc-addall-btn:hover{background:rgba(59,130,246,.2)}
+:is(#uni-popup,#mm-shelf) .uni-vc-row{padding:6px 10px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;gap:8px;align-items:center}
+:is(#uni-popup,#mm-shelf) .uni-vc-row:hover{background:var(--surface2)}
+:is(#uni-popup,#mm-shelf) .uni-vc-thumb{width:64px;min-width:64px;height:36px;border-radius:4px;background:var(--surface3);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+:is(#uni-popup,#mm-shelf) .uni-vc-info{flex:1;min-width:0}
+:is(#uni-popup,#mm-shelf) .uni-vc-title{font-size:11px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+:is(#uni-popup,#mm-shelf) .uni-vc-meta{font-size:10px;color:var(--text3);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#uni-popup,#mm-shelf) .uni-vc-notice{padding:7px 10px;font-size:10px;color:var(--text3);background:rgba(107,63,212,.06);border-bottom:1px solid rgba(107,63,212,.12);text-align:center;line-height:1.5}
+:is(#uni-popup,#mm-shelf) .uni-vc-notice-sm{background:none;border-bottom:1px solid var(--border);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:space-between}
+:is(#uni-popup,#mm-shelf) .uni-vc-addall-btn{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid rgba(59,130,246,.4);background:rgba(59,130,246,.1);color:#93c5fd;cursor:pointer;white-space:nowrap;font-family:inherit}
+:is(#uni-popup,#mm-shelf) .uni-vc-addall-btn:hover{background:rgba(59,130,246,.2)}
 @media(max-width:480px){#uni-popup .uni-col-vc{flex:0 0 240px}}
 /* ── ノートに追加モード ── */
-#uni-popup .uni-vc-row-nm{border-left:3px solid #059669}
-#uni-popup .uni-vc-row-nm:hover{background:#05966910}
-#uni-popup .uni-vc-add-btn{font-size:16px;font-weight:700;color:#059669;flex-shrink:0;padding:0 2px}
+:is(#uni-popup,#mm-shelf) .uni-vc-row-nm{border-left:3px solid #059669}
+:is(#uni-popup,#mm-shelf) .uni-vc-row-nm:hover{background:#05966910}
+:is(#uni-popup,#mm-shelf) .uni-vc-add-btn{font-size:16px;font-weight:700;color:#059669;flex-shrink:0;padding:0 2px}
 #uni-popup .uni-vid-row-nm{border-left:3px solid #059669}
 #uni-popup .uni-vid-row-nm:hover{background:#05966910}
-#uni-popup .uni-vc-row-added,#uni-popup .uni-vid-row-added{opacity:.6;cursor:default;border-left-color:#059669}
-#uni-popup .uni-vc-row-added:hover,#uni-popup .uni-vid-row-added:hover{background:inherit}
-#uni-popup .uni-vc-added-badge{font-size:9px;font-weight:700;color:#059669;background:#05966918;border:1px solid #05966940;border-radius:10px;padding:2px 6px;flex-shrink:0;white-space:nowrap}
+:is(#uni-popup,#mm-shelf) .uni-vc-row-added,#uni-popup .uni-vid-row-added{opacity:.6;cursor:default;border-left-color:#059669}
+:is(#uni-popup,#mm-shelf) .uni-vc-row-added:hover,#uni-popup .uni-vid-row-added:hover{background:inherit}
+:is(#uni-popup,#mm-shelf) .uni-vc-added-badge{font-size:9px;font-weight:700;color:#059669;background:#05966918;border:1px solid #05966940;border-radius:10px;padding:2px 6px;flex-shrink:0;white-space:nowrap}
 </style>`;
     document.head.insertAdjacentHTML('beforeend', css);
     // uni-q フォーカス時にクラスを付与→保存バーを非表示（キーボード出現時のレイアウト圧迫を防ぐ）
@@ -496,6 +501,7 @@
   }
 
   function _rebuildVideoCol() {
+    _noteNotify();
     const existing = document.querySelector('#uni-popup .uni-col-vc');
     if (!existing) return;
     const tmp = document.createElement('div');
@@ -542,6 +548,7 @@
   }
 
   function _render() {
+    _noteNotify();
     // タイトルタブのクエリをグローバルに同期（filter.js の filt() が参照する）
     const D = _D();
     if (!D) window._uniVideoQ = _queries['video'] || '';   // ドリルの窓はライブラリのタイトル検索に触らない
@@ -902,6 +909,7 @@
     }
     _q = _queries[t] || '';
   }
+  window.uniEnsureCss = () => _inject(); // 列の部品の見た目（CSS）を、窓を開く前から使う所のため（マインドマップの動画の一覧・試作 v53.158）
   window.uniOpenForNote = function (noteId, opt) {
     _noteMode = noteId;
     _noteScope = opt && Array.isArray(opt.scope) ? opt.scope : null;
@@ -909,6 +917,9 @@
     // ライブラリの絞り込みは控えて空にし、閉じたら控えから戻す。開いている間はリストの「前回の絞り込み」として覚えない（_uniCvEditing）
     if (opt && opt.fresh && !_noteFresh){ _noteFresh = _snapshotFilters(); _restoreFilters({});
       if (!_noteScope) _noteScope = (window.videos || []).filter(v => !v.archived); }
+    if (opt && opt.fresh && opt.preset) _restoreFilters(opt.preset); // 前に絞った条件から始める（控えは上で取った開く前のライブラリのもの）
+    _noteOnClose = opt && typeof opt.onClose === 'function' ? opt.onClose : null;
+    _noteOnChange = opt && typeof opt.onChange === 'function' ? opt.onChange : null;
     _ctx = 'lib';
     _autoScrolled = false;
     _inject();
@@ -1027,6 +1038,10 @@
       _restoreFilters(window._cvFilterBackup);
       window._cvFilterBackup = null;
     }
+    _noteOnChange = null;
+    if (_noteOnClose){ const cb = _noteOnClose; _noteOnClose = null; let vids = [], snap = null, on = false;
+      try { vids = _ctxVideos(null); snap = _snapshotFilters(); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) {}
+      try { cb(vids, snap, on); } catch (e) { console.warn('[uni] onClose', e); } }
     _noteMode = null;
     _noteScope = null;
     if (_noteFresh){ const bk = _noteFresh; _restoreFilters(bk); setTimeout(() => { if (_noteFresh === bk) _noteFresh = null; }, 900); } // 戻した後、覚える処理（0.6秒後）が走り終えるまで「編集中」のまま

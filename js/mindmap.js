@@ -107,6 +107,7 @@
     _ec = Math.max(0, ..._edges.map(e => parseInt(String(e.id).replace(/^e/, '')) || 0));
     _past = []; _future = []; _dirty = false; _newIds = new Set(); _fresh = new Set(); _editing = null; _linking = null;
     _dockId = null; $('dock-body').innerHTML = ''; $('overlay').classList.remove('mm-docked');
+    $('shelf-btn').style.display = _shelfOn() ? '' : 'none'; if (!_shelfOn()) _shClose(true); else if (_sh.open) _shRender();
     let fresh = false;
     if (!_nodes.length){ _nodes.push({ id: 'n' + (++_nc), x: 0, y: 0, name: '中心のテーマ' }); fresh = true; }
     buildTree();
@@ -123,7 +124,7 @@
     endEdit();
     _endLink();
     _blurBody();
-    _closeDock(true);
+    _closeDock(true); _shClose(true);
     window._fcVidKit?.unbind();   // 再生を止め、待っているループ・ブックマークの変更をこちらへ知らせてから外す
     save();
     $('overlay').classList.remove('open');
@@ -149,6 +150,7 @@
   <button id="mm-fit">全体を表示</button>
   <button id="mm-tbl-btn" title="ノードを1行ずつの表で見る">☰ 表で見る</button>
   <button id="mm-set-btn" title="ノードとマップの見た目・操作">⚙ 設定</button>
+  <button id="mm-shelf-btn" title="動画の一覧を横に出す。ドラッグでマップへ" style="display:none">🎬<span class="mm-shb-l"> 動画の一覧</span></button>
 </div>
 <div id="mm-set"></div>
 <div id="mm-table"></div>
@@ -169,6 +171,7 @@
   <button id="mm-sh-remove">このノードから外す</button>
 </div>
 <div id="mm-menu"></div>
+<div id="mm-shelf"></div>
 <div id="mm-dock"><div class="mm-dock-grip" title="ドラッグで大きさを変える"></div><div class="mm-dock-hd"><span id="mm-dock-ttl" data-user-text></span><button id="mm-dock-vp" title="動画パネルで開く">⛶<span> 動画パネルで開く</span></button><button id="mm-dock-menu" class="node-menu-btn" title="メニュー">⋮</button><button id="mm-dock-x" title="閉じる">✕</button></div><div id="mm-dock-body"></div></div>`;
     document.body.appendChild(o);
     _wire();
@@ -192,7 +195,7 @@
     _wireTable();
     _wireGrids();
     $('dock-x').onclick = _closeDock;
-    _wireDockGrip(); _wireDlist();
+    _wireDockGrip(); _wireDlist(); _shWire();
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
     // 段の中の ⋮ は、この画面のメニュー（動画パネルで開く・変える・外す）
     $('dock').addEventListener('click', e => { const b = e.target.closest('.node-menu-btn'); if (!b || !_dockId) return; e.stopPropagation(); e.preventDefault(); _vidMenu(_dockId, b); }, true);
@@ -578,6 +581,7 @@
   function _area(){
     const k = K(); const top = $('top').getBoundingClientRect().bottom / k; let bot = $('bar').getBoundingClientRect().top / k, W = innerWidth / k;
     if (_dockId){ const r = $('dock').getBoundingClientRect(); if (_dockSide()) W = r.left / k; else bot = r.top / k; } // 再生の段の外が見える所
+    else if (_sh.open){ const r = $('shelf').getBoundingClientRect(); if (_dockSide()) W = r.left / k; else bot = r.top / k; } // 動画の一覧の外
     return { W, top, bot };
   }
   function fit(){
@@ -1121,13 +1125,13 @@
     if (window.openVPanelId) return; // 動画パネルを上に開いている間は触らない
     if (e.key === 'Escape' && _linking){ e.preventDefault(); _endLink(); return; }
     if (_inDock && _dockId && e.key !== 'Escape') return; // 再生の段を操作中（ループ・ブックマーク）は、ノードを作る・消すキーを効かせない
-    const t = e.target; if (t && (t.closest?.('input,textarea,select,[contenteditable="true"],#mm-dock,#mm-menu'))) return;
+    const t = e.target; if (t && (t.closest?.('input,textarea,select,[contenteditable="true"],#mm-dock,#mm-menu,#mm-shelf'))) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'c' && !String(getSelection() || '')){ if (node(_sel)){ e.preventDefault(); copyBranch(_sel); } return; }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'v' && _clip()){ e.preventDefault(); pasteBranch(node(_sel) ? _sel : null); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Escape'){ if ($('sheet').classList.contains('open')){ $('sheet').classList.remove('open'); e.preventDefault(); } else if (_dockId){ _closeDock(); e.preventDefault(); } return; }
+    if (e.key === 'Escape'){ if ($('sheet').classList.contains('open')){ $('sheet').classList.remove('open'); e.preventDefault(); } else if (_dockId){ _closeDock(); e.preventDefault(); } else if (_sh.open){ _shClose(); e.preventDefault(); } return; }
     const n = node(_sel); if (!n) return;
     if (_tableOn && /^Arrow/.test(e.key)){ e.preventDefault(); const o = _tblOrder(); const i = o.indexOf(_sel);
       const to = e.key === 'ArrowUp' ? o[i - 1] : e.key === 'ArrowDown' ? o[i + 1] : e.key === 'ArrowLeft' ? parentOf(_sel) : kidsOf(_sel)[0];
@@ -1419,7 +1423,7 @@
   function _toggleDock(id){ if (_dockId === id) _closeDock(); else _openDock(id); }
   function _openDock(id){
     const kit = window._fcVidKit; const n = node(id); if (!kit || !n || n.content?.type !== 'video' || !n.content.videoId) return;
-    _closeDock(true);
+    _closeDock(true); _shClose(true); // 動画の一覧と同じ場所に出すので、一覧は閉じる
     kit.bind(_nodes, _abState, changed);
     const st = _abState[id] || (_abState[id] = { a: null, b: null, looping: false, activeTab: 'a', bookmarks: [], abOpen: false });
     st.vidOpen = true; // 段の中ではいつも開いた形（▶ の開閉は使わない）
@@ -1536,6 +1540,214 @@
     else if (p === 'vimeo' || p === 'vm') src = `https://player.vimeo.com/video/${encodeURIComponent(raw)}${c.vmHash ? '?h=' + encodeURIComponent(c.vmHash) : ''}`;
     else if (p === 'gdrive') src = `https://drive.google.com/file/d/${encodeURIComponent(raw)}/preview`;
     return src ? `<div class="mm-sh-vid"><iframe src="${src}" allow="autoplay;fullscreen" allowfullscreen></iframe></div>` : '<div class="mm-sh-txt">この動画は開けません</div>';
+  }
+  // ── 動画の一覧（試作 v53.158・オーナー「動画のリストを出して、ドラッグドロップでノードに追加」・mock-mm-shelf.html の B）──
+  // 一覧はフィルターの窓の「該当動画」の列と同じ部品（.uni-col-hdr / .uni-vc-row。CSS は unified-filter.js と共有）。
+  // 絞り込みは今のフィルターの窓そのもの（uniOpenForNote の fresh・閉じたときの絞り込みを一覧に出す）。リストは今のリストの窓、ループは今のループ。
+  // 書くのはマップ（ノード・線・abState）だけ。動画・リスト・ループのデータは読むだけ。↶ 1回で戻る。
+  // 試作なので出すのは ?mmshelf=1 を付けて開いた端末（localStorage wk_mmShelfTrial・?mmshelf=0 で戻る）とオーナーだけ。
+  const SHELF_TRIAL = 'wk_mmShelfTrial', SHELF_PREF = 'wk_mmShelf';
+  try { const q = new URLSearchParams(location.search).get('mmshelf'); if (q === '1') localStorage.setItem(SHELF_TRIAL, '1'); else if (q === '0') localStorage.removeItem(SHELF_TRIAL); } catch (e) {}
+  function _shelfOn(){ try { if (localStorage.getItem(SHELF_TRIAL) === '1') return true; } catch (e) {} return !!window.wkIsOwner?.(); }
+  const _sh = { open: false, src: 'lib', list: null, flt: null, q: '', sort: 'addedAt', asc: false, opt: false };
+  function _shPref(){ const d = { empty: 'float', onVid: 'child' }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SHELF_PREF) || '{}')); } catch (e) { return d; } }
+  function _shSetPref(k, v){ const p = _shPref(); p[k] = v; try { localStorage.setItem(SHELF_PREF, JSON.stringify(p)); } catch (e) {} _shRender(); }
+  function _shToggle(){ if (_sh.open) _shClose(); else _shOpen(); }
+  function _shOpen(){
+    _closeDock(true);
+    const k = K(); const ov = $('overlay');
+    ov.style.setProperty('--mm-top-h', ($('top').getBoundingClientRect().bottom / k) + 'px');
+    ov.style.setProperty('--mm-bar-h', ($('bar').getBoundingClientRect().height / k) + 'px');
+    window.uniEnsureCss?.(); // フィルターの窓の列と同じ見た目（CSS は unified-filter.js が持つ）
+    _sh.open = true; ov.classList.add('mm-shelved'); $('shelf-btn').classList.add('on');
+    _shRender();
+    // 中心のテーマが一覧の後ろに隠れたら、見える所に収め直す
+    requestAnimationFrame(() => { const el = _els[_tree.roots[0]]; if (!el) return; const k = K(), r = el.getBoundingClientRect(), { W, top, bot } = _area();
+      if (r.right / k > W || r.bottom / k > bot || r.top / k < top || r.left / k < 0) fit(); });
+  }
+  function _shClose(quiet){
+    if (!_sh.open && quiet) return;
+    _sh.open = false; $('overlay')?.classList.remove('mm-shelved'); $('shelf-btn')?.classList.remove('on');
+  }
+  const _shThumb = v => {
+    const ytId = v.ytId || ((v.pt || v.src || 'youtube') === 'youtube' ? v.id : null);
+    const gdId = (v.pt === 'gdrive' || String(v.id || '').startsWith('gd-')) ? String(v.id).replace(/^gd-/, '') : null;
+    const src = ytId ? `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg` : gdId ? `https://drive.google.com/thumbnail?id=${gdId}&sz=w120` : (v.thumb || '');
+    return src ? `<img src="${esc(src)}" loading="lazy" draggable="false" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : `<span style="font-size:12px;color:var(--text3)">▶</span>`;
+  };
+  function _shBase(){
+    if (_sh.src === 'drill') return [];
+    let vs = _sh.src === 'list' ? (_sh.list ? _sh.list.vids : []) : (window.videos || []).filter(v => !v.archived);
+    if (_sh.flt) vs = vs.filter(v => _sh.flt.ids.has(v.id));
+    const q = _sh.q.trim();
+    if (q){ if (window._parseQuery && window._matchQuery){ const pq = window._parseQuery(q); vs = vs.filter(v => window._matchQuery(v, pq, null)); }
+      else { const w = q.toLowerCase(); vs = vs.filter(v => [v.title, v.channel || v.ch, v.pl].join(' ').toLowerCase().includes(w)); } }
+    const key = _sh.sort, asc = _sh.asc;
+    const val = v => key === 'title' ? String(v.title || '').toLowerCase() : (+v[key] || 0);
+    return [...vs].sort((a, b) => { const x = val(a), y = val(b); return x < y ? (asc ? -1 : 1) : x > y ? (asc ? 1 : -1) : 0; });
+  }
+  function _shDrills(){
+    const L = (window.wkDrills?.list?.() || []).filter(d => d && d.vid && _libVid(d.vid));
+    const q = _sh.q.trim().toLowerCase();
+    return q ? L.filter(d => [d.title, _libVid(d.vid)?.title].join(' ').toLowerCase().includes(q)) : L;
+  }
+  function _shRender(){
+    const box = $('shelf'); if (!box || !_sh.open) return;
+    const P = _shPref(), MAX = 100;
+    const srcBtn = (k, l) => `<button class="mm-src${_sh.src === k ? ' on' : ''}" data-shsrc="${k}">${l}</button>`;
+    let head = '', rows = '', total = 0;
+    if (_sh.src === 'drill'){
+      const L = _shDrills(); total = L.length;
+      rows = L.slice(0, MAX).map(d => { const v = _libVid(d.vid);
+        return `<div class="uni-vc-row uni-vc-row-nm mm-shr" data-drill="${esc(d.id)}"><div class="uni-vc-thumb">${_shThumb(v)}</div><div class="uni-vc-info"><div class="uni-vc-title" data-user-text>${esc(d.title || v.title || '')}</div><div class="uni-vc-meta"><span data-user-text>${esc(v.title || '')}</span> · ${_fmtT(d.a)}–${_fmtT(d.b)}</div></div><button class="uni-vc-add-btn mm-shr-add" title="選んでいるノードに付ける">＋</button></div>`; }).join('');
+    } else {
+      const vs = _shBase(); total = vs.length;
+      rows = vs.slice(0, MAX).map(v => `<div class="uni-vc-row uni-vc-row-nm mm-shr" data-vid="${esc(v.id)}"><div class="uni-vc-thumb">${_shThumb(v)}</div><div class="uni-vc-info"><div class="uni-vc-title" data-user-text>${esc(v.title || '')}</div><div class="uni-vc-meta" data-user-text>${esc(v.channel || v.ch || '')}</div></div><button class="uni-vc-add-btn mm-shr-add" title="選んでいるノードに付ける">＋</button></div>`).join('');
+      if (_sh.src === 'list') head += `<div class="mm-sf-chip"><span>リスト：<b data-user-text>${esc(_sh.list ? _sh.list.name : '')}</b></span><button data-shact="list">${_sh.list ? 'リストを変える' : 'リストを選ぶ'}</button></div>`;
+    }
+    const sortSel = _sh.src === 'drill' ? '' : `<span style="display:flex;align-items:center;gap:2px"><select data-shsort="1">` +
+      [['addedAt', '追加日'], ['title', '名前'], ['duration', '長さ'], ['playCount', '再生回数'], ['lastPlayed', '最近再生']].map(([k, l]) => `<option value="${k}"${_sh.sort === k ? ' selected' : ''}>${l}</option>`).join('') +
+      `</select><button data-shact="dir">${_sh.asc ? '↑' : '↓'}</button></span>`;
+    const notice = total > MAX ? `<div class="uni-vc-notice">上位${MAX}件を表示中（全${total}件）。検索・絞り込みで探せます</div>`
+      : `<div class="uni-vc-notice uni-vc-notice-sm"><span>${total}件</span></div>`;
+    const empty = _sh.src === 'list' && !_sh.list ? 'リストを選んでください' : _sh.src === 'drill' ? 'ループがありません' : '一致する動画がありません';
+    const opt = _sh.opt ? `<div class="mm-sf-opt">
+      <div><b>空いた所に落としたとき</b>${_seg('shEmpty', P.empty, [['float', '独立したノード'], ['root', '中心のテーマの子']])}</div>
+      <div><b>動画が付いたノードに落としたとき</b>${_seg('shOnVid', P.onVid, [['child', '子として足す'], ['replace', '動画を差し替える']])}</div>
+      <p>動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）</p></div>` : '';
+    const flt = _sh.src === 'drill' ? '' : `<button data-shact="flt" class="${_sh.flt ? 'on' : ''}" title="プレイリスト・タグなどで絞り込む（フィルターの窓）">🔍 絞り込み${_sh.flt ? '中' : ''}</button>` + (_sh.flt ? `<button data-shact="unflt" title="絞り込みを外す">✕</button>` : '');
+    box.innerHTML = `<div class="mm-sf-hd">${srcBtn('lib', '🎬 ライブラリ')}${srcBtn('list', '📋 リスト')}${srcBtn('drill', 'LOOP ループ')}<span class="mm-sp"></span><button data-shact="opt" class="${_sh.opt ? 'on' : ''}" title="落としたときの動き">⚙</button><button data-shact="x" title="閉じる">✕</button></div>${opt}
+      <div class="mm-sf-row"><input class="mm-sf-q" type="search" placeholder="${_sh.src === 'drill' ? 'ループ・動画の名前で探す' : 'タイトル・チャンネルで探す'}" value="${esc(_sh.q)}">${flt}</div>
+      ${head}
+      <div class="uni-col-hdr"><span>ドラッグでマップへ</span>${sortSel}</div>
+      <div class="uni-col-body">${notice}${rows || `<div style="padding:20px;text-align:center;color:var(--text3);font-size:11px">${empty}</div>`}</div>`;
+  }
+  // 一覧の1件 → ノードに付ける形
+  function _shItem(row){
+    if (row.dataset.drill){ const d = (window.wkDrills?.list?.() || []).find(x => x.id === row.dataset.drill); const v = d && _libVid(d.vid); if (!v) return null;
+      const r = _vdToContent(_vdOfLib(v)); return r && { ...r, name: d.title || v.title || '', a: d.a, b: d.b }; }
+    const v = _libVid(row.dataset.vid); if (!v) return null;
+    const r = _vdToContent(_vdOfLib(v)); return r && { ...r, name: v.title || '' };
+  }
+  function _shApply(n, it){
+    window._fcVidKit?.drop(n.id);
+    n.content = it.content;
+    const loop = it.a != null && it.b != null;
+    _abState[n.id] = { a: loop ? it.a : null, b: loop ? it.b : null, looping: loop, activeTab: 'a', bookmarks: it.bms || [], abOpen: loop };
+    if (!n.name) n.name = it.name;
+  }
+  function _shNew(it, pid, at, col){
+    const n = _newNode(it.name); _shApply(n, it);
+    if (pid != null){ const p = node(pid); if (p?.collapsed) delete p.collapsed; _newEdge(pid, n.id); }
+    if (col > 0) n.col = col;
+    if (isFree() && at){ n.fx = Math.round(at.x); n.fy = Math.round(at.y); _fresh.add(n.id); }
+    return n;
+  }
+  // 落とした先ごとの動き（ノード・マス・空いた所）。一度の snap で ↶ 1回で戻る
+  function _shDrop(it, t){
+    const P = _shPref(); let n, msg;
+    snap();
+    if (t.kind === 'node'){ const tn = node(t.id); if (!tn) return;
+      if (!tn.content){ _shApply(tn, it); n = tn; msg = `「${tn.name || '無題'}」に動画を付けました`; }
+      else if (tn.content.type === 'video' && P.onVid === 'replace'){ _shApply(tn, it); n = tn; msg = `「${tn.name || '無題'}」の動画を差し替えました`; } // 名前はそのまま
+      else { n = _shNew(it, tn.id); msg = `「${tn.name || '無題'}」の子に動画のノードを作りました`; } }
+    else if (t.kind === 'cell'){ n = _shNew(it, t.hit.row, null, t.hit.j); msg = `マスに入れました：${node(t.hit.row)?.name || '無題'} × ${t.hit.g.labels[t.hit.j] || ''}`; }
+    else { const root = P.empty === 'root' ? _tree.roots[0] : null;
+      n = _shNew(it, root, t.at); msg = root != null ? `「${node(root)?.name || '無題'}」の子に動画のノードを作りました` : '動画のノードを作りました'; }
+    _sel = n.id; changed(); render(); toast(msg + '（↶ で戻せます）');
+    requestAnimationFrame(() => ensureVisible(n.id));
+  }
+  // 指・マウスの下が何か（ノード・マトリックスのマス・空いた所・マップの外）
+  function _shTarget(x, y){
+    const els = document.elementsFromPoint(x, y);
+    if (!els.length || els[0].closest?.('#mm-shelf,#mm-top,#mm-bar,#mm-dock,#mm-set,#mm-sheet,#mm-menu,#mm-table')) return null;
+    if (!els.some(e => e.id === 'mm-wrap')) return null;
+    let t = els.map(e => e.closest?.('.mm-node')).find(Boolean)?.dataset.id || null;
+    const hit = _gridHit('__shelf__', x, y);
+    if (t && (lyOf(t) === 'matrix' || lyOf(parentOf(t)) === 'matrix') && hit) t = null; // 格子の題・行の見出しの上はマス（ノードのドラッグと同じ）
+    if (t) return { kind: 'node', id: t };
+    if (hit) return { kind: 'cell', hit };
+    const k = K(); return { kind: 'empty', at: { x: (x / k - _panX) / _zoom - 20, y: (y / k - _panY) / _zoom - 15 } };
+  }
+  function _shCue(t, ev){
+    Object.values(_els).forEach(e => e.classList.remove('mm-drop'));
+    if (!t){ _dropCue(null, null); return; }
+    if (t.kind === 'cell'){ _dropCue(null, t.hit, ev); _shTipFit(); return; }
+    _dropCue(null, null);
+    let tip = $('drop-tip'); if (!tip){ tip = document.createElement('div'); tip.id = 'mm-drop-tip'; $('wrap').appendChild(tip); }
+    const P = _shPref(); let txt, cls = 'node';
+    if (t.kind === 'node'){ _els[t.id]?.classList.add('mm-drop'); const tn = node(t.id), nm = tn?.name || '無題';
+      txt = !tn?.content ? `「${nm}」に動画を付ける` : (tn.content.type === 'video' && P.onVid === 'replace') ? `「${nm}」の動画を差し替える` : `「${nm}」の子として作る`; }
+    else { cls = 'new'; txt = P.empty === 'root' ? `「${node(_tree.roots[0])?.name || '無題'}」の子として作る` : 'ここに新しいノードを作る'; }
+    tip.textContent = txt; tip.className = cls; tip.style.display = 'block';
+    const k = K(), r = $('wrap').getBoundingClientRect(); tip.style.left = (ev.clientX - r.left) / k + 14 + 'px'; tip.style.top = (ev.clientY - r.top) / k + 16 + 'px';
+    _shTipFit();
+  }
+  // 一言は画面の中に収める（指の右に置くと、右端のノードでは見切れた）
+  function _shTipFit(){ const tip = $('drop-tip'); if (!tip || tip.style.display === 'none') return; const k = K(), W = $('wrap').getBoundingClientRect().width / k;
+    const w = tip.offsetWidth, l = parseFloat(tip.style.left) || 0; if (l + w > W - 8) tip.style.left = Math.max(8, W - 8 - w) + 'px'; }
+  let _shDragging = false;
+  function _shWire(){
+    $('shelf-btn').onclick = _shToggle;
+    const box = $('shelf');
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-shact],[data-shsrc],[data-f]');
+      if (e.target.closest('.mm-shr-add')){ const row = e.target.closest('.mm-shr'); const it = row && _shItem(row); if (!it) return;
+        const id = node(_sel) ? _sel : _tree.roots[0]; _shDrop(it, { kind: 'node', id }); return; }
+      if (!b) return;
+      if (b.dataset.f === 'shEmpty') return _shSetPref('empty', b.dataset.v);
+      if (b.dataset.f === 'shOnVid') return _shSetPref('onVid', b.dataset.v);
+      if (b.dataset.shsrc){ _sh.src = b.dataset.shsrc; _sh.flt = null; _shRender(); if (_sh.src === 'list' && !_sh.list) _shPickList(); return; }
+      const a = b.dataset.shact;
+      if (a === 'x') _shClose(); else if (a === 'opt'){ _sh.opt = !_sh.opt; _shRender(); }
+      else if (a === 'dir'){ _sh.asc = !_sh.asc; _shRender(); }
+      else if (a === 'list') _shPickList(); else if (a === 'flt') _shFilter(); else if (a === 'unflt'){ _sh.flt = null; _shRender(); }
+    });
+    box.addEventListener('change', e => { if (e.target.dataset.shsort){ _sh.sort = e.target.value; _shRender(); } });
+    box.addEventListener('input', e => { if (!e.target.classList.contains('mm-sf-q')) return; _sh.q = e.target.value;
+      const pos = e.target.selectionStart; _shRender(); const i = box.querySelector('.mm-sf-q'); if (i){ i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) {} } });
+    box.addEventListener('contextmenu', e => { if (e.target.closest('.mm-shr')) e.preventDefault(); });
+    // ドラッグ: マウスは少し動かしたら、指は長押し（0.3秒）してから。長押しの前に動かしたら一覧のスクロール
+    box.addEventListener('pointerdown', e => {
+      const row = e.target.closest('.mm-shr'); if (!row || e.target.closest('.mm-shr-add') || e.button > 0) return;
+      const mouse = e.pointerType === 'mouse'; const sx = e.clientX, sy = e.clientY;
+      let drag = false, ghost = null, tgt = null, timer = null, last = e;
+      const start = () => { const it = _shItem(row); if (!it) return end(); drag = true; _shDragging = true; row.classList.add('mm-shr-src');
+        ghost = document.createElement('div'); ghost.id = 'mm-shg'; ghost.innerHTML = `<div class="uni-vc-thumb">${row.querySelector('.uni-vc-thumb').innerHTML}</div><span data-user-text>${esc(it.name)}</span>`;
+        document.body.appendChild(ghost); ghost._it = it; place(last); navigator.vibrate?.(15); };
+      // 手元の札は指の左上（指の下と右下の一言を隠さない）
+      const place = ev => { if (!ghost) return; const k = K(); ghost.style.left = Math.max(4, ev.clientX / k - ghost.offsetWidth - 10) + 'px'; ghost.style.top = Math.max(4, ev.clientY / k - ghost.offsetHeight - 14) + 'px'; };
+      const move = ev => { last = ev;
+        if (!drag){ if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8){ if (mouse) start(); else end(); } return; }
+        ev.preventDefault(); place(ev); tgt = _shTarget(ev.clientX, ev.clientY); _shCue(tgt, ev); };
+      const tm = ev => { if (drag) ev.preventDefault(); };
+      const end = ev => { clearTimeout(timer);
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('touchmove', tm);
+        const it = ghost?._it; ghost?.remove(); row.classList.remove('mm-shr-src'); _shCue(null); _shDragging = false;
+        if (drag && ev && ev.type === 'pointerup' && it){ const t = _shTarget(ev.clientX, ev.clientY); if (t) _shDrop(it, t); }
+        drag = false; };
+      const up = ev => end(ev);
+      addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      addEventListener('touchmove', tm, { passive: false });
+      if (!mouse) timer = setTimeout(start, 300);
+    });
+  }
+  // リストは今のリストの窓で選ぶ（ライブラリと同じ窓・選ぶだけの形）
+  function _shPickList(){
+    if (!window.cvOpenViewPickerFor){ toast('リストの選択画面を開けませんでした'); return; }
+    window.cvOpenViewPickerFor(vid => { const view = (window._cvGetViews?.() || []).find(v => v && v.id === vid); if (!view) return;
+      _sh.list = { id: vid, name: view.label || view.name || '', vids: (window._cvViewVideos?.(view) || []).filter(v => !v.archived) }; _sh.flt = null; _sh.src = 'list'; _shRender(); });
+  }
+  // 絞り込みは今のフィルターの窓。閉じたときの絞り込み（該当動画）を一覧に出す。ライブラリの絞り込みは持ち込まず、閉じたら戻す（fresh）
+  function _shFilter(){
+    if (!window.uniOpenForNote){ toast('フィルターの窓を開けませんでした'); return; }
+    window._notesFcVideoCallback = () => { window.uniClose?.(); }; // 窓の中で動画を押したら閉じて一覧へ
+    const scope = _sh.src === 'list' ? (_sh.list ? _sh.list.vids : []) : null;
+    // 窓で絞るたびに、一覧もその場で合わせる（v53.161・オーナー「タグの UI で絞った一番右の列のものが、右のリストに表示される」）
+    const onChange = (vids, on) => { _sh.flt = on ? { snap: _sh.flt?.snap || null, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); };
+    window.uniOpenForNote('__fc__', { fresh: true, scope, preset: _sh.flt ? _sh.flt.snap : null, onChange, onClose: (vids, snap, on) => {
+      window._notesFcVideoCallback = null;
+      _sh.flt = on ? { snap, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); } });
   }
   function _sheet(id, title, html, noRemove){
     $('sheet').dataset.id = id; $('sh-title').textContent = title; $('sh-body').innerHTML = html;

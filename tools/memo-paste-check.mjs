@@ -109,13 +109,13 @@ const r9=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinC
   const c=el.querySelector('.snap-cap').getBoundingClientRect(),i=el.querySelector('img').getBoundingClientRect(),m=el.getBoundingClientRect();
   const rs=[...el.querySelector('.snap-cap').getClientRects()];
   out[w]={lines:rs.length,gap:Math.round(m.right-Math.max(...rs.map(x=>x.right))),wrapLeft:rs.length>1?Math.round(rs[rs.length-1].left-m.left):null,sameLine:Math.abs((rs[0].top+rs[0].bottom)/2-(i.top+i.bottom)/2)<14};}
- // ⑩ 写真の行の中にほかの写真・文字が混ざっていても、横並びの部品として右端へ飛ばさない（v53.157・オーナー「このレイアウト崩れる感じなんなの」）
+ // ⑩ 写真の行の中にほかの写真・文字が混ざっていても、横並びの部品として右端へ飛ばさない（v53.162・オーナー「このレイアウト崩れる感じなんなの」）
  el.style.width='500px';
  el.innerHTML=`<div style="margin:4px 0"><a class="ts-link" contenteditable="false" data-sec="257">▶ 4:17</a>&nbsp;<img class="snap-ref" contenteditable="false" data-snap-id="b" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="b">\u200B</span><img class="snap-ref" id="im2" contenteditable="false" data-snap-id="b2" src="${G}" style="height:34px;width:56px"><br>一度起き上がる</div>`;
  const c1=el.querySelector('.snap-cap').getBoundingClientRect(),i2=document.getElementById('im2').getBoundingClientRect(),i1=el.querySelector('img').getBoundingClientRect();
  out.mix={gapToSecond:Math.round(i2.left-i1.right),capW:Math.round(c1.width)};
  el.style.width='';return out;});if(process.env.DBG)console.log(JSON.stringify(r9));   // DBG=1 で ⑧ の中身を出す
-// ⑪ 写真の説明の中で改行すると、説明を終えて写真の行の下にふつうの行ができる（v53.157・オーナー「コメントいれるとおかしくなった」。
+// ⑪ 写真の説明の中で改行すると、説明を終えて写真の行の下にふつうの行ができる（v53.162・オーナー「コメントいれるとおかしくなった」。
 //    前はブラウザが説明の欄（同じ写真の id）ごと次の行に複製し、続けて打った文がその写真の2つ目の説明になった）
 await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;
  el.innerHTML=`<div style="margin:4px 0"><img class="snap-ref" contenteditable="false" data-snap-id="z1" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="z1">\u200B説明</span></div>`;

@@ -434,6 +434,25 @@ export function vpSkip(sec) {
 
 // ── AB ループ ──
 const _ab = { a: null, b: null, loop: false, timer: null, setMode: null }; // setMode: 'a'|'b'|null
+// ループの見張り（0.2秒ごと）。終わりを過ぎたら頭へ戻す。
+// hold: 終了を今の再生位置より手前（今の位置ちょうども）に決めた直後。頭へ飛ばさず続きを再生し、
+// 再生位置が区間に入ったらふつうのループに戻る（v53.157・オーナー「おしりを確定した瞬間に頭にジャンプするのやめて」）
+function _abTick() {
+  if (!_ab.loop || _ab.a == null || _ab.b == null) return;
+  const cur = _getCurrentTime();
+  if (cur == null) return;
+  if (_ab.hold) {
+    if (!(cur >= _ab.a && cur < _ab.b - 0.3)) return;
+    _ab.hold = false;
+  }
+  if (cur >= _ab.b) _seekTo(_ab.a);
+}
+// 終了を動かした後に呼ぶ: 今の再生位置がもう終了を過ぎているなら、頭へ飛ばさない
+function _abHoldIfPast() {
+  if (!_ab.loop || _ab.b == null) return;
+  const cur = _getCurrentTime();
+  if (cur != null && cur >= _ab.b - 0.3) _ab.hold = true;
+}
 
 function _loopSVG() {
   const col = _ab.loop ? '#fff' : 'var(--text)';
@@ -605,7 +624,7 @@ function _abBindLoopSlider() {
     sl.value = v;
     // 即時確定
     if (_abActiveField === 'start') _ab.a = v;
-    else _ab.b = v;
+    else { _ab.b = v; _abHoldIfPast(); }
     _abSetDisp(v);
     // ヘッダーチップも更新
     _abUpdateChips();
@@ -677,7 +696,7 @@ export function vpAbAdjField(delta) {
   const dur = _abDur();
   // 長さが分かっていればそこまで。分からなければ頭打ちにしない。
   const nv = dur > 0 ? Math.max(0, Math.min(dur, cur + delta)) : Math.max(0, cur + delta);
-  if (_abActiveField === 'start') _ab.a = nv; else _ab.b = nv;
+  if (_abActiveField === 'start') _ab.a = nv; else { _ab.b = nv; _abHoldIfPast(); }
   _abSetDisp(nv);
   if (sl) { if (nv > (parseInt(sl.max) || 0)) sl.max = nv; sl.value = nv; }
   _abUpdateChips();
@@ -687,7 +706,7 @@ export function vpAbAdjField(delta) {
 export function vpAbSetCurrentField() {
   const cur = _getCurrentTime();
   if (cur == null) { window.toast?.('動画を再生してください'); return; }
-  if (_abActiveField === 'start') _ab.a = cur; else _ab.b = cur;
+  if (_abActiveField === 'start') _ab.a = cur; else { _ab.b = cur; _abHoldIfPast(); }
   _abSetDisp(cur);
   const sl = document.getElementById('vp-ab-sl');
   if (sl) { if (cur > (parseInt(sl.max) || 0)) sl.max = cur; sl.value = cur; }
@@ -703,11 +722,8 @@ export function vpAbSaveLoop() {
     _ab.loop = true;
     clearInterval(_ab.timer);
     _seekTo(_ab.a);
-    _ab.timer = setInterval(() => {
-      if (!_ab.loop || _ab.a == null || _ab.b == null) return;
-      const cur = _getCurrentTime();
-      if (cur != null && cur >= _ab.b) _seekTo(_ab.a);
-    }, 200);
+    _ab.hold = false;
+    _ab.timer = setInterval(_abTick, 200);
   }
   _ab.setMode = null; // 折りたたむ
   _abRefresh();
@@ -732,11 +748,8 @@ export function vpAbToggleLoop() {
   if (_ab.loop) {
     _seekTo(_ab.a);
     clearInterval(_ab.timer);
-    _ab.timer = setInterval(() => {
-      if (!_ab.loop || _ab.a == null || _ab.b == null) return;
-      const cur = _getCurrentTime();
-      if (cur != null && cur >= _ab.b) _seekTo(_ab.a);
-    }, 200);
+    _ab.hold = false;
+    _ab.timer = setInterval(_abTick, 200);
   } else {
     clearInterval(_ab.timer);
     _ab.timer = null;
@@ -8900,7 +8913,7 @@ function _bindMemoImagePaste(el, id) {
   });
   el.addEventListener('drop', e => take(e, e.dataTransfer));
   el.addEventListener('input', () => _mirrorCapFromMemo(el));
-  // 写真の説明（.snap-cap）の中で改行したら、説明を終えて写真の行の下にふつうの行を作る（v53.157・オーナー「コメントいれるとおかしくなった」）。
+  // 写真の説明（.snap-cap）の中で改行したら、説明を終えて写真の行の下にふつうの行を作る（v53.162・オーナー「コメントいれるとおかしくなった」）。
   // ブラウザに任せると、説明の欄（同じ写真の id）ごと次の行に複製され、続けて打った文がその写真の2つ目の説明になって
   // 行の並びが崩れていた。Android のキーボードは Enter の keydown を送らないことがあるので beforeinput で受ける。
   el.addEventListener('beforeinput', e => {
@@ -9868,11 +9881,8 @@ window._vpDrillKit = {
     _ab.a = a; _ab.b = b; _ab.loop = true; _ab.setMode = null;
     clearInterval(_ab.timer);
     _seekTo(a);
-    _ab.timer = setInterval(() => {
-      if (!_ab.loop || _ab.a == null || _ab.b == null) return;
-      const cur = _getCurrentTime();
-      if (cur != null && cur >= _ab.b) _seekTo(_ab.a);
-    }, 200);
+    _ab.hold = false;
+    _ab.timer = setInterval(_abTick, 200);
     _abRefresh();
   },
   loopStop() { if (!_ab.loop) return; _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _abRefresh(); },

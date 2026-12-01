@@ -143,6 +143,25 @@ const FAKE_YT = () => {
   ck('② ±1秒で端が動き、長さも変わる', card.a === '0:59' && card.b === '3:21' && /2:22/.test(card.len), card);
   await setT(120.4); await pg.evaluate(() => window.wkDrillSetNow('b'));
   ck('② 今の位置で終わりを決める', await pg.textContent('#vp-drill-b') === '2:00');
+  // 終了を「今の位置」で決めた瞬間に頭へ飛ばない（v53.157・オーナー「おしりのほうを確定した瞬間にループの頭にいきなりジャンプするのやめて」）
+  await wait(700);
+  ck('② 終了を「今の位置」で決めても頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 120 && /続きを再生中/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
+  await setT(100); await wait(450); await setT(121); await wait(500);
+  ck('② 再生位置が区間に入ったら、ふつうのループに戻る（終わりで頭へ）', (await yt()).t < 62, await yt());
+  // ループ再生のバー（_ab）でも同じ: ループ中に終了を現在地にしても頭へ飛ばない
+  await pg.evaluate(() => window.wkDrillCancel());
+  const abOk = await pg.evaluate(async () => {
+    const k = window._vpDrillKit, w = ms => new Promise(r => setTimeout(r, ms));
+    const p = window.__yt[window.__yt.length - 1];
+    k.loop(30, 90); await w(300); p.__st.t = 60; await w(300);
+    window.vpAbSwitchField('end'); window.vpAbSetCurrentField(); await w(700);
+    const t1 = p.__st.t;
+    p.__st.t = 40; await w(450); p.__st.t = 200; await w(500);
+    const t2 = p.__st.t; k.loopStop?.();
+    return { t1, t2 };
+  });
+  ck('② ループ再生のバーでも、終了を現在地にした瞬間に頭へ飛ばない・区間に入ればループに戻る', abOk.t1 >= 60 && abOk.t2 < 35, abOk);
+  await pg.evaluate(() => window.wkDrillFromRange('AAAAAAAAAAA', 59, 120)); await wait(300);   // 続きの検査のためにカードを開き直す（開始 0:59・終了 2:00）
   await setT(150); await pg.evaluate(() => window.wkDrillSetNow('a'));
   ck('② 開始を終了より後にはできない', await pg.textContent('#vp-drill-a') === '0:59');
   await pg.evaluate(() => { for (let i = 0; i < 200; i++) window.wkDrillNudge('a', 1); });
