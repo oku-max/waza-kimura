@@ -75,7 +75,10 @@ let _views = [];
 let _curId = null;
 window._cvGetViews = () => _views;
 // リストの中の動画（読むだけ・アーカイブは出さない）。マインドマップの「カスタムリストから付ける」が使う（v53.112）
-window._cvViewVideos = view => { try { return _getViewVideos(view).filter(v => !v.archived); } catch (e) { return []; } };
+// リストの中身（読むだけ・マインドマップの「リストから」と動画の一覧が使う）。
+// 条件で作ったリストは条件と保存した語の両方（_dynamicList＝一覧の本数と同じ）。v53.159 まで語を見ていなかったので、
+// 語で作ったリスト（例: ラッソー）が全部の動画を返していた
+window._cvViewVideos = view => { try { const L = view && view.saveMode === 'dynamic' ? (_dynamicList(view) || []) : _getViewVideos(view); return L.filter(v => !v.archived); } catch (e) { return []; } };
 let _editingViewId = null;
 let _cvSelectedIds = new Set();
 let cvColOrder = [...CV_COL_DEFAULT];
