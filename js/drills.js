@@ -254,6 +254,7 @@
       }
       if (TAP) { const el = document.getElementById('vp-drill-tapnow'); if (el) el.textContent = fmt(KIT().now() ?? 0); return; }
       const t = KIT().now(); if (t == null) return;
+      if (MK.seekAt && Date.now() - MK.seekAt < 900) return;   // 移動した直後は、プレイヤーがまだ前の時刻を返すことがある（それを見て頭へ飛ばさない）
       if (MK.hold) {
         if (!(t >= MK.a && t < MK.b - 0.3)) return;
         MK.hold = false;
@@ -299,11 +300,18 @@
       </div>
     </div>`;
   }
-  function syncEdge(k) {
+  function syncEdge(k, now) {
     const ea = document.getElementById('vp-drill-a'), eb = document.getElementById('vp-drill-b'), ln = document.getElementById('vp-drill-len');
     if (ea) ea.textContent = fmt(MK.a); if (eb) eb.textContent = fmt(MK.b); if (ln) ln.textContent = '長さ ' + fmt(MK.b - MK.a);
-    MK.hold = false;
-    KIT().seek(k === 'a' ? MK.a : Math.max(MK.a, MK.b - 3));   // 終わりを動かしたら、終わりの3秒前から見せる
+    // 「今の位置」で決めたときは動かさない（v53.157・オーナー「おしりを確定した瞬間に頭にいきなりジャンプするのやめて」）。
+    // 終了を今の位置にしたら、そのまま続きを再生し、再生位置が区間に入ったらふつうのループに戻る（2回押しの「ここまで」と同じ）
+    if (now) {
+      MK.hold = k === 'b';
+      const el = document.getElementById('vp-drill-loops'); if (el) el.textContent = MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`;
+      return;
+    }
+    MK.hold = false; MK.seekAt = Date.now();
+    KIT().seek(k === 'a' ? MK.a : Math.max(MK.a, MK.b - 3));   // ± で終わりを動かしたら、終わりの3秒前から見せる
   }
   window.wkDrillNudge = function (k, d) {
     if (!MK) return;
@@ -317,7 +325,7 @@
     const t = KIT().now(); if (t == null) return;
     const v = Math.floor(t);
     if (k === 'a' ? v > MK.b - 1 : v < MK.a + 1) { toast('開始は終了より前にしてください'); return; }
-    MK[k] = v; syncEdge(k);
+    MK[k] = v; syncEdge(k, true);
   };
   window.wkDrillName = v => { if (MK) MK.title = v; };
   window.wkDrillMir = () => { if (!MK) return; MK.mir = !MK.mir; KIT().setMirror(MK.mir); renderSlot(); };
@@ -791,7 +799,9 @@
     const m = document.createElement('div'); m.id = 'drl-pop'; m.className = 'cv-picker-edit-menu';
     m.innerHTML = items.map(([k, l]) => `<button data-act="${k}">${l}</button>`).join('');
     (host || document.body).appendChild(m);
-    if (!host) Object.assign(m.style, { position: 'fixed', zIndex: 9200 });
+    // 重なりは CSS の #drl-pop（z-index 10045）に任せる。前はここで 9200 を書いて CSS を上書きし、
+    // マインドマップ／マップから開いた動画パネル（z-index 10000）の裏に出て、⋯ を押しても何も出ないように見えた（v53.156）
+    if (!host) m.style.position = 'fixed';
     const k = host ? 1 : (window.wkZoomK?.() || 1), r0 = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
     const r = { top: r0.top / k, bottom: r0.bottom / k, right: r0.right / k }, vw = window.innerWidth / k, vh = window.innerHeight / k;
     m.style.left = Math.max(8, Math.min(r.right - mw, vw - mw - 8)) + 'px';

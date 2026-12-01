@@ -807,7 +807,7 @@ window._cvSyncRemote = async function(force) {
       });
       _cvLastSynced[v.id] = sig;
       _cvSeenInCloud.add(v.id);
-      window._cvPendDel?.(v.id);   // 送れたので「まだ送れていない」の控えから外す（v53.063）
+      window._cvPendDel?.(v.id);   // 送れたので「まだ送れていない」の控えから外す（v53.159）
       wrote++;
     } catch (e) { failed++; console.error('[cvSync] 保存失敗', v.id, e); }
   }
@@ -1206,7 +1206,7 @@ async function _cvLoadAndMerge(uid, legacyArr) {
   if (!_cvMigrated) legacy.forEach((v, i) => { if (v && v.id) map.set(v.id, { v, order: i }); });
   perDoc.forEach((e, id) => map.set(id, e));
   perDoc.forEach((e, id) => _cvSeenInCloud.add(id));
-  // この端末で作って、まだ一度も送れていないリスト（v53.063）。起動の読み込み中に作ったものは送られておらず、
+  // この端末で作って、まだ一度も送れていないリスト（v53.159）。起動の読み込み中に作ったものは送られておらず、
   // ここで落とすと作った端末からも消えていた。控え（wk_cv_pending）にある id だけを手元から残す（下の needSeed で送る）。
   // 控えに載るのはこの端末で作ったものだけなので、ほかの端末で消したリストは生き返らない。
   try {

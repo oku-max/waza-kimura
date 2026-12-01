@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — マインドマップに動画の一覧からドラッグで入れる</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない（localStorage も Firestore も触らない）。動かした結果はこのページの中だけ。
+  オーナー（2026-12-01）:「動画のリストをどっかに出して、ドラッグドロップでノードに追加するとか、
+  ドラッグしたらそれが新しいノードとしてできるみたいなことができると最高」
+  一覧の行の見た目は「📎 付ける」で開くフィルターの窓の右の列（該当動画）と同じ形。
+  ドラッグ中の行き先の見せ方は、マップのノードのドラッグ（v53.146 の緑の枠・青いマス・指のそばの一言）と同じ。
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--text:#e5e5e7;--text2:#ababab;--text3:#8e8e93;--border:#48484a;--accent:#e5c47a;--green:#34c759;--blue:#3b82f6}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.top{padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12px;line-height:1.7}
+.top h1{font-size:14px;margin-bottom:2px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;align-items:center}
+.opts .q{color:var(--text2)}
+.seg{display:inline-flex;gap:4px}
+.seg button,.sw button{border:1.5px solid var(--border);background:transparent;border-radius:8px;padding:3px 9px;font-size:12px}
+.seg button.on,.sw button.on{border-color:var(--accent)}
+.stage{position:relative;display:flex;height:calc(100vh - 118px);min-height:520px}
+/* マップ */
+.map{position:relative;flex:1;overflow:hidden;background:var(--bg);background-image:radial-gradient(#333 1px,transparent 1px);background-size:22px 22px;touch-action:none}
+.mapbar{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:3}
+.mapbar button{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px}
+.mapbar button.on{border-color:var(--accent);color:var(--accent)}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg.lines{position:absolute;left:0;top:0;width:2000px;height:1400px;overflow:visible;pointer-events:none}
+.node{position:absolute;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:7px 10px;font-size:12.5px;min-width:90px;max-width:230px;white-space:nowrap}
+.node.root{font-weight:700;font-size:14px;background:transparent;border:none;padding:4px 2px}
+.node .nm{overflow:hidden;text-overflow:ellipsis}
+.vrow{display:flex;align-items:center;gap:7px;margin-top:6px;background:#242426;border-radius:7px;padding:4px 5px}
+.vrow .th{width:38px;height:22px;border-radius:4px;flex-shrink:0}
+.vrow .vt{flex:1;min-width:0;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.vrow .pl{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#1a1a1a;font-size:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.vrow .lp{font-size:10px;color:var(--green);flex-shrink:0}
+.node.drop{border-color:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.35)}
+.node.fresh{animation:fresh 1.2s ease}
+@keyframes fresh{0%{box-shadow:0 0 0 6px rgba(229,196,122,.7)}100%{box-shadow:0 0 0 0 rgba(229,196,122,0)}}
+.grid{position:absolute;border:1.5px solid var(--border);border-radius:9px;background:#232325;font-size:11px}
+.grid .gt{text-align:center;font-weight:700;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+.grid table{border-collapse:collapse;width:100%}
+.grid th{font-weight:400;color:var(--text3);padding:5px 6px;border-bottom:1px solid var(--border);border-left:1px solid var(--border)}
+.grid td{border-top:1px solid var(--border);border-left:1px solid var(--border);vertical-align:top;padding:6px;height:56px}
+.grid td.rh{font-weight:700;border-left:none;vertical-align:middle;width:110px}
+.grid td.cell.drop{background:rgba(59,130,246,.25);box-shadow:inset 0 0 0 2px var(--blue)}
+.grid .cn{background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:5px 7px;margin-bottom:5px;max-width:200px}
+.grid .cn.fresh{animation:fresh 1.2s ease}
+.tip{position:absolute;z-index:30;pointer-events:none;font-size:11.5px;padding:4px 9px;border-radius:7px;white-space:nowrap;display:none}
+.tip.node{background:#0e3b1e;color:#7fe0a0;border:1px solid var(--green)}
+.tip.cell{background:#10284d;color:#9cc3ff;border:1px solid var(--blue)}
+.tip.free{background:#3a3220;color:#f1d59a;border:1px solid var(--accent)}
+.ghost{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;gap:7px;background:var(--surface);border:1.5px solid var(--accent);border-radius:8px;padding:4px 8px;font-size:11.5px;max-width:240px;box-shadow:0 6px 18px rgba(0,0,0,.4);opacity:.95;display:none}
+.ghost .th{width:38px;height:22px;border-radius:4px;flex-shrink:0}
+.ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placer{position:absolute;width:150px;height:34px;border:1.5px dashed var(--accent);border-radius:10px;display:none;pointer-events:none}
+/* 動画の一覧（右・スマホは下） */
+.shelf{width:340px;flex:0 0 340px;border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.shelf.closed{display:none}
+.sh-hd{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.sh-hd b{flex:1;font-size:13px}
+.sh-hd .x{border:1px solid var(--border);background:transparent;border-radius:8px;width:28px;height:28px}
+.src{display:flex;gap:4px;padding:8px 10px 0}
+.src button{flex:1;border:1.5px solid var(--border);background:transparent;border-radius:8px;padding:5px 0;font-size:11.5px}
+.src button.on{border-color:var(--accent);color:var(--accent)}
+.lists{padding:6px 10px 0;display:none}
+.lists select{width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px;font-family:inherit;font-size:12px}
+.search{padding:8px 10px;border-bottom:1px solid var(--border)}
+.search input{width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12.5px;font-family:inherit}
+.hint{font-size:11px;color:var(--text3);padding:6px 12px}
+.vlist{flex:1;overflow-y:auto;min-height:0}
+.vr{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.vr:hover{background:var(--surface2)}
+.vr.held{background:rgba(229,196,122,.12)}
+.vr .th{width:64px;height:36px;border-radius:5px;flex-shrink:0;position:relative}
+.vr .th i{position:absolute;right:3px;bottom:2px;font-size:9px;font-style:normal;background:rgba(0,0,0,.7);color:#fff;padding:0 3px;border-radius:3px}
+.vr .tx{flex:1;min-width:0}
+.vr .tt{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vr .ch{font-size:11px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vr .grip{color:var(--text3);font-size:14px}
+.vr .lpb{font-size:10px;color:var(--green);border:1px solid var(--green);border-radius:4px;padding:0 4px;margin-left:4px}
+.notes{font-size:12.5px;line-height:1.85;padding:12px 16px 40px;max-width:900px}
+.notes h2{font-size:13px;margin:12px 0 4px}
+.notes table{border-collapse:collapse;margin:4px 0}
+.notes td,.notes th{border:1px solid var(--border);padding:4px 8px;font-size:12px;text-align:left}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;font-size:12.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99;max-width:92vw}
+.toast.on{opacity:1}
+/* スマホ */
+body.phone .stage{flex-direction:column;max-width:390px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border);height:780px}
+body.phone .map{flex:1}
+body.phone .shelf{width:auto;flex:0 0 300px;border-left:0;border-top:1px solid var(--border)}
+body.phone .world{transform:scale(.62)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>マインドマップ — 動画の一覧からドラッグでノードを作る・付ける</h1>
+  右の一覧の行をつかんでマップへ持っていってください（スマホは<b>押し続けてから</b>動かす）。行き先に色と一言が出ます。押した結果はこのページの中だけです。
+  <div class="opts">
+    <span class="q">決めてほしいこと①　何も無い所に落としたら</span>
+    <span class="seg" data-opt="free"><button data-v="float" class="on">その場所に独立したノード</button><button data-v="root">中心のテーマの子</button></span>
+    <span class="q">②　動画のあるノードの上に落としたら</span>
+    <span class="seg" data-opt="onvid"><button data-v="child" class="on">その子として足す</button><button data-v="replace">動画を入れ替える</button></span>
+  </div>
+  <div class="opts sw"><button data-w="pc" class="on">PC</button><button data-w="phone">スマホ</button></div>
+</div>
+<div class="stage">
+  <div class="map" id="map">
+    <div class="mapbar"><button id="b-shelf" class="on">🎬 動画の一覧</button><button>📎 付ける</button><button>↗ つなぐ</button></div>
+    <div class="world" id="world"><svg class="lines" id="lines"></svg><div class="placer" id="placer"></div></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <div class="shelf" id="shelf">
+    <div class="sh-hd"><b>🎬 動画の一覧</b><button class="x" id="sh-x" title="閉じる">✕</button></div>
+    <div class="src"><button data-s="lib" class="on">🎬 ライブラリ</button><button data-s="list">📋 リスト</button><button data-s="loop">↻ ループ</button></div>
+    <div class="lists" id="lists"><select><option>ラッソー（140本）</option><option>Lachlan Giles _Guard Retention（39本）</option><option>スマッシュ（3000本）</option></select></div>
+    <div class="search"><input id="q" placeholder="🔍 タイトル・チャンネル・プレイリストで探す"></div>
+    <div class="hint" id="hint">行をつかんでマップへ。何も無い所・ノードの上・マスの中に落とせます。</div>
+    <div class="vlist" id="vlist"></div>
+  </div>
+</div>
+<div class="notes">
+  <h2>落とした所とできること</h2>
+  <table>
+    <tr><th>落とした所（色）</th><th>どうなるか</th></tr>
+    <tr><td>何も無い所（金の点線の枠）</td><td>上の①の選び方で、動画の付いた新しいノード。名前は動画の題名（あとで直せる）</td></tr>
+    <tr><td>動画の無いノードの上（緑）</td><td>そのノードに動画を付ける（今の「📎 付ける」と同じ形）</td></tr>
+    <tr><td>動画のあるノードの上（緑）</td><td>上の②の選び方</td></tr>
+    <tr><td>マトリックスのマス（青）</td><td>そのマスに、動画の付いた新しいノード</td></tr>
+    <tr><td>ループを落とす</td><td>上と同じ。そのノードはループの区間でくり返す（今の「📎 付ける ＞ ループ」と同じ）</td></tr>
+  </table>
+  <h2>そのほか</h2>
+  <ul style="padding-left:18px">
+    <li>一覧は「🎬 動画の一覧」で出し入れ。PC は右（再生パネルと同じ場所・再生中は再生パネルが前）、スマホは下。</li>
+    <li>一覧の中身は「📎 付ける」と同じ3つの入口（ライブラリ・カスタムリスト・ループ）。アーカイブは出さない。ライブラリの絞り込みは持ち込まない（v53.146 と同じ）。</li>
+    <li>落とした後は ↶ 1回で元に戻る。動画・リスト・ループのデータは1文字も変えない（書くのはマップのノードだけ）。</li>
+    <li>スマホは行を押し続けて（約0.3秒）からつかむ。そのまま上下に動かすと一覧のスクロール。</li>
+  </ul>
+</div>
+<div class="ghost" id="ghost"><i class="th"></i><span></span></div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let tt; const toast=t=>{const e=$('#toast'); e.textContent=t; e.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>e.classList.remove('on'),2600);};
+const OPT={free:'float',onvid:'child'};
+$$('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.onclick=()=>{s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); OPT[s.dataset.opt]=b.dataset.v;}));
+$$('.sw button').forEach(b=>b.onclick=()=>{$$('.sw button').forEach(x=>x.classList.toggle('on',x===b)); document.body.classList.toggle('phone',b.dataset.w==='phone');});
+const G=['linear-gradient(135deg,#5b6b7a,#2b3440)','linear-gradient(135deg,#7a5b3a,#3a2a1a)','linear-gradient(135deg,#3a6b5b,#1a3a2a)','linear-gradient(135deg,#6b3a5b,#2a1a2a)','linear-gradient(135deg,#3a4f7a,#1a233a)','linear-gradient(135deg,#7a7a3a,#3a3a1a)'];
+const LIB=[
+ {t:'【耐えられない】ラッソーガード最強の絶対スイープ',c:'クリアン柔術部',d:'12:40'},
+ {t:'13.ラッソー＆モディファイドラッソー',c:'Lachlan Giles & Ariel Tabak',d:'8:05'},
+ {t:'14_ダブルスリーブの崩し',c:'Lachlan Giles & Ariel Tabak',d:'6:12'},
+ {t:'02_相手との距離',c:'Lachlan Giles & Ariel Tabak',d:'4:58'},
+ {t:'01 エントリー前の攻防',c:'Miky musmeci',d:'9:31'},
+ {t:'押さえ込まれてからのカウボーイスイープ',c:'BJJ Fanatics',d:'7:20'},
+ {t:'スパイダーラッソーからのオモプラッタ',c:'クリアン柔術部',d:'10:02'},
+ {t:'Xガードの入り方 3パターン',c:'John Danaher',d:'15:44'},
+];
+const LOOPS=[{t:'Xガードスイープ',c:'0:55 · 13.ラッソー＆モディファイドラッソー',d:'1:35–2:30',loop:1},{t:'スタンドアップだけ',c:'0:32 · 13.ラッソー＆モディファイドラッソー',d:'2:30–3:02',loop:1},{t:'足フックの位置',c:'0:20 · 01 エントリー前の攻防',d:'0:40–1:00',loop:1}];
+let src='lib';
+function listRows(){
+  const q=$('#q').value.trim().toLowerCase();
+  const arr=(src==='loop'?LOOPS:src==='list'?LIB.slice(0,4):LIB).filter(v=>!q||(v.t+v.c).toLowerCase().includes(q));
+  $('#vlist').innerHTML=arr.map((v,i)=>`<div class="vr" data-i="${(src==='loop'?'L':'V')+(src==='loop'?LOOPS:LIB).indexOf(v)}"><span class="th" style="background:${G[i%G.length]}"><i>${v.d}</i></span><span class="tx"><div class="tt">${v.t}</div><div class="ch">${v.c}${v.loop?'<span class="lpb">LOOP</span>':''}</div></span><span class="grip">⠿</span></div>`).join('')||'<div class="hint">見つかりません</div>';
+  $('#lists').style.display=src==='list'?'block':'none';
+}
+$$('.src button').forEach(b=>b.onclick=()=>{$$('.src button').forEach(x=>x.classList.toggle('on',x===b)); src=b.dataset.s; listRows();});
+$('#q').oninput=listRows;
+const shelfToggle=on=>{$('#shelf').classList.toggle('closed',!on); $('#b-shelf').classList.toggle('on',on);};
+$('#b-shelf').onclick=()=>shelfToggle($('#shelf').classList.contains('closed'));
+$('#sh-x').onclick=()=>shelfToggle(false);
+// ── マップ（見本のデータ） ──
+let N=[
+ {id:'r',x:40,y:60,name:'中心のテーマ',root:1},
+ {id:'a',x:60,y:110,name:'抑え込まれた',vid:{t:'押さえ込まれてからのカウボーイスイープ',g:5}},
+ {id:'b',x:60,y:560,name:'もろもろテクニック、コツ'},
+ {id:'c',x:300,y:560,name:'足フックでコントロール',vid:{t:'01 エントリー前の攻防',g:4},p:'b'},
+];
+N.forEach(n=>{ if(!n.root && !n.p) n.p='r'; });
+let CELLS={'0-0':[{name:'床けって前へ崩す'}],'0-1':[{name:'足もって草刈り',vid:{t:'【耐えられない】ラッソーガード…',g:0}}],'1-0':[{name:'崩し１',vid:{t:'14_ダブルスリーブの崩し',g:2}}],'1-1':[],'2-0':[{name:'袖をひいて足を足をまえだす'}],'2-1':[]};
+const ROWS=['右手：パンツグリップor','右手：袖持ち・スパイダー','右手：襟もち'], COLS=['崩し','vs スタンディング'];
+const GRID={x:60,y:200};
+let past=[]; const snap=()=>past.push(JSON.stringify({N,CELLS}));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const vrow=v=>v?`<div class="vrow"><i class="th" style="background:${G[v.g%G.length]}"></i><span class="vt">${esc(v.t)}</span>${v.loop?'<span class="lp">↻ '+esc(v.loop)+'</span>':''}<span class="pl">▶</span></div>`:'';
+function render(fresh){
+  const w=$('#world'); w.querySelectorAll('.node,.grid').forEach(e=>e.remove());
+  N.forEach(n=>{ const d=document.createElement('div'); d.className='node'+(n.root?' root':'')+(fresh===n.id?' fresh':''); d.dataset.id=n.id; d.style.left=n.x+'px'; d.style.top=n.y+'px';
+    d.innerHTML=`<div class="nm">${esc(n.name)}</div>`+vrow(n.vid); w.appendChild(d); });
+  const g=document.createElement('div'); g.className='grid'; g.style.left=GRID.x+'px'; g.style.top=GRID.y+'px'; g.style.width='560px';
+  g.innerHTML=`<div class="gt">相手：スタンディング</div><table><tr><th style="border-left:none"></th>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr>`+
+    ROWS.map((r,ri)=>`<tr><td class="rh">${r}</td>`+COLS.map((c,ci)=>`<td class="cell" data-cell="${ri}-${ci}" data-r="${esc(r)}" data-c="${esc(c)}">`+(CELLS[ri+'-'+ci]||[]).map((n,k)=>`<div class="cn${fresh===ri+'-'+ci+'-'+k?' fresh':''}" data-cid="${ri}-${ci}-${k}">${esc(n.name)}${vrow(n.vid)}</div>`).join('')+`</td>`).join('')+`</tr>`).join('')+`</table>`;
+  w.appendChild(g);
+  // 線（親の左下から子の左へ・ツリー表に似せる）
+  const sv=$('#lines'); let p='';
+  const el=id=>w.querySelector(`.node[data-id="${id}"]`);
+  N.filter(n=>n.p).forEach(n=>{ const P=el(n.p), C=el(n.id); if(!P||!C) return; const px=P.offsetLeft+12, py=P.offsetTop+P.offsetHeight, cx=C.offsetLeft, cy=C.offsetTop+C.offsetHeight/2;
+    p+= n.p==='r' ? `<path d="M${px} ${py} V${cy} H${cx}" stroke="#2f9e44" stroke-width="2.5" fill="none"/>` : `<path d="M${P.offsetLeft+P.offsetWidth} ${P.offsetTop+P.offsetHeight/2} H${cx}" stroke="#2f9e44" stroke-width="2.5" fill="none"/>`; });
+  const R=el('r'); p+=`<path d="M${R.offsetLeft+12} ${R.offsetTop+R.offsetHeight} V${GRID.y+20} H${GRID.x}" stroke="#2f9e44" stroke-width="2.5" fill="none"/>`;
+  sv.innerHTML=p;
+}
+// ── ドラッグ ──
+let drag=null, holdT=null;
+const scale=()=>document.body.classList.contains('phone')?0.62:1;
+function itemOf(key){ return key[0]==='L'? {...LOOPS[+key.slice(1)], loop:LOOPS[+key.slice(1)].d} : LIB[+key.slice(1)]; }
+function begin(row,ev){
+  const it=itemOf(row.dataset.i); const gi=[...$$('#vlist .vr')].indexOf(row);
+  drag={it,gi,row}; row.classList.add('held');
+  const gh=$('#ghost'); gh.querySelector('.th').style.background=G[gi%G.length]; gh.querySelector('span').textContent=(it.loop?'↻ ':'')+it.t; gh.style.display='flex'; move(ev);
+}
+function hitAt(cx,cy){
+  const els=document.elementsFromPoint(cx,cy);
+  const cn=els.find(e=>e.classList?.contains('cn')); if(cn) return {kind:'cn',el:cn};
+  const nd=els.find(e=>e.classList?.contains('node')); if(nd) return {kind:'node',el:nd};
+  const cell=els.find(e=>e.classList?.contains('cell')); if(cell) return {kind:'cell',el:cell};
+  if(els.find(e=>e.id==='map')) return {kind:'free'};
+  return null;
+}
+function move(ev){
+  if(!drag) return; const gh=$('#ghost'); gh.style.left=(ev.clientX+12)+'px'; gh.style.top=(ev.clientY+10)+'px';
+  $$('.node.drop,.cell.drop').forEach(e=>e.classList.remove('drop')); const tip=$('#tip'), pl=$('#placer'); pl.style.display='none';
+  const h=hitAt(ev.clientX,ev.clientY); drag.hit=h; const mr=$('#map').getBoundingClientRect();
+  if(!h){ tip.style.display='none'; return; }
+  let txt='',cls='node';
+  if(h.kind==='node'){ h.el.classList.add('drop'); const n=N.find(x=>x.id===h.el.dataset.id);
+    txt = n.root ? `「${n.name}」の子として新しいノード` : !n.vid ? `「${n.name}」に動画を付ける` : (OPT.onvid==='child'?`「${n.name}」の子として新しいノード`:`「${n.name}」の動画を入れ替える`); }
+  else if(h.kind==='cn'){ h.el.closest('.cell').classList.remove('drop'); h.el.style.outline='2px solid var(--green)'; setTimeout(()=>h.el&&(h.el.style.outline=''),0);
+    const [r,c,k]=h.el.dataset.cid.split('-'); const n=CELLS[r+'-'+c][+k]; txt=!n.vid?`「${n.name}」に動画を付ける（マスの中）`:(OPT.onvid==='child'?`「${n.name}」の後ろにつなぐ（マスの中）`:`「${n.name}」の動画を入れ替える`); }
+  else if(h.kind==='cell'){ h.el.classList.add('drop'); txt=`マスに入れる：${h.el.dataset.r} × ${h.el.dataset.c}`; cls='cell'; }
+  else { cls='free'; txt = OPT.free==='float' ? 'ここに新しいノード（どこにもつながない）' : '中心のテーマの子として新しいノード';
+    const s=scale(); pl.style.display='block'; pl.style.left=((ev.clientX-mr.left)/s-20)+'px'; pl.style.top=((ev.clientY-mr.top)/s-17)+'px'; }
+  tip.className='tip '+cls; tip.textContent=txt; tip.style.display='block'; tip.style.left=(ev.clientX-mr.left+14)+'px'; tip.style.top=(ev.clientY-mr.top+18)+'px';
+}
+function end(ev){
+  if(!drag) return; const {it,gi,hit,row}=drag; drag=null; row.classList.remove('held');
+  $('#ghost').style.display='none'; $('#tip').style.display='none'; $('#placer').style.display='none'; $$('.node.drop,.cell.drop').forEach(e=>e.classList.remove('drop'));
+  if(!hit) return; const v={t:it.t,g:gi,loop:it.loop||null}; const name=it.t.length>18?it.t.slice(0,18)+'…':it.t;
+  snap(); const mr=$('#map').getBoundingClientRect(), s=scale(); let fresh=null, msg='';
+  if(hit.kind==='free'){ const id='n'+Date.now(); const n={id,x:(ev.clientX-mr.left)/s-20,y:(ev.clientY-mr.top)/s-17,name,vid:v}; if(OPT.free==='root') n.p='r'; N.push(n); fresh=id; msg=OPT.free==='root'?'中心のテーマの子として作りました':'その場所に新しいノードを作りました'; }
+  else if(hit.kind==='node'){ const n=N.find(x=>x.id===hit.el.dataset.id);
+    if(n.root || (n.vid && OPT.onvid==='child')){ const id='n'+Date.now(); const kids=N.filter(x=>x.p===n.id); const last=kids.length?kids[kids.length-1]:n;
+      N.push({id,p:n.id,x:n.root?n.x+20:n.x+(n.el?0:0)+ (n.root?0:Math.max(220,hit.el.offsetWidth+30)),y:n.root?Math.max(...N.map(x=>x.y))+70:last.y+(kids.length?70:0),name,vid:v}); fresh=id; msg=`「${n.name}」の子として作りました`; }
+    else { n.vid=v; fresh=n.id; msg=n.vid&&OPT.onvid==='replace'?`「${n.name}」の動画を入れ替えました`:`「${n.name}」に動画を付けました`; } }
+  else if(hit.kind==='cn'){ const [r,c,k]=hit.el.dataset.cid.split('-'); const n=CELLS[r+'-'+c][+k];
+    if(n.vid && OPT.onvid==='child'){ CELLS[r+'-'+c].splice(+k+1,0,{name,vid:v}); fresh=r+'-'+c+'-'+(+k+1); msg=`「${n.name}」の後ろにつなぎました`; } else { n.vid=v; fresh=r+'-'+c+'-'+k; msg=`「${n.name}」に動画を付けました`; } }
+  else if(hit.kind==='cell'){ const key=hit.el.dataset.cell; (CELLS[key]=CELLS[key]||[]).push({name,vid:v}); fresh=key+'-'+(CELLS[key].length-1); msg='マスに入れました'; }
+  render(fresh); toast(msg+'（↶ で戻せます）');
+}
+$('#vlist').addEventListener('pointerdown',ev=>{
+  const row=ev.target.closest('.vr'); if(!row) return;
+  if(ev.pointerType==='mouse'){ ev.preventDefault(); begin(row,ev); return; }
+  // 指: 押し続けたらつかむ（動かしたら一覧のスクロール）
+  const x0=ev.clientX,y0=ev.clientY; clearTimeout(holdT);
+  holdT=setTimeout(()=>{ begin(row,ev); try{row.setPointerCapture(ev.pointerId);}catch(e){} },300);
+  const cancel=e2=>{ if(!drag&&(Math.abs(e2.clientX-x0)>8||Math.abs(e2.clientY-y0)>8)) clearTimeout(holdT); };
+  row.addEventListener('pointermove',cancel,{once:false}); row.addEventListener('pointerup',()=>clearTimeout(holdT),{once:true});
+});
+addEventListener('pointermove',ev=>{ if(drag){ ev.preventDefault(); move(ev); } },{passive:false});
+addEventListener('pointerup',end); addEventListener('pointercancel',()=>{ if(drag){ drag.hit=null; end({}); } });
+addEventListener('keydown',e=>{ if((e.metaKey||e.ctrlKey)&&e.key==='z'&&past.length){ const o=JSON.parse(past.pop()); N=o.N; CELLS=o.CELLS; render(); toast('元に戻しました'); } });
+listRows(); render();
+})();
+</script>
+</body>
+</html>

@@ -634,7 +634,7 @@ function _load() {
   } catch(e) { _views = []; }
 }
 
-// ── この端末で作って、まだクラウドへ送れていないリスト（v53.063）──
+// ── この端末で作って、まだクラウドへ送れていないリスト（v53.159）──
 // 起動の読み込みが終わるまでは送らない（firebase.js の _settingsReady）。読み込みが終わるとクラウドの一覧で
 // 手元の一覧を置き換えるので、その間に作ったリストは手元からも消えていた（オーナー「新しくつくったリストが端末を横断して保存されていない」）。
 // 作ったときに id だけを控え、送れたら外す。起動時のまとめ（_cvLoadAndMerge）は、控えにある id だけを手元から残して送る。
@@ -4036,6 +4036,7 @@ window.cvConfirm = function() {
     view.filterConditions = null;
     view.videoIds = [...new Set(_cvNewForAdd)].filter(x => known.has(x));
     _views.push(view);
+    _cvPendAdd(view.id);
     _save();
     window.cvCloseModal();
     window.toast?.(view.videoIds.length === 1 ? `📋「${name}」を作って追加しました` : `📋「${name}」を作って${view.videoIds.length}本を追加しました`);
