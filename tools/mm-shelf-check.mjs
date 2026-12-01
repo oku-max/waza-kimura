@@ -177,6 +177,15 @@ ck('リスト: 押すと今のリストの窓が開く', await A.evaluate(() => 
 await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('手動・表')).click()); await A.waitForTimeout(400);
 rs = await rows();
 ck('リスト: 選んだリストの動画だけ（アーカイブなし）', rs.slice().sort().join() === ['v1','v2','v3','v4','v6','v9','v12','v15'].sort().join() && await A.evaluate(() => document.getElementById('mm-shelf').innerText.includes('手動・表')), rs.join());
+// 語で作ったリスト・条件＋語のリスト: 中身はリストの窓の本数と同じ（v53.159 まで語を見ず全部の動画が出ていた）
+for (const [label, want] of [['語で作ったリスト', v => v.title.includes('beta')], ['語・カード', v => v.channel === 'C2' && v.title.includes('alpha')]]) {
+  await A.click('#mm-shelf [data-shact="list"]'); await A.waitForTimeout(400);
+  const pick = await A.evaluate(l => { const r = [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes(l)); const n = (r.innerText.match(/(\d+)本/) || [])[1]; r.click(); return +n; }, label); await A.waitForTimeout(400);
+  const got = await rows(); const exp = await A.evaluate(src => { const f = eval(src); return window.videos.filter(v => !v.archived && f(v)).map(v => v.id).sort().join(); }, want.toString());
+  ck(`リスト「${label}」: 一覧はリストの中身だけ（リストの窓の本数 ${pick} 本と同じ）`, got.slice().sort().join() === exp && got.length === pick, JSON.stringify({ got, exp, pick }));
+}
+await A.click('#mm-shelf [data-shact="list"]'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('手動・表')).click()); await A.waitForTimeout(400);
 // 絞り込み: 今のフィルターの窓
 const libState = () => A.evaluate(() => ({ ch: [...(window.filters?.channel || [])].join(), pl: [...(window.filters?.playlist || [])].join(), q: window.wkSearchWord?.() }));
 const lib0 = await libState();
