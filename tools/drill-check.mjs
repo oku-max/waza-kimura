@@ -148,7 +148,7 @@ const FAKE_YT = () => {
   ck('② 終了を「今の位置」で決めても頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 120 && /続きを再生中/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
   await setT(100); await wait(450); await setT(119.6); await wait(900);
   ck('② 再生位置が区間に入ったら、ふつうのループに戻る（終わりで頭へ）', (await yt()).t < 62, await yt());
-  // 終わりより先へ手で動かしたら引き戻さない → 「今の位置」で終わりを先へ伸ばせる（v53.158・オーナー「終わりをもっと先に伸ばしたいのにそれ以上先を再生できない」）
+  // 終わりより先へ手で動かしたら引き戻さない → 「今の位置」で終わりを先へ伸ばせる（v53.165・オーナー「終わりをもっと先に伸ばしたいのにそれ以上先を再生できない」）
   await setT(100); await wait(450); await setT(140); await wait(900);
   ck('② 終わりより先へ手で動かしても引き戻さない（区間の外を再生中）', (await yt()).t >= 140 && /区間の外/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
   await pg.evaluate(() => window.wkDrillSetNow('b')); await wait(500);

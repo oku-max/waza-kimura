@@ -75,7 +75,10 @@ let _views = [];
 let _curId = null;
 window._cvGetViews = () => _views;
 // リストの中の動画（読むだけ・アーカイブは出さない）。マインドマップの「カスタムリストから付ける」が使う（v53.112）
-window._cvViewVideos = view => { try { return _getViewVideos(view).filter(v => !v.archived); } catch (e) { return []; } };
+// リストの中身（読むだけ・マインドマップの「リストから」と動画の一覧が使う）。
+// 条件で作ったリストは条件と保存した語の両方（_dynamicList＝一覧の本数と同じ）。v53.160 まで語を見ていなかったので、
+// 語で作ったリスト（例: ラッソー）が全部の動画を返していた
+window._cvViewVideos = view => { try { const L = view && view.saveMode === 'dynamic' ? (_dynamicList(view) || []) : _getViewVideos(view); return L.filter(v => !v.archived); } catch (e) { return []; } };
 let _editingViewId = null;
 let _cvSelectedIds = new Set();
 let cvColOrder = [...CV_COL_DEFAULT];
@@ -287,6 +290,22 @@ function _cvSkipGids() {
   const _R = window.tagRegistry;
   return (_R && _R.pref && _R.pref('unusedCondApply') === false) ? _R.groups().filter(g => g.slot < 0).map(g => g.id) : [];
 }
+// 条件で作ったリストの条件を、フィルターの窓の形（_uniSnapshotFilters と同じ）にして返す（読むだけ・v53.162）。
+// window.filters には触らない（触ると開いているリストの「前回の絞り込み」として覚えられる＝v53.007 の教訓）。
+// マインドマップでリストを選んだとき、ライブラリと同じく「保存した絞り込み」として窓に掛け、そこから変えられるようにする
+window._cvDynSnap = function(view) {
+  if (!_isDyn(view)) return null;
+  const fc = view.filterConditions, f = {};
+  if (fc) {
+    window.tagFilter?.fromPlain(fc, f, 'fc', 'lib');
+    f.channel = new Set(fc.ch || []); f.playlist = new Set(fc.pl || []);
+    if (window.tagFilter) _cvSkipGids().forEach(gid => window.tagFilter.setFor(f, gid, 'lib').clear());
+  }
+  const snap = {};
+  Object.keys(f).forEach(k => { snap[k] = f[k] instanceof Set ? [...f[k]] : f[k]; });
+  snap._unwOnly = !!(fc && fc.unwOnly); snap._watchedOnly = !!(fc && fc.watchedOnly); snap._bmOnly = !!(fc && fc.bmOnly); snap._memoOnly = !!(fc && fc.memoOnly);
+  return { snap, q: String(view.searchQuery || '').trim() };
+};
 // 開く: 今の絞り込みを全部消して、保存した条件と語を入れる（画面のための状態だけ。リストには書かない）
 function _cvDynLoad(view) {
   const q = view.searchQuery || '';
@@ -633,6 +652,18 @@ function _load() {
     if (prefs) { const p = JSON.parse(prefs); cvColOrder = p.order || cvColOrder; cvColVisibility = p.vis || cvColVisibility; }
   } catch(e) { _views = []; }
 }
+
+// ── この端末で作って、まだクラウドへ送れていないリスト（v53.159）──
+// 起動の読み込みが終わるまでは送らない（firebase.js の _settingsReady）。読み込みが終わるとクラウドの一覧で
+// 手元の一覧を置き換えるので、その間に作ったリストは手元からも消えていた（オーナー「新しくつくったリストが端末を横断して保存されていない」）。
+// 作ったときに id だけを控え、送れたら外す。起動時のまとめ（_cvLoadAndMerge）は、控えにある id だけを手元から残して送る。
+// 控えに載るのは「この端末で作り、一度もクラウドに届いていない」リストだけ＝ほかの端末で消したリストは生き返らない。
+const _CV_PEND = 'wk_cv_pending';
+function _cvPendRead() { try { const a = JSON.parse(localStorage.getItem(_CV_PEND) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; } }
+function _cvPendWrite(a) { try { a.length ? localStorage.setItem(_CV_PEND, JSON.stringify(a)) : localStorage.removeItem(_CV_PEND); } catch (e) {} }
+function _cvPendAdd(id) { const a = _cvPendRead(); if (id && !a.includes(id)) { a.push(id); _cvPendWrite(a); } }
+window._cvPendDel = function(id) { const a = _cvPendRead(); if (a.includes(id)) _cvPendWrite(a.filter(x => x !== id)); };
+window._cvPendingIds = _cvPendRead;
 
 function _save() {
   _cvStampEdited();
@@ -1203,6 +1234,7 @@ window._cvDeleteView = function(id) {
   if (!view) return;
   if (!confirm(`「${view.label}」を削除してよろしいですか？`)) return;
   _views = _views.filter(v => v.id !== id);
+  window._cvPendDel(id);
   window._cvDeleteRemote?.(id);  // 新形式: 該当プレイリストの個別ドキュメントを明示削除
   if (_curId === id) {
     _curId = null;
@@ -3894,6 +3926,7 @@ window._cvCreateFromCurrentFilter = function() {
   };
   if (q) view.searchQuery = q; // ワード検索も引き継ぐ
   _views.push(view);
+  _cvPendAdd(view.id);
   _save();
   _renderViewBar();
   window._libViewMode = view.viewType;
@@ -4022,6 +4055,7 @@ window.cvConfirm = function() {
     view.filterConditions = null;
     view.videoIds = [...new Set(_cvNewForAdd)].filter(x => known.has(x));
     _views.push(view);
+    _cvPendAdd(view.id);
     _save();
     window.cvCloseModal();
     window.toast?.(view.videoIds.length === 1 ? `📋「${name}」を作って追加しました` : `📋「${name}」を作って${view.videoIds.length}本を追加しました`);
@@ -4030,6 +4064,7 @@ window.cvConfirm = function() {
     return;
   }
   _views.push(view);
+  _cvPendAdd(view.id);
   _save();
   window.cvCloseModal();
   _showView(id);
@@ -4066,6 +4101,7 @@ window.cvOpenConditionEditor = function(viewId) {
 window._cvDeleteView = function(viewId) {
   if (!confirm('このビューを削除しますか？')) return;
   _views = _views.filter(v => v.id !== viewId);
+  window._cvPendDel(viewId);
   window._cvDeleteRemote?.(viewId);  // 新形式: 該当プレイリストの個別ドキュメントを明示削除
   _save();
   if (_curId === viewId) {

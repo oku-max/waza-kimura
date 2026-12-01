@@ -2173,9 +2173,14 @@ body.dark .vsr-pick .st{color:#f2c94c}
 /* 写真の行（▶時刻・写真・その写真の説明）: 説明は残りの幅をいっぱいに使う（v53.132・オーナー「この隙間なんなの」）。
    前は説明の幅の上限を「行の幅 − 150px」にしていたので、狭い列では細い列で何行にも折れ、右が空いた。
    横に約12文字ぶん入らなければ説明だけ写真の下の行へ回して全幅で出す。見た目だけ（メモの中身は変えない） */
-.vp-memo div:has(> img.snap-ref){display:flex;flex-wrap:wrap;align-items:center;column-gap:2px;row-gap:4px}
-.vp-memo div:has(> img.snap-ref) > .snap-cap{flex:1 1 12em;max-width:none;min-width:0}
-.vp-memo.snap-ins div:has(> img.snap-ref){display:block}   /* 差し込む間だけ前の並べ方（js の _shotInsert） */
+/* v53.162: 横並び（flex）はやめた（オーナー「このレイアウト崩れる感じなんなの」）。メモは自由に書き換える欄なので、
+   写真の行の中に別の写真・別の行・ふつうの文字が入っていることがある。flex だとそれが全部「横に並ぶ部品」になり、
+   2枚目の写真が行の右端へ飛んだり、説明の点線だけが長く伸びたりした。いまは説明を文字と同じ流れ（inline）にし、
+   写真のすぐ後ろから始まって、折り返した行は左端から全幅を使う（隙間は出ない）。混ざったものはふつうの文章と同じに流れる */
+.vp-memo div:has(> img.snap-ref) img.snap-ref{vertical-align:middle}
+/* 写真の無い行に残った説明の欄（前の版で説明の中で改行すると、欄ごと次の行に複製された）は、ふつうの文字に見せる。メモの中身は変えない */
+.vp-memo div:not(:has(img.snap-ref)) > .snap-cap{display:inline;min-width:0;max-width:none;padding:0;border-bottom:none}
+.vp-memo div:has(> img.snap-ref) > .snap-cap{display:inline;max-width:none;min-width:0;padding:1px 2em 1px 5px;line-height:1.7}
 
 /* ── 小さなメニュー（.memo-fol-pop: メモの ⚙・ブックマークの ⚙）の見た目。1か所にまとめた（v53.135）──
    選択肢は、動画の ⚙ の引き出しの字幕の選択（index.html の .vp-sub-pick）とまったく同じ値:

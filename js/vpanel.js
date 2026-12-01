@@ -8913,6 +8913,22 @@ function _bindMemoImagePaste(el, id) {
   });
   el.addEventListener('drop', e => take(e, e.dataTransfer));
   el.addEventListener('input', () => _mirrorCapFromMemo(el));
+  // 写真の説明（.snap-cap）の中で改行したら、説明を終えて写真の行の下にふつうの行を作る（v53.162・オーナー「コメントいれるとおかしくなった」）。
+  // ブラウザに任せると、説明の欄（同じ写真の id）ごと次の行に複製され、続けて打った文がその写真の2つ目の説明になって
+  // 行の並びが崩れていた。Android のキーボードは Enter の keydown を送らないことがあるので beforeinput で受ける。
+  el.addEventListener('beforeinput', e => {
+    if (e.isComposing || (e.inputType !== 'insertParagraph' && e.inputType !== 'insertLineBreak')) return;
+    const sel = window.getSelection(); if (!sel?.rangeCount) return;
+    const n = sel.getRangeAt(0).startContainer, en = n.nodeType === 1 ? n : n.parentElement;
+    if (!en?.closest?.('.snap-cap') || !el.contains(en)) return;
+    let row = en; while (row.parentNode && row.parentNode !== el) row = row.parentNode;
+    if (row.parentNode !== el) return;
+    e.preventDefault();
+    const line = document.createElement('div'); line.appendChild(document.createElement('br'));
+    row.after(line);
+    const r = document.createRange(); r.setStart(line, 0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 }
 const MEMO_PASTE_MAX = 5;
 

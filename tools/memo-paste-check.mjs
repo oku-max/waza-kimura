@@ -107,8 +107,23 @@ const r9=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinC
  for(const w of [270,600]){el.style.width=w+'px';
   el.innerHTML=`<div style="margin:4px 0"><a class="ts-link" contenteditable="false" data-sec="70">▶ 1:10</a>&nbsp;<img class="snap-ref" contenteditable="false" data-snap-id="a" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="a">ニーカットディフェンスでは、遠い肩だけでなく両方の肩をフレームすることで、より良いリカバリーのチャンスが得られる。</span></div>`;
   const c=el.querySelector('.snap-cap').getBoundingClientRect(),i=el.querySelector('img').getBoundingClientRect(),m=el.getBoundingClientRect();
-  out[w]={below:c.top>=i.bottom-2,gap:Math.round(m.right-c.right),capW:Math.round(c.width)};}
- el.style.width='';return out;});   // DBG=1 で ⑧ の中身を出す
+  const rs=[...el.querySelector('.snap-cap').getClientRects()];
+  out[w]={lines:rs.length,gap:Math.round(m.right-Math.max(...rs.map(x=>x.right))),wrapLeft:rs.length>1?Math.round(rs[rs.length-1].left-m.left):null,sameLine:Math.abs((rs[0].top+rs[0].bottom)/2-(i.top+i.bottom)/2)<14};}
+ // ⑩ 写真の行の中にほかの写真・文字が混ざっていても、横並びの部品として右端へ飛ばさない（v53.162・オーナー「このレイアウト崩れる感じなんなの」）
+ el.style.width='500px';
+ el.innerHTML=`<div style="margin:4px 0"><a class="ts-link" contenteditable="false" data-sec="257">▶ 4:17</a>&nbsp;<img class="snap-ref" contenteditable="false" data-snap-id="b" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="b">\u200B</span><img class="snap-ref" id="im2" contenteditable="false" data-snap-id="b2" src="${G}" style="height:34px;width:56px"><br>一度起き上がる</div>`;
+ const c1=el.querySelector('.snap-cap').getBoundingClientRect(),i2=document.getElementById('im2').getBoundingClientRect(),i1=el.querySelector('img').getBoundingClientRect();
+ out.mix={gapToSecond:Math.round(i2.left-i1.right),capW:Math.round(c1.width)};
+ el.style.width='';return out;});if(process.env.DBG)console.log(JSON.stringify(r9));   // DBG=1 で ⑧ の中身を出す
+// ⑪ 写真の説明の中で改行すると、説明を終えて写真の行の下にふつうの行ができる（v53.162・オーナー「コメントいれるとおかしくなった」。
+//    前はブラウザが説明の欄（同じ写真の id）ごと次の行に複製し、続けて打った文がその写真の2つ目の説明になった）
+await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;
+ el.innerHTML=`<div style="margin:4px 0"><img class="snap-ref" contenteditable="false" data-snap-id="z1" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="z1">\u200B説明</span></div>`;
+ el.focus();const c=el.querySelector('.snap-cap');const r=document.createRange();r.selectNodeContents(c);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);});
+await page.keyboard.press('Enter'); await page.keyboard.type('次の行'); await page.waitForTimeout(150);
+const r11=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const caps=[...el.querySelectorAll('.snap-cap[data-snap-id="z1"]')];
+ const last=el.lastElementChild;return {caps:caps.length,capText:caps[0]?.textContent.replace(/\u200B/g,''),lastPlain:!!last&&!last.querySelector('.snap-cap,img')&&last.textContent==='次の行',rows:el.children.length};});
+if(process.env.DBG)console.log(JSON.stringify(r11));
 const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs===1&&r.thumb&&r.thumb[0]<=80],
  ['① スナップショットには1枚だけ',r.snapAdd===1&&r.snapsTotal===1],
  ['② 行のメモ → 拡大表示のメモ',r.snapMemo==='腕・脚ともに45度'&&r.lbVal==='腕・脚ともに45度'],
@@ -117,8 +132,10 @@ const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs==
  ['⑥ サムネと欄のすき間に書いた文字も拡大表示のメモへ',r2.snapGap==='すき間に書いた'],
  ['⑦ 以前の版で欄の外に書いたメモは、開いたとき取り込む',r2.lbOpen==='古い説明'],
  ['⑦ 拡大表示で直すと行が置き換わり、改行の後ろの別のメモは残る',r2.rowHasFix&&r2.oldGone&&r2.otherKept&&r2.memoSaved],['⑤ 文字の貼り付けは横取りしない',r.textPrevented===false]];
-C.push(['⑨ 狭い列（270px）では説明は写真の下で全幅・右に大きな空きが無い',r9[270].below&&r9[270].gap<20],
- ['⑨ 広い列（600px）では説明は写真の横で残りの幅いっぱい',!r9[600].below&&r9[600].gap<20]);
+C.push(['⑨ 狭い列（270px）でも説明は写真のすぐ後ろから始まり、折り返した行は左端から全幅・右に大きな空きが無い',r9[270].sameLine&&r9[270].lines>1&&r9[270].wrapLeft<12&&r9[270].gap<20&&r9[270].gap>-2],
+ ['⑨ 広い列（600px）では説明は写真の横で残りの幅いっぱい',r9[600].sameLine&&r9[600].gap<20&&r9[600].gap>-2],
+['⑪ 写真の説明の中で改行すると、説明は1つのまま・次の文は写真の行の下のふつうの行に入る',r11.caps===1&&r11.capText==='説明'&&r11.lastPlain&&r11.rows===2],
+ ['⑩ 行の中に混ざったほかの写真は、説明の欄の後ろにすぐ続く（右端へ飛ばない・点線が伸びない）',r9.mix.gapToSecond<120&&r9.mix.capW<90]);
 C.push(['⑧ サムネの直後にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.afterImg.two&&r3.afterImg.top&&r3.afterImg.notInCap&&r3.afterImg.row1Clean],
  ['⑧ 前の画像のメモ欄にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.inCap.two&&r3.inCap.top&&r3.inCap.notInCap&&r3.inCap.row1Clean],
  ['⑧ 前の版で欄の中に入ってしまった行も、見た目は時刻とサムネが1行',r3.oldOneLine]);

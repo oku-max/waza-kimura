@@ -194,6 +194,8 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    // マインドマップの動画の一覧（試作 v53.158）
+    '🎬 動画の一覧':'🎬 Video list','動画の一覧を横に出す。ドラッグでマップへ':'Show the video list beside the map. Drag videos onto the map','📋 リスト':'📋 List','ループ・動画の名前で探す':'Search loops and videos','タイトル・チャンネルで探す':'Search title, channel','🔍 絞り込み':'🔍 Filter','🔍 絞り込み中':'🔍 Filtered','プレイリスト・タグなどで絞り込む（フィルターの窓）':'Filter by playlist, tag… (filter window)','動画の一覧':'Video list','リストを変える':'Change list','リスト：':'List: ','絞り込みを外す':'Clear the filter','ドラッグでマップへ':'Drag onto the map','選んでいるノードに付ける':'Attach to the selected node','落としたときの動き':'What happens on drop','空いた所に落としたとき':'Dropped on empty space','独立したノード':'Independent node','中心のテーマの子':'Child of the central topic','動画が付いたノードに落としたとき':'Dropped on a node with a video','子として足す':'Add as a child','動画を差し替える':'Replace the video','動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）':'Dropping on a node without a video attaches it there. Trial setting (this device only)','リストを選んでください':'Choose a list','ループがありません':'No loops','一致する動画がありません':'No matching videos','ここに新しいノードを作る':'Create a new node here','動画のノードを作りました（↶ で戻せます）':'Created a video node (↶ to undo)','ループのフィルターの窓を開けませんでした':'Couldn’t open the loop filter window','フィルターの窓を開けませんでした':'Couldn’t open the filter window',
     'このノードの区間':'This node\'s section','ブックマークはまだありません':'No bookmarks yet','動画パネルで開く':'Open in video panel',' 動画パネルで開く':' Open in video panel','＋ 今の位置':'+ Current position','今の位置でブックマーク':'Bookmark the current position','● このノード':'● This node','名前なし':'Untitled','名前（空でもよい）':'Name (optional)','ループはありません':'No loops','この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）':'No loops for this video yet. Create or edit them in the video panel (⚙ > Keep > Make a loop)',
     'この列を消す':'Delete this column',
     // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
@@ -2215,6 +2217,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '上位#件を表示中（全#件）。検索・絞り込みで探せます':'Showing the top # (# total). Search or filter to find more',
     '⚙ の横に出すショートカットを#つまで選べます（いま #/#）。押すと入れる／外す。':'Choose up to # shortcuts to show next to ⚙ (now #/#). Tap to add or remove.',
     'ショートカットは#つまでです。先にどれかを外してください':'Up to # shortcuts. Remove one first',
     'いま #/#':'Now #/#',
@@ -2544,6 +2547,13 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    [/^「(.+)」に動画を付ける$/, (m, a) => `Attach the video to “${a}”`],
+    [/^「(.+)」の動画を差し替える$/, (m, a) => `Replace the video of “${a}”`],
+    [/^「(.+)」の子として作る$/, (m, a) => `Create as a child of “${a}”`],
+    [/^「(.+)」に動画を付けました（↶ で戻せます）$/, (m, a) => `Attached the video to “${a}” (↶ to undo)`],
+    [/^「(.+)」の動画を差し替えました（↶ で戻せます）$/, (m, a) => `Replaced the video of “${a}” (↶ to undo)`],
+    [/^「(.+)」の子に動画のノードを作りました（↶ で戻せます）$/, (m, a) => `Created a video node under “${a}” (↶ to undo)`],
+    [/^マスに入れました：(.+) × (.*)（↶ で戻せます）$/, (m, a, b) => `Put in the cell: ${a} × ${b} (↶ to undo)`],
     // タグの中のタググループ（v53.095）。名前はユーザーが付けたもの（訳さない）
     [/^「(.+)」を作りました（タグの設定の「未使用のタグ」に入っています）$/, (m, a) => `Created “${a}” (it is under “Unused tags” in the tag settings)`],
     // マインドマップ（v53.091）。ノードの名前はユーザーが付けたもの（訳さない）
