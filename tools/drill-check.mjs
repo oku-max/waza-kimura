@@ -226,8 +226,8 @@ const FAKE_YT = () => {
     const st0 = JSON.stringify(await store()), sv0 = await pg.evaluate(() => window.__saves);
     const mine = alive(await store()).filter(d => d.vid === 'AAAAAAAAAAA').sort((x, y) => x.a - y.a);
     const box = await pg.evaluate(() => { const b = document.querySelector('#vp-loops-AAAAAAAAAAA .vp-loops'), hd = [...document.querySelectorAll('#vp-bm-section-AAAAAAAAAAA .vp-lbl')].find(x => /ブックマーク/.test(x.textContent));
-      return { has: !!b, above: !!(b && hd && (b.compareDocumentPosition(hd) & Node.DOCUMENT_POSITION_FOLLOWING)), rows: b ? b.querySelectorAll('.vp-loop-row').length : 0, n: b?.querySelector('.vp-loops-n')?.textContent, first: b?.querySelector('.vp-loop-t')?.textContent }; });
-    ck('LP ブックマークの見出しの上に「ループ」の枠・この動画のループが全部並ぶ（区間の早い順）', box.has && box.above && box.rows === mine.length && box.n === mine.length + '本', [box, mine.length]);
+      return { has: !!b, above: !!(b && hd && (b.compareDocumentPosition(hd) & Node.DOCUMENT_POSITION_PRECEDING)) && !!document.querySelector('#vp-bm-list-AAAAAAAAAAA') && !!(document.querySelector('#vp-bm-list-AAAAAAAAAAA').compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), rows: b ? b.querySelectorAll('.vp-loop-row').length : 0, n: b?.querySelector('.vp-loops-n')?.textContent, first: b?.querySelector('.vp-loop-t')?.textContent }; });
+    ck('LP ブックマークの一覧の下に「ループ」の枠（v53.152）・この動画のループが全部並ぶ（区間の早い順）', box.has && box.above && box.rows === mine.length && box.n === mine.length + '本', [box, mine.length]);
     await pg.evaluate(() => document.getElementById('vp-loops-AAAAAAAAAAA').scrollIntoView()); await shot(pg, 'vp-loops');
     await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t').first().click(); await wait(300);
     let ls = await pg.evaluate(() => window._vpDrillKit.loopState());

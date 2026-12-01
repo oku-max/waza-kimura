@@ -101,7 +101,7 @@ const FAKE_YT = () => {
   await setT(70);
 
   console.log('── ⓪ 見出しのボタンは ⚙ 1つ・押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.126〜127）──');
-  const g0 = await pg.evaluate(id => ({ btns: [...document.querySelectorAll(`#vp-bm-section-${id} > div:nth-child(2) button`)].filter(b => b.offsetParent !== null).map(b => b.textContent.trim()),
+  const g0 = await pg.evaluate(id => ({ btns: [...document.querySelectorAll(`#vp-bm-section-${id} > .vp-sec-hd button`)].filter(b => b.offsetParent !== null).map(b => b.textContent.trim()),
     inSec: !!document.querySelector(`#vp-bm-section-${id} #vp-bm-list-${id}`) }), ID);
   ck('⓪ 見出しのボタンは 畳む −（v53.140）と ⚙ だけ・一覧はブックマークの枠の中', JSON.stringify(g0.btns) === '["−","⚙"]' && g0.inSec, g0);
   await pg.click(`#vp-bm-gear-${ID}`); await pg.waitForSelector('#vp-bm-tools-pop');

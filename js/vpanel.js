@@ -1832,7 +1832,6 @@ function _bookmarkSectionHTML(id) {
   // 「LOOP ここから」「AI」「＋ 現在位置でブックマーク」は v53.118 で ⚙ の引き出しへ（オーナー決定 mock-vp-drawer.html）
   return `
     <div class="vp-row" id="vp-bm-section-${id}">
-      <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
       <div class="vp-sec-hd" style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
         ${_foldBtn('bm')}<span class="vp-lbl vp-fold-hit" style="margin-bottom:0" onclick="wkVpFold('bm')">🔖 ブックマーク</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-bm-${id}" onclick="wkVpFold('bm')"></span>
         ${''/* 見出しのボタンは ⚙ 1つ（v53.126）。押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.127・オーナー「こういう感じのわかりやすい見方にすればいいじゃん」） */}
@@ -1842,6 +1841,8 @@ function _bookmarkSectionHTML(id) {
       <div class="vp-bm-body" style="width:100%">
         <div id="vp-bm-list-${id}">${_bookmarkListHTML(id)}</div>
       </div>
+      ${''/* ループの欄はブックマークの下（v53.152・オーナー「ループはブックマークの下に配置」） */}
+      <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
     </div>`;
 }
 
