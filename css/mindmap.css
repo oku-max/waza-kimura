@@ -251,3 +251,32 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 .mm-dn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 .mm-dcur{color:#c8831a;margin-left:6px}
 .mm-dsec.folded .mm-dhd{margin-bottom:0}
+/* 動画の一覧（試作 v53.158・mock-mm-shelf.html の B）: 再生の段と同じ場所（PC は右・スマホは下）。
+   中の列の見出し・行はフィルターの窓の「該当動画」の列と同じ部品（.uni-col-hdr/.uni-col-body/.uni-vc-*。CSS は unified-filter.js と共有） */
+#mm-shelf{position:absolute;left:0;right:0;bottom:var(--mm-bar-h,58px);height:50%;z-index:7;background:var(--surface,#fff);border-top:1px solid var(--border,#e0e0dc);box-shadow:0 -8px 24px rgba(0,0,0,.18);display:none;flex-direction:column;min-height:0}
+#mm-overlay.mm-shelved #mm-shelf{display:flex}
+@media (min-width:900px){#mm-shelf{left:auto;top:var(--mm-top-h,50px);height:auto;width:340px;border-top:none;border-left:1px solid var(--border,#e0e0dc);box-shadow:-8px 0 24px rgba(0,0,0,.14)}}
+@media (max-width:899px){#mm-overlay.mm-shelved #mm-hint{display:none}}
+@media (max-width:560px){#mm-overlay .mm-shb-l{display:none}}
+.mm-sf-hd{display:flex;align-items:center;gap:4px;padding:8px 8px 6px 10px;flex-shrink:0}
+#mm-shelf .mm-src{padding:4px 9px;font-size:11px}
+#mm-shelf .mm-sf-hd>button[data-shact]{padding:4px 8px;font-size:11px}
+.mm-sf-row{display:flex;gap:5px;padding:0 8px 6px 10px;flex-shrink:0;min-width:0}
+.mm-sf-q{flex:1;font:inherit;font-size:12px;padding:5px 9px;border:1px solid var(--border,#e0e0dc);border-radius:7px;background:var(--surface2,#f6f6f4);color:var(--text,#111);min-width:0}
+#mm-shelf .mm-sf-row button{font-size:11px;padding:4px 8px}
+.mm-sf-chip{display:flex;align-items:center;gap:6px;padding:0 8px 6px 10px;font-size:11px;color:var(--text2,#555);flex-shrink:0;min-width:0}
+.mm-sf-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mm-shelf .mm-sf-chip button{font-size:11px;padding:3px 9px}
+.mm-sf-opt{margin:0 8px 8px 10px;padding:8px 10px;border:1px solid var(--border,#e0e0dc);border-radius:8px;background:var(--surface2,#f6f6f4);font-size:11px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.mm-sf-opt b{display:block;margin-bottom:3px}
+.mm-sf-opt p{margin:0;color:var(--text3,#999)}
+#mm-shelf .mm-sf-opt .mm-seg button{font-size:11px;padding:4px 9px}
+#mm-shelf .uni-col-body{flex:1;overflow-y:auto;min-height:0}
+#mm-shelf .uni-col-hdr{border-top:1px solid var(--border,#e0e0dc)}
+#mm-shelf .mm-shr{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#mm-shelf .mm-shr.mm-shr-src{opacity:.45}
+#mm-overlay #mm-shelf .mm-shr-add{background:none;border:none;padding:2px 6px;color:#059669;font-size:16px;font-weight:700}
+#mm-shg{position:fixed;z-index:10050;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:240px;padding:5px 9px 5px 5px;border-radius:8px;background:var(--surface,#fff);color:var(--text,#111);border:1.5px solid #059669;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:12px;font-weight:600}
+#mm-shg .uni-vc-thumb{width:48px;height:27px;border-radius:4px;overflow:hidden;flex-shrink:0;background:var(--surface3,#ddd)}
+#mm-shg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mm-drop-tip.new{background:#b7791f}
