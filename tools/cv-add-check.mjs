@@ -150,30 +150,33 @@ const actsDT = await menuActs('DT');
 ck('A: 条件で作ったリストの「編集」には出さない', actsDT && !actsDT.includes('add'), JSON.stringify(actsDT));
 await A.evaluate(() => window._closePicker?.()); await A.waitForTimeout(300);
 
-// ── B: 動画パネルの ⚙ の「リストに追加」──
+// ── B: 動画パネルの「リストに追加」（今までのリストの窓を使う・v53.148 オーナー「すでにあるやんそれつかえよ」）──
 await A.evaluate(() => window.openVPanel('v7')); await A.waitForTimeout(1500);
-await A.evaluate(() => document.getElementById('vp-more-btn').click()); await A.waitForTimeout(400);
-// v53.118 から ⚙ は引き出し（その他 ＞ リストに追加）
-const hasItem = await A.evaluate(() => { const it = document.querySelector('#vp-more-menu .vpd-tile[data-k="list"]'); if (it) it.click(); return !!it; });
-ck('B: ⚙ の引き出しに「リストに追加」がある', hasItem); await A.waitForTimeout(400);
-const lpNames = () => A.evaluate(() => [...document.querySelectorAll('#cv-listpick button[data-vid]')].map(b => ({ id: b.dataset.vid, on: b.classList.contains('on') })));
-const lp1 = await lpNames();
-ck('B: 窓に出るのは手で選んだリストだけ（ST・SC）', JSON.stringify(lp1.map(r => r.id).sort()) === JSON.stringify(['SC','ST']), JSON.stringify(lp1));
-const clickLp = id => A.evaluate(id => document.querySelector(`#cv-listpick button[data-vid="${id}"]`).click(), id);
+ck('B: 引き出しの「リストに追加」が押せる（ライブラリにある動画）', await A.evaluate(() => !window._vpActKit.state('list', 'v7').off));
+await A.evaluate(() => window._vpActKit.run('list', 'v7', document.body)); await A.waitForTimeout(500);
+const rowsOf = () => A.evaluate(() => { const ov = document.getElementById('cv-picker-overlay'); if (!ov || ov.style.display === 'none') return null;
+  return [...ov.querySelectorAll('.cv-picker-item')].map(r => ({ id: (/'([^']+)'\)/.exec(r.getAttribute('onclick') || '') || [])[1], on: r.classList.contains('active'), meta: r.querySelector('.cv-picker-meta')?.textContent || '' })); });
+const lp1 = await rowsOf();
+ck('B: 開くのは今までのリストの窓（#cv-picker-overlay・.cv-picker-modal）で、自作の窓は無い', !!lp1 && await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-modal.cv-picker-addmode') && !document.getElementById('cv-listpick')));
+ck('B: 窓の題は「リストに追加」', await A.evaluate(() => document.querySelector('#cv-picker-overlay .cv-picker-header').textContent.includes('リストに追加')));
+ck('B: 並ぶのは手で選んだリストだけ（ST・SC。マスター・条件のリスト・新しく作る・編集は無い）', JSON.stringify((lp1 || []).map(r => r.id).sort()) === JSON.stringify(['SC','ST'])
+  && await A.evaluate(() => !document.querySelector('#cv-picker-overlay .cv-picker-edit-btn, #cv-picker-overlay .cv-picker-new')), JSON.stringify(lp1));
+ck('B: 並べ替え（手動の並び・リスト名…）は今までどおり出る', await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-sort')));
+const clickLp = id => A.evaluate(id => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => (r.getAttribute('onclick') || '').includes(`'${id}'`)).click(), id);
 const scBefore = await idsOf('SC');
+const curBefore = await A.evaluate(() => window._cvCurId?.() ?? null);
 await clickLp('SC'); await A.waitForTimeout(400);
-ck('B: 押すと v7 が入る・印が ✓', (await idsOf('SC')).includes('v7') && (await lpNames()).find(r => r.id === 'SC').on);
+ck('B: 押すと v7 が入り、行に ✓（窓は閉じない・リストを開かない）', (await idsOf('SC')).includes('v7') && (await rowsOf())?.find(r => r.id === 'SC')?.on
+  && (await A.evaluate(() => window._cvCurId?.() ?? null)) === curBefore);
 await clickLp('SC'); await A.waitForTimeout(400);
 ck('B: もう一度押すと外れる（前からの分はそのまま）', JSON.stringify(await idsOf('SC')) === JSON.stringify(scBefore), JSON.stringify(await idsOf('SC')));
 await A.evaluate(() => document.querySelector('#toast .toast-undo-btn').click()); await A.waitForTimeout(400);
 ck('B: 取り消しで戻る', (await idsOf('SC')).includes('v7'));
-// 表示の大きさを変えても窓は画面の中
-await A.evaluate(() => { document.getElementById('cv-listpick')?.remove(); document.body.style.zoom = '1.3'; }); await A.waitForTimeout(300);
-await A.evaluate(() => window.cvPickListFor(['v7'], document.getElementById('vp-more-btn'))); await A.waitForTimeout(300);
-const box = await A.evaluate(() => { const k = window.wkZoomK(); const r = document.getElementById('cv-listpick').getBoundingClientRect(); const a = document.getElementById('vp-more-btn').getBoundingClientRect();
-  return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight, near: Math.abs(r.top - a.bottom) < 40 || Math.abs(r.bottom - a.top) < 40 }; });
-ck('B: 表示の大きさ 1.3 でも窓は画面の中・ボタンのそば', box.l >= 0 && box.t >= 0 && box.r <= box.w + 1 && box.b <= box.h + 1 && box.near, JSON.stringify(box));
-await A.evaluate(() => { document.getElementById('cv-listpick')?.remove(); document.body.style.zoom = ''; window.closeVPanel?.(); }); await A.waitForTimeout(600);
+await A.evaluate(() => window._closePicker()); await A.waitForTimeout(200);
+await A.evaluate(() => window.cvOpenViewPicker()); await A.waitForTimeout(300);
+const normal = await rowsOf();
+ck('B: 閉じた後にふつうに開くと、今までのリストの窓（マスター・条件のリストもある）', (normal || []).some(r => r.id === 'DT') && await A.evaluate(() => !document.querySelector('#cv-picker-overlay .cv-picker-addmode')), JSON.stringify(normal));
+await A.evaluate(() => window._closePicker()); await A.evaluate(() => window.closeVPanel?.()); await A.waitForTimeout(600);
 
 // ── C: まとめて選択のバーの「📋 リストに追加」──
 await A.evaluate(() => window._cvClearSelection()); await A.waitForTimeout(1200);
@@ -182,14 +185,14 @@ await A.evaluate(() => { window.selIds.clear(); ['v1','v10','v2'].forEach(id => 
 ck('C: まとめて選択のバーに「📋 リストに追加」が見える', await A.evaluate(() => [...document.querySelectorAll('.bulk-inline-tolist')].some(b => b.offsetParent !== null)));
 const scB = await idsOf('SC');
 await A.evaluate(() => [...document.querySelectorAll('.bulk-inline-tolist')].find(b => b.offsetParent !== null).click()); await A.waitForTimeout(400);
-ck('C: 窓の見出しに本数', await A.evaluate(() => document.querySelector('#cv-listpick .cv-lp-head').textContent.includes('3本')));
-ck('C: 一部だけ入っているリストは「N本は入っています」', await A.evaluate(() => (document.querySelector('#cv-listpick button[data-vid="SC"] small')?.textContent || '').includes('1本')));
+ck('C: 今までのリストの窓で、題に本数', await A.evaluate(() => document.querySelector('#cv-picker-overlay .cv-picker-header').textContent.includes('3本')));
+ck('C: 一部だけ入っているリストは「N本は入っています」', ((await rowsOf()).find(r => r.id === 'SC')?.meta || '').includes('1本は入っています'), JSON.stringify(await rowsOf()));
 await clickLp('SC'); await A.waitForTimeout(400);
 const scA = await idsOf('SC');
 ck('C: 入っていない2本（v1・v10）だけ足す・v2 は重ねない・前からの分はそのまま', JSON.stringify(scA) === JSON.stringify([...scB, 'v1', 'v10']), JSON.stringify(scA));
 await clickLp('SC'); await A.waitForTimeout(400);
 ck('C: 全部入っているリストをもう一度押しても外さない', JSON.stringify(await idsOf('SC')) === JSON.stringify(scA));
-await A.evaluate(() => { document.getElementById('cv-listpick')?.remove(); window.exitBulk?.(); });
+await A.evaluate(() => { window._closePicker(); window.exitBulk?.(); });
 
 // ── 取り消しは、その後の変更を消さない ──
 const base = await idsOf('ST');
