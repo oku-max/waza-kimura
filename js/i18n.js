@@ -194,6 +194,15 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.171）
+    '📁 フォルダ名':'📁 Folder name','✏️ 名前を指定':'✏️ Set a name','入れない':'None','ファイル名から':'From file name','フォルダ名から':'From folder name',
+    '新規':'New','既存に追加':'Add to existing','フォルダ名':'Folder name','既存プレイリスト':'Existing playlist','ファイルごとに別々':'Different per file',
+    '1本ずつ違うチャンネル名が入ります。「内訳」で確認できます。もう一度押すと解除。':'Each video gets its own channel name. Check it under "Details". Tap again to turn off.',
+    '候補を押すと入ります。空欄のままでも登録できます。':'Tap a suggestion to fill it in. You can also leave it blank.',
+    'プレイリストには入れません（あとから追加できます）':'Not added to any playlist (you can add it later)',
+    '名前を入れるか、候補を選んでください':'Type a name or pick a suggestion','選んだ動画をすべてこの1つにまとめます':'All selected videos go into this one playlist',
+    '動画が入っているフォルダの名前が、そのままプレイリスト名になります':'The name of the folder each video is in becomes its playlist name',
+    'プレイリスト名を入れるか、「フォルダ名」「入れない」を選んでください':'Type a playlist name, or choose "Folder name" or "None"',
     'つなぐ':'Link','ほかの操作':'More','並べ方':'Layout','✓ 右へ':'✓ Right','✓ 左右へ':'✓ Both sides','✓ 自由配置':'✓ Free layout','✓ ☰ 表で見る':'✓ ☰ Table view','右へ ▾':'Right ▾','左右へ ▾':'Both sides ▾','自由配置 ▾':'Free layout ▾',
     // マインドマップの動画の一覧（試作 v53.158）
     '🎬 動画の一覧':'🎬 Video list','動画の一覧を横に出す。ドラッグでマップへ':'Show the video list beside the map. Drag videos onto the map','📋 リスト':'📋 List','ループ・動画の名前で探す':'Search loops and videos','タイトル・チャンネルで探す':'Search title, channel','🔍 絞り込み':'🔍 Filter','🔍 絞り込み中':'🔍 Filtered','プレイリスト・タグなどで絞り込む（フィルターの窓）':'Filter by playlist, tag… (filter window)','動画の一覧':'Video list','リストを変える':'Change list','リスト：':'List: ','絞り込みを外す':'Clear the filter','ドラッグでマップへ':'Drag onto the map','押すと見る・ドラッグでマップへ':'Tap to watch · drag onto the map','選んでいるノードに付ける':'Attach to the selected node','落としたときの動き':'What happens on drop','空いた所に落としたとき':'Dropped on empty space','独立したノード':'Independent node','中心のテーマの子':'Child of the central topic','動画が付いたノードに落としたとき':'Dropped on a node with a video','子として足す':'Add as a child','動画を差し替える':'Replace the video','動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）':'Dropping on a node without a video attaches it there. Trial setting (this device only)','リストを選んでください':'Choose a list','ループがありません':'No loops','一致する動画がありません':'No matching videos','ここに新しいノードを作る':'Create a new node here','動画のノードを作りました（↶ で戻せます）':'Created a video node (↶ to undo)','ループのフィルターの窓を開けませんでした':'Couldn’t open the loop filter window','フィルターの窓を開けませんでした':'Couldn’t open the filter window',
@@ -2218,6 +2227,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    'ファイルごとに別々（#人）':'Different per file (#)','既存 #本':'# existing','#つのプレイリストに分かれます':'Split into # playlists','ほか #件':'# more',
     '上位#件を表示中（全#件）。検索・絞り込みで探せます':'Showing the top # (# total). Search or filter to find more',
     '⚙ の横に出すショートカットを#つまで選べます（いま #/#）。押すと入れる／外す。':'Choose up to # shortcuts to show next to ⚙ (now #/#). Tap to add or remove.',
     'ショートカットは#つまでです。先にどれかを外してください':'Up to # shortcuts. Remove one first',
