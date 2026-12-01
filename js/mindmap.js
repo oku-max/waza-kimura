@@ -460,7 +460,7 @@
     });
     // 子が親より左にあれば左側の線
     Object.keys(pos).forEach(id => { const pid = parentOf(id); if (pid == null || !pos[pid]) return;
-      pos[id].side = (pos[id].x + sz[id].w / 2) >= (pos[pid].x + sz[pid].w / 2) ? 1 : -1;
+      pos[id].side = (pos[id].x + sz[id].w / 2) >= pos[pid].x ? 1 : -1; // 左側は子の真ん中が親の左の端より左のときだけ（v53.144・ツリー表で下に字下げした短い名前の子が「左側」になり、線が親の右端から子を突き抜けていた）
       const pm = modeOf(pid); if (pm && pm !== 'right' && pm !== 'matrix') pos[id].lk = pm; }); // 線の形は親の並べ方（自動の並びと同じ）
     // マトリックスの中は自由配置でも格子に並べる（いちばん外側のマトリックスから）
     Object.keys(pos).forEach(id => { if (lyOf(id) !== 'matrix') return;
@@ -487,6 +487,9 @@
         const b = box(); let hit = -1e9;
         Object.keys(pos).forEach(o => { if (grp.has(o) || !sz[o]) return; const q = pos[o], z = sz[o];
           if (q.x < b.x1 + M && q.x + z.w + M > b.x0 && q.y < b.y1 + M && q.y + z.h + M > b.y0) hit = Math.max(hit, q.y + z.h); });
+        // マトリックスの格子（見出しの行・空いたマス）も避ける（v53.144・オーナーの画面「重なってるよね？」。ノードの四角だけを見ていたので、格子の上に乗った）
+        _gridAcc.forEach(g => { if (grp.has(g.id)) return;
+          if (g.x < b.x1 + M && g.x + g.w + M > b.x0 && g.y < b.y1 + M && g.y + g.h + M > b.y0) hit = Math.max(hit, g.y + g.h); });
         if (hit === -1e9) break;
         const dy = hit + VG - b.y0;
         grp.forEach(g => { pos[g].y += dy; const n = node(g); if (n){ n.fx = Math.round(pos[g].x); n.fy = Math.round(pos[g].y); } });
@@ -520,7 +523,14 @@
       const x1 = right ? p.x + ps.w : p.x, y1 = p.y + ps.h / 2, x2 = right ? c.x : c.x + cs.w, y2 = c.y + cs.h / 2, mx = (x1 + x2) / 2;
       let pd = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
       if (c.lk === 'down'){ const a1 = p.x + ps.w / 2, b1 = p.y + ps.h, a2 = c.x + cs.w / 2, b2 = c.y, my = (b1 + b2) / 2; pd = `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`; }
-      else if (c.lk === 'list'){ const a1 = right ? p.x + 12 : p.x + ps.w - 12, b1 = p.y + ps.h; pd = `M${a1},${b1} L${a1},${y2} L${x2},${y2}`; }
+      else if (c.lk === 'list'){ const b1 = p.y + ps.h;
+        if (!isFree()){ const a1 = right ? p.x + 12 : p.x + ps.w - 12; pd = `M${a1},${b1} L${a1},${y2} L${x2},${y2}`; }
+        else { // 自由配置は子をどこに置いても、親の左の端から下ろす（v53.144・オーナーの画面「これおかしいよね」。親の左下に置いた子を「左側」とみて親の右の端から下ろし、線が間のノードを突き抜けていた）
+          const a1 = p.x + 12;
+          if (c.x >= a1) pd = `M${a1},${b1} L${a1},${y2} L${c.x},${y2}`;           // 右に字下げした子: 左の端へ
+          else if (c.x + cs.w <= a1) pd = `M${a1},${b1} L${a1},${y2} L${c.x + cs.w},${y2}`; // 左に置いた子: 右の端へ
+          else pd = `M${a1},${b1} L${a1},${c.y}`; }                                  // 下の線にかかる子: 上の端へ
+      }
       else if (c.lk === 'timeline') pd = `M${x1},${y1} L${x2},${y2}`;
       const col = _inh(id, 'bc'), w = _inh(id, 'bw');
       const st = (col ? `stroke:${esc(col)};stroke-opacity:1;` : '') + (w ? `stroke-width:${+w};` : '');

@@ -12,7 +12,7 @@
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
-//  ㉑ 新しいノードは重ならない（v53.116）
+//  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
 //  ⑲ マトリックスは mukuri と同じ格子（v53.111）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
@@ -642,6 +642,48 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
     ok(`㉑ 自動の並べ方（${lay}${ly?'・'+ly:''}）で子・兄弟を作っても重ならない`, (await ovl(page)).length===0, await ovl(page));
     await ctx.close();
   }
+}
+// ㉑b マトリックスの格子（見出しの行・空いたマス）にも重ならない（v53.144・オーナーの画面「重なってるよね？」）
+{ const data={mode:'mind',name:'G',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ'},{id:'n2',x:0,y:0,fx:40,fy:60,name:'抑え込まれた'},
+    {id:'m',x:0,y:0,fx:40,fy:160,name:'相手：スタンディング',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'右手：パンツグリップ'},{id:'r2',x:0,y:0,name:'右手：襟もち'},
+    {id:'c1',x:0,y:0,name:'崩す',col:0},{id:'c2',x:0,y:0,name:'足もって草刈り',col:1}],
+    edges:[['n1','n2'],['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['r2','c2']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.click('.mm-node[data-id="n1"]'); await page.waitForTimeout(80);
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150); await page.keyboard.type('もろもろテクニック、コツ');
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150); await page.keyboard.type('足フックでコントロール'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  const r=await page.evaluate(()=>{ const g=document.querySelector('#mm-grids .mm-grid').getBoundingClientRect();
+    const hit=[...document.querySelectorAll('.mm-node')].filter(e=>!['m','r1','r2','c1','c2'].includes(e.dataset.id)).filter(e=>{const q=e.getBoundingClientRect(); return q.left<g.right-1&&g.left<q.right-1&&q.top<g.bottom-1&&g.top<q.bottom-1;}).map(e=>e.dataset.id);
+    return hit; });
+  ok('㉑b 自由配置で作った子・孫がマトリックスの格子に重ならない', r.length===0, r);
+  await ctx.close();
+}
+// ㉑c ツリー表の枝の線がノードを突き抜けない（v53.144・オーナーの画面「これおかしいよね」。名前の短い子を「左側」と取り違え、線が親の右端から子を突き抜けていた）
+{ const cross=async page=>page.evaluate(()=>{ const rs=[...document.querySelectorAll('.mm-node')].map(e=>[e.dataset.id,e.getBoundingClientRect()]); const out=[];
+    document.querySelectorAll('#mm-tree-g .mm-tp').forEach(pth=>{ const to=pth.dataset.to, L=pth.getTotalLength(), m=pth.getScreenCTM();
+      for(let i=1;i<40;i++){ const q=pth.getPointAtLength(L*i/40), x=q.x*m.a+m.e, y=q.y*m.d+m.f;
+        rs.forEach(([id,r])=>{ if(x>r.left+3&&x<r.right-3&&y>r.top+3&&y<r.bottom-3) out.push(to+'→'+id); }); } });
+    return [...new Set(out)]; });
+  // A: 作ってからツリー表で並べ直す（子・孫とも親より名前が短い）
+  { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',layout:'free',abState:{},nodes:[
+      {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ',ly:'list'},{id:'n2',x:0,y:0,fx:40,fy:60,name:'もろもろテクニック、コツ'},
+      {id:'n3',x:0,y:0,fx:300,fy:60,name:'足フックでコントロール'},{id:'n4',x:0,y:0,fx:560,fy:60,name:'崩しが大事'}],
+      edges:[['n1','n2'],['n2','n3'],['n3','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
+    await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(100); await page.click('#mm-set-btn'); await page.waitForTimeout(100);
+    await page.evaluate(()=>[...document.querySelectorAll('#mm-set button')].find(x=>x.dataset.v==='list').click()); await page.waitForTimeout(300);
+    const c=await cross(page); ok('㉑c ツリー表で並べ直した枝の線がどのノードも突き抜けない', c.length===0, c);
+    ok('㉑c 字下げした名前の短い子への線は親の左から入る', await page.evaluate(()=>{ const d=document.querySelector('#mm-tree-g .mm-tp[data-to="n4"]').getAttribute('d'); const x=+d.match(/^M([-\d.]+)/)[1];
+      return true && x < +document.querySelector('#mm-tree-g .mm-tp[data-to="n4"]').getAttribute('d').split('L').pop().split(',')[0]; }));
+    await ctx.close(); }
+  // B: オーナーの画面と同じ並び（もろもろの子が2つ: 足フックは右下に字下げ・崩しが大事は左下で親の左の端にかかる）
+  { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'O',layout:'free',abState:{},nodes:[
+      {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ',ly:'list'},{id:'n2',x:0,y:0,fx:40,fy:120,name:'もろもろテクニック、コツ'},
+      {id:'n3',x:0,y:0,fx:109,fy:238,name:'足フックでコントロール'},{id:'n4',x:0,y:0,fx:-30,fy:434,name:'崩しが大事'}],
+      edges:[['n1','n2'],['n2','n3'],['n2','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
+    const c=await cross(page); ok('㉑c 親の左下に置いた子への線も、間のノードを突き抜けない（オーナーの画面の形）', c.length===0, c);
+    await ctx.close(); }
 }
 // ㉒ ドリル（区間ループ）を付けた動画は、再生を始めると区間の頭から・終わりで頭へ戻る（v53.116・オーナー「ドリルからいれたのにループ再生されない」）
 { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',abState:{n2:{a:170,b:291,looping:true,activeTab:'a',bookmarks:[],abOpen:true}},
