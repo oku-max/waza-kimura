@@ -964,7 +964,7 @@ function _buildPickerHTML() {
     // 「リストに追加」の窓（v53.148）: ✓ は「その動画（選んだ動画すべて）が入っている」
     const inN = _cvAddIds ? _cvAddIds.filter(id => (v.videoIds || []).includes(id)).length : 0;
     const isActive = _cvAddIds ? (inN > 0 && inN === _cvAddIds.length) : (v.id === _curId && !_cvPickFn);
-    const addMeta = _cvAddIds && _cvAddIds.length > 1 && inN && inN < _cvAddIds.length ? ` · ${inN}本は入っています` : '';
+    const addMeta = _cvAddIds && _cvAddIds.length > 1 && inN && inN < _cvAddIds.length ? ` · <span>${inN}本は入っています</span>` : '';
 
     if (_cvPickerEditMode) {
       return `<div class="cv-picker-item cv-picker-edit-row" data-cv-sort="views" data-cv-id="${v.id}">
