@@ -791,7 +791,9 @@
     const m = document.createElement('div'); m.id = 'drl-pop'; m.className = 'cv-picker-edit-menu';
     m.innerHTML = items.map(([k, l]) => `<button data-act="${k}">${l}</button>`).join('');
     (host || document.body).appendChild(m);
-    if (!host) Object.assign(m.style, { position: 'fixed', zIndex: 9200 });
+    // 重なりは CSS の #drl-pop（z-index 10045）に任せる。前はここで 9200 を書いて CSS を上書きし、
+    // マインドマップ／マップから開いた動画パネル（z-index 10000）の裏に出て、⋯ を押しても何も出ないように見えた（v53.156）
+    if (!host) m.style.position = 'fixed';
     const k = host ? 1 : (window.wkZoomK?.() || 1), r0 = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
     const r = { top: r0.top / k, bottom: r0.bottom / k, right: r0.right / k }, vw = window.innerWidth / k, vh = window.innerHeight / k;
     m.style.left = Math.max(8, Math.min(r.right - mw, vw - mw - 8)) + 'px';

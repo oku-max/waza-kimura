@@ -250,6 +250,18 @@ const FAKE_YT = () => {
       && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-fold') === '＋' && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-loops-n') === mine.length + '本');
     await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-lbl'); await wait(150);
     ck('LP 「↻ ループ」の文字を押しても開く', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
+    // ⋯ を本物のクリックで押すとメニューが見える所に出て、押せる（v53.153・オーナー「⋯ が反応なし」）
+    {
+      // マインドマップ／マップの画面から開いた動画パネルは z-index 10000（mindmap.css・flowchart.css）。その上に出ること
+      await pg.evaluate(() => { document.getElementById('vpanel').style.zIndex = '10000'; });
+      await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-more').first().click(); await wait(250);
+      const pm = await pg.evaluate(() => { const m = document.getElementById('drl-pop'); if (!m) return { has: false };
+        const r = m.getBoundingClientRect(), b = m.querySelector('button[data-act]'), br = b?.getBoundingClientRect();
+        const hit = br && document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
+        return { has: true, vis: r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, onTop: !!(hit && m.contains(hit)), z: getComputedStyle(m).zIndex, par: m.parentElement?.id || m.parentElement?.tagName, hitEl: hit?.className || hit?.id || hit?.tagName }; });
+      ck('LP 行の ⋯ を押すとメニューが画面の中・いちばん上に出る（マップから開いたパネルの上にも・v53.156）', pm.has && pm.vis && pm.onTop, pm);
+      await pg.evaluate(() => { document.getElementById('drl-pop')?.remove(); document.getElementById('vpanel').style.zIndex = ''; });
+    }
     ck('LP 枠を押してもループのデータと動画は変わらず、動画の保存も呼ばない', JSON.stringify(await store()) === st0 && await pg.evaluate(() => window.__saves) === sv0);
     // v53.118 から「LOOP ここから」は見出しに無い（⚙ の引き出しの「ループを作る」）
     ck('LP 呼び名は「ループ」（LOOP の印・ドリルの文字が無い）', await pg.evaluate(() => { const t = document.getElementById('vp-bm-section-AAAAAAAAAAA').textContent; return !/ドリル|DRILL/.test(t) && /LOOP/.test(t); }) && await loopTileHasPill());
