@@ -272,6 +272,8 @@
 :is(#uni-popup,#mm-shelf) .uni-vc-addall-btn{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid rgba(59,130,246,.4);background:rgba(59,130,246,.1);color:#93c5fd;cursor:pointer;white-space:nowrap;font-family:inherit}
 :is(#uni-popup,#mm-shelf) .uni-vc-addall-btn:hover{background:rgba(59,130,246,.2)}
 @media(max-width:480px){#uni-popup .uni-col-vc{flex:0 0 240px}}
+/* スマホの横向き（背の低い画面）: 上下の余白を詰めて高さを使う（v53.164・オーナー「もう少し高さあってもいいのかな」。inset 32px で中身が約半分になっていた） */
+@media (orientation:landscape) and (max-height:560px){#uni-popup{inset:6px 10px;max-height:none}#uni-popup .uni-topbar{padding:4px 8px}#uni-popup .uni-searchbar{padding:4px 8px}#uni-popup .uni-searchbar input{padding:5px 9px}#uni-popup .uni-ftr{padding:4px 10px;min-height:36px}}
 /* ── ノートに追加モード ── */
 :is(#uni-popup,#mm-shelf) .uni-vc-row-nm{border-left:3px solid #059669}
 :is(#uni-popup,#mm-shelf) .uni-vc-row-nm:hover{background:#05966910}
