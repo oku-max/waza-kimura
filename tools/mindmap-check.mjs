@@ -143,7 +143,8 @@ const labels=p=>p.$$eval('.mm-node .mm-lbl',e=>e.map(x=>x.innerText));
   await page.click('#mm-dock .node-menu-btn'); await page.waitForTimeout(100);
   ok('⑥ 段の ⋮ でこの画面のメニュー（動画パネルで開く・変える・外す）', await page.evaluate(()=>document.getElementById('mm-menu')?.classList.contains('open') && /動画パネルで開く/.test(document.getElementById('mm-menu').textContent)));
   await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(50);
-  ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル', await page.evaluate(()=>window.__opened)==='v1');
+  ok('⑥ 「動画パネルで開く」でライブラリの id の動画パネル・段は閉じる（マップの動画の音を残さない）', await page.evaluate(()=>window.__opened)==='v1' && await page.evaluate(()=>!document.getElementById('mm-overlay').classList.contains('mm-docked')));
+  await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(400);
   await page.click('#mm-dlist .mm-dhd'); await page.keyboard.press('Delete'); await page.waitForTimeout(100);
   ok('⑥ 段を操作中に Delete を押してもノードは消えない', await page.$('.mm-node[data-id="n5"]'));
   await page.click('.mm-node[data-id="n5"] .mm-vplay'); await page.waitForTimeout(350);
@@ -203,7 +204,7 @@ for (const [vp,z] of [[{width:390,height:780},0],[{width:1280,height:820},1.25]]
   await att('n4','動画（URL で）'); await page.fill('#mm-url-in','dQw4w9WgXcQ'); await page.press('#mm-url-in','Enter'); await page.waitForTimeout(250);
   await page.click('.mm-node[data-id="n4"] .mm-vplay'); await page.waitForTimeout(350); await page.click('#mm-dock .node-menu-btn'); await page.click('#mm-menu >> text=動画パネルで開く'); await page.waitForTimeout(80);
   const vl=await page.evaluate(()=>({o:window.__opened, l:(window._noteVidList||[]).map(v=>v.id)}));
-  await page.click('#mm-dock-x'); await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // 動画パネルを開くと段は閉じる（v53.152）
   ok('⑪7 動画パネルで開くと、マップの動画を前後に送れる（_noteVidList にマップの動画）', vl.o==='v1' && JSON.stringify(vl.l.sort())==='["v1","v2"]', vl);
   // 2・3 画像（既存のマップと同じ窓・ファイルから）→ ノードの中に表示
   await att('n3','画像');
@@ -360,9 +361,11 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   const fi=await page.evaluate(()=>{ const d=document.getElementById('mm-dock').getBoundingClientRect(), w=document.querySelector('#mm-dock .node-yt-div').getBoundingClientRect(), b=document.getElementById('mm-dlist'), br=b.getBoundingClientRect();
     return { dBot:d.bottom, wBot:w.bottom, lTop:br.top, lBot:br.bottom, lH:br.height, sh:b.scrollHeight, ch:b.clientHeight }; });
   ok('⑥c 低い画面でも、動画の下の欄は段の中に収まり、その中だけでスクロールする（見切れない）', fi.lBot<=fi.dBot+1 && fi.wBot<=fi.lTop+1 && fi.lH>=140 && fi.sh>fi.ch, fi);
-  await page.click('#mm-dock-vp'); await page.waitForTimeout(80);
-  ok('⑥c 「動画パネルで開く」でライブラリの動画パネル', await page.evaluate(()=>window.__opened)==='v1');
-  await page.click('#mm-dock-x'); await page.waitForTimeout(300);
+  ok('⑥c ブックマークが上・ループが下', await page.evaluate(()=>[...document.querySelectorAll('#mm-dlist .mm-dlbl')].map(e=>e.textContent).join()==='🔖 ブックマーク,↻ ループ'));
+  await page.evaluate(()=>{ window.__t=33; window.__vpat=null; window.vpOpenAt=(id,t)=>{window.__vpat=[id,t];}; });
+  await page.click('#mm-dock-vp'); await page.waitForTimeout(300);
+  ok('⑥c 「動画パネルで開く」で段を閉じて（マップの動画を止めて）、段で見ていた位置からライブラリの動画パネル', JSON.stringify(await page.evaluate(()=>window.__vpat))==='["v1",33]' && await page.evaluate(()=>!document.getElementById('mm-overlay').classList.contains('mm-docked') && !document.querySelector('#mm-dock .node-yt-div')));
+  await page.evaluate(()=>{ delete window.vpOpenAt; });
   // ライブラリに無い動画は書く先が無いので、今までどおりノードの中のブックマーク
   await page.click('.mm-node[data-id="n3"] .mm-vplay'); await page.waitForTimeout(650);
   await page.evaluate(()=>{ window._fcVidKit.time=()=>7; window._fcVidKit.seek=()=>{}; });

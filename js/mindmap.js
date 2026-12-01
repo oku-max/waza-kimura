@@ -1346,11 +1346,12 @@
         (ed ? `<input class="mm-dname" value="${esc(b.label)}" placeholder="名前（空でもよい）" data-user-text>` : `<span class="vp-bm-ttl" data-user-text>${esc(b.label) || '<i class="mm-dnone">名前なし</i>'}</span>`) +
         (b.star ? `<span class="mm-dstar">${'★'.repeat(Math.min(3, b.star))}</span>` : '') + `</div></div>`;
     });
+    // ブックマークが上・ループが下（v53.152・オーナー「ループはブックマークの下に配置」）
     box.innerHTML =
-      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本</span></div>` +
-        (lp || `<div class="mm-dempty">${v ? 'この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）' : 'ループはありません'}</div>`) + `</div>` +
       `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl">🔖 ブックマーク</span><span class="mm-dn">${bms.length}件</span><button class="mm-dadd" title="今の位置でブックマーク">＋ 今の位置</button></div>` +
-        (rows || `<div class="mm-dempty">ブックマークはまだありません</div>`) + `</div>`;
+        (rows || `<div class="mm-dempty">ブックマークはまだありません</div>`) + `</div>` +
+      `<div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本</span></div>` +
+        (lp || `<div class="mm-dempty">${v ? 'この動画のループはまだありません。作る・直すのは動画パネルで（⚙ ＞ 残す ＞ ループを作る）' : 'ループはありません'}</div>`) + `</div>`;
     const inp = box.querySelector('.mm-dname'); if (inp){ inp.focus(); inp.select(); }
     _dlNow(true);
   }
@@ -1495,7 +1496,11 @@
     const order = visible().concat(_nodes.map(x => x.id)).filter((x, i, a) => a.indexOf(x) === i);
     const list = order.map(x => node(x)).filter(x => x?.content?.type === 'video').map(x => _libVid(x.content.videoId)).filter((x, i, a) => x && a.indexOf(x) === i);
     window._noteVidList = list.length > 1 ? list : null;
-    window.openVPanel(v.id);
+    // 再生の段で鳴っている動画は止めてから開く（v53.152・オーナー「再生したまま動画パネルを呼ぶとマップの動画の音が鳴ったまま」）。
+    // 同じ動画なら、段で見ていた位置から動画パネルで続ける（カードのプレビューの「開く」と同じ vpOpenAt）
+    let t = 0;
+    if (_dockId){ if (_dockId === id) t = window._fcVidKit?.time?.(id) || 0; _closeDock(); }
+    if (t >= 1 && window.vpOpenAt) window.vpOpenAt(v.id, t); else window.openVPanel(v.id);
   }
   function openAttachment(id){
     const n = node(id); const c = n?.content; if (!c) return;
