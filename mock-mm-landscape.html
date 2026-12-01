@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>マップの横向きレイアウト案</title>
+<style>
+:root{--bg:#1c1c1e;--surface:#2a2a2c;--surface2:#232325;--border:#3a3a3c;--text:#eee;--text2:#bbb;--text3:#888;--accent:#e9c46a;--green:#059669}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--text);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:13px}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:6px 0 4px}
+.lead{color:var(--text2);font-size:13px;line-height:1.6;margin:0 0 14px}
+.case{margin:0 0 30px}
+.case h2{font-size:15px;margin:0 0 4px}
+.case p{margin:0 0 8px;color:var(--text2);line-height:1.6;font-size:12.5px}
+.tog{display:flex;gap:6px;margin:0 0 8px}
+.tog button{font:inherit;font-size:12px;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+.tog button.on{border-color:var(--accent);color:var(--accent)}
+/* 915×412 の画面（縦横比を保って縮める） */
+.phone{position:relative;width:100%;max-width:915px;aspect-ratio:915/412;background:var(--bg);border:1px solid #444;border-radius:14px;overflow:hidden;container-type:inline-size}
+.ph{position:absolute;inset:0;font-size:1.42cqw}
+.ph button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:.6em;padding:.35em .8em;white-space:nowrap}
+.ph button.on{background:var(--accent);color:#222;border-color:var(--accent)}
+.ph button.ico{padding:.35em .6em}
+/* マップ */
+.map{position:absolute;inset:0;background:#1f1f21}
+.grid{position:absolute;left:30%;top:18%;width:52%;height:70%;border:1px solid #3a3a3c;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+.grid div{border:1px solid #333;position:relative}
+.nd{position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:.5em;padding:.3em .6em;font-size:.95em;white-space:nowrap}
+.nd .v{display:flex;align-items:center;gap:.4em;margin-top:.25em;background:#333;border-radius:.4em;padding:.2em .3em}
+.nd .v i{display:block;width:2.6em;height:1.5em;background:#5a6b7a;border-radius:.2em}
+.nd .v b{width:1.2em;height:1.2em;border-radius:50%;background:var(--accent);display:block}
+.root{left:8%;top:44%;border:2px solid var(--text);font-weight:700}
+/* 一覧 */
+.shelf{position:absolute;background:var(--surface);border-left:1px solid var(--border);display:none;flex-direction:column;box-shadow:-.6em 0 1.6em rgba(0,0,0,.35)}
+.phone.sh .shelf{display:flex}
+.shelf .h{display:flex;gap:.35em;padding:.55em .6em .4em;align-items:center}
+.shelf .h .sp{flex:1}
+.shelf .s{display:flex;gap:.35em;padding:0 .6em .45em}
+.shelf .s span{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:.5em;padding:.35em .6em;color:var(--text3)}
+.shelf .ch{padding:.4em .7em;font-size:.85em;color:var(--text3);background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-weight:700}
+.shelf .r{display:flex;gap:.5em;align-items:center;padding:.4em .6em;border-bottom:1px solid var(--border);border-left:3px solid var(--green)}
+.shelf .r i{width:4.2em;height:2.4em;background:#4b5a66;border-radius:.3em;flex-shrink:0}
+.shelf .r div{flex:1;min-width:0;font-size:.9em;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.shelf .r div small{display:block;color:var(--text3);font-weight:400}
+.shelf .r em{color:var(--green);font-style:normal;font-weight:700}
+.lbl{position:absolute;z-index:9;background:rgba(233,196,106,.95);color:#222;font-size:.85em;font-weight:700;padding:.15em .5em;border-radius:.4em}
+.meas{position:absolute;z-index:9;border:1.5px dashed #f87171;pointer-events:none}
+.meas span{position:absolute;right:.3em;top:.1em;color:#f87171;font-size:.8em;font-weight:700}
+
+/* ── 今 ── */
+.now .top{position:absolute;left:0;right:0;top:0;height:20%;background:var(--surface);border-bottom:1px solid var(--border);padding:.6em .8em;display:flex;flex-wrap:wrap;gap:.4em;align-content:flex-start}
+.now .bar{position:absolute;left:0;right:0;bottom:0;height:13%;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center;align-items:center;gap:.4em}
+.now .map{top:20%;bottom:13%}
+.now .shelf{top:20%;bottom:13%;right:0;width:40%}
+
+/* ── A: 上を1行・下は選んだときだけ浮かぶ ── */
+.a .top{position:absolute;left:0;right:0;top:0;height:10%;background:var(--surface);border-bottom:1px solid var(--border);padding:0 .6em;display:flex;gap:.35em;align-items:center}
+.a .top .t{font-weight:700;margin:0 .3em}
+.a .top .sp{flex:1}
+.a .map{top:10%;bottom:0}
+.a .fb{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);display:flex;gap:.3em;background:rgba(42,42,44,.96);border:1px solid var(--border);border-radius:999px;padding:.35em .5em;box-shadow:0 .4em 1.2em rgba(0,0,0,.4)}
+.a .fb button{border-radius:999px}
+.a.sh .fb{left:30%}
+.a .shelf{top:0;bottom:0;right:0;width:40%;z-index:5}
+
+/* ── B: 左に縦の帯 ── */
+.b .rail{position:absolute;left:0;top:0;bottom:0;width:6.2%;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:.35em;padding:.5em 0}
+.b .rail button{width:80%;padding:.4em 0;text-align:center}
+.b .rail .sp{flex:1}
+.b .map{left:6.2%;top:0;bottom:0}
+.b .ttl{position:absolute;left:7.5%;top:2.5%;font-weight:700;background:rgba(42,42,44,.85);padding:.2em .6em;border-radius:.4em}
+.b .shelf{top:0;bottom:0;right:0;width:40%;z-index:5}
+
+/* ── C: 一覧を開いたら上下のバーを隠す ── */
+.c .top{position:absolute;left:0;right:0;top:0;height:10%;background:var(--surface);border-bottom:1px solid var(--border);padding:0 .6em;display:flex;gap:.35em;align-items:center;transition:transform .2s}
+.c .top .t{font-weight:700;margin:0 .3em}
+.c .top .sp{flex:1}
+.c .bar{position:absolute;left:0;right:0;bottom:0;height:11%;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center;align-items:center;gap:.4em;transition:transform .2s}
+.c .map{top:10%;bottom:11%}
+.c.sh .top{transform:translateY(-100%)}
+.c.sh .bar{transform:translateY(100%)}
+.c.sh .map{top:0;bottom:0}
+.c .mini{position:absolute;left:1.2%;top:3%;display:none;gap:.3em;z-index:4}
+.c.sh .mini{display:flex}
+.c .shelf{top:0;bottom:0;right:0;width:40%;z-index:5}
+.note{font-size:12px;color:var(--text3);margin-top:6px;line-height:1.6}
+.pick{margin:22px 0 8px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);line-height:1.7;font-size:13px}
+</style></head><body><div class="wrap">
+<h1>マインドマップ（スマホの横向き）レイアウト案</h1>
+<p class="lead">今は上のバーが2段・下のバーが1段で、横向きの画面（915×412）の高さの約3分の1を使っています。地図を広く使う形を3つ並べました。それぞれ「一覧を開く」でフィルター・動画の一覧を開いたときの形も見られます。PC と縦向きのスマホは今までどおりで、変えるのは背の低い横向きの画面だけです。</p>
+
+<div class="case"><h2>今</h2>
+<p>上のバーがボタンの数で2段に折れて約20%、下のバーが約13%。一覧を開いても上下のバーはそのままで、一覧はその間に挟まります。</p>
+<div class="tog"><button data-t="now0" class="on">閉じた形</button><button data-t="now1">一覧を開く</button></div>
+<div class="phone now" id="now"><div class="ph">
+  <div class="map"><div class="grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+    <div class="nd root" style="left:6%">中心のテーマ</div>
+    <div class="nd" style="left:34%;top:24%">崩し 1<div class="v"><i></i>14_ダブルスリーブ…<b></b></div></div>
+    <div class="nd" style="left:52%;top:52%">ラッソーデラからバックテイク<div class="v"><i></i>Back Take From…<b></b></div></div></div>
+  <div class="top"><button>← 戻る</button><b style="align-self:center">マインドマップ</b><button>右へ</button><button>左右へ</button><button class="on">自由配置</button><button>↶</button><button>↷</button><button>−</button><span style="align-self:center">89%</span><button>＋</button><button>全体を表示</button><button>☰ 表で見る</button><button>⚙ 設定</button><button>🎬 動画の一覧</button></div>
+  <div class="bar"><button>＋ 子</button><button>＋ 兄弟</button><button>✎ 名前</button><button>📎 付ける</button><button>↗ つなぐ</button><button>削除</button></div>
+  <div class="shelf" style="z-index:3"><div class="h"><button class="on">🎬 ライブラリ</button><button>📋 リスト</button><button>LOOP</button><span class="sp"></span><button class="ico">⚙</button><button class="ico">✕</button></div><div class="s"><span>タイトル・チャンネルで探す</span><button>🔍 絞り込み</button></div><div class="ch">ドラッグでマップへ</div>
+    <div class="r"><i></i><div>知らないと損するリバースデラヒーバ<small>新・柔術日記Channel</small></div><em>＋</em></div><div class="r"><i></i><div>22.アウトロ (540p)<small>松本一郎</small></div><em>＋</em></div></div>
+  <div class="meas" style="left:0;right:0;top:0;height:20%"><span>20%</span></div>
+  <div class="meas" style="left:0;right:0;bottom:0;height:13%"><span>13%</span></div>
+</div></div></div>
+
+<div class="case"><h2>A　上を1行に詰める・下は小さく浮かせる（おすすめ）</h2>
+<p>上のバーは1行（約10%）。「右へ・左右へ・自由配置」は今の並べ方の名前のボタン1つ（押すと選ぶ）、「全体を表示・表で見る・設定」は「⋯」の中へ。下のバーは画面の端の帯をやめて、地図の上に浮かぶ小さな丸い列にします（ボタンは同じ6つ）。<b>一覧を開くと、一覧は画面の上から下まで全部使います</b>（上のバーの右側にも重ねる）。地図は上の1行の下からいちばん下まで。</p>
+<div class="tog"><button data-t="a0" class="on">閉じた形</button><button data-t="a1">一覧を開く</button></div>
+<div class="phone a" id="a"><div class="ph">
+  <div class="map"><div class="grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+    <div class="nd root" style="left:6%">中心のテーマ</div>
+    <div class="nd" style="left:34%;top:24%">崩し 1<div class="v"><i></i>14_ダブルスリーブ…<b></b></div></div>
+    <div class="nd" style="left:52%;top:52%">ラッソーデラからバックテイク<div class="v"><i></i>Back Take From…<b></b></div></div></div>
+  <div class="top"><button class="ico">←</button><span class="t">マインドマップ</span><button>自由配置 ▾</button><button class="ico">↶</button><button class="ico">↷</button><button class="ico">−</button><span>89%</span><button class="ico">＋</button><span class="sp"></span><button>🎬 動画の一覧</button><button class="ico">⋯</button></div>
+  <div class="fb"><button>＋ 子</button><button>＋ 兄弟</button><button>✎</button><button>📎</button><button>↗</button><button>🗑</button></div>
+  <div class="shelf"><div class="h"><button class="on">🎬 ライブラリ</button><button>📋 リスト</button><button>LOOP</button><span class="sp"></span><button class="ico">⚙</button><button class="ico">✕</button></div><div class="s"><span>タイトル・チャンネルで探す</span><button>🔍 絞り込み</button></div><div class="ch">ドラッグでマップへ</div>
+    <div class="r"><i></i><div>知らないと損するリバースデラヒーバ<small>新・柔術日記Channel</small></div><em>＋</em></div><div class="r"><i></i><div>22.アウトロ (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>21.脚の構造についての解説 (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>20.背骨の構造についての解説<small>松本一郎</small></div><em>＋</em></div></div>
+</div></div>
+<div class="note">地図に使える高さ: 今 約67% → A 約90%（一覧を開いたとき 一覧 100%）。浮かぶ列は地図の操作の邪魔にならないよう、ノードを選んでいないときは薄くする案もあります。</div></div>
+
+<div class="case"><h2>B　左に縦の帯（横向きは横幅が余っているので、ボタンを左に縦に並べる）</h2>
+<p>上と下のバーを無くし、ボタンを左の細い縦の帯（約6%）にまとめます。地図は上から下まで全部。タイトルは地図の左上に小さく重ねます。帯のボタンは記号だけになるので、慣れるまで何のボタンか分かりにくいのが弱点です。一覧は右に上から下まで。</p>
+<div class="tog"><button data-t="b0" class="on">閉じた形</button><button data-t="b1">一覧を開く</button></div>
+<div class="phone b" id="b"><div class="ph">
+  <div class="map"><div class="grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+    <div class="nd root" style="left:6%">中心のテーマ</div>
+    <div class="nd" style="left:34%;top:24%">崩し 1<div class="v"><i></i>14_ダブルスリーブ…<b></b></div></div>
+    <div class="nd" style="left:52%;top:52%">ラッソーデラからバックテイク<div class="v"><i></i>Back Take From…<b></b></div></div></div>
+  <div class="ttl">← マインドマップ</div>
+  <div class="rail"><button>↶</button><button>↷</button><button>＋</button><button>⤢</button><button>🎬</button><span class="sp"></span><button>子</button><button>兄</button><button>✎</button><button>📎</button><button>↗</button><button>🗑</button><button>⋯</button></div>
+  <div class="shelf"><div class="h"><button class="on">🎬 ライブラリ</button><button>📋 リスト</button><button>LOOP</button><span class="sp"></span><button class="ico">⚙</button><button class="ico">✕</button></div><div class="s"><span>タイトル・チャンネルで探す</span><button>🔍 絞り込み</button></div><div class="ch">ドラッグでマップへ</div>
+    <div class="r"><i></i><div>知らないと損するリバースデラヒーバ<small>新・柔術日記Channel</small></div><em>＋</em></div><div class="r"><i></i><div>22.アウトロ (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>21.脚の構造についての解説 (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>20.背骨の構造についての解説<small>松本一郎</small></div><em>＋</em></div></div>
+</div></div>
+<div class="note">地図に使える高さ: 100%（幅は 94%）。</div></div>
+
+<div class="case"><h2>C　一覧を開いている間だけ上下のバーを隠す</h2>
+<p>閉じた形は今に近く、上を1行に詰めるだけ。一覧を開いたら上と下のバーを引っ込め、地図と一覧が上から下まで全部を使います。左上に「← 閉じる・↶」の小さなボタンだけ残します。一覧からドラッグして置くのが目的のときは、ほかのボタンはあまり要らないという考え方です。</p>
+<div class="tog"><button data-t="c0" class="on">閉じた形</button><button data-t="c1">一覧を開く</button></div>
+<div class="phone c" id="c"><div class="ph">
+  <div class="map"><div class="grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+    <div class="nd root" style="left:6%">中心のテーマ</div>
+    <div class="nd" style="left:34%;top:24%">崩し 1<div class="v"><i></i>14_ダブルスリーブ…<b></b></div></div>
+    <div class="nd" style="left:52%;top:52%">ラッソーデラからバックテイク<div class="v"><i></i>Back Take From…<b></b></div></div></div>
+  <div class="top"><button class="ico">←</button><span class="t">マインドマップ</span><button>自由配置 ▾</button><button class="ico">↶</button><button class="ico">↷</button><button class="ico">−</button><span>89%</span><button class="ico">＋</button><span class="sp"></span><button>🎬 動画の一覧</button><button class="ico">⋯</button></div>
+  <div class="bar"><button>＋ 子</button><button>＋ 兄弟</button><button>✎ 名前</button><button>📎 付ける</button><button>↗ つなぐ</button><button>削除</button></div>
+  <div class="mini"><button>← 一覧を閉じる</button><button class="ico">↶</button></div>
+  <div class="shelf"><div class="h"><button class="on">🎬 ライブラリ</button><button>📋 リスト</button><button>LOOP</button><span class="sp"></span><button class="ico">⚙</button><button class="ico">✕</button></div><div class="s"><span>タイトル・チャンネルで探す</span><button>🔍 絞り込み</button></div><div class="ch">ドラッグでマップへ</div>
+    <div class="r"><i></i><div>知らないと損するリバースデラヒーバ<small>新・柔術日記Channel</small></div><em>＋</em></div><div class="r"><i></i><div>22.アウトロ (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>21.脚の構造についての解説 (540p)<small>松本一郎</small></div><em>＋</em></div><div class="r"><i></i><div>20.背骨の構造についての解説<small>松本一郎</small></div><em>＋</em></div></div>
+</div></div>
+<div class="note">地図に使える高さ: 閉じた形 約79% / 一覧を開いたとき 100%。</div></div>
+
+<div class="pick"><b>共通で入れたいもの</b>（どの案でも）<br>
+・下に重なっている操作の説明の1行（「押して選ぶ → もう一度押すと…」）は、横向きでは出さない。<br>
+・フィルターの窓（🔍 絞り込み）は、横向きでは画面いっぱい（v53.164 で上下は詰めた）。<br>
+・ノードの見た目・マップのデータは変えない。変えるのは横向きの画面のボタンの置き方だけ。</div>
+</div>
+<script>
+document.querySelectorAll('.tog button').forEach(b => b.onclick = () => {
+  const t = b.dataset.t, id = t.slice(0, -1), open = t.endsWith('1');
+  document.getElementById(id).classList.toggle('sh', open);
+  b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+</script>
+</body></html>
