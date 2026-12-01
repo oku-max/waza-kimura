@@ -2071,6 +2071,28 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-fold-n{color:var(--text3);margin-right:6px;white-space:nowrap}
 .vp-fold-now{color:var(--accent)}
 .vp-fold-tags{color:var(--text2)}
+/* C「見出しを薄い帯に」（v53.141・オーナー決定 mock-vp-sections.html「ただし引きすぎるとスペースが減るので、少し下がるぐらい」）:
+   ブックマーク・メモ・スナップショット・チャンネル・プレイリスト・タグの見出しを同じ帯にし、＋／− と名前の左の端をそろえる。中身は 8px だけ下げる */
+#vpanel .vp-sec-hd{background:var(--surface2);border-radius:9px;padding:6px 8px;min-height:40px;box-sizing:border-box;gap:8px;margin:0 0 6px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2);text-transform:none}
+#vpanel [id^="vp-snap-section-"] > .fsec{border:none;background:none;padding:0;margin:8px 0 0;border-radius:0}
+#vpanel [id^="vp-snap-section-"] > .fsec > :not(.fsec-title){margin-left:8px}
+#vpanel [id^="vp-bm-list-"]{padding-left:8px;box-sizing:border-box}
+#vpanel .vp-info-blk{margin-top:8px}
+#vpanel .vp-info-body{padding-left:8px}
+#vpanel .vp-info-body .fsec{border:none;background:none;padding:0;margin:0 0 6px;border-radius:0}
+#vpanel .vp-info-body .fsec-title{display:none}
+.vp-drawer .vp-info-hd{display:none}
+/* 見出しの名前は4つとも同じ字（v53.141） */
+#vpanel .vp-sec-hd .vp-lbl,#vpanel .vp-sec-hd .vp-fold-lbl,#vpanel .vp-sec-hd > .vp-fold-hit:not(.vp-fold-sum){font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2);text-transform:uppercase;margin:0}
+/* 見出しどうしの間は全部 6px（帯の下の余白だけ）にそろえる（v53.141） */
+#vpanel [id^="vp-bm-section-"]{margin-bottom:0}
+#vpanel [id^="vp-memo-row-"]{margin-top:0!important;margin-bottom:0}
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead{padding-top:0;padding-bottom:0}
+#vpanel [id^="vp-snap-section-"] > .fsec{margin-top:0}
+#vpanel .vp-info-blk{margin-top:0}
+#vpanel .vp-sec-hd .vp-fold{border:1.5px solid var(--border)!important;background:var(--surface)!important;color:var(--text)!important;font-size:15px!important;padding:0!important;margin:0!important;border-radius:50%!important;width:26px!important;height:26px!important;line-height:22px!important}
+#vpanel .vp-sec-hd .snap-count{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:0}
+
 .vpd-hint{font-size:11px;line-height:1.6;color:var(--vpd-rec);background:color-mix(in srgb,var(--vpd-rec) 10%,transparent);border-radius:8px;padding:6px 9px;margin-bottom:6px}
 .vpd-hint:empty{display:none}
 .vpd-g{padding:9px 0 8px}

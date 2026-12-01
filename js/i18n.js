@@ -1119,7 +1119,7 @@
     '✎ 一括編集':'✎ Bulk edit',
     '✎ 一括編集する':'✎ Bulk edit',
     '✎ 編集':'✎ Edit',
-    'タグ・情報':'Tags & info','ブックマークを畳む／開く':'Collapse / expand bookmarks','メモを畳む／開く':'Collapse / expand memo','スナップショットを畳む／開く':'Collapse / expand snapshots','タグを畳む／開く':'Collapse / expand tags',
+    'タグ・情報':'Tags & info','ブックマークを畳む／開く':'Collapse / expand bookmarks','メモを畳む／開く':'Collapse / expand memo','スナップショットを畳む／開く':'Collapse / expand snapshots','タグを畳む／開く':'Collapse / expand tags','チャンネル・プレイリスト・タグ':'Channel · Playlist · Tags','チャンネル・プレイリスト・タグを畳む／開く':'Collapse / expand channel, playlist & tags',
     '✏️ ペン':'✏️ Pen',
     '✓ 保存':'✓ Save',
     '✓ 確定':'✓ Confirm',
@@ -2294,6 +2294,7 @@
     'まだ共有列になっていない列が #個 あります。': '# columns are not shared yet.',
     // ── タグ設定 案A（v52.812）──
     '#個': '#',
+    'タグ#個': '# tags',
     '#件': '#',
     '#行': '# lines',
     '#本': '#',

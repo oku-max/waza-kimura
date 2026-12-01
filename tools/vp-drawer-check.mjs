@@ -308,19 +308,24 @@ for (const width of W ? [W] : [1300, 390]) {
   ck('⑪ 畳むボタンは左の丸い ＋／−（B・v53.140）・押せる範囲 26px 以上', await pg.evaluate(id => { const b = document.querySelector('#vp-bm-section-' + id + ' .vp-fold'), r = b.getBoundingClientRect(); return r.width >= 26 && b.textContent === '−' && getComputedStyle(b).borderRadius === '50%'; }, ID));
   // スナップショット・タグも畳む（v53.140）
   await wait(700);
-  const sp0 = await pg.evaluate(id => ({ snapBtn: !!document.querySelector('#vp-snap-section-' + id + ' .fsec-title .vp-fold'), tagBtn: !!document.querySelector('#vpanel #vp-tag-fsec-' + id + ' > .fsec-title .vp-fold') }), ID);
-  ck('⑫ スナップショット・タグの見出しにも ＋／−', sp0.snapBtn && sp0.tagBtn, sp0);
-  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-tag-fsec-' + ID + ' > .fsec-title .vp-fold-lbl'); await wait(700);
-  const sp1 = await pg.evaluate(id => { const sec = document.querySelector('#vp-snap-section-' + id + ' .fsec'), tg = document.getElementById('vp-tag-fsec-' + id);
+  const sp0 = await pg.evaluate(id => ({ snapBtn: !!document.querySelector('#vp-snap-section-' + id + ' .fsec-title .vp-fold'), infoBtn: !!document.querySelector('#vpanel #vp-info-' + id + ' > .vp-info-hd .vp-fold'),
+    tagTitle: getComputedStyle(document.querySelector('#vp-tag-fsec-' + id + ' > .fsec-title')).display }), ID);
+  ck('⑫ スナップショットと「チャンネル・プレイリスト・タグ」（1つの欄・v53.141）に ＋／−・中の「タグ」の小見出しは出さない', sp0.snapBtn && sp0.infoBtn && sp0.tagTitle === 'none', sp0);
+  // 見出しは同じ帯で、＋／− と名前の左の端がそろう（v53.141・オーナー「頭が揃ってない」）
+  const al = await pg.evaluate(id => { const hs = [document.querySelector('#vp-bm-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-memo-row-' + id + ' .vp-sec-hd'), document.querySelector('#vp-snap-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-info-' + id + ' .vp-info-hd')];
+    return { n: hs.filter(Boolean).length, btnX: [...new Set(hs.map(h => Math.round(h?.querySelector('.vp-fold')?.getBoundingClientRect().left)))], hdX: [...new Set(hs.map(h => Math.round(h?.getBoundingClientRect().left)))], bg: [...new Set(hs.map(h => h && getComputedStyle(h).backgroundColor))] }; }, ID);
+  ck('⑫ 4つの見出しは同じ帯（地の色が同じ）で、帯と ＋／− の左の端がそろう', al.n === 4 && al.btnX.length === 1 && al.hdX.length === 1 && al.bg.length === 1 && al.bg[0] !== 'rgba(0, 0, 0, 0)', al);
+  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-info-' + ID + ' .vp-info-hd .vp-fold-lbl'); await wait(700);
+  const sp1 = await pg.evaluate(id => { const sec = document.querySelector('#vp-snap-section-' + id + ' .fsec'), body = document.querySelector('#vp-info-' + id + ' .vp-info-body');
     return { snapHidden: [...sec.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), snapTitle: getComputedStyle(sec.querySelector('.fsec-title')).display !== 'none',
-      tagHidden: [...tg.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), tagSum: document.getElementById('vp-fold-sum-tag-' + id)?.textContent, ls: JSON.parse(localStorage.getItem('wk_vpFold')) }; }, ID);
-  ck('⑫ スナップショット（＋ボタン）・タグ（見出しの文字）で畳む・見出しは残る・タグは付いているものを見出しに', sp1.snapHidden && sp1.snapTitle && sp1.tagHidden && /なし|\d+個/.test(sp1.tagSum) && sp1.ls.snap && sp1.ls.tag, sp1);
-  // ⚙ の「タグ・情報」の中のタグは畳まない
+      infoHidden: getComputedStyle(body).display === 'none', notes: document.getElementById('vp-notes-row-' + id)?.offsetParent !== null, infoSum: document.getElementById('vp-fold-sum-info-' + id)?.textContent, ls: JSON.parse(localStorage.getItem('wk_vpFold')) }; }, ID);
+  ck('⑫ スナップショット・「チャンネル・プレイリスト・タグ」を畳む・見出しにプレイリストとタグの数・Notes に追加は残る', sp1.snapHidden && sp1.snapTitle && sp1.infoHidden && sp1.notes && /未分類 ／ タグ\d+個/.test(sp1.infoSum) && sp1.ls.snap && sp1.ls.info, sp1);
+  // ⚙ の「タグ・情報」の中では畳まない
   await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await pg.click('#vp-more-menu [data-k="info"]'); await wait(200);
-  const inD = await pg.evaluate(id => { const tg = document.getElementById('vp-tag-fsec-' + id); return { inDrawer: !!document.getElementById('vp-more-menu')?.contains(tg), shown: [...tg.children].filter(e => !e.classList.contains('fsec-title')).some(e => getComputedStyle(e).display !== 'none'), btn: getComputedStyle(tg.querySelector('.vp-fold')).display }; }, ID);
-  ck('⑫ 「タグ・情報」の中ではタグは畳まず、＋／− も出さない', inD.inDrawer && inD.shown && inD.btn === 'none', inD);
+  const inD = await pg.evaluate(id => { const n = document.getElementById('vp-info-' + id); return { inDrawer: !!document.getElementById('vp-more-menu')?.contains(n), body: getComputedStyle(n.querySelector('.vp-info-body')).display, hd: getComputedStyle(n.querySelector('.vp-info-hd')).display }; }, ID);
+  ck('⑫ 「タグ・情報」の中では中身はいつも開き、見出しの帯は出さない', inD.inDrawer && inD.body !== 'none' && inD.hd === 'none', inD);
   await pg.evaluate(() => window.wkVpDrawerClose?.());
-  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-tag-fsec-' + ID + ' > .fsec-title .vp-fold'); await wait(200);
+  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-info-' + ID + ' .vp-info-hd .vp-fold'); await wait(200);
   // 狭い列でも見出しの名前は折れない（「ブックマ／ク」・v53.121 と同じ考え方）
   await pg.evaluate(id => { const v = window.videos[0]; v.bookmarks.push({ time: 99, label: 'とても長いブックマークの名前で見出しの横の幅を使い切るくらいの長さ', note: '' }); }, ID);
   await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await setT(100); await wait(800);
