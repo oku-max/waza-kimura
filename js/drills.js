@@ -230,7 +230,9 @@
     k.setRate(MK.sp); k.setMirror(MK.mir);
     // 2回押しの「ここまで」から開いたときは頭へ飛ばさず、そのまま続きを再生する（v53.115・オーナー「終了ボタンおすとループの先頭にジャンプするのやめて」）。
     // 再生位置が区間に入ったら（頭から・端を動かした・手で戻した）ふつうのループになる
-    if (!MK.hold) { MK.seekAt = Date.now(); k.seek(MK.a); }
+    // カードを開いても・端を決めても、再生位置は動かさない（v53.166・オーナー「ループを作成しようとするとなんでいちいちループの頭にプレイバックされるのか」）。
+    // 区間をくり返して確かめたいときだけ、見出しの「↻ ループで確認」を押す（MK.prev）
+    MK.prev = false;
     renderSlot(); startTimer();
     slot()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     document.getElementById('drl-bm-pop')?.remove();
@@ -253,6 +255,7 @@
         TAP = null; renderSlot(); return;
       }
       if (TAP) { const el = document.getElementById('vp-drill-tapnow'); if (el) el.textContent = fmt(KIT().now() ?? 0); return; }
+      if (!MK.prev) return;   // 「ループで確認」を押していなければ、再生位置に触らない
       const t = KIT().now(); if (t == null) return;
       // 手で動かしたか（スキップ・シークバー）: 前の見回りからの進みが、ふつうの再生より大きい
       const pt = MK.pt, pAt = MK.pAt, nowMs = Date.now(); MK.pt = t; MK.pAt = nowMs;
@@ -295,7 +298,7 @@
     const edge = (k, lab) => `<div class="dr-edge2"><div class="dr-edge-hd"><span class="dr-k">${lab}</span><span class="dr-v" id="vp-drill-${k}">${fmt(MK[k])}</span>
         <button class="dr-now" onclick="wkDrillSetNow('${k}')">今の位置</button></div>${skipRow(k)}</div>`;
     el.innerHTML = `<div class="dr-card">
-      <div class="dr-card-hd">${PILL} ${MK.id ? 'ループの区間を直す' : 'ループを作る'}<span id="vp-drill-loops">${MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`}</span></div>
+      <div class="dr-card-hd">${PILL} ${MK.id ? 'ループの区間を直す' : 'ループを作る'}<button class="dr-prev${MK.prev ? ' on' : ''}" id="vp-drill-prev" onclick="wkDrillPrev()" title="区間をくり返し再生して確かめる（もう一度押すと止める）">↻ <span id="vp-drill-loops">${!MK.prev ? 'ループで確認' : MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`}</span></button></div>
       <input class="dr-name" id="vp-drill-name" value="${esc(MK.title)}" maxlength="120" placeholder="ループの名前" oninput="wkDrillName(this.value)">
       ${edge('a', '開始')}${edge('b', '終了')}
       <div class="dr-row">
@@ -314,6 +317,7 @@
     if (ea) ea.textContent = fmt(MK.a); if (eb) eb.textContent = fmt(MK.b); if (ln) ln.textContent = '長さ ' + fmt(MK.b - MK.a);
     // 「今の位置」で決めたときは動かさない（v53.157・オーナー「おしりを確定した瞬間に頭にいきなりジャンプするのやめて」）。
     // 終了を今の位置にしたら、そのまま続きを再生し、再生位置が区間に入ったらふつうのループに戻る（2回押しの「ここまで」と同じ）
+    if (!MK.prev) return;
     if (now) {
       MK.hold = k === 'b';
       MK.pt = null;
@@ -336,6 +340,13 @@
     const v = Math.floor(t);
     if (k === 'a' ? v > MK.b - 1 : v < MK.a + 1) { toast('開始は終了より前にしてください'); return; }
     MK[k] = v; syncEdge(k, true);
+  };
+  // ループで確認: 押すと区間の頭からくり返す。もう一度押すと止める（再生はそのまま続く）
+  window.wkDrillPrev = function (on) {
+    if (!MK) return;
+    MK.prev = on == null ? !MK.prev : !!on;
+    if (MK.prev) { MK.hold = false; MK.loops = 0; MK.pt = null; MK.seekAt = Date.now(); KIT().seek(MK.a); }
+    renderSlot(); startTimer();
   };
   window.wkDrillName = v => { if (MK) MK.title = v; };
   window.wkDrillMir = () => { if (!MK) return; MK.mir = !MK.mir; KIT().setMirror(MK.mir); renderSlot(); };

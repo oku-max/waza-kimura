@@ -112,11 +112,21 @@ const FAKE_YT = () => {
   ck('① 行の ⋯ に LOOP・★・編集 の順で並ぶ', row === 'LOOP>STAR>EDIT', row);
   const noWrap = await pg.evaluate(() => { const e = [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA [data-bm-idx="1"] .vp-bm-acts button')].find(x => /編集/.test(x.textContent)); return e && e.getBoundingClientRect().height < 30 && document.documentElement.scrollWidth <= 390; });
   ck('① 390px でも「編集」が1行のまま・横にはみ出さない', noWrap);
+  await setT(30);
   await bmActs('AAAAAAAAAAA', 1); await pg.click('#vp-bm-list-AAAAAAAAAAA [data-bm-idx=\"1\"] .vp-bm-acts .vp-bm-drill');
   await wait(300);
   let card = await pg.evaluate(() => ({ name: document.getElementById('vp-drill-name')?.value, a: document.getElementById('vp-drill-a')?.textContent, b: document.getElementById('vp-drill-b')?.textContent }));
   ck('① その時刻〜次のブックマークが区間・名前はブックマークの題名', card.name === 'デラヒーバフック' && card.a === '1:00' && card.b === '3:20', card);
-  ck('① カードの区間の頭へ飛ぶ', Math.abs((await yt()).t - 60) < 1.5, await yt());
+  // カードを開いても再生位置は動かさない（v53.166・オーナー「ループを作成しようとするとなんでいちいちループの頭にプレイバックされるのか」）
+  await wait(600);
+  ck('① カードを開いても区間の頭へ飛ばない', (await yt()).t < 40 && /ループで確認/.test(await pg.textContent('#vp-drill-prev')), [await yt(), await pg.textContent('#vp-drill-prev')]);
+  await pg.evaluate(() => window.wkDrillNudge('b', 1)); await pg.evaluate(() => window.wkDrillNudge('a', 1)); await wait(400);
+  ck('① ± で端を動かしても再生位置は動かない', (await yt()).t < 40, await yt());
+  await pg.evaluate(() => { window.wkDrillNudge('b', -1); window.wkDrillNudge('a', -1); });
+  await setT(199.5); await wait(900);
+  ck('① 終わりを過ぎても頭へ戻さない（ループで確認を押していない）', (await yt()).t >= 200, await yt());
+  await pg.click('#vp-drill-prev'); await wait(300);
+  ck('① 「ループで確認」を押すと区間の頭からくり返す', Math.abs((await yt()).t - 60) < 1.5 && await pg.evaluate(() => document.getElementById('vp-drill-prev').classList.contains('on')), await yt());
 
   console.log('── ② ループしたまま端を合わせる ──');
   await setT(199.5); await wait(900);
@@ -235,9 +245,11 @@ const FAKE_YT = () => {
   const n3 = await tap2(250, 280);
   // 2回押しの「ここまで」で頭へ飛ばない（v53.115・オーナー「終了ボタンおすとループの先頭にジャンプするのやめて」）
   await wait(700);
-  ck('⑤ 「ここまで」を押しても区間の頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 279.5 && /続きを再生中/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
+  ck('⑤ 「ここまで」を押しても区間の頭へ飛ばず、そのまま続きを再生する', (await yt()).t >= 279.5 && /ループで確認/.test(await pg.textContent('#vp-drill-loops')), [await yt(), await pg.textContent('#vp-drill-loops')]);
   await setT(260); await wait(450); await setT(279.6); await wait(900);
-  ck('⑤ 再生位置が区間に入ったら、ふつうのループに戻る（終わりで頭へ）', (await yt()).t < 252, await yt());
+  ck('⑤ 区間に戻って終わりに着いても、頭へ戻さない', (await yt()).t >= 280, await yt());
+  await pg.evaluate(() => window.wkDrillPrev(true)); await wait(300); await setT(279.6); await wait(900);
+  ck('⑤ 「ループで確認」を押してあれば、終わりで頭へ', (await yt()).t < 252, await yt());
   ck('⑤ 同じトラックから作るたびに番号をふる（グリップ → グリップ 2 → グリップ 3）', nm === 'グリップ' && n2 === 'グリップ 2' && n3 === 'グリップ 3', [nm, n2, n3]);
   await pg.click('#vp-drill-slot .dr-x'); await wait(200);
   s0 = await store();
