@@ -956,12 +956,15 @@ function _buildPickerHTML() {
   // ── カスタムリスト群 ──
   const counts = new Map();
   if (_cvPickerSortGet().key === 'count') _views.forEach(v => { const l = _cvPickerList(v); counts.set(v.id, l ? l.length : -1); });
-  const items = _cvPickerOrder(counts).map((v, idx) => {
+  const items = _cvPickerOrder(counts).filter(v => !_cvAddIds || v.saveMode !== 'dynamic').map((v, idx) => {
     const icon = v.saveMode === 'dynamic' ? '🔄' : '📌';
     const modeLbl = v.saveMode === 'dynamic' ? T('cv.dynamic','条件で自動選択') : T('cv.manual','手動選択');
     // 動画が未読込のときは 0 と嘘をつかず「—」を出す
     const cnt = _cvPickerCountLabel(v);
-    const isActive = v.id === _curId && !_cvPickFn;
+    // 「リストに追加」の窓（v53.149）: ✓ は「その動画（選んだ動画すべて）が入っている」
+    const inN = _cvAddIds ? _cvAddIds.filter(id => (v.videoIds || []).includes(id)).length : 0;
+    const isActive = _cvAddIds ? (inN > 0 && inN === _cvAddIds.length) : (v.id === _curId && !_cvPickFn);
+    const addMeta = _cvAddIds && _cvAddIds.length > 1 && inN && inN < _cvAddIds.length ? ` · <span>${inN}本は入っています</span>` : '';
 
     if (_cvPickerEditMode) {
       return `<div class="cv-picker-item cv-picker-edit-row" data-cv-sort="views" data-cv-id="${v.id}">
@@ -989,8 +992,8 @@ function _buildPickerHTML() {
         <span style="display:flex;align-items:center;gap:4px">
           <span class="cv-picker-name">${_esc(v.label)}</span>
         </span>
-        <span class="cv-picker-meta">${modeLbl} · ${cnt}</span>
-        ${deadHtml}
+        <span class="cv-picker-meta">${modeLbl} · ${cnt}${addMeta}</span>
+        ${_cvAddIds ? '' : deadHtml}
       </span>
       <span class="cv-picker-check">${isActive ? '✓' : ''}</span>
       <button class="cv-picker-edit-btn" onclick="event.stopPropagation();window._cvPickerEditMenu('${v.id}',this)">${T('cv.edit','編集')}</button>
@@ -1012,11 +1015,13 @@ function _buildPickerHTML() {
       <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">${T('cv.new','新しいカスタムビューを作成')}</span><span class="cv-picker-meta">${T('cv.manual','手動選択')} / ${T('cv.dynamic','条件で自動選択')}</span></span>
     </div>`;
 
-  if (_cvPickFn) {   // 選ぶだけの窓（cvOpenViewPickerFor）
+  if (_cvPickFn || _cvAddIds) {   // 選ぶだけの窓（cvOpenViewPickerFor）・リストに追加の窓（cvPickListFor）
     const pickItems = items.replace(/<button class="cv-picker-edit-btn"[\s\S]*?<\/button>/g, '');
-    return `<div class="cv-picker-modal">
+    const ttl = !_cvAddIds ? T('cv.picker.pickTitle','リストを選ぶ')
+      : _cvAddIds.length > 1 ? `${_cvAddIds.length}本をリストに追加` : 'リストに追加';
+    return `<div class="cv-picker-modal${_cvAddIds ? ' cv-picker-addmode' : ''}">
     <div class="cv-picker-header">
-      <span style="font-size:14px;font-weight:700">${T('cv.picker.pickTitle','リストを選ぶ')}</span>
+      <span style="font-size:14px;font-weight:700">${ttl}</span>
       <button onclick="window._closePicker()" style="border:none;background:var(--surface2);color:var(--text3);border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:14px">✕</button>
     </div>
     <div class="cv-picker-body">
@@ -1024,7 +1029,7 @@ function _buildPickerHTML() {
         <span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">${T('cv.section','カスタムビュー')}</span>
         ${_views.length > 1 ? _cvPickerSortHTML() : ''}
       </div>
-      ${pickItems || `<div style="padding:10px 16px;font-size:12px;color:var(--text3)">${T('cv.empty','カスタムビューがありません')}</div>`}
+      ${pickItems || `<div style="padding:10px 16px;font-size:12px;color:var(--text3)">${_cvAddIds ? '手で選んだリストがありません' : T('cv.empty','カスタムビューがありません')}</div>`}
     </div>
   </div>`;
   }
@@ -1112,12 +1117,15 @@ window.wkListScope = function () {
 // 同じリストの窓（_buildPickerHTML）を開き、押したリストの id を fn に渡すだけ。開いているリスト・_views・動画には触らない。
 // この間は、マスター・新しく作る・整理・テンプレ・編集の行は出さない（選ぶだけの窓）。
 let _cvPickFn = null;
+let _cvAddIds = null;   // 「リストに追加」の窓で入れる動画（v53.149）。null なら今までの窓
 window.cvOpenViewPickerFor = function(fn) {
+  _cvAddIds = null;
   _cvPickFn = typeof fn === 'function' ? fn : null;
   _cvPickerEditMode = false;
   window.cvOpenViewPicker();
 };
 window._cvPickerSelect = function(id, fromNote) {
+  if (_cvAddIds) { _cvAddToggle(id); return; }
   if (_cvPickFn) { const fn = _cvPickFn; _closePicker(); fn(id); return; }
   _closePicker();
   if (!fromNote) window._cvHideReturnBanner?.();
@@ -1168,10 +1176,11 @@ window._cvClearSelection = function() {
 
 window._closePicker = function() {
   _cvPickFn = null;
+  _cvAddIds = null;
   _cvCloseEditMenu();
   _cvPickerEditMode = false;
   const el = document.getElementById('cv-picker-overlay');
-  if (el) el.style.display = 'none';
+  if (el) { el.style.display = 'none'; el.style.zIndex = '9100'; }
 };
 
 window._cvPickerToggleEdit = function() {
@@ -3678,68 +3687,35 @@ window.cvCloseQuickAdd = function() {
   if (ov && ov.style.display !== 'none' && ov.innerHTML) ov.innerHTML = _buildPickerHTML();
 };
 
-// ── B・C: 動画（1本／選んだ何本か）を、どのリストに入れるか選ぶ小さな窓 ──
-// 1本（B）: 行を押すたびに入れる／外す（✓）。何本か（C）: 足すだけ（外さない）。
-function _cvCloseListPick() { document.getElementById('cv-listpick')?.remove(); }
-window.cvPickListFor = function(ids, anchor) {
+// ── B・C: 動画（1本／選んだ何本か）をリストに入れる（v53.149・オーナー「すでにあるやんそれつかえよ」）──
+// 窓は今までのリストの窓（_buildPickerHTML）そのもの。手で選んだリストだけを並べ、押すと開く代わりに入れる。
+// 1本（B）: 押すたびに入れる／外す（✓ が入っている印）。何本か（C）: 足すだけ（外さない）。窓は閉じずに続けて押せる。
+function _cvAddToggle(viewId) {
+  const ids = _cvAddIds || [];
+  const view = _views.find(v => v.id === viewId);
+  if (!view || !ids.length) return;
+  const set = new Set(view.videoIds || []);
+  let r;
+  if (ids.length === 1 && set.has(ids[0])) r = _cvChangeIds(view.id, [], ids);
+  else r = _cvChangeIds(view.id, ids, []);
+  if (ids.length > 1 && !r.added.length) { window.toast?.(`「${view.label}」には全部入っています`); return; }
+  _cvChangeToast(view, r);
+  const ov = document.getElementById('cv-picker-overlay');
+  if (ov && ov.style.display !== 'none') ov.innerHTML = _buildPickerHTML();
+}
+window.cvPickListFor = function(ids) {
   ids = (ids || []).filter(Boolean);
-  const was = document.getElementById('cv-listpick');
-  _cvCloseListPick();
-  if (was) return;
   if (!ids.length) { window.toast?.('動画を選択してください'); return; }
-  const single = ids.length === 1;
-  const m = document.createElement('div');
-  m.id = 'cv-listpick';
-  m.className = 'cv-picker-edit-menu cv-listpick';
-  m.style.zIndex = '10006';
-  m.style.maxWidth = 'min(320px, calc(100vw - 16px))';
-  const draw = () => {
-    const views = _cvStaticViews();
-    const head = `<div class="cv-lp-head">${single ? 'リストに追加' : `${ids.length}本をリストに追加`}</div>`;
-    if (!views.length) {
-      m.innerHTML = head + `<div class="cv-lp-empty">手で選んだリストがありません</div>`;
-      return;
-    }
-    m.innerHTML = head + `<div class="cv-lp-body">` + views.map(v => {
-      const set = new Set(v.videoIds || []);
-      const n = ids.filter(id => set.has(id)).length;
-      const on = n === ids.length;
-      const sub = single ? '' : (n ? (on ? '全部入っています' : `${n}本は入っています`) : '');
-      return `<button data-vid="${_esc(v.id)}" class="${on ? 'on' : ''}"><span class="cv-lp-mark">${on ? '✓' : '＋'}</span><span class="cv-lp-name"><span>${_esc(v.label)}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
-    }).join('') + `</div>`;
-  };
-  draw();
-  m.addEventListener('click', e => {
-    e.stopPropagation();
-    const b = e.target.closest('button[data-vid]');
-    if (!b) return;
-    const view = _views.find(v => v.id === b.dataset.vid);
-    if (!view) return;
-    const set = new Set(view.videoIds || []);
-    let r;
-    if (single && set.has(ids[0])) r = _cvChangeIds(view.id, [], ids);
-    else r = _cvChangeIds(view.id, ids, []);
-    if (!single && !r.added.length) { window.toast?.(`「${view.label}」には全部入っています`); return; }
-    _cvChangeToast(view, r);
-    draw();
-  });
-  document.body.appendChild(m);
-  // 表示の大きさ（body.style.zoom）で割り戻す（v53.034 と同じ決まり）
-  const k = window.wkZoomK?.() || 1;
-  const vw = window.innerWidth / k, vh = window.innerHeight / k;
-  const r0 = anchor?.getBoundingClientRect?.();
-  const r = r0 ? { top: r0.top / k, bottom: r0.bottom / k, left: r0.left / k, right: r0.right / k } : { top: vh / 3, bottom: vh / 3, left: vw / 2, right: vw / 2 };
-  const mw = m.offsetWidth, mh = Math.min(m.offsetHeight, vh - 16);
-  m.style.maxHeight = (vh - 16) + 'px';
-  m.style.overflowY = 'auto';
-  m.style.left = Math.max(8, Math.min(r.left, vw - mw - 8)) + 'px';
-  m.style.top = (r.bottom + 4 + mh > vh - 8 ? Math.max(8, r.top - 4 - mh) : r.bottom + 4) + 'px';
-  setTimeout(() => document.addEventListener('pointerdown', function _off(e) {
-    if (!e.target.closest('#cv-listpick') && e.target !== anchor && !anchor?.contains?.(e.target)) { _cvCloseListPick(); document.removeEventListener('pointerdown', _off, true); }
-  }, true), 0);
+  _cvPickFn = null;
+  _cvPickerEditMode = false;
+  window.cvOpenViewPicker();          // 今までのリストの窓を開く（中身は _cvAddIds を見て組む）
+  _cvAddIds = ids;
+  const ov = document.getElementById('cv-picker-overlay');
+  // マインドマップ・マップの上の動画パネル（z-index 10000）から開いても隠れないよう、この間だけ上に出す
+  if (ov) { ov.style.zIndex = '10010'; ov.innerHTML = _buildPickerHTML(); }
 };
 // C: まとめて選択のバーから（いま選んでいる動画）
-window.cvPickListForSel = function(btn) { window.cvPickListFor([...(window.selIds || new Set())], btn); };
+window.cvPickListForSel = function() { window.cvPickListFor([...(window.selIds || new Set())]); };
 
 // ── 新規ビューフロー ──
 window._cvSelViewType = function(type) {
