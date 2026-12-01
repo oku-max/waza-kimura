@@ -2539,6 +2539,7 @@ export function openVPanel(id) {
 
   window.scrollTo(0, 1);
   setTimeout(() => _vpUpdateOrientation(), 80);
+  setTimeout(() => _vpUpdateOrientation(), 600);   // 開いた直後はバーの出し入れで高さが落ち着かないことがある（v53.142）
   // blur-area: パネル表示後に遅延描画（770件のDOM生成を初期表示からずらす）
   setTimeout(() => _renderBlurArea(id), 200);
 }
@@ -2906,17 +2907,34 @@ export function closeVPanel() {
 }
 
 function _vpAutoLandscapeRatio() {
-  // スマホ横向きのみ（innerHeight>500 = タブレット以上は除外）
-  if (window.innerHeight > 500) return;
-  if (window.innerWidth <= window.innerHeight) return;
+  // スマホ横向きのみ（見えている高さ>500 = タブレット以上は除外）
+  // v53.142: 結果で確かめる（オーナー「横向きでスキップボタンが見えていたはずが変わっている」）。
+  //   見えている高さは visualViewport から読み（アドレスバー・ステータスバーの出し入れで innerHeight と違うことがある）、
+  //   幅を決めた後にスキップの列（題名の欄の中 #vpanel-ctrl-row2）の下の端を測って、見えている所の外へ出ていたらそのぶん狭める。
+  //   題名が幅で1行⇔2行に変わって題名の欄の高さが変わるので、高さが落ち着くまで3回まで測り直す。
+  const vv = window.visualViewport;
+  const vh = Math.min(window.innerHeight, vv ? vv.height : Infinity);
+  if (vh > 500) return;
+  if (window.innerWidth <= vh) return;
   const leftCol   = document.getElementById('vpanel-left-col');
   const titleArea = document.getElementById('vpanel-title-area');
   const skipArea  = document.getElementById('vpanel-skip-area');
   if (!leftCol) return;
-  const titleH = titleArea ? titleArea.offsetHeight : 52;
-  const skipH  = skipArea  ? skipArea.offsetHeight  : 30;
-  const availH = window.innerHeight - titleH - skipH;
-  leftCol.style.width = Math.max(160, availH * (16 / 9)) + 'px';
+  if (document.getElementById('vpanelInner')?.classList.contains('vp-memo-focus')) return;   // メモを大きくしている間は触らない
+  const k = Number(window.wkZoomK?.()) || 1;
+  const vhL = vh / k;   // 拡大前の高さ（offsetHeight と同じ物差し）
+  let w = 0;
+  for (let i = 0; i < 3; i++) {
+    const titleH = titleArea ? titleArea.offsetHeight : 52;
+    const skipH  = skipArea  ? skipArea.offsetHeight  : 0;
+    w = Math.max(160, (vhL - titleH - skipH) * (16 / 9));
+    leftCol.style.width = w + 'px';
+    if (!titleArea || titleArea.offsetHeight === titleH) break;
+  }
+  const row = document.getElementById('vpanel-ctrl-row2') || titleArea;
+  const top = vv ? vv.offsetTop : 0;
+  const over = row ? (row.getBoundingClientRect().bottom - (top + vh)) / k : 0;
+  if (over > 1) leftCol.style.width = Math.max(160, w - over * (16 / 9)) + 'px';
 }
 
 function _vpUpdateOrientation() {
@@ -2930,6 +2948,11 @@ function _vpUpdateOrientation() {
 
 window.addEventListener('resize', () => {
   if (_gdSubTracks.length) { _gdSubLastHtml = null; _gdSubRenderCues(); }
+  const panel = document.getElementById('vpanel');
+  if (panel && panel.classList.contains('open')) _vpUpdateOrientation();
+});
+// 見えている高さが変わったとき（アドレスバー・ステータスバーの出し入れ）も測り直す（v53.142）
+window.visualViewport?.addEventListener('resize', () => {
   const panel = document.getElementById('vpanel');
   if (panel && panel.classList.contains('open')) _vpUpdateOrientation();
 });
