@@ -290,6 +290,22 @@ function _cvSkipGids() {
   const _R = window.tagRegistry;
   return (_R && _R.pref && _R.pref('unusedCondApply') === false) ? _R.groups().filter(g => g.slot < 0).map(g => g.id) : [];
 }
+// 条件で作ったリストの条件を、フィルターの窓の形（_uniSnapshotFilters と同じ）にして返す（読むだけ・v53.162）。
+// window.filters には触らない（触ると開いているリストの「前回の絞り込み」として覚えられる＝v53.007 の教訓）。
+// マインドマップでリストを選んだとき、ライブラリと同じく「保存した絞り込み」として窓に掛け、そこから変えられるようにする
+window._cvDynSnap = function(view) {
+  if (!_isDyn(view)) return null;
+  const fc = view.filterConditions, f = {};
+  if (fc) {
+    window.tagFilter?.fromPlain(fc, f, 'fc', 'lib');
+    f.channel = new Set(fc.ch || []); f.playlist = new Set(fc.pl || []);
+    if (window.tagFilter) _cvSkipGids().forEach(gid => window.tagFilter.setFor(f, gid, 'lib').clear());
+  }
+  const snap = {};
+  Object.keys(f).forEach(k => { snap[k] = f[k] instanceof Set ? [...f[k]] : f[k]; });
+  snap._unwOnly = !!(fc && fc.unwOnly); snap._watchedOnly = !!(fc && fc.watchedOnly); snap._bmOnly = !!(fc && fc.bmOnly); snap._memoOnly = !!(fc && fc.memoOnly);
+  return { snap, q: String(view.searchQuery || '').trim() };
+};
 // 開く: 今の絞り込みを全部消して、保存した条件と語を入れる（画面のための状態だけ。リストには書かない）
 function _cvDynLoad(view) {
   const q = view.searchQuery || '';

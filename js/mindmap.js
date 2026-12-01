@@ -581,7 +581,7 @@
   function _area(){
     const k = K(); const top = $('top').getBoundingClientRect().bottom / k; let bot = $('bar').getBoundingClientRect().top / k, W = innerWidth / k;
     if (_dockId){ const r = $('dock').getBoundingClientRect(); if (_dockSide()) W = r.left / k; else bot = r.top / k; } // 再生の段の外が見える所
-    else if (_sh.open){ const r = $('shelf').getBoundingClientRect(); if (_dockSide()) W = r.left / k; else bot = r.top / k; } // 動画の一覧の外
+    else if (_sh.open){ const r = $('shelf').getBoundingClientRect(); if (_shelfSide()) W = r.left / k; else bot = r.top / k; } // 動画の一覧の外
     return { W, top, bot };
   }
   function fit(){
@@ -1216,7 +1216,10 @@
         window.uniClose?.();
         const r = _vdToContent(vd); if (r) _setVideo(id, r.content, r.bms);
       };
-      window.uniOpenForNote('__fc__', { scope: window._cvViewVideos?.(view) || [], fresh: true }); // そのリストの動画だけ・ライブラリの絞り込みは持ち込まない
+      // 条件で作ったリストは、ライブラリと同じく「保存した絞り込み」として窓に掛ける（そこから変えられる・v53.162）。手で選んだリストはその動画だけ
+      const ds = window._cvDynSnap?.(view);
+      if (ds) window.uniOpenForNote('__fc__', { fresh: true, preset: ds.snap, q: ds.q });
+      else window.uniOpenForNote('__fc__', { scope: window._cvViewVideos?.(view) || [], fresh: true }); // そのリストの動画だけ・ライブラリの絞り込みは持ち込まない
     });
   }
   // ドリルから（v53.114）: Drill タブと同じフィルターの窓（サムネつきの該当ドリル）で選ぶ。
@@ -1546,6 +1549,7 @@
   // 絞り込みは今のフィルターの窓そのもの（uniOpenForNote の fresh・閉じたときの絞り込みを一覧に出す）。リストは今のリストの窓、ループは今のループ。
   // 書くのはマップ（ノード・線・abState）だけ。動画・リスト・ループのデータは読むだけ。↶ 1回で戻る。
   // 試作なので出すのは ?mmshelf=1 を付けて開いた端末（localStorage wk_mmShelfTrial・?mmshelf=0 で戻る）とオーナーだけ。
+  const _shelfSide = () => matchMedia('(min-width:900px), (orientation:landscape) and (max-height:560px)').matches; // CSS の @media と同じ（右に出すか）
   const SHELF_TRIAL = 'wk_mmShelfTrial', SHELF_PREF = 'wk_mmShelf';
   try { const q = new URLSearchParams(location.search).get('mmshelf'); if (q === '1') localStorage.setItem(SHELF_TRIAL, '1'); else if (q === '0') localStorage.removeItem(SHELF_TRIAL); } catch (e) {}
   function _shelfOn(){ try { if (localStorage.getItem(SHELF_TRIAL) === '1') return true; } catch (e) {} return !!window.wkIsOwner?.(); }
@@ -1587,12 +1591,14 @@
     return [...vs].sort((a, b) => { const x = val(a), y = val(b); return x < y ? (asc ? -1 : 1) : x > y ? (asc ? 1 : -1) : 0; });
   }
   function _shDrills(){
-    const L = (window.wkDrills?.list?.() || []).filter(d => d && d.vid && _libVid(d.vid));
+    let L = (window.wkDrills?.list?.() || []).filter(d => d && d.vid && _libVid(d.vid));
+    if (_sh.dflt) L = L.filter(d => _sh.dflt.ids.has(d.id)); // Loop タブと同じフィルターの窓で絞った分（v53.162）
     const q = _sh.q.trim().toLowerCase();
     return q ? L.filter(d => [d.title, _libVid(d.vid)?.title].join(' ').toLowerCase().includes(q)) : L;
   }
   function _shRender(){
     const box = $('shelf'); if (!box || !_sh.open) return;
+    if (_sh.flt && _sh.src !== 'drill') _sh.fltSrc = _sh.src; // この絞り込みがどちら（ライブラリ／リスト）のものか
     const P = _shPref(), MAX = 100;
     const srcBtn = (k, l) => `<button class="mm-src${_sh.src === k ? ' on' : ''}" data-shsrc="${k}">${l}</button>`;
     let head = '', rows = '', total = 0;
@@ -1615,7 +1621,8 @@
       <div><b>空いた所に落としたとき</b>${_seg('shEmpty', P.empty, [['float', '独立したノード'], ['root', '中心のテーマの子']])}</div>
       <div><b>動画が付いたノードに落としたとき</b>${_seg('shOnVid', P.onVid, [['child', '子として足す'], ['replace', '動画を差し替える']])}</div>
       <p>動画の無いノードに落とすと、そのノードに付きます。試作の設定（この端末だけ）</p></div>` : '';
-    const flt = _sh.src === 'drill' ? '' : `<button data-shact="flt" class="${_sh.flt ? 'on' : ''}" title="プレイリスト・タグなどで絞り込む（フィルターの窓）">🔍 絞り込み${_sh.flt ? '中' : ''}</button>` + (_sh.flt ? `<button data-shact="unflt" title="絞り込みを外す">✕</button>` : '');
+    const curF = _sh.src === 'drill' ? _sh.dflt : _sh.flt;
+    const flt = `<button data-shact="flt" class="${curF ? 'on' : ''}" title="プレイリスト・タグなどで絞り込む（フィルターの窓）">🔍 絞り込み${curF ? '中' : ''}</button>` + (curF ? `<button data-shact="unflt" title="絞り込みを外す">✕</button>` : '');
     box.innerHTML = `<div class="mm-sf-hd">${srcBtn('lib', '🎬 ライブラリ')}${srcBtn('list', '📋 リスト')}${srcBtn('drill', 'LOOP ループ')}<span class="mm-sp"></span><button data-shact="opt" class="${_sh.opt ? 'on' : ''}" title="落としたときの動き">⚙</button><button data-shact="x" title="閉じる">✕</button></div>${opt}
       <div class="mm-sf-row"><input class="mm-sf-q" type="search" placeholder="${_sh.src === 'drill' ? 'ループ・動画の名前で探す' : 'タイトル・チャンネルで探す'}" value="${esc(_sh.q)}">${flt}</div>
       ${head}
@@ -1697,11 +1704,11 @@
       if (!b) return;
       if (b.dataset.f === 'shEmpty') return _shSetPref('empty', b.dataset.v);
       if (b.dataset.f === 'shOnVid') return _shSetPref('onVid', b.dataset.v);
-      if (b.dataset.shsrc){ _sh.src = b.dataset.shsrc; _sh.flt = null; _shRender(); if (_sh.src === 'list' && !_sh.list) _shPickList(); return; }
+      if (b.dataset.shsrc){ _sh.src = b.dataset.shsrc; if (_sh.src !== 'drill' && _sh.fltSrc !== _sh.src) _sh.flt = null; _shRender(); if (_sh.src === 'list' && !_sh.list) _shPickList(); return; }
       const a = b.dataset.shact;
       if (a === 'x') _shClose(); else if (a === 'opt'){ _sh.opt = !_sh.opt; _shRender(); }
       else if (a === 'dir'){ _sh.asc = !_sh.asc; _shRender(); }
-      else if (a === 'list') _shPickList(); else if (a === 'flt') _shFilter(); else if (a === 'unflt'){ _sh.flt = null; _shRender(); }
+      else if (a === 'list') _shPickList(); else if (a === 'flt') _shFilter(); else if (a === 'unflt'){ if (_sh.src === 'drill') _sh.dflt = null; else _sh.flt = null; _shRender(); }
     });
     box.addEventListener('change', e => { if (e.target.dataset.shsort){ _sh.sort = e.target.value; _shRender(); } });
     box.addEventListener('input', e => { if (!e.target.classList.contains('mm-sf-q')) return; _sh.q = e.target.value;
@@ -1736,18 +1743,28 @@
   function _shPickList(){
     if (!window.cvOpenViewPickerFor){ toast('リストの選択画面を開けませんでした'); return; }
     window.cvOpenViewPickerFor(vid => { const view = (window._cvGetViews?.() || []).find(v => v && v.id === vid); if (!view) return;
-      _sh.list = { id: vid, name: view.label || view.name || '', vids: (window._cvViewVideos?.(view) || []).filter(v => !v.archived) }; _sh.flt = null; _sh.src = 'list'; _shRender(); });
+      const vids = (window._cvViewVideos?.(view) || []).filter(v => !v.archived);
+      const ds = window._cvDynSnap?.(view); // 条件で作ったリスト＝保存した絞り込み（ライブラリと同じ・v53.162）: 範囲は全部の動画、条件は絞り込みとして掛ける＝窓で変えられる
+      _sh.list = { id: vid, name: view.label || view.name || '', dyn: !!ds, vids: ds ? (window.videos || []).filter(v => !v.archived) : vids };
+      _sh.flt = ds ? { snap: ds.snap, q: ds.q, ids: new Set(vids.map(v => v.id)) } : null; _sh.src = 'list'; _shRender(); });
   }
   // 絞り込みは今のフィルターの窓。閉じたときの絞り込み（該当動画）を一覧に出す。ライブラリの絞り込みは持ち込まず、閉じたら戻す（fresh）
   function _shFilter(){
+    if (_sh.src === 'drill'){ // ループは Loop タブと同じフィルターの窓（v53.162）。Loop タブの絞り込みは閉じたら元のまま
+      if (!window.wkDrillFilterFor){ toast('ループのフィルターの窓を開けませんでした'); return; }
+      const set = (ids, on, snap) => { _sh.dflt = on ? { snap: snap || _sh.dflt?.snap || null, ids: new Set(ids || []) } : null; _shRender(); };
+      window.wkDrillFilterFor({ preset: _sh.dflt ? _sh.dflt.snap : null, onChange: (ids, on) => set(ids, on), onClose: (ids, snap, on) => set(ids, on, snap) });
+      return;
+    }
     if (!window.uniOpenForNote){ toast('フィルターの窓を開けませんでした'); return; }
     window._notesFcVideoCallback = () => { window.uniClose?.(); }; // 窓の中で動画を押したら閉じて一覧へ
     const scope = _sh.src === 'list' ? (_sh.list ? _sh.list.vids : []) : null;
     // 窓で絞るたびに、一覧もその場で合わせる（v53.161・オーナー「タグの UI で絞った一番右の列のものが、右のリストに表示される」）
-    const onChange = (vids, on) => { _sh.flt = on ? { snap: _sh.flt?.snap || null, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); };
-    window.uniOpenForNote('__fc__', { fresh: true, scope, preset: _sh.flt ? _sh.flt.snap : null, onChange, onClose: (vids, snap, on) => {
+    const q0 = _sh.flt?.q || '';
+    const onChange = (vids, on) => { _sh.flt = on ? { snap: _sh.flt?.snap || null, q: q0, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); };
+    window.uniOpenForNote('__fc__', { fresh: true, scope, preset: _sh.flt ? _sh.flt.snap : null, q: q0, onChange, onClose: (vids, snap, on) => {
       window._notesFcVideoCallback = null;
-      _sh.flt = on ? { snap, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); } });
+      _sh.flt = on ? { snap, q: q0, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); } });
   }
   function _sheet(id, title, html, noRemove){
     $('sheet').dataset.id = id; $('sh-title').textContent = title; $('sh-body').innerHTML = html;
