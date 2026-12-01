@@ -1,6 +1,6 @@
 ﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap');
-:root{--red:#c0392b;--red-soft:#fdecea;--danger:#c0392b;--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--surface3:#e8e8e5;--accent:#111;--gold:#7a6200;--gold-soft:#fdf8e8;--on-accent:#fff;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--border2:#eaeae6;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8;--purple:#3a3a7a;--purple-soft:#f0f0f8;--radius:8px;--shadow:0 1px 4px rgba(0,0,0,.06);--shadow-lg:0 8px 24px rgba(0,0,0,.12);--sbw:0px;}
-body.dark{--red:#ff8080;--red-soft:#3a2020;--danger:#ff8080;--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--gold:#e5c47a;--gold-soft:#2e2a1e;--on-accent:#1a1a1a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--border2:#3a3a3c;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530;--purple:#a090d0;--purple-soft:#28253a;--shadow:0 1px 4px rgba(0,0,0,.3);--shadow-lg:0 8px 24px rgba(0,0,0,.5);}
+:root{--red:#c0392b;--red-soft:#fdecea;--danger:#c0392b;--bg:#f6f6f4;--surface:#fff;--surface2:#f1f1ef;--surface3:#e8e8e5;--accent:#111;--gold:#7a6200;--gold-soft:#fdf8e8;--on-accent:#fff;--text:#111;--text2:#555;--text3:#70706c;--border:#e0e0dc;--border2:#eaeae6;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8;--purple:#3a3a7a;--purple-soft:#f0f0f8;--radius:8px;--shadow:0 1px 4px rgba(0,0,0,.06);--shadow-lg:0 8px 24px rgba(0,0,0,.12);--sbw:0px;--sel-bg:rgba(0,0,0,.04);}
+body.dark{--red:#ff8080;--red-soft:#3a2020;--danger:#ff8080;--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--gold:#e5c47a;--gold-soft:#2e2a1e;--on-accent:#1a1a1a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--border2:#3a3a3c;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530;--purple:#a090d0;--purple-soft:#28253a;--shadow:0 1px 4px rgba(0,0,0,.3);--shadow-lg:0 8px 24px rgba(0,0,0,.5);--sel-bg:rgba(255,255,255,.05);}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;font-size:14px;transition:background .3s,color .3s;}
 .header{display:none;}
@@ -858,6 +858,15 @@ body.bulk-mode .card-pv-pair{display:none;}
    PCでは効かず、題名より大きい素の文字で全文が出ていた（v52.849 でここへ移した）。
    既定は閉じ、題名の横の ⌄ で開く。開くと薄い背景の箱に入れる。 */
 .vp-bm-note{font-size:11px;line-height:1.65;color:var(--text2);white-space:pre-wrap;margin:5px 0 2px;padding:6px 10px;background:var(--surface2);border-radius:7px;}
+.vp-bm-note.vp-bm-mir{white-space:normal;font-size:12px;color:var(--text);}
+.vp-bm-mir-cap{font-size:9.5px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:2px;}
+.vp-bm-mir>div{margin:3px 0;line-height:1.65;}
+.vp-bm-mir .memo-sum-pt{background:var(--surface);}
+.vp-bm-mir img.snap-ref{vertical-align:middle;margin-right:6px;}
+.vp-bm-mir img:not(.snap-ref){max-width:160px;max-height:120px;width:auto;height:auto;object-fit:contain;border-radius:4px;}
+.vp-bm-mirbtn{font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;}
+.vp-bm-mirbtn:disabled{opacity:.45;cursor:default;}
+.vp-bm-mirbtn.on{background:rgba(200,131,26,.13);border-color:#e0a64e;color:#c8831a;font-weight:700;}
 .vp-bm-note-tog{flex-shrink:0;width:22px;height:20px;padding:0;border:none;background:none;color:var(--text3);font-size:14px;line-height:1;cursor:pointer;font-family:inherit;border-radius:5px;transition:transform .15s;}
 .vp-bm-note-tog:hover{background:var(--surface2);color:var(--text);}
 .vp-bm-note-tog.open{transform:rotate(180deg);}
@@ -881,6 +890,8 @@ body.dark .vp-bm-star.on,[data-theme="dark"] .vp-bm-star.on{color:#f2c94c;}
 .vp-bm-div-star{color:#d9a400;font-weight:700;margin-left:6px;}
 /* 画像の行のメモ（書いた文はその画像の拡大表示のメモにも写る） */
 .vp-memo .snap-cap{display:inline-block;min-width:6em;max-width:calc(100% - 150px);vertical-align:middle;padding:1px 5px;border-bottom:1px dashed var(--border);white-space:pre-wrap;}
+/* 前の版で画像のメモ欄の中に入ってしまった画像の行（v53.120 より前）は、見た目だけ普通の行に戻す（メモの中身は変えない） */
+.vp-memo .snap-cap:has(img.snap-ref){display:block;max-width:none;min-width:0;padding:0;border-bottom:none}
 /* 以前の貼り付けで原寸のまま入った画像（snap-ref でない img）も、表示だけ小さくする。保存されたメモは書き換えない */
 .vp-memo img:not(.snap-ref){max-width:160px;max-height:120px;width:auto;height:auto;object-fit:contain;border-radius:4px;border:1px solid var(--border);vertical-align:middle;}
 /* ダークモード: 蛍光ペン(明るい背景色)に白文字が乗ると読めなくなるため、ハイライト部分は濃い文字色にする。
@@ -1880,6 +1891,11 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-bm-div-car{flex-shrink:0;width:14px;font-size:10px;color:var(--text3);transition:transform .15s;}
 .vp-bm-div-fold.open .vp-bm-div-car{transform:rotate(90deg);}
 .vp-bm-div-n{flex-shrink:0;font-size:10.5px;font-weight:400;color:var(--text3);white-space:nowrap;}
+/* 狭い列（スマホの横向きの右の列など）では、名前を1行目に広く・範囲・長さ・件数は下の行の右へ（v53.125・オーナー「2列なんか見にくい」。
+   前は名前と右の情報を横に並べたままで、名前が4行に折れ、右の情報も見切れていた）。広い列では今までどおり1行 */
+.vp-bm-div-fold{flex-wrap:wrap;row-gap:2px;}
+.vp-bm-div-fold .vp-bm-div-t{flex:1 1 55%;}
+.vp-bm-div-fold .vp-bm-div-n{margin-left:auto;}
 @media (prefers-reduced-motion: reduce){.vp-bm-div-car{transition:none;}}
 /* 仕切りの右側（v52.957）: 範囲 · 長さ · 件数 */
 .vp-bm-div-range{font-family:'DM Mono',ui-monospace,monospace;font-weight:600;color:var(--text2);}
@@ -1982,12 +1998,12 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-memo-sumui>.memo-sum-ch::after,.vp-memo-sumui>.memo-sum-it::after{content:'⋯';position:absolute;right:0;top:0;min-width:26px;height:22px;line-height:22px;text-align:right;color:var(--text3);font-size:13px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
 .vp-memo-sumui>.memo-sum-t::after,.vp-memo-sumui>.memo-sum-dh::after{content:'';position:absolute;right:0;top:.2em;color:var(--text3);font-size:11px;font-weight:600}
 .memo-dv-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
-.memo-dv{position:absolute;height:30px;display:flex;align-items:center;gap:8px;padding:0 6px 0 4px;border-radius:7px;background:#efe8fb;color:#6a3fc4;font-weight:800;font-size:13.5px;pointer-events:auto;box-sizing:border-box;overflow:hidden}
-body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
+/* v53.127（オーナー決定 mock-memo-dv-color.html の A）: ブックマークの仕切りと同じ形。背景なし・下に灰の太い線・ふつうの文字色（前は紫の面） */
+.memo-dv{position:absolute;height:30px;display:flex;align-items:center;gap:8px;padding:0 6px 0 4px;border-radius:0;background:transparent;color:var(--text);font-weight:700;font-size:13px;border-bottom:2px solid var(--text3);pointer-events:auto;box-sizing:border-box;overflow:hidden}
 .memo-dv-f{flex-shrink:0;width:20px;height:20px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text2);font-size:11px;line-height:18px;padding:0;cursor:pointer;font-family:inherit}
 .memo-dv-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .memo-dv-c{flex-shrink:0;font-size:11px;font-weight:600;opacity:.75}
-.memo-dv-m{flex-shrink:0;border:none;background:transparent;color:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:0 4px;opacity:.8}
+.memo-dv-m{flex-shrink:0;border:none;background:transparent;color:var(--text3);font-size:14px;font-weight:700;cursor:pointer;padding:0 4px;opacity:.8}
 .memo-act-pop{position:fixed;z-index:10050;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;min-width:230px;display:flex;flex-direction:column}
 .memo-act-pop button{display:flex;align-items:center;gap:8px;padding:9px 10px;border:none;background:transparent;border-radius:7px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;text-align:left}
 .memo-act-pop button:hover{background:var(--surface2)}
@@ -2004,7 +2020,7 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
   .vp-head .vp-head-title > div:first-child { font-size: 12px !important; }
 }
 /* 要約: 仕切りの「すべて開く」・Memo の見出しの「▶ 再生に合わせる」（v53.030・オーナー決定 mock-memo-fold-auto.html） */
-.memo-dv-all{flex-shrink:0;font-size:11px;font-weight:700;padding:2px 7px;border:1px solid currentColor;border-radius:6px;background:var(--surface);color:inherit;cursor:pointer;font-family:inherit;opacity:.9;white-space:nowrap}
+.memo-dv-all{flex-shrink:0;font-size:11px;font-weight:700;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text2);cursor:pointer;font-family:inherit;opacity:.9;white-space:nowrap}
 .vp-memo-follow{margin-left:auto;display:inline-flex;align-items:center;letter-spacing:0;text-transform:none}
 .vp-memo-follow:empty{display:none}
 .vp-memo-follow:not(:empty) + .vp-memo-full-btn{margin-left:6px}
@@ -2012,6 +2028,7 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
 .vp-memo-fol.on{background:rgba(200,131,26,.13);border-color:#e0a64e;color:#c8831a}
 .vp-memo-fol-opt{font-size:10px;padding:2px 6px;border-radius:0 12px 12px 0;border:1px solid var(--border);border-left:none;background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;line-height:1.6}
 .vp-memo-fol.on + .vp-memo-fol-opt{border-color:#e0a64e;color:#c8831a}
+.vp-bm-fol{border-radius:12px;font-size:11px;padding:3px 10px}
 .memo-fol-pop{position:fixed;z-index:10050;width:290px;max-width:calc(100vw - 16px);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;font-size:12.5px}
 .memo-fol-pop .mfp-q{font-size:11.5px;font-weight:800;color:var(--text2);margin:6px 0 4px}
 .memo-fol-pop .mfp-list,.memo-fol-pop .mfp-seg{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
@@ -2023,3 +2040,170 @@ body.dark .memo-dv{background:#2f2742;color:#c9b4f5}
 .memo-fol-pop button.on{background:rgba(200,131,26,.13);color:#c8831a;font-weight:800}
 .memo-fol-pop button small{display:block;font-size:10.5px;font-weight:500;opacity:.8;margin-top:1px}
 .memo-fol-pop .mfp-n{font-size:11px;color:var(--text3);margin-top:8px}
+
+/* ── ⚙ の引き出し（v53.118・オーナー決定 mock-vp-drawer.html の「線で区切る」）── js/vp-drawer.js */
+.vp-drawer{position:fixed;z-index:10005;background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:6px 10px 8px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;animation:vpSmenuIn .15s ease-out;
+  --vpd-play:#4a8fe0;--vpd-rec:var(--accent,#e5c47a);--vpd-ai:#a06ad8;--vpd-etc:var(--text3,#999)}
+.vpd-h{display:flex;align-items:center;gap:6px;padding:2px 0 6px}
+.vpd-h b{font-size:12px;color:var(--text)}
+.vpd-ed{font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid var(--vpd-rec);background:transparent;color:var(--vpd-rec);font-family:inherit;cursor:pointer;white-space:nowrap}
+.vpd-ed.on{background:var(--vpd-rec);color:var(--on-accent,#1a1a1a)}
+.vpd-x{margin-left:auto;font-size:11px;padding:4px 10px;border-radius:999px;border:none;background:var(--surface3,#444);color:var(--text2);font-family:inherit;cursor:pointer;white-space:nowrap}
+/* タグ・情報（v53.138）: 引き出しの中に動画パネルの下の欄（#vp-info-ID）をそのまま移して見せる。見出しは引き出しと同じ青の小さな字 */
+.vpd-back{display:none;font-size:11px;padding:4px 10px;border-radius:999px;border:none;background:var(--surface3,#444);color:var(--text2);font-family:inherit;cursor:pointer;white-space:nowrap}
+.vp-drawer.info .vpd-back{display:inline-block}
+.vp-drawer.info [data-ed],.vp-drawer.info [data-hint],.vp-drawer.info .vpd-subg,.vp-drawer.info [data-groups]{display:none}
+.vp-drawer [data-info] .vpd-gh{padding-top:4px}
+.vpd-ttlrow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.vpd-ttltx{flex:1;min-width:0;font-size:12px;font-weight:700;color:var(--text);border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;overflow-wrap:anywhere}
+.vp-drawer [data-info] .fsec{border:none;padding:0;margin:0;background:transparent}
+.vp-drawer [data-info] .fsec-title,.vp-drawer [data-info] .vp-sec-title{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;padding:9px 2px 6px;margin:0;border-top:1px solid var(--border,#3a3a3a)}
+/* ブックマーク・メモを畳む（v53.138）: 見出しの左の ▾ と、畳んだときの件数・再生中 */
+.vp-fold{flex-shrink:0;width:26px;height:26px;padding:0;margin:0 2px 0 0;border:1.5px solid var(--border);border-radius:50%;background:var(--surface2);color:var(--text);font-size:15px;font-weight:700;line-height:22px;text-align:center;cursor:pointer;font-family:inherit;touch-action:manipulation}   /* B「左に丸い ＋／−」（v53.140・オーナー決定 mock-vp-fold-design.html） */
+.vp-fold:hover{border-color:var(--text3)}
+.vp-drawer .vp-fold{display:none}   /* ⚙ の「タグ・情報」の中では畳まない */
+.vp-fold-hit{cursor:pointer;-webkit-user-select:none;user-select:none}
+/* 見出しの名前は折り返さず先に場所を取る。件数・再生中・付いているタグは残りの幅で2行まで（ブックマーク名の詰まりを直した v53.121 と同じ考え方） */
+[id^="vp-bm-section-"] .vp-lbl,.vp-fold-lbl,[id^="vp-memo-row-"] .vp-fold-hit:not(.vp-fold-sum){white-space:nowrap;flex-shrink:0}
+.vp-fold-head{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.vp-fold-sum{flex:1 1 auto;min-width:0;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.vp-fold-sum:empty{display:none}
+.vp-fold-n{color:var(--text3);margin-right:6px;white-space:nowrap}
+.vp-fold-now{color:var(--accent)}
+.vp-fold-tags{color:var(--text2)}
+/* C「見出しを薄い帯に」（v53.141・オーナー決定 mock-vp-sections.html「ただし引きすぎるとスペースが減るので、少し下がるぐらい」）:
+   ブックマーク・メモ・スナップショット・チャンネル・プレイリスト・タグの見出しを同じ帯にし、＋／− と名前の左の端をそろえる。中身は 8px だけ下げる */
+#vpanel .vp-sec-hd{background:var(--surface2);border-radius:9px;padding:6px 8px;min-height:40px;box-sizing:border-box;gap:8px;margin:0 0 6px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2);text-transform:none}
+#vpanel [id^="vp-snap-section-"] > .fsec{border:none;background:none;padding:0;margin:8px 0 0;border-radius:0}
+#vpanel [id^="vp-snap-section-"] > .fsec > :not(.fsec-title){margin-left:8px}
+#vpanel [id^="vp-bm-list-"]{padding-left:8px;box-sizing:border-box}
+#vpanel .vp-info-blk{margin-top:8px}
+#vpanel .vp-info-body{padding-left:8px}
+#vpanel .vp-info-body .fsec{border:none;background:none;padding:0;margin:0 0 6px;border-radius:0}
+#vpanel .vp-info-body .fsec-title{display:none}
+.vp-drawer .vp-info-hd{display:none}
+/* 見出しの名前は4つとも同じ字（v53.141） */
+#vpanel .vp-sec-hd .vp-lbl,#vpanel .vp-sec-hd .vp-fold-lbl,#vpanel .vp-sec-hd > .vp-fold-hit:not(.vp-fold-sum){font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2);text-transform:uppercase;margin:0}
+/* 見出しどうしの間は全部 6px（帯の下の余白だけ）にそろえる（v53.141） */
+#vpanel [id^="vp-bm-section-"]{margin-bottom:0}
+#vpanel [id^="vp-memo-row-"]{margin-top:0!important;margin-bottom:0}
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead{padding-top:0;padding-bottom:0}
+#vpanel [id^="vp-snap-section-"] > .fsec{margin-top:0}
+#vpanel .vp-info-blk{margin-top:0}
+#vpanel .vp-sec-hd .vp-fold{border:1.5px solid var(--border)!important;background:var(--surface)!important;color:var(--text)!important;font-size:15px!important;padding:0!important;margin:0!important;border-radius:50%!important;width:26px!important;height:26px!important;line-height:22px!important}
+#vpanel .vp-sec-hd .snap-count{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:0}
+
+.vpd-hint{font-size:11px;line-height:1.6;color:var(--vpd-rec);background:color-mix(in srgb,var(--vpd-rec) 10%,transparent);border-radius:8px;padding:6px 9px;margin-bottom:6px}
+.vpd-hint:empty{display:none}
+.vpd-g{padding:9px 0 8px}
+.vpd-g + .vpd-g,[data-groups] > .vpd-g:first-child{border-top:1px solid var(--border,#3a3a3a)}
+.vpd-subg{padding-top:2px}
+.vpd-subg .vp-sub-group{margin:0}
+.vpd-gh{font-size:10px;font-weight:800;letter-spacing:.08em;padding:0 2px 6px;color:#4a8fe0}   /* 見出しはどれも小さなメニューと同じ青（v53.137） */
+.vpd-g-play{--vpd-c:var(--vpd-play)}.vpd-g-rec{--vpd-c:var(--vpd-rec)}.vpd-g-ai{--vpd-c:var(--vpd-ai)}.vpd-g-etc{--vpd-c:var(--vpd-etc)}
+.vpd-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.vpd-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;padding:5px 2px 4px;border:1.5px solid transparent;border-radius:9px;background:transparent;color:var(--text);font-family:inherit;font-size:10.5px;line-height:1.25;text-align:center;cursor:pointer;min-width:0}
+.vpd-tile:hover{background:var(--surface3,#444)}
+.vpd-tile .vpd-ic{color:var(--text2);height:20px;display:flex;align-items:center;justify-content:center}
+.vpd-tile .vpd-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpd-tile .vpd-st{font-size:9px;color:var(--text3);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpd-tile.on{background:var(--sel-bg);border-color:var(--accent)}   /* 入っているものも金（ライトは黒）の枠だけ・色で塗らない（v53.137） */
+.vpd-tile.on .vpd-ic{color:var(--text)}
+.vpd-tile.off{opacity:.38;cursor:not-allowed}
+.vpd-pn{position:absolute;top:2px;right:4px;font-size:9px;display:none}
+.vp-drawer.edit .vpd-tile{outline:1px dashed var(--border,#3a3a3a);outline-offset:-1px}
+.vp-drawer.edit .vpd-tile.pinned{outline:1.5px solid var(--vpd-rec)}
+.vp-drawer.edit .vpd-tile.pinned .vpd-pn{display:block}
+.vp-drawer.edit .vpd-tile.pinned .vpd-ic{color:var(--vpd-rec)}
+.vpd-mir{font-family:Georgia,serif;font-size:12px;font-weight:800;letter-spacing:-1px}
+.vpd-speed{display:flex;gap:4px;margin-top:6px}
+.vp-drawer .vpd-speed .vp-rate-chip{flex:1;padding:5px 0;border:1.5px solid var(--border);border-radius:8px;background:transparent;color:var(--text)}
+.vp-drawer .vpd-speed .vp-rate-chip.on{border-color:var(--accent);background:var(--sel-bg);color:var(--text)}
+.vpd-notes{margin-top:6px;font-size:10.5px;line-height:1.55;color:var(--text3)}
+.vpd-notes b{color:var(--text2);font-weight:700}
+.vpd-notes .warn{color:#d9a23a}
+.vp-drawer .vp-flow-spin{width:14px;height:14px}
+/* ⚙ の右のショートカット */
+.vp-sc-slot{display:contents}
+.vp-sc-btn{flex-shrink:0;width:26px;height:26px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0;font-family:inherit}
+.vp-sc-btn svg{width:15px;height:15px}
+.vp-sc-btn .vpd-mir{font-size:9px}
+.vp-sc-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(229,196,122,.12)}
+.vp-sc-btn.off{opacity:.35;cursor:not-allowed}
+.vp-sc-btn .vp-flow-spin{width:12px;height:12px}
+#vp-more-btn.on{border-color:var(--accent);color:var(--accent)}
+.vp-gear-ai:empty{display:none}
+.vp-gear-ai .vp-ai-n{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--vpd-ai,#a06ad8);color:#fff;font-size:9px;line-height:14px;font-weight:800}
+/* 設定の画面 */
+.vpd-set-n{font-size:11px;color:var(--text3);margin-bottom:4px}
+.vpd-set-g{padding:6px 0}
+.vpd-set-g + .vpd-set-g{border-top:1px solid var(--border)}
+.vpd-set-row{display:flex;flex-wrap:wrap;gap:5px}
+.vpd-set-chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-family:inherit;cursor:pointer}
+.vpd-set-chip .vpd-ic svg{width:14px;height:14px}
+.vpd-set-chip .vpd-mir{font-size:10px}
+.vpd-set-chip.on{border-color:var(--accent);color:var(--accent);background:rgba(229,196,122,.12);font-weight:700}
+
+/* ── ブックマークの行（v53.121・オーナー決定 mock-bm-title.html の C）: 時刻・題名（2行まで）・付いている印・⋯。LOOP・☆・編集 は ⋯ の中 ── */
+.vp-bm-line{display:flex;align-items:center;gap:5px;min-width:0}
+.vp-bm-line .vp-bm-ttl{flex:1 1 auto;min-width:0;font-size:11px;color:var(--text);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+.vp-bm-lvmark{flex-shrink:0;color:var(--accent);font-size:10px;letter-spacing:-1px}
+.vp-bm-loopmark{flex-shrink:0;border:none;background:none;padding:0 2px;cursor:pointer;display:inline-flex;align-items:center;gap:2px;color:var(--loop,#2f7d5b)}
+.vp-bm-loopmark .drl-pill{font-size:7px;padding:0 2px}
+.vp-bm-more{flex-shrink:0;width:26px;height:24px;border:none;border-radius:6px;background:transparent;color:var(--text3);font-size:15px;font-weight:800;line-height:1;cursor:pointer;font-family:inherit;padding:0}
+.vp-bm-more.open,.vp-bm-more:hover{background:var(--surface2);color:var(--text)}
+.vp-bm-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:5px 0 1px}
+.vp-bm-acts > button{flex-shrink:0}
+.vp-bm-edit{padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+
+/* ── ブックマークの見出しの ⚙（v53.126）: 押すとボタンの並びを見出しの下に展開 ── */
+.vp-bm-gear{margin-left:auto;flex-shrink:0;position:relative;width:28px;height:26px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:14px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.vp-bm-gear.on{border-color:var(--accent);color:var(--accent)}
+.vp-bm-gear.act::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.vp-bm-tools{display:flex;flex-direction:column;gap:5px;width:100%;margin:0 0 6px;padding:6px;border-radius:8px;background:var(--surface2)}
+.vp-bm-tools[hidden]{display:none}
+.vp-bm-tools-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.vp-bm-tools-row:empty{display:none}
+
+/* ブックマークの ⚙ のメニュー（v53.127）: メモの「再生に合わせる ▾」（.memo-fol-pop）と同じ形。足すのは一番下の「✎ 仕切りを編集」だけ */
+.vp-bm-tools-pop{width:min(320px,calc(100vw - 16px))}
+.vp-bm-tools-pop button[disabled]{opacity:.4;cursor:not-allowed}
+.vp-bm-tools-pop .vp-bm-pop-edit{display:block;width:100%;margin-top:10px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer;text-align:center}
+
+/* 写真の行（▶時刻・写真・その写真の説明）: 説明は残りの幅をいっぱいに使う（v53.132・オーナー「この隙間なんなの」）。
+   前は説明の幅の上限を「行の幅 − 150px」にしていたので、狭い列では細い列で何行にも折れ、右が空いた。
+   横に約12文字ぶん入らなければ説明だけ写真の下の行へ回して全幅で出す。見た目だけ（メモの中身は変えない） */
+.vp-memo div:has(> img.snap-ref){display:flex;flex-wrap:wrap;align-items:center;column-gap:2px;row-gap:4px}
+.vp-memo div:has(> img.snap-ref) > .snap-cap{flex:1 1 12em;max-width:none;min-width:0}
+.vp-memo.snap-ins div:has(> img.snap-ref){display:block}   /* 差し込む間だけ前の並べ方（js の _shotInsert） */
+
+/* ── 小さなメニュー（.memo-fol-pop: メモの ⚙・ブックマークの ⚙）の見た目。1か所にまとめた（v53.135）──
+   選択肢は、動画の ⚙ の引き出しの字幕の選択（index.html の .vp-sub-pick）とまったく同じ値:
+   どの選択肢も灰の枠 1.5px・角 8px・地なし／選んでいるものは枠が金・地は .vp-sub-pick.on と同じ（オーナー「三枚目と全く同じに」）。
+   前の版の上書き（v53.129〜134）を重ねていたので、上の線が消えたり、オフの左の線が金になったりしていた */
+.memo-fol-pop{background:var(--surface2,#2a2a2a);border:1px solid var(--border,#3a3a3a);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 10px 10px;font-size:12px}
+.memo-fol-pop .mfp-q{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;margin:0;padding:9px 2px 6px}
+.memo-fol-pop .mfp-q:not(:first-child){border-top:1px solid var(--border,#3a3a3a);margin-top:9px}
+.memo-fol-pop .mfp-list,.memo-fol-pop .mfp-seg{border:none;border-radius:0;overflow:visible;gap:4px}
+.memo-fol-pop .mfp-list button,.memo-fol-pop .mfp-seg button,.vp-bm-tools-pop .mfp-list .vp-bm-pop-edit{
+  border:1.5px solid var(--border,#3a3a3a);border-radius:8px;background:transparent;color:var(--text,#fff);
+  padding:7px 9px;margin:0;font-size:11.5px;font-weight:700;line-height:1.35;transition:background .12s}
+.memo-fol-pop .mfp-list button{text-align:left}
+.memo-fol-pop .mfp-seg button{text-align:center}
+.memo-fol-pop .mfp-list button:hover,.memo-fol-pop .mfp-seg button:hover{background:var(--hover,rgba(255,255,255,.07))}
+/* 選んだ地は色を付けない（v53.136・オーナー「なんでいきなり青つかうんだよ」。--accent-soft はどこにも定義が無く、代わりの青で描かれていた） */
+.memo-fol-pop .mfp-list button.on,.memo-fol-pop .mfp-seg button.on{border-color:var(--accent,#e5c47a);background:var(--sel-bg);color:var(--text,#fff)}
+.memo-fol-pop button small{display:block;font-size:10px;font-weight:500;color:var(--text3,#888);opacity:1;margin-top:1px}
+.memo-fol-pop button[disabled]{opacity:.4;cursor:not-allowed}
+.memo-fol-pop button[disabled]:hover{background:transparent}
+.memo-fol-pop .mfp-n{font-size:10.5px;line-height:1.55;color:var(--text3);margin-top:6px}
+
+/* 背の低い画面（スマホの横向き）では、窓の中身を1本の縦スクロールにする（v53.143・オーナー「仕切りパネルがスクロールできない。こういうの多すぎる」）:
+   自動チャプターの確認・AIで仕切りを入れる は一覧だけが小さくスクロールし、下の「追加しない」「ブックマークに追加」が窓の外に切れて届かなかった。
+   要約の窓は「AIで要約してメモに入れる」が下に貼り付いて、項目の数のボタンにかぶっていた。検査 scroll-reach-check */
+@media (max-height:520px){
+  .vp-chap-rv-card{overflow-y:auto!important;max-height:calc(100dvh - 16px)!important}
+  .vp-chap-rv-card > *{flex-shrink:0}
+  .vp-chap-rv-list{flex:none!important;overflow:visible!important;min-height:0!important}
+  .vsr-go{position:static}
+}

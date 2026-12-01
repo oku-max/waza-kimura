@@ -16,6 +16,8 @@ const LS_TPL = 'wk_note_tpls';
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $n  = s => document.querySelector(s);
 const $$n = s => [...document.querySelectorAll(s)];
+// 装飾つきの本文（HTML）を、見せるためだけに文字にする
+const _plain = h => { const d = document.createElement('div'); d.innerHTML = String(h ?? '').replace(/<br\s*\/?>/gi, '\n'); return d.textContent || ''; };
 
 const h2   = t => ({ type:'h2',   content:t });
 const text = t => ({ type:'text', content:t || '' });
@@ -195,31 +197,49 @@ function _preview(key, src) {
 
   $n('#nt-h').textContent = `${tpl.ic || '📄'} ${tpl.nm}`;
   $n('#nt-bd').innerHTML = `
-    <p class="nt-title">${_esc(spec.name)}</p>
+    <input class="nt-title-in" id="nt-name" type="text" maxlength="200"
+      value="${_esc(spec.name)}" placeholder="ノートの名前" aria-label="ノートの名前">
     <span class="nt-status">${_esc({wip:'学習中',new:'新規',done:'習得',review:'要復習'}[spec.status] || '新規')}</span>
     ${spec.blocks.map((b, i) => {
       if (b.type === 'h2') return `<p class="nt-h2">■ ${_esc(b.content)}</p>`;
-      if (b.type === 'text') return b.content
-        ? `<div class="nt-fill">${_esc(b.content)}</div>`
-        : `<div class="nt-empty">空欄のままで大丈夫です</div>`;
+      // 本文はここで書ける（v53.099）。前は入力欄に見えるだけの表示で、押しても打てなかった。
+      // 装飾つき（richText＝HTML）の本文は、ここで打つと装飾が壊れるので見せるだけ。
+      if (b.type === 'text' || b.type === 'quote') {
+        if (b.richText) return `<div class="nt-fill">${_esc(_plain(b.content))}</div>`;
+        return `<textarea class="nt-in${b.content ? ' nt-in-fill' : ''}" data-nt-blk="${i}" rows="1"
+          placeholder="空欄のままで大丈夫です">${_esc(b.content)}</textarea>`;
+      }
       if (b.type === 'vidlist') {
         const tags = b.filter?.tags || [];
         return `<p class="nt-h2">■ ${_esc(b.name)}　<span class="nt-note-i">動画リスト${
           tags.length ? `（条件：${tags.map(t => '#' + _esc(t)).join(' ')}）` : ''}</span></p>
-          <div class="nt-blk"><b>自動で並びます</b>${tags.length
+          <div class="nt-auto"><b>自動で並びます</b>${tags.length
             ? ` — 条件に合う動画が増えたら、このノートにも増えます。`
             : ` — 条件はノートの中で決められます。`}</div>`;
       }
       return '';
     }).join('')}
     <p class="nt-anno">${src
-      ? '<b>黄色</b>がメモから引き継いだ中身、<b>グレー</b>は空欄です。埋めなくてもノートは成立します。'
-      : '見出しだけ用意します。中身はあとから書けます。'}</p>`;
+      ? '<b>黄色</b>がメモから引き継いだ中身、<b>グレー</b>は空欄です。ここで書き足せます。埋めなくてもノートは成立します。'
+      : '名前と中身はここで書けます。空欄のままでも、あとから書けます。'}</p>`;
   $n('#nt-ft').innerHTML = `
     <button class="nt-ghost" id="nt-back">← 選び直す</button>
     <button class="nt-go" id="nt-make">このノートを作る</button>`;
+  // 書いた行数に合わせて欄を伸ばす
+  const grow = ta => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+  $$n('#nt-bd textarea.nt-in').forEach(ta => {
+    grow(ta);
+    ta.oninput = () => { grow(ta); ta.classList.toggle('nt-in-fill', !!ta.value); };
+  });
   $n('#nt-back').onclick = () => openTemplatePicker(src);
   $n('#nt-make').onclick = () => {
+    // ここで書いた名前と本文を、作るノートに入れる（新しいノート1件に入るだけ）
+    const nm = ($n('#nt-name')?.value || '').trim();
+    if (nm) spec.name = nm.slice(0, 200);
+    $$n('#nt-bd textarea.nt-in').forEach(ta => {
+      const b = spec.blocks[+ta.dataset.ntBlk];
+      if (b) b.content = ta.value.replace(/\n{3,}/g, '\n\n').trim();
+    });
     const id = window._notesCreateNote?.(spec);
     _close();
     if (id) {
@@ -255,7 +275,10 @@ function _toTemplate(note, { keepText, keepCond }) {
     }
     // 見出しは型そのものなので必ず残す。空にできるのは本文だけ。
     const isHead = b.type === 'h2';
-    blocks.push({ type: b.type, content: (isHead || keepText) ? (b.content || '') : '' });
+    const keep = isHead || keepText;
+    const nb = { type: b.type, content: keep ? (b.content || '') : '' };
+    if (keep && b.richText) nb.richText = true;   // 装飾つきの本文は印も一緒に（無いとタグが文字のまま出る）
+    blocks.push(nb);
   });
 
   // 見出し＋直後の本文を1組として secs に写す（メモから育てるときに使う）

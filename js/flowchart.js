@@ -71,7 +71,7 @@
     video.addEventListener('loadedmetadata',()=>_updateDurLabel(nodeId,video.duration));
     _gdVideoEls[nodeId]=video;
     div.innerHTML=''; div.appendChild(video);
-    _startNodeTimer(nodeId);
+    _loopKick[nodeId]=true; _startNodeTimer(nodeId);
   }
 
   function _initVidNode(nodeId){
@@ -85,7 +85,7 @@
         _ytPlayers[nodeId]=new YT.Player('fc-vid-'+nodeId,{
           videoId:rawId,
           playerVars:{rel:0,modestbranding:1,autoplay:0,playsinline:1},
-          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _startNodeTimer(nodeId); }}
+          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _loopKick[nodeId]=true; _startNodeTimer(nodeId); }}
         });
       };
       if(window.YT && window.YT.Player){
@@ -116,7 +116,7 @@
           _vmCurTimes[nodeId]=0;
           player.on('timeupdate',data=>{ _vmCurTimes[nodeId]=data.seconds||0; });
           player.getDuration().then(d=>_updateDurLabel(nodeId,d||0)).catch(()=>{});
-          _startNodeTimer(nodeId);
+          _loopKick[nodeId]=true; _startNodeTimer(nodeId);
         }catch(e){ console.warn('Vimeo player init:',e); }
       });
     }
@@ -130,9 +130,14 @@
       const disp=document.getElementById('fc-ab-disp-'+nodeId);
       const st=_getAb(nodeId);
       if(disp) disp.textContent=_fmt(st.activeTab==='a'?(st.a??t):(st.b??t));
+      // 新しく作ったプレーヤーで再生が始まったとき、区間ループが入っていて区間の外なら区間の頭へ（v53.116・オーナー「ドリルからいれたのにループ再生されない」。
+      // 前は終わりを過ぎたときだけ戻したので、0:00 から始まり終わりまで普通に流れていた）。1回だけ・その後に手で外へ動かしたのは戻さない
+      if(_loopKick[nodeId]&&t>0.3){ delete _loopKick[nodeId];
+        if(st.looping&&st.a!=null&&st.b!=null&&(t<st.a-1||t>=st.b)){ _seekTo(nodeId,st.a); return; } }
       if(st.looping&&st.a!=null&&st.b!=null&&t>=st.b) _seekTo(nodeId,st.a);
     },200);
   }
+  const _loopKick={};
   function _updateDurLabel(nodeId,dur){ const lbl=document.getElementById('fc-ab-dur-'+nodeId); if(lbl) lbl.textContent=_fmt(dur); }
   function _curTime(nid){
     if(_vmPlayers[nid]) return _vmCurTimes[nid]||0;
@@ -201,6 +206,8 @@
 
   // ── Public API ────────────────────────────────────────────────
   window.fcOpenEditor = function(mapData, onSave){
+    // マインドマップのブロック（v53.091）は別のエディタ（js/mindmap.js）で開く。データの形は同じ。
+    if(mapData && mapData.mode==='mind' && window.mmOpenEditor) return window.mmOpenEditor(mapData, onSave);
     _onSave = onSave;
     _mapName  = mapData.name  || '新しいマップ';
     _nodes    = (mapData.nodes||[]).map(n=>({...n}));
@@ -1433,6 +1440,40 @@
     } else if(nd.content.videoId && _getAb(nid).vidOpen===true) setTimeout(()=>_initVidNode(nid),100);
     _renderEdges();
   }
+
+  // ── マインドマップ（js/mindmap.js）に動画ノードの部品を貸す窓口（v53.093）──────────
+  // サムネ・タイトル・▶ でその場に開く再生・ループ・ブックマーク・📝 メモを、このファイルの関数のまま使う。
+  // マインドマップを開いている間は、このファイルの _nodes / _abState をマインドマップの配列に向ける（自由配置のマップとは同時に開かない）。
+  // 変更はマインドマップの保存（onChange）に乗る。自由配置のマップのエディタの動きは変えない。
+  function _dropPlayer(nid){
+    if(_ytTimers[nid]){ clearInterval(_ytTimers[nid]); delete _ytTimers[nid]; }
+    if(_ytPlayers[nid]){ try{ _ytPlayers[nid].destroy(); }catch(e){} delete _ytPlayers[nid]; }
+    if(_vmPlayers[nid]){ try{ _vmPlayers[nid].destroy(); }catch(e){} delete _vmPlayers[nid]; delete _vmCurTimes[nid]; }
+    if(_gdVideoEls[nid]){ try{ _gdVideoEls[nid].pause(); }catch(e){} delete _gdVideoEls[nid]; }
+  }
+  window._fcVidKit = {
+    bind(nodes, abState, onChange){
+      _ensureOverlay(); if(!_wired){ _wireGlobal(); _wired=true; }
+      _nodes=nodes; _edges=[]; _abState=abState; _onSave=()=>onChange();
+    },
+    html(nd){ return _nodeHTML(nd); },
+    wire(el, nd){ _wireNode(el, nd); if(nd.content?.videoId && _getAb(nd.id).vidOpen===true) setTimeout(()=>_initVidNode(nd.id),100); },
+    drop: _dropPlayer,
+    // マインドマップの再生の段が、ループとブックマークを自分で描くための窓口（v53.151）。今の位置を読む・その位置へ飛ぶだけ
+    time: _curTime,
+    seek: _seekTo,
+    // 既存のマップと同じ画像の選び方（ファイル・貼り付け／動画のスナップショット）。選んだ画像 {type:'image', src} を cb に渡す（v53.094）
+    pickImage(cb){
+      _onImgInsert=()=>{ const c=_pendingContent; _pendingContent=null; if(c) cb(c); };
+      _openFcImgPicker();
+    },
+    unbind(){
+      // 待っている保存（ループ・ブックマークの変更）は捨てずにマインドマップへ知らせてから外す
+      if(_autoSaveTimer){ clearTimeout(_autoSaveTimer); _autoSaveTimer=null; if(_onSave) _onSave(); }
+      Object.keys({..._ytPlayers,..._ytTimers,..._vmPlayers,..._gdVideoEls}).forEach(_dropPlayer);
+      _nodes=[]; _edges=[]; _abState={}; _onSave=null; _editingBm=null; _onImgInsert=null; _pendingContent=null;
+    }
+  };
 
   // ── Helpers ───────────────────────────────────────────────────
   function _fmt(t){ if(t==null) return'--:--'; t=Math.max(0,t); return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); }

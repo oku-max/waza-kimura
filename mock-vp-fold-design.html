@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — 畳むボタンの見た目 4案（ブックマーク・メモ・スナップショット・タグ）</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない。
+  オーナー（2026-12-01）:「アコーディオンボタンがわかりにくい、デザイン4つ提案して」「スナップショットもたためるように」「あとタグも」
+  「ブックマーク名の表示つまりの解消と同じやりかたでブックマークのもじのつまりなんとかして」（見出しが「ブックマ／ク」と折れていた）
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--sel-bg:rgba(255,255,255,.05);--blue:#4a8fe0}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;padding:0 0 60px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 14px}
+.banner b{color:#fff}
+.grid{display:flex;flex-wrap:wrap;gap:14px;padding:12px;justify-content:center}
+.case{width:var(--cw,340px)}
+.wbar{padding:10px 14px 0;font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wbar button{border:1.5px solid var(--border);border-radius:8px;background:transparent;padding:4px 10px;font-size:12px;font-weight:700}
+.wbar button.on{border-color:var(--accent);background:var(--sel-bg)}
+.wbar small{color:var(--text3);font-size:11px}
+/* 狭い幅: 見出しの名前は1行目に折らずに・件数と再生中は2行目へ（v53.125 の仕切りの名前と同じ） */
+.col{container-type:inline-size}
+.hd{flex-wrap:wrap;row-gap:2px}
+@container (max-width: 300px){
+  .hd .sum{order:9;flex-basis:100%;padding-left:var(--sumpad,0)}
+  .B .hd .sum,.C .hd .sum{--sumpad:34px}
+}
+@container (max-width: 260px){
+  .tb{min-width:26px;height:26px;font-size:12px}
+  .tools{gap:3px}
+  .A .chev{width:22px}
+  .D .word{padding:4px 7px}
+}
+.case h2{font-size:13px;margin:4px 2px 2px}
+.case p{font-size:11px;color:var(--text3);line-height:1.6;margin:0 2px 8px;min-height:3.2em}
+.col{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px}
+.sec{border-radius:10px}
+.box{border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.body{padding:8px 10px 10px}
+.closed .body{display:none}
+/* 見出しの文字は詰めない（v53.121 のブックマーク名と同じ: 名前に場所を先に渡し、件数・再生中は残りで … ） */
+.lbl{flex-shrink:0;white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2)}
+.sum{flex:1;min-width:0;display:flex;gap:6px;align-items:center;font-size:11px;white-space:nowrap;overflow:hidden}
+.sum .n{color:var(--text3)}
+.sum .now{color:var(--accent);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tools{display:flex;gap:4px;flex-shrink:0;margin-left:auto}
+.tb{min-width:30px;height:28px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px}
+.tb.dot{position:relative}.tb.dot::after{content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.bm{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #3a3a3c;font-size:12px}
+.bm .t{border:1.5px solid var(--border);border-radius:6px;padding:1px 6px;font-family:monospace;font-size:11px;color:var(--text2)}
+.memo{font-size:12px;line-height:1.7;color:var(--text2);background:var(--surface2);border-radius:8px;padding:8px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:6px}.shots i{aspect-ratio:16/10;border-radius:6px;background:linear-gradient(160deg,#3b4a63,#1f2a3a)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{border:1.5px solid var(--border);border-radius:999px;padding:3px 10px;font-size:11.5px}.chip.on{border-color:var(--accent)}
+.glbl{font-size:10px;color:var(--text3);margin:6px 0 4px}
+
+/* ── A: 右端の大きな ⌄（見出しの行ぜんぶが押せる） ── */
+.A .hd{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
+.A .chev{flex-shrink:0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:16px;transition:transform .15s}
+.A .closed .chev{transform:rotate(-90deg)}
+/* ── B: 左の丸いボタン（枠つき）＋/− ── */
+.B .hd{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
+.B .pm{flex-shrink:0;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--text)}
+/* ── C: 見出しを帯にする（地の色つきの行・左に ▸、仕切りと同じ下線） ── */
+.C .box{overflow:hidden}
+.C .hd{display:flex;align-items:center;gap:8px;padding:10px 10px;cursor:pointer;background:var(--surface2);border-bottom:2px solid var(--surface3)}
+.C .closed .hd{border-bottom-color:transparent}
+.C .tri{flex-shrink:0;width:14px;color:var(--text);font-size:12px;transition:transform .15s}
+.C .closed .tri{transform:rotate(-90deg)}
+/* ── D: 右に文字のボタン「たたむ ⌃」「ひらく ⌄」 ── */
+.D .hd{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
+.D .word{flex-shrink:0;border:1.5px solid var(--border);border-radius:999px;padding:4px 10px;font-size:11px;color:var(--text2);background:transparent;white-space:nowrap}
+.note{font-size:11.5px;color:var(--text3);line-height:1.8;padding:6px 16px;max-width:760px;margin:0 auto}
+.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="banner"><b>見本です。</b>見出しの行を押すと畳む／開くが切り替わります（どの案でも、見出しの文字のどこを押しても畳めるようにします）。<br>
+4つとも、ブックマーク・メモ・スナップショット・タグ に同じ形で付けます。ブックマークだけ最初から畳んだ形にしてあります。</div>
+<div class="wbar">右の列の幅: <span id="wbtns"></span> <small>（オーナーのスマホの横向き・縦向きの右の列はおよそ 300〜360px）</small></div>
+<div class="grid" id="grid"></div>
+<div class="note">
+<b>「ブックマ／ク」の折れ:</b> 見出しの名前（ブックマーク・MEMO・SNAPSHOT・タグ）は折り返さず先に場所を取り、件数と再生中の名前は残りの幅で入りきらない分を … にします（ブックマーク名の詰まりを直した v53.121 と同じ考え方）。<br>
+<b>覚え方:</b> 畳んでいるかどうかは今までどおりこの端末だけ。動画のデータには書きません。メモに ⏱・写真を入れたときはメモを開きます。スナップショットを撮ったときはスナップショットを開きます。
+</div>
+<script>
+const CASES = [
+  ['A', '右端に大きな ⌄', '右端の矢印が回る（開＝⌄・閉＝›）。iPhone の設定画面と同じ見せ方。左は名前から始まるので文字が揃う。'],
+  ['B', '左に丸い ＋ / −', '枠のついた丸いボタン。押せるものだと一目で分かる。開いているときは −、畳むと ＋。'],
+  ['C', '見出しを帯にする', '見出しの行に地の色を付けて1本の帯に。左に ▾／▸。どこを押せばいいかが一番広い。仕切りの帯と似た見た目。'],
+  ['D', '右に文字のボタン', '「たたむ」「ひらく」と文字で書く。記号を読まなくていい。英語表示では Collapse / Expand。'],
+];
+const SECS = [
+  { k:'bm', lbl:'🔖 ブックマーク', sum:'<span class="n">18件</span><span class="now">▶ 0:14 ガードパスの基本と相手の膝</span>', tools:'<button class="tb dot">⚙</button>', body:'<div class="bm"><span class="t">0:01</span>アップ／フレーム</div><div class="bm"><span class="t">0:14</span>ガードパスの基本と相手の膝</div><div class="bm"><span class="t">1:05</span>肘を腰に付ける</div>', closed:true },
+  { k:'memo', lbl:'MEMO', sum:'<span class="n">50行</span>', tools:'<button class="tb">⏱</button><button class="tb">🖼</button><button class="tb">⚙</button><button class="tb">⛶</button>', body:'<div class="memo">▶0:12 腕が曲がったフレームは相手のプレッシャーに耐えられず…<br>▶1:05 肘を腰に付ける</div>' },
+  { k:'snap', lbl:'SNAPSHOT', sum:'<span class="n">20枚</span>', tools:'<button class="tb" style="color:#ff8080;border-color:#7a3030">🗑 全削除</button>', body:'<div class="shots"><i></i><i></i><i></i><i></i></div>' },
+  { k:'tag', lbl:'タグ', sum:'<span class="n">ボトム ほか2</span>', tools:'', body:'<div class="glbl">ブックマーク</div><div class="chips"><span class="chip">★</span><span class="chip">Next</span><span class="chip">02.練習中</span></div><div class="glbl">TOP/BOTTOM</div><div class="chips"><span class="chip">トップ</span><span class="chip on">ボトム</span><span class="chip">スタンディング</span></div>' },
+];
+function ctl(c, closed){
+  if (c==='A') return '<span class="chev">⌄</span>';
+  if (c==='B') return `<span class="pm">${closed?'＋':'−'}</span>`;
+  if (c==='C') return '<span class="tri">▾</span>';
+  return `<button class="word">${closed?'ひらく ⌄':'たたむ ⌃'}</button>`;
+}
+function head(c, s, closed){
+  const lead = (c==='B'||c==='C') ? ctl(c, closed) : '';
+  const tail = (c==='A'||c==='D') ? ctl(c, closed) : '';
+  return `<div class="hd" data-k="${s.k}">${lead}<span class="lbl">${s.lbl}</span><span class="sum">${closed||s.k!=='tag'?s.sum:''}</span><span class="tools" onclick="event.stopPropagation()">${s.tools}</span>${tail}</div>`;
+}
+function render(){
+  document.getElementById('grid').innerHTML = CASES.map(([c,t,p]) =>
+    `<div class="case ${c}"><h2>${c}　${t}</h2><p>${p}</p><div class="col">` +
+    SECS.map(s => { const cl = (window.ST[c+s.k] ?? !!s.closed);
+      return `<div class="sec box${cl?' closed':''}" data-c="${c}" data-k="${s.k}">${head(c,s,cl)}<div class="body">${s.body}</div></div>`; }).join('') +
+    '</div></div>').join('');
+}
+window.ST = {};
+const WS=[360,320,290,260,230];
+function wbtns(){document.getElementById('wbtns').innerHTML=WS.map(w=>`<button data-w="${w}" class="${(window.CW||340)==w?'on':''}">${w}px</button>`).join('');}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;window.CW=+b.dataset.w;document.documentElement.style.setProperty('--cw',(window.CW+22)+'px');wbtns();});
+wbtns();
+document.addEventListener('click', e => { const h = e.target.closest('.hd'); if (!h) return; const sec = h.closest('.sec'); const key = sec.dataset.c + sec.dataset.k; window.ST[key] = !sec.classList.contains('closed'); render(); });
+render();
+</script>
+</body>
+</html>

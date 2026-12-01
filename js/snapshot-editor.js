@@ -1678,6 +1678,7 @@ export function changeHwBgColor(newColor) {
 }
 
 async function addSnapshotBlob(videoId, blob, time = null, memo = '') {
+  window.wkVpFoldOpen?.('snap');   // 動画パネルでスナップショットを畳んでいたら開いて見せる（v53.140）
   const id = generateId();
   const url = URL.createObjectURL(blob);
   const snap = { id, videoId, blob, url, memo: memo || '', annotations: [], order: snapshots.length, time };
@@ -2392,6 +2393,7 @@ export async function initSnapshotSection(videoId, container, opts = {}) {
  * @param {File[]} files - Array of image files
  */
 export async function addSnapshotImages(videoId, files) {
+  window.wkVpFoldOpen?.('snap');   // 動画パネルでスナップショットを畳んでいたら開いて見せる（v53.140）
   if (!videoId || !files || !files.length) return;
 
   for (const file of files) {

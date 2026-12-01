@@ -29,7 +29,7 @@ await page.evaluate(()=>{window.videos=[{id:'bm1',title:'t',pt:'youtube',ytId:'d
  {time:226,label:'☆相手の腕フレームのつぶし方',note:'反対方向へ流してから体に沿ってプレッシャー'}]}];
  window.__vp._openPanel('bm1','https://www.youtube.com/embed/x',null,'youtube');});
 await page.waitForSelector('#vp-bm-list-bm1',{timeout:8000}); await page.waitForTimeout(500);
-const st=()=>page.evaluate(()=>({notes:document.querySelectorAll('#vp-bm-list-bm1 .vp-bm-note').length,togs:document.querySelectorAll('#vp-bm-list-bm1 .vp-bm-note-tog').length,btn:document.querySelector('[data-bm-alltog="bm1"]')?.textContent,hidden:document.querySelector('[data-bm-alltog="bm1"]')?.hidden,fs:(()=>{const n=document.querySelector('#vp-bm-list-bm1 .vp-bm-note');return n&&getComputedStyle(n).fontSize})()}));
+const st=()=>page.evaluate(()=>({notes:document.querySelectorAll('#vp-bm-list-bm1 .vp-bm-note').length,togs:document.querySelectorAll('#vp-bm-list-bm1 .vp-bm-note-tog').length,btn:(id=>{window.vpBmToolsToggle(id);const p=document.getElementById('vp-bm-tools-pop');const g=k=>p?.querySelector(`[data-k="${k}"].on`)?.dataset.v??null;const r={note:g('note'),div:g('div'),fol:g('fol'),mir:g('mir'),hasNote:!!p?.querySelector('[data-k="note"]'),hasDiv:!!p?.querySelector('[data-k="div"]'),edit:!!p?.querySelector('[data-k="edit"]')};window.vpBmToolsToggle(id);return r;})('bm1').note,fs:(()=>{const n=document.querySelector('#vp-bm-list-bm1 .vp-bm-note');return n&&getComputedStyle(n).fontSize})()}));
 const r0=await st();
 await page.evaluate(()=>vpBmNoteToggle('bm1',1)); const r1=await st();
 await page.evaluate(()=>vpBmNoteAll('bm1')); const r2=await st();
@@ -37,12 +37,12 @@ await page.evaluate(()=>vpBmNoteAll('bm1')); const r3=await st();
 const saved=await page.evaluate(()=>JSON.stringify(window.videos[0].bookmarks));
 const C=[['説明は最初は閉じていて、説明のある行にだけ ⌄ が出る',r0.notes===0&&r0.togs===3],
  ['⌄ で1行だけ開き、文字は小さい（11px。PCでも指定が効いている）',r1.notes===1&&r1.fs==='11px'],
- ['1つのボタンで全部開き、表示が「全部隠す」に変わる',r2.notes===3&&r2.btn==='説明を全部隠す'],
- ['もう一度押すと全部閉じ、「全部表示」に戻る',r3.notes===0&&r3.btn==='説明を全部表示'],
+ ['全部開くと全部開き、⚙ のメニューの説明は「全部表示」（v53.127）',r2.notes===3&&r2.btn==='all'],
+ ['もう一度で全部閉じ、メニューは「隠す」',r3.notes===0&&r3.btn==='hide'],
  ['開閉の状態を動画のデータに書かない',!saved.includes('open')]];
 const bad=errs.filter(e=>/Error/.test(e)); let f=0;
 for(const [n,ok] of C){console.log((ok?'✓ ':'✗ ')+n);if(!ok)f++}
 if(bad.length)console.log('✗ JSエラー',bad);
 await b.close(); srv.close();
-if(f||bad.length){console.log(JSON.stringify(r));process.exit(1)}
+if(f||bad.length){console.log(JSON.stringify({r0,r1,r2,r3}));process.exit(1)}
 console.log('\n✓ ブックマークの説明の開閉 通過');process.exit(0);

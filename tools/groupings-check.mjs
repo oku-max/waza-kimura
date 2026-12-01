@@ -81,7 +81,7 @@ const INIT = seed => {
     getMetadata: async () => ({ size: 1, customMetadata: {} }),
     put: async blob => { await put(p, JSON.parse(await blob.text())); return {}; } });
   window.firebase = { initializeApp: () => {}, auth: authFn, firestore: fsFn, storage: () => ({ ref: p => sref(p || '') }), apps: [] };
-  localStorage.setItem('wk_lang','ja');
+  localStorage.setItem('wk_lang','ja'); try { sessionStorage.setItem('wk_grpui','old'); } catch (e) {}  // 前の見た目の操作で検査する（新しい見た目は grouping-newui-check）
 };
 
 
@@ -151,7 +151,7 @@ const dd = await pg.evaluate(() => { const col = [...document.querySelectorAll('
   const btn = col.querySelector('.svt-card .svt-cardx .svt-sm'); const label = btn.textContent; btn.click();
   const card = [...document.querySelectorAll('#svt-root .svt-col')].find(c => c.dataset.name === 'その他').querySelector('.svt-card');
   return { label, opts: [...card.querySelectorAll('.svt-o')].map(b => b.textContent) }; });
-ck('カードの ▾ はタググループの名前（「選んだタグ」ではない）で、押すと選んだタグが並ぶ（「なし」の列のカードでも）', dd.label.startsWith(tbName) && !dd.label.includes('選んだタグ') && dd.opts.length === 3, dd);
+ck('カードの ▾ は「列の編集」（タグの名前を並べない・v53.074）で、押すと選んだタグが並ぶ（「なし」の列のカードでも）', dd.label.startsWith('列の編集') && !dd.label.includes('選んだタグ') && dd.opts.length === 3, dd);
 await pg.evaluate(() => { const card = [...document.querySelectorAll('#svt-root .svt-col')].find(c => c.dataset.name === 'その他').querySelector('.svt-card'); [...card.querySelectorAll('.svt-o')].find(b => b.textContent === 'トップ').click(); });
 ck('並んだタグを押すとそのタグが付く', JSON.stringify(await vtb(pg, 'v4')) === '["トップ"]', await vtb(pg, 'v4'));
 await pg.evaluate(() => wkGroupings._undo());
@@ -164,6 +164,20 @@ const sticky = await pg.evaluate(async () => { const host = document.getElementB
   const r = { sh: host.scrollHeight, chh: host.clientHeight, pv: (() => { let e = document.getElementById('svt-colhs'); const o = []; while (e) { const c = getComputedStyle(e); if (/auto|scroll/.test(c.overflowY)) o.push((e.id||e.className)+':'+e.scrollHeight+'/'+e.clientHeight); e = e.parentElement; } return o.join(','); })(), before, lhB: lh.bottom, hdT: hd.top, hdB: hd.bottom, chT: ch.top, hostT: hr.top, st: host.scrollTop };
   host.scrollTop = 0; host.style.height = ''; sb.style.minHeight = ''; return r; });
 ck('縦にスクロールしても、グルーピングの並びと列の見出しが上に残る（ライブラリの上の帯の下・重ならない）', sticky.st > 100 && Math.abs(sticky.hdT - sticky.lhB) <= 2 && Math.abs(sticky.chT - sticky.hdB) <= 2 && sticky.chT >= sticky.hostT, JSON.stringify(sticky));
+// ②c2 上の横スクロールバー（v53.066・オーナー「下の横移動のバーを、一番上の見出しの真下にも」）
+const hbar = await pg.evaluate(async () => { const fr = () => new Promise(r => setTimeout(r, 120));
+  const root = document.getElementById('svt-root'); root.style.width = '520px'; window.dispatchEvent(new Event('resize')); await fr(); await fr();
+  const HB = () => document.getElementById('svt-hbar'), BD = () => document.querySelector('#svt-root .svt-board'), CH = () => document.getElementById('svt-colhs');
+  if (!HB()) { root.style.width = ''; return { none: true }; }
+  const r = { shown: getComputedStyle(HB()).display !== 'none' && HB().scrollWidth > HB().clientWidth, under: Math.abs(HB().getBoundingClientRect().top - CH().getBoundingClientRect().bottom) <= 3, wide: Math.abs(HB().scrollWidth - BD().scrollWidth) <= 2 };
+  HB().scrollLeft = 300; await fr(); r.hb1 = HB().scrollLeft; r.toBoard = BD().scrollLeft; r.toHead = CH().scrollLeft;
+  BD().scrollLeft = 0; await fr(); r.hb0 = HB().scrollLeft; BD().scrollLeft = 99999; await fr(); r.bdMax = BD().scrollLeft; r.fromBoard = HB().scrollLeft;
+  const host = document.getElementById('lib-card-host'); host.style.height = '400px'; const sb = document.getElementById('svt-body'); sb.style.minHeight = '2500px'; host.scrollTop = 0; await fr();
+  host.scrollTop = 600; await fr(); r.st = host.scrollTop; const hr = host.getBoundingClientRect(), t1 = HB().getBoundingClientRect().top; r.stick = host.scrollTop > 100 && Math.abs(t1 - CH().getBoundingClientRect().bottom) <= 3 && t1 >= hr.top && t1 < hr.top + 200;
+  host.scrollTop = 0; host.style.height = ''; sb.style.minHeight = ''; BD().scrollLeft = 0; root.style.width = ''; window.dispatchEvent(new Event('resize')); await fr(); return r; });
+ck('列の見出しの真下に横スクロールバーがあり、列の幅ぶん動かせる', hbar.shown && hbar.under && hbar.wide, hbar);
+ck('上のバーを動かすと列と見出しが動き、列を動かすと上のバーもついてくる', hbar.toBoard > 0 && hbar.toBoard === hbar.hb1 && hbar.toHead === hbar.toBoard && hbar.hb0 === 0 && hbar.bdMax > 0 && hbar.fromBoard === hbar.bdMax, JSON.stringify(hbar));
+ck('上のバーは縦にスクロールしても見出しと一緒に上に残る', hbar.stick, JSON.stringify(hbar));
 // ②d 列ごとの並べ替え（v53.061・オーナー「カードビューの各列にソートボタン」）。「その他」の列も、ふだんの列も
 ck('「なし」の列の名前は「その他」（グループ名＋なし ではない）', (await cols(pg))[0].startsWith('その他='), await cols(pg));
 const order = col => pg.evaluate(col => [...document.querySelectorAll(`#svt-root .svt-col[data-name="${col}"] .svt-lc`)].map(w => w.querySelector('.card-title').textContent), col);
@@ -256,9 +270,20 @@ await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt
 ck('1つ目を付けてもカードは「その他」の列に残り、▾ も開いたまま', await inOther(ovid) && await pg.evaluate(() => !!document.querySelector('#svt-root .svt-col[data-name="その他"] .svt-multi')));
 await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-o')].find(b => b.textContent.includes('使える')).click()); await pg.waitForTimeout(200);
 ck('続けて2つ目も付けられる（まだ「その他」の列にある）', await inOther(ovid) && await pg.evaluate(([v, id]) => { const t = (window.videos.find(x => x.id === v).tg || {})[id] || []; return t.includes('あとで足した') && t.includes('使える'); }, [ovid, ngid]));
-await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-sm')].find(b => b.textContent === '閉じる').click()); await pg.waitForTimeout(200);
+await pg.evaluate(() => [...document.querySelectorAll('#svt-root .svt-multi .svt-sm')].find(b => b.textContent.includes('閉じる')).click()); await pg.waitForTimeout(200);
 ck('「閉じる」を押すと、付けた2つの列へ移る（「その他」からは消える）', !(await inOther(ovid)) && await pg.evaluate(v => ['あとで足した', '使える'].every(n => !!document.querySelector(`#svt-root .svt-col[data-name="${n}"] .svt-lc[data-vid="${v}"]`)), ovid));
 await pg.evaluate(() => { wkGroupings._undo(); wkGroupings._undo(); }); await pg.waitForTimeout(150);
+// ⑥d タグの名前を変える（設定の画面 → tag-ops.js）と、グルーピングの選んだタグも新しい名前になる（v53.063・オーナー「設定画面で変更したタグ名がグルーピングに反映されてない」）
+const rn0 = await pg.evaluate(id => wkGroupings.list().find(e => e.name === '進捗').picks.map(p => p.v), ngid);
+const rnP = pg.evaluate(id => window.wkTagOps.renameValue(id, '使える', 'vs 使える'), ngid);
+await pg.waitForSelector('#tagops-dlg #tagops-ok'); await pg.click('#tagops-dlg #tagops-ok'); await rnP; await pg.waitForTimeout(300);
+const rn1 = await pg.evaluate(() => wkGroupings.list().find(e => e.name === '進捗').picks.map(p => p.v));
+ck('名前を変えると、グルーピングの列のタグも新しい名前になる（同じ位置・ほかはそのまま）', JSON.stringify(rn1) === JSON.stringify(rn0.map(x => x === '使える' ? 'vs 使える' : x)), [rn0, rn1]);
+ck('クラウドのグルーピングにも新しい名前', await until(() => (CLOUD[GDOC].items[Object.keys(CLOUD[GDOC].items).find(k => CLOUD[GDOC].items[k].name === '進捗')].picks || []).some(p => p.v === 'vs 使える')));
+await pg.evaluate(() => wkGroupings._pick(wkGroupings.list().find(e => e.name === '進捗').id)); await pg.waitForTimeout(200);
+ck('列の見出しも新しい名前で、動画もそこに入っている', (await cols(pg)).some(c => /^vs 使える=[1-9]/.test(c)), await cols(pg));
+await pg.evaluate(() => document.querySelector('#toast .toast-undo-btn')?.click()); await pg.waitForTimeout(300);
+ck('名前の変更を取り消すと、グルーピングの選んだタグも元の名前に戻る', JSON.stringify(await pg.evaluate(() => wkGroupings.list().find(e => e.name === '進捗').picks.map(p => p.v))) === JSON.stringify(rn0), await pg.evaluate(() => wkGroupings.list().find(e => e.name === '進捗').picks.map(p => p.v)));
 // ⑦ カスタム列（セレクト・評価）
 await pg.evaluate(() => { wkGroupings._new(); wkGroupings._en('フェーズ'); wkGroupings._eg('cf:gc_phase1'); wkGroupings._es(); });
 await pg.evaluate(() => wkGroupings._move('v1', 'cf:gc_phase1', '学習中', '使えてる'));
@@ -476,6 +501,20 @@ const mc2 = await cols(pg);
 ck('編集でもう一度押すとそのグループは外れる', !mc2.some(c => c.startsWith('使える=')) && mc2.some(c => c.startsWith('ボトム=')), mc2);
 await pg.evaluate(id => wkGroupings._pick(id), g1.id);
 await wait(800); ids1 = Object.keys(CLOUD[GDOC].items).sort();
+// ⑨g コピー（v53.065・オーナー「既存のグルーピング条件をコピーする機能」）
+const cpBefore = await pg.evaluate(id => JSON.stringify(wkGroupings.list().find(e => e.id === id)), g1.id);
+await pg.evaluate(id => { wkGroupings._pick(id); wkGroupings._edit(); }, g1.id);
+await pg.selectOption('#svt-copy-to', 'master'); await pg.click('#svt-ed button:has-text("にコピーを作る")'); await pg.waitForTimeout(300);
+const cp = await pg.evaluate(id => { const src = wkGroupings.list().find(e => e.id === id); const c = wkGroupings.list().find(e => e.name === src.name + '（コピー）');
+  return c && { same: JSON.stringify(c.picks) === JSON.stringify(src.picks) && JSON.stringify(c.pgs) === JSON.stringify(src.pgs) && c.gb === src.gb, list: c.list, cur: !!document.querySelector('#svt-tabs .svt-vt.on') && document.querySelector('#svt-tabs .svt-vt.on').textContent.includes('（コピー）'), id: c.id }; }, g1.id);
+ck('「にコピーを作る」で同じ内容のグルーピングが「（コピー）」の名前で増え、それが開く', !!cp && cp.same && cp.list === 'master' && cp.cur, cp);
+ck('元のグルーピングは1文字も変わらない', cpBefore === await pg.evaluate(id => JSON.stringify(wkGroupings.list().find(e => e.id === id)), g1.id));
+ck('コピーもクラウドに1件として入る', await until(() => !!CLOUD[GDOC].items[cp && cp.id]));
+await pg.evaluate(id => { wkGroupings._pick(id); wkGroupings._edit(); }, g1.id);
+await pg.click('#svt-ed button:has-text("にコピーを作る")'); await pg.waitForTimeout(300);
+ck('2回目は「（コピー2）」', await pg.evaluate(() => wkGroupings.list().some(e => /（コピー2）$/.test(e.name))));
+await pg.evaluate(id => wkGroupings._pick(id), g1.id);
+await wait(800); ids1 = Object.keys(CLOUD[GDOC].items).sort();
 // ⑩ 2台目: 開くと同じグルーピングが出る・作ると1台目に届く
 const cx2 = await newCtx(); const pg2 = await open(cx2);
 await pg2.waitForFunction(() => window.wkGroupings && (window.videos || []).length >= 4, null, { timeout: 30000 });
@@ -489,6 +528,16 @@ await reload(pg);
 await pg.waitForFunction(() => window.wkGroupings && (window.videos || []).length >= 4, null, { timeout: 30000 });
 ck('再読み込みしても同じグルーピングを選んだまま', await until(() => pg.evaluate(id => !!document.getElementById('svt-root') && document.querySelector('#svt-tabs .svt-vt.on')?.textContent.includes('タグ1別'), g1.id), 8000));
 ck('再読み込みしても動かした結果は残る（v4 膝立ち）', JSON.stringify(await vtb(pg, 'v4')) === '["膝立ち"]');
+// ⑪b この版より前に名前を変えた分: 「元に戻す」の控え（wk_tagOpsUndo）にある名前の変更から、今は無いタグを新しい名前に読み替える
+await pg.evaluate(id => { const e = wkGroupings.list().find(x => x.name === '進捗');
+  window.tagRegistry.addOption(id, '後で変えた名'); const v = window.videos.find(x => x.id === 'v3'); window.wkSetTagValue(v, id, '後で変えた名', true);
+  const { at, ...rest } = e; wkGroupings.importMerge({ items: { [e.id]: { ...rest, picks: rest.picks.concat([{ g: 'tag:' + id, v: '昔の名' }]), knownBy: { ...(rest.knownBy || {}), ['tag:' + id]: (rest.knownBy && rest.knownBy['tag:' + id] || []).concat(['昔の名', '後で変えた名']) }, at: Date.now() + 1e6 } } });
+  localStorage.setItem('wk_tagOpsUndo', JSON.stringify([{ id: 'uold', at: 1, title: '「昔の名」を「後で変えた名」に変更', gids: [id], before: [], after: [] }])); }, ngid);
+await pg.waitForTimeout(500);
+ck('（用意: 今は無い「昔の名」を選んでいる）', await pg.evaluate(() => wkGroupings.list().find(e => e.name === '進捗').picks.some(p => p.v === '昔の名')));
+await reload(pg); await pg.waitForFunction(() => window.wkGroupings && (window.videos || []).length >= 4, null, { timeout: 30000 }); await pg.waitForTimeout(1500);
+const rp = await pg.evaluate(() => wkGroupings.list().find(e => e.name === '進捗').picks.map(p => p.v));
+ck('再読み込みすると、控えにある名前の変更で「昔の名」→「後で変えた名」に読み替わる（ほかの選んだタグは変わらない）', rp.includes('後で変えた名') && !rp.includes('昔の名') && rp.length >= 2, rp);
 // ⑫ クラウドを読めない端末は書かない／ほかのアカウントの控えは送らない
 const cx3 = await newCtx();
 await cx3.addInitScript(() => { window.__grpFail = true; });

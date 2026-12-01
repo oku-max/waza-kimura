@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — 動画パネルの欄の揃え方 3案（全部たためる）</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない。
+  オーナー（2026-12-01）:「頭が揃ってないのが気になる」「デザイン的に見苦しい」「チャンネル・プレイリストもたためるように」
+  今（v53.140）: ブックマーク・メモは枠なし、スナップショット・チャンネル・タグは枠の中 → ＋ と見出しの左の端が2通りに分かれている
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a}
+html,body{background:#111;color:var(--text)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;padding-bottom:60px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 14px}
+.banner b{color:#fff}
+.grid{display:flex;flex-wrap:wrap;gap:18px;padding:14px;justify-content:center}
+.case{width:390px}
+.case h2{font-size:14px;margin:0 4px 2px}
+.case p{font-size:11.5px;color:var(--text3);line-height:1.6;margin:0 4px 8px;min-height:3.2em}
+.phone{background:var(--bg);border:1px solid #333;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+/* 見出し: 丸い ＋／− ・名前（折らない）・件数・右のボタン */
+.hd{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.pm{flex-shrink:0;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+.lbl{flex-shrink:0;white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--text2)}
+.sum{flex:1;min-width:0;font-size:11px;color:var(--text3);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.sum .now{color:var(--accent)}
+.tools{display:flex;gap:4px;flex-shrink:0;margin-left:auto}
+.tb{min-width:30px;height:28px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;padding:0 6px}
+.tb.del{color:#ff8080;border-color:#7a3030;background:transparent}
+.body{padding:2px 0 10px 34px}
+.closed .body{display:none}
+.bm{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #3a3a3c;font-size:12px}
+.bm .t{border:1.5px solid var(--border);border-radius:6px;padding:1px 6px;font-family:monospace;font-size:11px;color:var(--text2)}
+.memo{font-size:12px;line-height:1.7;color:var(--text2);background:var(--surface2);border-radius:8px;padding:8px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:6px}.shots i{aspect-ratio:16/10;border-radius:6px;background:linear-gradient(160deg,#3b4a63,#1f2a3a)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{border:1.5px solid var(--border);border-radius:999px;padding:4px 11px;font-size:12px}.chip.fill{background:#55606e;border-color:#55606e;color:#fff}.chip.dash{border-style:dashed;color:var(--text3)}
+.glbl{font-size:10px;color:var(--text3);margin:8px 0 5px}
+.acts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.acts .row{display:flex;gap:6px}
+.acts button{flex:1;padding:10px;border-radius:9px;border:1px solid var(--border);background:transparent;font-size:12.5px;font-weight:700;color:var(--text2)}
+.acts .notes{color:var(--accent)}
+
+/* A: 全部を同じ枠に入れる */
+.A .sec{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:0 10px;margin-bottom:8px}
+/* B: 枠をやめて線で区切る（左の端は全部同じ） */
+.B .sec{border-bottom:1px solid var(--border)}
+.B .sec:last-of-type{border-bottom:none}
+/* C: 枠は無し・見出しを薄い帯にする */
+.C .sec{margin-bottom:6px}
+.C .hd{background:var(--surface);border-radius:9px;padding:0 8px}
+.C .body{padding-left:42px;padding-top:8px}
+.note{font-size:12px;color:var(--text3);line-height:1.8;padding:4px 18px;max-width:900px;margin:0 auto}
+.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="banner"><b>見本です。</b>見出しの行を押すと畳む／開く。3案とも、ブックマーク・メモ・スナップショット・<b>チャンネル・プレイリスト・タグ（1つの欄）</b>の4つを同じ形にして、<b>＋ と見出しの左の端を全部そろえ</b>ます。</div>
+<div class="grid" id="grid"></div>
+<div class="note"><b>どれでも同じこと:</b> チャンネル・プレイリストとタグは1つの欄（畳むと見出しに「チャンネル ／ プレイリスト ／ タグN個 …」を2行まで）。⚙ の「タグ・情報」で開く中身と同じ。開いたときの中身は見出しの名前と同じ位置から始まる（左の端がそろう）。Notes に追加・アーカイブ・タグリセットは今までどおり一番下。畳んでいるかどうかはこの端末だけ。</div>
+<script>
+const CASES = [
+  ['A', '全部を枠に入れる', '4つとも同じ角丸の枠（今のスナップショット・タグと同じ）。カードが縦に並ぶ形。区切りがはっきりする。'],
+  ['B', '枠をやめて線で区切る', '枠を外して、欄の間に1本の線。いちばん軽くて縦に詰まる。iPhone の設定画面に近い。'],
+  ['C', '見出しを薄い帯に', '枠は無しで、見出しの行だけ薄い地の帯。どこからどこまでが1つの欄かが見出しで分かる。'],
+];
+const SECS = [
+  { k:'bm', lbl:'🔖 ブックマーク', sum:'18件 <span class="now">▶ 0:48 相手を前に引き出す利点</span>', tools:'<button class="tb">⚙</button>', body:'<div class="bm"><span class="t">0:01</span>アップ／フレーム</div><div class="bm"><span class="t">0:48</span>相手を前に引き出す利点</div>', closed:true },
+  { k:'memo', lbl:'MEMO', sum:'50行', tools:'<button class="tb">⏱</button><button class="tb">🖼</button><button class="tb">⚙</button><button class="tb">⛶</button>', body:'<div class="memo">▶0:12 腕が曲がったフレームは相手のプレッシャーに耐えられず…</div>', closed:true },
+  { k:'snap', lbl:'SNAPSHOT', sum:'20枚', tools:'<button class="tb del">🗑 全削除</button>', body:'<div class="shots"><i></i><i></i><i></i><i></i></div>', closed:true },
+  { k:'info', lbl:'チャンネル・プレイリスト・タグ', sum:'Lachlan Giles & Ariel Tabak ／ 01-02. 理論・基本 ／ タグ3個 ボトム・ガードリテンション・コンセプト・原理', tools:'', body:'<div class="glbl">チャンネル</div><div class="chips"><span class="chip fill">Lachlan Giles & Ariel Tabak</span><span class="chip dash">✎ 変更</span></div><div class="glbl">プレイリスト</div><div class="chips"><span class="chip fill">01-02. 理論・基本</span><span class="chip dash">✎ 変更・検索</span></div><div class="chips" style="margin-top:6px"><span class="chip">↪ 移動</span><span class="chip">⧉ コピー</span><span class="chip" style="color:#ff8080;border-color:#7a3030">✕ 削除</span></div><div class="glbl" style="margin-top:12px">TOP/BOTTOM</div><div class="chips"><span class="chip">トップ</span><span class="chip fill">ボトム</span><span class="chip">スタンディング</span></div><div class="glbl">POSITION</div><div class="chips"><span class="chip dash">＋ Position</span></div><div class="glbl">テクニック</div><div class="chips"><span class="chip fill">ガードリテンション</span><span class="chip dash">＋ テクニック</span></div>' },
+];
+window.ST = {};
+function render(){
+  document.getElementById('grid').innerHTML = CASES.map(([c,t,p]) => `<div class="case ${c}"><h2>${c}　${t}</h2><p>${p}</p><div class="phone">` +
+    SECS.map(s => { const cl = window.ST[c+s.k] ?? !!s.closed;
+      return `<div class="sec${cl?' closed':''}" data-c="${c}" data-k="${s.k}"><div class="hd"><span class="pm">${cl?'＋':'−'}</span><span class="lbl">${s.lbl}</span><span class="sum">${cl||s.k==='bm'?s.sum:''}</span><span class="tools" onclick="event.stopPropagation()">${s.tools}</span></div><div class="body">${s.body}</div></div>`; }).join('') +
+    `<div class="acts"><button class="notes">📓 Notes に追加</button><div class="row"><button>📦 アーカイブ</button><button>🔄 タグリセット</button></div></div></div></div>`).join('');
+}
+document.addEventListener('click', e => { const h = e.target.closest('.hd'); if (!h) return; const s = h.closest('.sec'); window.ST[s.dataset.c + s.dataset.k] = !s.classList.contains('closed'); render(); });
+render();
+</script>
+</body>
+</html>

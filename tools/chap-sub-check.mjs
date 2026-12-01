@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ═══ 自動チャプターと字幕生成の関係チェック（v53.024 から: チャプターは字幕を作らない） ═══
+// ═══ 自動チャプターからの字幕生成の呼び方チェック（v53.086 で v53.024 より前の形に戻した） ═══
 // 使い方: node tools/chap-sub-check.mjs
 //
 // なぜ要るか:
@@ -34,25 +34,55 @@ const grab = (name) => {
   return null;
 };
 
-// ── 1. 自動チャプターは字幕を作らない（v53.024・オーナー「字幕がないと進めないものは、字幕がない時点では選べないようにする」）──
-// 以前は字幕が無いまま「字幕から検出」を選ぶと、ここで vpGenSubtitle(id) を呼んでから検出へ進んでいた。
-// いまは字幕が無ければ「字幕から検出」は選べず、字幕は AI のメニューの「字幕生成」から作る。
+// ── 1. 自動チャプターからの呼び出しは引数なし ──
 const chap = grab('vpGenChapters');
 if (!chap) fail('vpGenChapters が見つからない');
 else {
-  /vpGenSubtitle\s*\(/.test(chap)
-    ? fail('vpGenChapters が vpGenSubtitle を呼んでいる（字幕が無いときは「字幕から検出」を選べないはず）')
-    : ok('vpGenChapters は字幕を作らない');
-  /if \(via === 'sub' && !subs\.length\) return fail\(/.test(chap)
-    ? ok('字幕が無いまま「字幕から検出」には進まない（念のための止め）')
-    : fail('字幕が無いまま「字幕から検出」に進める');
+  const calls = [...chap.matchAll(/vpGenSubtitle\s*\(([^)]*)\)/g)].map(m => m[1].trim());
+  if (!calls.length) fail('vpGenChapters から vpGenSubtitle を呼んでいない（経路が変わったらこの検査を見直す）');
+  else for (const args of calls) {
+    args === 'id'
+      ? ok('vpGenChapters → vpGenSubtitle(id)（ボタンを押したのと同じ処理）')
+      : fail(`vpGenChapters → vpGenSubtitle(${args}) : preset を渡している。`
+           + '一括処理用の挙動に差し替わり、押した時と違う結果になる');
+  }
 }
+
+// ── 1.3 聞くことは全部先、長い処理は全部あと ──
+// 以前は「元／細かさ」を聞く前に字幕を作っていた。すると
+//   源を選ぶ → 数分待つ → やっと細かさを聞かれる
+// となり、待たされた先でまた操作を求められる。
+// しかも細かさでキャンセルすると、作った字幕の料金だけ払って何も残らない。
+{
+  const body = grab('vpGenChapters');
+  if (!body) fail('vpGenChapters が見つからない');
+  else {
+    const iSrc   = body.indexOf('_askChapterSource(');
+    const iGrain = body.indexOf('_chapGrainDialog(');
+    const iGen   = body.indexOf('vpGenSubtitle(');
+    [['元を選ぶ', iSrc], ['細かさを選ぶ', iGrain], ['字幕を作る', iGen]]
+      .every(([, i]) => i >= 0)
+      ? (iSrc < iGrain && iGrain < iGen
+          ? ok('聞くこと（元→細かさ）を全部終えてから字幕を作る')
+          : fail('字幕の生成が、細かさを聞く前に走る（待たせた先でまた操作を求めることになる）'))
+      : fail('vpGenChapters の中に必要な呼び出しが見当たらない');
+  }
+}
+
+// ── 1.4 字幕が無くても「字幕から検出」を押せる（v53.086 で戻した。v53.024 で押せなくしていた＝オーナー「前はそれできてたはず」）──
 {
   const src2 = grab('_askChapterSource') || '';
-  const win = /hasSubs\s*\n?\s*\?\s*\{ v: 'sub'[^}]*\}\s*:\s*\{ v: 'sub'[^}]*disabled: true \}/.test(src2);
-  const pop = /item\('sub', '字幕から検出', hasSubs \?[\s\S]*?, !hasSubs\)/.test(src2);
-  win && pop ? ok('作り方の画面: 字幕が無ければ「字幕から検出」は押せない')
-             : fail('作り方の画面: 字幕が無くても「字幕から検出」を押せる');
+  /\{ v: 'sub', label: '字幕から検出', sub: hasSubs[\s\S]{0,200}先に字幕を作ってから検出します/.test(src2) && !/v: 'sub'[^}]*disabled: true/.test(src2)
+    ? ok('作り方の画面: 字幕が無くても「字幕から検出」を押せる（先に字幕を作ってから検出する）')
+    : fail('作り方の画面: 字幕が無いと「字幕から検出」を押せない');
+}
+// ── 1.45 字幕の言語を共通の窓に出すのは、窓の持ち主が答えを待っているときだけ（v53.086）──
+// 窓が開いているだけで窓に出すと、チャプター作成中に AI のメニューから字幕生成を押したとき、言語の選択がチャプターの窓に入る
+{
+  const src3 = grab('_askSubtitleLang') || '';
+  /if \(_flowWin\.el && _flowWin\.onAsked\)/.test(src3)
+    ? ok('字幕の言語は、窓の持ち主が待っているとき（onAsked）だけ窓の中に出す')
+    : fail('字幕の言語を、窓が開いているだけで窓の中に出している（ほかの作業の窓を乗っ取る）');
 }
 
 // ── 1.5 AI のメニューは薄い入口（v53.024）──
@@ -96,5 +126,5 @@ for (const fn of ['vpGenSubtitle', '_vpGenSubtitleBody', '_ytGenSubtitle', '_asr
   ? ok('一括処理では preset が明示したときだけ入れ替える')
   : fail('一括処理が勝手に入れ替える');
 
-console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ 自動チャプターは字幕を作らず、字幕が無ければ「字幕から検出」を選べない／AI は押したのと同じに呼ぶ');
+console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ 自動チャプターは字幕生成を「押したのと同じ」に呼んでいる／AI は押したのと同じに呼ぶ');
 process.exit(ng ? 1 : 0);

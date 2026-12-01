@@ -1,7 +1,7 @@
 // ═══ ブックマークの星（v52.981・オーナー決定 mock-bm-star.html の B「右（編集の前）」） ═══
 // 使い方: node tools/bm-star-check.mjs
 // 本物の index.html で:
-//   ① 各行の右・「編集」の前に ☆。押すと ★（v.bookmarks[i].star = true・行が色づく・保存が呼ばれる）、もう一度押すと star の欄を消す
+//   ① 星は行の ⋯ の中（v53.121・mock-bm-title.html の C）。押すと ★（行が色づく・保存が呼ばれる）・行には付いている星だけが出る。★★★ の次は外れ star の欄を消す
 //   ② 見出しの「★だけ表示」: 星が1つも無ければ出さない／押すと星の行だけ・星の無い区切りの仕切りは出さず、星のある区切りは閉じていても開いて出す
 //      仕切りの右に ★N／全部外すと「★を付けたブックマークはありません」（押している間はボタンを消さない）／表示の状態は動画のデータに書かない
 //   ③ 編集中に星を押してから「閉じる」（取り消し）でも星は残る
@@ -61,28 +61,32 @@ await pg.evaluate(() => window.vpDivFoldAll('AAAAAAAAAAA'));
 const S = () => pg.evaluate(() => {
   const el = document.getElementById('vp-bm-list-AAAAAAAAAAA'), v = window.videos[0];
   const flt = el.querySelector('.vp-bm-starflt');
-  return { rows: [...el.querySelectorAll('[data-bm-idx]')].map(r => ({ i: +r.dataset.bmIdx, star: r.querySelector('.vp-bm-star')?.textContent, starred: r.classList.contains('starred'),
-      w: Math.round(r.querySelector('.vp-bm-star')?.getBoundingClientRect().width || 0),
-      order: [...r.querySelector('div').children].map(c => c.className.includes('vp-bm-star') ? 'STAR' : /編集|保存/.test(c.textContent) ? 'EDIT' : '').filter(Boolean).join('>') })),
+  // 行に出ている星（⋯ の中の ☆ ボタンではなく、行の印 .vp-bm-lvmark。無ければ ☆＝付いていない）
+  return { rows: [...el.querySelectorAll('[data-bm-idx]')].map(r => ({ i: +r.dataset.bmIdx, star: r.querySelector('.vp-bm-line .vp-bm-lvmark')?.textContent || '☆', starred: r.classList.contains('starred'),
+      line: [...r.querySelector('.vp-bm-line').children].map(c => c.className.includes('vp-bm-more') ? 'MORE' : c.className.includes('vp-bm-star') ? 'STAR' : c.className.includes('vp-bm-drill') ? 'LOOP' : /編集/.test(c.textContent) ? 'EDIT' : '').filter(Boolean).join('>') })),
     divs: [...el.querySelectorAll('.vp-bm-div')].map(d => d.textContent.replace(/\s+/g, ' ').trim()),
     flt: flt ? [...flt.querySelectorAll('button')].map(b => (b.classList.contains('on') ? '*' : '') + b.textContent).join('|') : null,
     stars: v.bookmarks.map(b => b.star === true ? 'T' : ('star' in b ? String(b.star) : 0)).join(''), saves: window.__saves,
     empty: /この数の星が付いたブックマークはありません/.test(el.textContent) };
 });
+// 星は行の ⋯ の中（v53.121）。開いていなければ開いてから押す
+const starClick = async i => { if (!await pg.locator(`[data-bm-idx="${i}"] .vp-bm-acts`).count()) await pg.click(`[data-bm-idx="${i}"] .vp-bm-more`); await pg.click(`[data-bm-idx="${i}"] .vp-bm-acts .vp-bm-star`); };
 const fltClick = label => pg.evaluate(l => [...document.querySelectorAll('#vp-bm-list-AAAAAAAAAAA .vp-bm-starflt button')].find(b => b.textContent === l)?.click(), label);
 console.log('── ① 星は1〜3（v52.985・mock-bm-star-level.html の A「押すたびに増える」）──');
 let s = await S();
-ck('① 各行の右・「編集」の前に ☆ がある', s.rows.length === 4 && s.rows.every(r => r.star === '☆' && r.order === 'STAR>EDIT'), s.rows);
+ck('① 行には ⋯ だけ（☆・LOOP・編集 は行に無い）', s.rows.length === 4 && s.rows.every(r => r.star === '☆' && r.line === 'MORE'), s.rows);
+await pg.click('[data-bm-idx="2"] .vp-bm-more');
+const acts = await pg.evaluate(() => [...document.querySelectorAll('[data-bm-idx="2"] .vp-bm-acts > *')].map(c => c.className.includes('vp-bm-drill') ? 'LOOP' : c.className.includes('vp-bm-star') ? 'STAR' : /編集/.test(c.textContent) ? 'EDIT' : '?').join('>'));
+ck('① ⋯ を押すと LOOP・☆・編集 が出る', acts === 'LOOP>STAR>EDIT', acts);
 ck('② 星が1つも無ければ絞り込みの行は出さない', s.flt === null, s.flt);
 await pg.evaluate(() => { window.__saves = 0; });
-await pg.click('[data-bm-idx="2"] .vp-bm-star');
+await starClick(2);
 s = await S();
 ck('① 押すと ★（star:1）・行が色づき・保存が呼ばれる', s.rows.find(r => r.i === 2).star === '★' && s.rows.find(r => r.i === 2).starred && s.stars === '0010' && s.saves === 1, s);
-await pg.click('[data-bm-idx="2"] .vp-bm-star'); await pg.click('[data-bm-idx="2"] .vp-bm-star'); s = await S();
+await starClick(2); await starClick(2); s = await S();
 ck('① 押すたびに増える: ★★ → ★★★（star:3）', s.rows.find(r => r.i === 2).star === '★★★' && s.stars === '0030', s);
-ck('① 星の数を変えても星のボタンの幅は同じ（題名の幅が動かない）', new Set(s.rows.map(r => r.w)).size === 1, s.rows.map(r => r.w));
 ck('② 星が付くと絞り込みの行が出る（すべて／★1以上／★2以上／★3）・仕切りに ★1', s.flt === '*すべて|★1以上|★2以上|★3' && s.divs.some(d => /前半/.test(d) && /★1/.test(d)), s);
-await pg.click('[data-bm-idx="2"] .vp-bm-star'); s = await S();
+await starClick(2); s = await S();
 ck('① ★★★ の次は外れ、star の欄も消える', s.stars === '0000' && s.rows.find(r => r.i === 2).star === '☆', s.stars);
 const legacy = await pg.evaluate(() => { const v = window.videos[0]; v.bookmarks[1].star = true; window.vpBmStar('AAAAAAAAAAA', 1); return v.bookmarks[1].star; });
 await pg.evaluate(() => { const b = window.videos[0].bookmarks[1]; b.star = true; window.vpDivFoldAll('AAAAAAAAAAA'); window.vpDivFoldAll('AAAAAAAAAAA'); });
@@ -110,16 +114,23 @@ console.log('── ②-2 狭いスマホ（360px）──');
 await pg.setViewportSize({ width: 360, height: 780 });
 await pg.evaluate(() => { const b = window.videos[0].bookmarks; b[0].star = 3; b[1].label = 'とても長い題名のブックマークで画面の幅をこえるかどうかを確かめる'; window.openVPanel('AAAAAAAAAAA'); });
 await pg.waitForTimeout(400);
+if (!await pg.locator('[data-bm-idx="1"] .vp-bm-line').count()) { await pg.evaluate(() => window.vpDivFoldAll('AAAAAAAAAAA')); await pg.waitForTimeout(200); }   // 仕切りを開く
 const nw = await pg.evaluate(() => {
   const el = document.getElementById('vp-bm-list-AAAAAAAAAAA'), r = el.getBoundingClientRect();
   const over = [...el.querySelectorAll('[data-bm-idx] > div:first-child')].some(row => { const b = row.getBoundingClientRect(); return b.right > r.right + 1 || row.scrollWidth > row.clientWidth + 1; });
-  const st = el.querySelector('[data-bm-idx="0"] .vp-bm-star').getBoundingClientRect(), ed = [...el.querySelectorAll('[data-bm-idx="0"] button')].find(b => /編集/.test(b.textContent)).getBoundingClientRect();
-  const edBtns = [...el.querySelectorAll('[data-bm-idx] button')].filter(b => /編集/.test(b.textContent));
-  const edOneLine = edBtns.every(b => b.getBoundingClientRect().height < 24);
-  return { over, edOneLine, starW: Math.round(st.width), starInside: st.right <= ed.left + 1, docW: document.documentElement.scrollWidth };
+  // 題名は行の幅の半分以上を使い、2行まで折り返す（v53.121・オーナー「ブックマークのタイトルが表示されない」）
+  const row1 = el.querySelector('[data-bm-idx="1"] .vp-bm-line'), t1 = row1.querySelector('.vp-bm-ttl');
+  const tw = t1.getBoundingClientRect().width / row1.getBoundingClientRect().width;
+  const lines = Math.round(t1.getBoundingClientRect().height / parseFloat(getComputedStyle(t1).lineHeight));
+  return { over, tw: Math.round(tw * 100), lines, docW: document.documentElement.scrollWidth };
 });
-ck('②-2 360px でも行が横にはみ出さない・★★★ と「編集」が重ならない・ページが横に広がらない', !nw.over && nw.starInside && nw.docW <= 360, nw);
-ck('②-2 題名が長くても「編集」は1行のまま（つぶれて「編／集」と割れない）', nw.edOneLine, nw);
+ck('②-2 360px でも行が横にはみ出さない・ページが横に広がらない', !nw.over && nw.docW <= 360, nw);
+ck('②-2 長い題名は行の幅の半分以上を使い、2行まで折り返して出る', nw.tw >= 50 && nw.lines === 2, nw);
+await pg.click('[data-bm-idx="0"] .vp-bm-more');
+const nw2 = await pg.evaluate(() => { const el = document.getElementById('vp-bm-list-AAAAAAAAAAA'), r = el.getBoundingClientRect();
+  const a = el.querySelector('[data-bm-idx="0"] .vp-bm-acts'), ed = [...a.querySelectorAll('button')].find(b => /編集/.test(b.textContent));
+  return { inside: a.getBoundingClientRect().right <= r.right + 1, edOneLine: ed.getBoundingClientRect().height < 30, mark: el.querySelector('[data-bm-idx="0"] .vp-bm-lvmark')?.textContent }; });
+ck('②-2 ⋯ の中も 360px に収まり「編集」は1行・行には ★★★ の印', nw2.inside && nw2.edOneLine && nw2.mark === '★★★', nw2);
 await pg.setViewportSize({ width: 1300, height: 900 });
 await pg.evaluate(() => { const b = window.videos[0].bookmarks; delete b[0].star; b[1].label = '姿勢'; window.openVPanel('AAAAAAAAAAA'); });
 await pg.waitForTimeout(300);

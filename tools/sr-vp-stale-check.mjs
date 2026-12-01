@@ -69,8 +69,11 @@ else {
     pg.on('pageerror', e => console.log('  PAGEERR', String(e).split('\n')[0]));
     await pg.goto(`http://localhost:${PORT}/${kind}`);
     await pg.waitForFunction(() => window.__ready === true, null, { timeout: 10000 });
-    await pg.locator('#vpanel #vp-bm-list-V1 button', { hasText: '編集' }).nth(1).tap();
+    // v53.121 から「編集」は行の ⋯ の中。⋯ も見えない方に効くと、編集のボタン自体が出ない
+    await pg.locator('#vpanel #vp-bm-list-V1 [data-bm-idx="1"] .vp-bm-more').tap();
     await pg.waitForTimeout(200);
+    const ed = pg.locator('#vpanel #vp-bm-list-V1 [data-bm-idx="1"] button', { hasText: '編集' });
+    if (await ed.count()) { await ed.first().tap(); await pg.waitForTimeout(200); }
     const shown = await pg.locator('#vpanel #vp-bm-list-V1 button', { hasText: '保存' }).count();
     await pg.close();
     return shown;

@@ -18,10 +18,10 @@
 //
 // 【仕切りの開閉】（v53.030・オーナー決定 mock-memo-fold-auto.html）仕切りは最初は閉じている（後から入った要約の仕切りは開いて出る）。
 //   帯の右の「すべて開く」で仕切りと中のブックマークを全部開く。全部開いていれば「すべて閉じる」（中のブックマークを閉じる・仕切りは開いたまま）。
-// 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（要約があるときだけ出る）。オンの間、再生中の所を開く。
+// 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（v53.087 から、メモに時刻のリンクがあるときに出る）。オンの間、再生中の所を開く。
 //   右の ▾ で どこまで開くか（仕切りだけ／再生中のブックマークだけ／ブックマークごと）と、次へ移ったら前の所を閉じるか残すか。
 //   閉じるのはオートで開いた所だけ（手で開いた所は閉じない）。再生中の所を手で閉じたら、次のブックマークへ移るまで開き直さない。
-//   好みはこの端末だけ（localStorage wk_memoFollow）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
+//   好みはこの端末だけ（localStorage wk_memoFollow）。v53.088 からボタンは印・追いかけも一緒に入り切り（既定オン）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
 // 【再生中】（v53.026）今の再生位置を含む行・見出しに、ブックマークの再生中と同じ色と左の線（nowSync）。閉じていれば見出し・仕切りに。自動で追いかける。
 (() => {
   const OPEN = new WeakMap();   // 見出しの要素 → 開いているか
@@ -133,7 +133,7 @@
     const en = window.WK_LANG?.() === 'en';
     L.innerHTML = rows.map((r, i) => `<div class="memo-dv" data-i="${i}" style="top:${r.top}px;left:${left}px;width:${width}px">
       <button class="memo-dv-f" data-a="fold" aria-expanded="${r.bar.open}">${r.bar.open ? '▾' : '▸'}</button>
-      <span class="memo-dv-n" data-a="fold">■ <span data-user-text="1">${esc(r.bar.label || '（名前なし）')}</span></span>
+      <span class="memo-dv-n" data-a="fold"><span data-user-text="1">${esc(r.bar.label || '（名前なし）')}</span></span>
       ${r.bar.open ? '' : `<span class="memo-dv-c">${en ? r.bar.n + ' headings' : r.bar.n + '見出し'}</span>`}
       <button class="memo-dv-all" data-a="all">${r.bar.allOpen ? (en ? 'Close all' : 'すべて閉じる') : (en ? 'Open all' : 'すべて開く')}</button>
       <button class="memo-dv-m" data-a="menu" title="この仕切りの区間で">⋯</button></div>`).join('');
@@ -170,18 +170,36 @@
   // 同じ区間の要約が2つあれば両方に付く（今の位置を含むものは全部）。
   // 【データ】印は別の <style>（#vp-memo-now-style）で「#vp-memo-ID > :nth-child(n)」に付けるだけ。メモの要素には何も付けない＝保存されない。
   let nowKey = '', lastUser = 0;
+  function nextTimed(kids, i, a) {
+    for (let j = i + 1; j < kids.length; j++) { const s = secOf(kids[j]); if (s != null && s > a) return s; }
+    const v = videoOf(), bm = (v?.bookmarks || []).map(b => toS(b.time)).filter(t => isFinite(t) && t > a + 0.5).sort((x, y) => x - y)[0];
+    if (bm != null) return bm;
+    const dur = durOf(v); return dur > a + 1 ? dur : a + 60;
+  }
   function rangesOf(kids) {
+    // メモの中で時刻のリンクが増えた・減った・行が増えたら数え直す（文字を打つだけでは数え直さない）
+    const sig = cur.el.querySelectorAll('a.ts-link[data-sec]').length + '|' + kids.length;
+    if (sig !== cur.rsig) { cur.rsig = sig; cur.ranges = null; }
     if (cur.ranges) return cur.ranges;
     const out = [];
     kids.forEach((e, i) => {
       const k = kind(e);
       if (k === 'C' || k === 'I') { const r = rangeOf({ e, k }); if (r) out.push({ i, a: r.a, b: r.b }); }
+      // 要約でない行（手で書いた ⏱ の行・前の形式の要約など）も、時刻のリンクがあれば同じ見た目で印を付ける（v53.087）。
+      // 範囲はその行の時刻〜時刻のリンクがある次の行の時刻（無ければ次のブックマーク・動画の終わり）
+      else if (k === 'O') { const a = secOf(e); if (a != null) out.push({ i, a, b: nextTimed(kids, i, a) }); }
     });
     cur.ranges = out;
     return out;
   }
   function nowSync(force) {
     if (!cur || !cur.el.isConnected) return;
+    // 「▶ 再生に合わせる」がオフなら、印も追いかけも開閉もしない（v53.088・オーナー: ボタンで印と追いかけも入り切り）
+    if (!pref().on) {
+      if (cur.nowStyle && cur.nowStyle.textContent) cur.nowStyle.textContent = '';
+      cur.layer?.querySelectorAll('.memo-dv-now').forEach(d => d.classList.remove('memo-dv-now'));
+      nowKey = null; return;
+    }
     const t = window._vpSumKit?.nowSec?.();
     const kids = [...cur.el.children];
     const hit = new Set();
@@ -213,7 +231,7 @@
   // ── 再生に合わせて開く（v53.030）──
   // 今の所（再生位置を含むブックマークの見出し・くわしくの見出し）が変わったときだけ動く。
   // 同じ所にいる間は何もしない＝手で閉じた所は、次へ移るまで開き直さない。
-  const PREF_KEY = 'wk_memoFollow', PREF_DEF = { on: false, scope: 'bm', leave: 'close' };
+  const PREF_KEY = 'wk_memoFollow', PREF_DEF = { on: true, scope: 'bm', leave: 'close' };
   const pref = () => { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { ...PREF_DEF, ...(p && typeof p === 'object' ? p : {}) }; } catch (_) { return { ...PREF_DEF }; } };
   const setPref = p => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (_) {} };
   let AUTO = new Set(), AUTO_DV = [], autoCur = null;   // オートで開いた見出し・仕切り／前回の今の所
@@ -244,18 +262,21 @@
     });
     return changed;
   }
-  // Memo の見出しの「▶ 再生に合わせる」と ▾（要約があるときだけ）
+  // Memo の見出しの「▶ 再生に合わせる」と ▾（メモに時刻のリンクがあるとき・v53.087）
   function renderFollow() {
     const box = cur && document.getElementById('vp-memo-follow-' + cur.id); if (!box) return;
-    const has = !!cur.el.querySelector(':scope > .memo-sum-t'), P = pref(), en = window.WK_LANG?.() === 'en';
-    const html = !has ? '' : `<button class="vp-memo-fol${P.on ? ' on' : ''}" data-f="toggle" title="${en ? 'Open the part being played' : '再生中の所を開く'}">▶ ${en ? 'Follow playback' : '再生に合わせる'}</button><button class="vp-memo-fol-opt" data-f="opt" title="${en ? 'How to open' : '開き方'}">▾</button>`;
+    // 出す条件は「メモに時刻のリンク（▶ 0:42）があるとき」（v53.087・オーナー「そんなあやふやな条件で決めんな。
+    // ユーザーが途中で消すことなんかいくらでもある。タイムスタンプがあるときとか、もっと確実なものに」。前は ✂️ 要約の題があるときだけ）
+    const has = !!cur.el.querySelector('a.ts-link[data-sec]'), P = pref(), en = window.WK_LANG?.() === 'en';
+    // v53.130 からブックマークの見出しと同じ ⚙ 1つ（オーナー「こっちも歯車ボタンで統一するべき。デザインの統一って大事」）。
+    // 押すと 再生に合わせる（オン／オフ）・どこまで開くか・再生が次へ移ったら のメニュー。オンの間は ⚙ に印（ブックマークの ⚙ と同じ .act）
+    const html = !has ? '' : `<button class="vp-bm-gear vp-memo-gear${P.on ? ' act' : ''}" data-f="opt" title="${en ? 'Memo display (follow playback, how to open)' : 'メモの表示（再生に合わせる・開き方）'}">⚙</button>`;
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
     box.onclick = ev => {
       const b = ev.target.closest('[data-f]'); if (!b) return;
       ev.preventDefault(); ev.stopPropagation();
-      if (b.dataset.f === 'toggle') { const p = pref(); p.on = !p.on; setPref(p); autoReset(); renderFollow(); nowSync(true); }
-      else followMenu(b);
+      followMenu(b);
     };
   }
   function followMenu(btn) {
@@ -265,7 +286,11 @@
     const draw = () => {
       const P = pref();
       const opt = (q, v, t, d) => `<button data-q="${q}" data-v="${v}" class="${P[q] === v ? 'on' : ''}">${t}${d ? `<small>${d}</small>` : ''}</button>`;
-      pop.innerHTML = `<div class="mfp-q">${en ? 'What to open' : 'どこまで開くか'}</div><div class="mfp-list">`
+      const onv = P.on ? '1' : '0';
+      pop.innerHTML = `<div class="mfp-q">${en ? 'Follow playback' : '再生に合わせる'}</div><div class="mfp-seg">`
+        + `<button data-q="on" data-v="1" class="${onv === '1' ? 'on' : ''}">${en ? 'On' : 'オン'}</button><button data-q="on" data-v="0" class="${onv === '0' ? 'on' : ''}">${en ? 'Off' : 'オフ'}</button>`
+        + `</div><div class="mfp-n">${en ? 'Highlight, follow and open the part being played (cannot be used together with the bookmarks’ “Follow playback”)' : '再生中の所に印を付け、追いかけて、開く（ブックマークの「再生に合わせる」とは同時に使えません）'}</div>`
+        + `<div class="mfp-q">${en ? 'What to open' : 'どこまで開くか'}</div><div class="mfp-list">`
         + opt('scope', 'dv', en ? 'Divider only' : '仕切りだけ', en ? 'Open the divider. Bookmarks stay closed.' : '再生中の仕切りを開く。中のブックマークは閉じたまま')
         + opt('scope', 'bm', en ? 'Current bookmark only' : '再生中のブックマークだけ', en ? 'Open just the bookmark being played.' : '再生中のブックマークを1つだけ開く')
         + opt('scope', 'all', en ? 'All bookmarks' : 'ブックマークごと', en ? 'Open the divider and every bookmark in it.' : '再生中の仕切りと、中のブックマークを全部開く')
@@ -275,15 +300,21 @@
     };
     draw();
     document.body.appendChild(pop);
-    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = pop.offsetWidth;   // 表示の大きさで割り戻す（v53.034）
-    pop.style.left = Math.max(8, Math.min(r.right / k - w, window.innerWidth / k - w - 8)) + 'px';
-    pop.style.top = (r.bottom / k + 4) + 'px';
+    // 置き場所はブックマークの ⚙ と同じ（v53.130・オーナー「スクロールできなくて見切れてる」。前はボタンの真下に高さの上限なしで置いていた）:
+    // 下に入りきらなければ上へずらし、高さの上限は置いた位置から画面の下まで・入りきらない分は中でスクロール
+    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
+    const vw = window.innerWidth / k, vh = window.innerHeight / k;
+    pop.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+    let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+    pop.style.top = top + 'px'; pop.style.maxHeight = (vh - top - 8) + 'px'; pop.style.overflowY = 'auto';
     pop.addEventListener('click', e => {
       const b = e.target.closest('button[data-q]'); if (!b) return;
-      const p = pref(); p[b.dataset.q] = b.dataset.v; setPref(p); draw();
+      const p = pref();
+      if (b.dataset.q === 'on') { p.on = b.dataset.v === '1'; setPref(p); if (p.on) window.wkBmFollowSet?.(false); autoReset(); renderFollow(); nowSync(true); draw(); return; }
+      p[b.dataset.q] = b.dataset.v; setPref(p); draw();
       if (p.on) { autoReset(); nowSync(true); }
     });
-    const off = e => { if (!e.target.closest('#memo-fol-pop') && e.target !== btn) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
+    const off = e => { if (!e.target.closest('#memo-fol-pop') && !e.target.closest('.vp-memo-gear')) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
   }
 
@@ -291,8 +322,8 @@
   // 打っている最中（メモに入力中）と、手でスクロールした直後（4秒）は動かさない。画面全体（window）は動かさない
   function follow(kids, show) {
     if (document.activeElement === cur.el || Date.now() - lastUser < 4000) return;
-    const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I') ?? idx[0]];
-    if (!target) return;
+    const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I' || kind(kids[j]) === 'O') ?? idx[0]];
+    if (!target || !target.offsetParent) return;   // メモを畳んでいる（v53.138）ときは追いかけない
     let box = cur.el.parentElement;
     while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
     if (!box || box === document.body) return;
@@ -308,7 +339,9 @@
   }
   // 手でスクロールしたら、しばらく追いかけない（どこでスクロールしても拾えるよう、捕まえる段階で見る。登録は1回だけ）
   ['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { lastUser = Date.now(); }, { passive: true, capture: true }));
-  window.wkMemoSumNow = () => nowSync(false);
+  // ブックマークの「▶ 再生に合わせる」をオンにしたとき、こちらをオフにする（v53.089・同時にオンにならない）
+  window.wkMemoFollowSet = on => { const p = pref(); if (p.on === !!on) return; p.on = !!on; setPref(p); autoReset(); if (cur) { renderFollow(); nowSync(true); } };
+  window.wkMemoSumNow = () => { if (cur) renderFollow(); nowSync(false); };   // 時刻のリンクを打った・消したらボタンも出し入れ（v53.087）
 
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
   function zone(ev) {
@@ -366,7 +399,7 @@
     pop.id = 'memo-act-pop'; pop.className = 'memo-act-pop';
     pop.innerHTML = `<button data-a="play">▶ ここから再生<small>${fmt(r.a)}</small></button>
       <button data-a="more">🔍 さらにくわしく<small>${fmt(r.a)}–${fmt(r.b)}</small></button>
-      <button data-a="drill"><span class="drl-pill">DRILL</span> ドリルにする<small>${fmt(r.a)}–${fmt(r.b)}</small></button>`;
+      <button data-a="drill"><span class="drl-pill">LOOP</span> ループにする<small>${fmt(r.a)}–${fmt(r.b)}</small></button>`;
     document.body.appendChild(pop);
     const w = pop.offsetWidth, h = pop.offsetHeight, k = window.wkZoomK?.() || 1;   // 表示の大きさで割り戻す（v53.034）
     const vw = window.innerWidth / k, vh = window.innerHeight / k, eT = er.top / k, eR = er.right / k, eH = er.height / k;

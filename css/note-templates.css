@@ -42,6 +42,22 @@ body.dark #nt-modal{background:rgba(0,0,0,.5)}
 .nt-blk{border:1px dashed var(--border);border-radius:6px;padding:11px 12px;
   font-size:11.5px;color:var(--text3);background:var(--surface2)}
 .nt-blk b{color:var(--text2)}
+/* プレビューで書ける欄（v53.099）。名前と本文 */
+.nt-title-in{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;font-weight:700;
+  line-height:1.45;color:var(--text);background:transparent;border:1px solid transparent;border-radius:5px;
+  padding:4px 6px;margin:0 0 5px -6px;outline:none}
+.nt-title-in:hover{border-color:var(--border)}
+.nt-title-in:focus{border-color:var(--accent);background:var(--surface)}
+.nt-in{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:13.5px;line-height:1.6;
+  color:var(--text);padding:9px 11px;border:1px dashed var(--border);border-radius:5px;background:var(--surface2);
+  outline:none;resize:none;overflow:hidden;min-height:40px}
+.nt-in::placeholder{color:var(--text3);font-size:12px}
+.nt-in:focus{border-style:solid;border-color:var(--accent);background:var(--surface)}
+.nt-in-fill{background:var(--gold-soft);border:0;border-left:2px solid var(--gold);border-radius:0 5px 5px 0}
+.nt-in-fill:focus{border:0;border-left:2px solid var(--accent);background:var(--gold-soft)}
+/* 動画リストの説明は入力欄に見えないように、枠なしの文にする */
+.nt-auto{font-size:11.5px;color:var(--text3);padding:2px 0 0 2px}
+.nt-auto b{color:var(--text2)}
 .nt-anno{font-size:11px;color:var(--text3);line-height:1.6;
   border-top:1px dashed var(--border);padding-top:11px;margin:16px 0 0}
 .nt-anno b{color:var(--text2)}

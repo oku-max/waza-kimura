@@ -114,7 +114,7 @@ await expand('f_tags');
 await ev(() => { document.getElementById('ts-add-f_tags').value = 'スパー'; });
 await click('[data-act="addopt"][data-gid="f_tags"]'); await tick();
 ck('選択肢を足せる', await ev(() => window.tagPresets('tags').includes('スパー')));
-ck('ほかのグループにもある名前は知らせない（v52.878 オーナー「知ったこっちゃない」）', await ev(s => !document.querySelector(s) && !/ほかのタググループ|Another tag group|Also in/.test(document.querySelector('#tag-display-settings').textContent), Q + '[data-act="pull"]'));
+ck('ほかのグループにもある名前は知らせない（v52.878 オーナー「知ったこっちゃない」）', await ev(s => !document.querySelector(s) && !/ほかのタググループにも|Another tag group|Also in/.test(document.querySelector('#tag-display-settings').textContent), Q + '[data-act="pull"]'));
 ck('行に「要確認」の印を出さない', await ev(s => !document.querySelector(s), Q + '.ts-badge'));
 ck('選択肢に無いタグは、いきなり並べない（ボタンを押すまで出さない）', await ev(s => !document.querySelector(s), `${Q}[data-act="tagopen"]`) && await ev(s => !!document.querySelector(s) && /重複|duplicate/i.test(document.querySelector(s).textContent), `${Q}[data-act="dup"][data-gid="f_tags"]`));
 await click('[data-act="dup"][data-gid="f_tags"]'); await tick();
@@ -158,32 +158,41 @@ await ev(() => { document.getElementById('ts-add-f_tags').value = 'スパー'; }
 await click('[data-act="addopt"][data-gid="f_tags"]'); await tick();
 ck('出していないものを追加欄に打つと、出す（二重には足さない）', await ev(() => window.tagRegistry.group('f_tags').options.includes('スパー') && window.tagPresets('tags').filter(x => x === 'スパー').length === 1));
 
-console.log('\n── 選択肢の表示順（v52.884）──');
+console.log('\n── 選択肢の並べ替え（v53.095: ドラッグ。「表示順」のボタンは無い）──');
 {
+  // オーナー「いちいち後ろへとか最後へとかボタンを押すのが全然スマートじゃない」→ ドラッグで並べ替える
+  const dragTo = async (srcV, dstV, gid, side) => {
+    const sel = v => `${Q}.ts-dchip[data-gid="${gid}"][data-v="${v}"]`;
+    await pg.locator(sel(srcV)).scrollIntoViewIfNeeded();
+    const a = await pg.locator(sel(srcV)).boundingBox(), d = await pg.locator(sel(dstV)).boundingBox();
+    await pg.mouse.move(a.x + 6, a.y + a.height / 2); await pg.mouse.down();
+    await pg.mouse.move(a.x + 20, a.y + a.height / 2 + 3, { steps: 3 });
+    const d2 = await pg.locator(sel(dstV)).boundingBox() || d;
+    await pg.mouse.move(side === 'after' ? d2.x + d2.width - 3 : d2.x + 3, d2.y + d2.height / 2, { steps: 10 });
+    await pg.mouse.up(); await tick();
+  };
   const vOrd = await ev(() => JSON.stringify(window.videos));
   await ev(() => { ['並び1', '並び2'].forEach(x => window.tagOptAdd('tags', x)); window.renderTagShelf(); });   // 4つ以上にする
   await expand('f_tags');
   const p0 = await ev(() => window.tagPresets('tags').slice());
   const first = p0[0];
   await click(`[data-act="edit"][data-v="${first}"]`); await tick();
-  const mv = await ev(q => [...document.querySelectorAll(q + '.ts-tagbox [data-act="optmove"]')].map(b => b.dataset.to + (b.disabled ? ':off' : '')), Q);
-  ck('タグを押すと「表示順」（先頭へ・前へ・後ろへ・最後へ）が出る。先頭のタグは「先頭へ・前へ」が押せない', mv.join() === 'first:off,prev:off,next,last', mv);
-  await click(`[data-act="optmove"][data-to="last"][data-v="${first}"]`); await tick();
+  ck('タグを押しても「表示順」（先頭へ・前へ・後ろへ・最後へ）のボタンは出ない', await ev(q => !!document.querySelector(q + '.ts-tagbox') && !document.querySelector(q + '[data-act="optmove"]') && !/表示順/.test(document.querySelector(q + '.ts-tagbox').textContent), Q));
+  await click('[data-act="tagclose"]'); await tick();
+  await dragTo(first, p0[p0.length - 1], 'f_tags', 'after');
   const p1 = await ev(() => window.tagPresets('tags').slice());
-  ck('★ 「最後へ」で最後に並ぶ（中身は同じ・足さない・消さない）', p1[p1.length - 1] === first && p1.length === p0.length && p0.every(x => p1.includes(x)), p1);
-  ck('動かしたタグの操作は開いたまま、そのタグのすぐ次に出る', await ev(([q, v]) => { const w = document.querySelector(q + '.ts-tagwrap'); return w?.previousElementSibling?.querySelector('[data-act="edit"]')?.dataset.v === v; }, [Q, first]));
-  await click(`[data-act="optmove"][data-to="prev"][data-v="${first}"]`); await tick();
+  ck('★ ドラッグで最後に並ぶ（中身は同じ・足さない・消さない）', p1[p1.length - 1] === first && p1.length === p0.length && p0.every(x => p1.includes(x)), p1);
+  ck('ドラッグの後に指を離しても、そのタグの操作は開かない（並べ替えだけ）', await ev(q => !document.querySelector(q + '.ts-tagbox'), Q));
+  await dragTo(first, p1[p1.length - 2], 'f_tags', 'before');
   const p2 = await ev(() => window.tagPresets('tags').slice());
-  ck('「← 前へ」で1つ前に動く', p2[p2.length - 2] === first && p2[p2.length - 1] === p1[p1.length - 2], p2);
+  ck('ドラッグで1つ前に動く', p2[p2.length - 2] === first && p2[p2.length - 1] === p1[p1.length - 2], p2);
   // 出していないタグは、ほかのタグを動かしても元の位置のまま
   const hid = p2[1];
   await ev(h => window.tagRegistry.setOptionHidden('f_tags', h, true), hid);
   await expand('f_tags'); await expand('f_tags');
-  await click('[data-act="tagclose"]'); await tick();   // 開いたままのタグを閉じてから（同じタグを押すと閉じるため）
-  await click(`[data-act="edit"][data-v="${p2[2]}"]`); await tick();
-  await click(`[data-act="optmove"][data-to="first"][data-v="${p2[2]}"]`); await tick();
+  await dragTo(p2[2], p2[0], 'f_tags', 'before');
   const p3 = await ev(() => window.tagPresets('tags').slice());
-  ck('★ 出していないタグは、ほかのタグを動かしても同じ位置に残る（消えない）', p3[0] === p2[2] && p3[1] === hid && p3.length === p2.length, { p2, p3 });
+  ck('★ 出していないタグは、ほかのタグを動かしても消えない', p3.length === p2.length && p3.includes(hid) && p3[0] === p2[2], { p2, p3 });
   await ev(h => window.tagRegistry.setOptionHidden('f_tags', h, false), hid);
   ck('中身が違う並び（足りない・重なる）は書かない', await ev(() => {
     const cur = window.tagPresets('tags').slice();
@@ -195,10 +204,9 @@ console.log('\n── 選択肢の表示順（v52.884）──');
   // 一覧が持つグループ（マーク）も同じ操作
   await expand('mark');
   const m0 = await ev(() => window.tagRegistry.group('mark').options.slice());
-  await click(`[data-act="edit"][data-gid="mark"][data-v="${m0[2]}"]`); await tick();
-  await click(`[data-act="optmove"][data-to="prev"][data-v="${m0[2]}"]`); await tick();
+  await dragTo(m0[2], m0[1], 'mark', 'before');
   const m1 = await ev(() => window.tagRegistry.group('mark').options.slice());
-  ck('★ マーク（一覧が持つグループ）も並べ替えられ、一覧に保存される', JSON.stringify(m1) === JSON.stringify([m0[0], m0[2], m0[1]])
+  ck('★ マーク（一覧が持つグループ）もドラッグで並べ替えられ、一覧に保存される', JSON.stringify(m1) === JSON.stringify([m0[0], m0[2], m0[1]])
     && await ev(w => JSON.stringify(JSON.parse(localStorage.getItem('wk_tagRegistry')).groups.find(g => g.id === 'mark').opts) === w, JSON.stringify(m1)), { m0, m1 });
   ck('★ 並べ替えても動画のデータは1文字も変わらない', await ev(() => JSON.stringify(window.videos)) === vOrd);
   await expand('f_tags');

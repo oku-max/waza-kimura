@@ -73,6 +73,42 @@ const r2=await page.evaluate(async()=>{const el=document.getElementById('vp-memo
  lb.value='直した';lb.dispatchEvent(new Event('input'));
  const rowTxt=row.innerText.replace(/​/g,'');
  return {inCap,snapGap,lbOpen,rowHasFix:rowTxt.includes('直した'),oldGone:!rowTxt.includes('古い説明'),otherKept:rowTxt.includes('別のメモ'),memoSaved:v.memo.includes('直した')&&v.memo.includes('別のメモ')}});
+// ⑧ 続けて入れるとき、前の画像の行の中（サムネの直後・その画像のメモ欄）には入れない（v53.120・オーナーの画面で3枚目が前の欄の中に入って改行された）
+const r3=await page.evaluate(async()=>{const out={};
+ for(const where of ['afterImg','inCap']){
+  const VID='p'+where;   // 毎回べつの動画で開く（同じ動画だと前の中身が残る）
+  window.videos=[{id:VID,title:'t',pt:'youtube',ytId:'dQw4w9WgXcQ',memo:''}];window.__vp._openPanel(VID,'https://www.youtube.com/embed/x',null,'youtube');
+  for(let i=0;i<50&&!document.getElementById('vp-memo-'+VID);i++)await new Promise(r=>setTimeout(r,100));await new Promise(r=>setTimeout(r,300));
+  const el=document.getElementById('vp-memo-'+VID);el.focus();
+  const paste=async()=>{const c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').fillRect(0,0,160,90);
+   const blob=await new Promise(res=>c.toBlob(res,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'s.png',{type:'image/png'}));
+   const n0=el.querySelectorAll('img.snap-ref').length;el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+   for(let i=0;i<50&&el.querySelectorAll('img.snap-ref').length===n0;i++)await new Promise(r=>setTimeout(r,100));await new Promise(r=>setTimeout(r,300));};
+  await paste();
+  const im1=el.querySelector('img.snap-ref');const sel=getSelection();const rg=document.createRange();
+  if(where==='afterImg'){rg.setStartAfter(im1);}else{rg.selectNodeContents(el.querySelector('.snap-cap'));rg.collapse(false);}
+  rg.collapse(true);sel.removeAllRanges();sel.addRange(rg);
+  await paste();
+  const imgs=[...el.querySelectorAll('img.snap-ref')];const id1=imgs[0].dataset.snapId,id2=imgs[1]?.dataset.snapId;
+  const row1=imgs[0].parentElement;
+  out[where+'Html']=el.innerHTML.replace(/src="[^"]+"/g,'').replace(/style="[^"]+"/g,'').slice(0,700);
+  out[where]={two:imgs.length===2,top:imgs.every(i=>i.parentElement.parentElement===el),notInCap:imgs.every(i=>!i.closest('.snap-cap')),
+   row1Clean:row1.querySelectorAll('.snap-cap').length===1&&!row1.querySelector(`[data-snap-id="${id2}"]`)};
+ }
+ // 前の版で欄の中に入ってしまった行は、見た目だけ1行に戻る（中身は変えない）
+ const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;el.style.width='260px';   // オーナーの右の列の幅
+ el.innerHTML=`<div><a class="ts-link" contenteditable="false" data-sec="78">▶ 1:18</a>&nbsp;<img class="snap-ref" data-snap-id="a" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="a"><div><a class="ts-link" contenteditable="false" data-sec="87" id="tsx">▶ 1:27</a>&nbsp;<img class="snap-ref" id="imx" data-snap-id="b" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="b">​</span></div></span></div>`;
+ const ra=document.getElementById('tsx').getBoundingClientRect(),ri=document.getElementById('imx').getBoundingClientRect();
+ out.oldOneLine=Math.abs(ra.bottom-ri.bottom)<14&&ri.left>ra.right-2;
+ return out;});
+if(process.env.DBG)console.log(JSON.stringify(r3,null,1));
+// ⑨ 写真の行の説明は残りの幅をいっぱいに使う（v53.132・オーナー「この隙間なんなの」。前は上限「行の幅 − 150px」で、狭い列では細く折れ右が空いた）
+const r9=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;const out={};
+ for(const w of [270,600]){el.style.width=w+'px';
+  el.innerHTML=`<div style="margin:4px 0"><a class="ts-link" contenteditable="false" data-sec="70">▶ 1:10</a>&nbsp;<img class="snap-ref" contenteditable="false" data-snap-id="a" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="a">ニーカットディフェンスでは、遠い肩だけでなく両方の肩をフレームすることで、より良いリカバリーのチャンスが得られる。</span></div>`;
+  const c=el.querySelector('.snap-cap').getBoundingClientRect(),i=el.querySelector('img').getBoundingClientRect(),m=el.getBoundingClientRect();
+  out[w]={below:c.top>=i.bottom-2,gap:Math.round(m.right-c.right),capW:Math.round(c.width)};}
+ el.style.width='';return out;});   // DBG=1 で ⑧ の中身を出す
 const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs===1&&r.thumb&&r.thumb[0]<=80],
  ['① スナップショットには1枚だけ',r.snapAdd===1&&r.snapsTotal===1],
  ['② 行のメモ → 拡大表示のメモ',r.snapMemo==='腕・脚ともに45度'&&r.lbVal==='腕・脚ともに45度'],
@@ -81,6 +117,11 @@ const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs==
  ['⑥ サムネと欄のすき間に書いた文字も拡大表示のメモへ',r2.snapGap==='すき間に書いた'],
  ['⑦ 以前の版で欄の外に書いたメモは、開いたとき取り込む',r2.lbOpen==='古い説明'],
  ['⑦ 拡大表示で直すと行が置き換わり、改行の後ろの別のメモは残る',r2.rowHasFix&&r2.oldGone&&r2.otherKept&&r2.memoSaved],['⑤ 文字の貼り付けは横取りしない',r.textPrevented===false]];
+C.push(['⑨ 狭い列（270px）では説明は写真の下で全幅・右に大きな空きが無い',r9[270].below&&r9[270].gap<20],
+ ['⑨ 広い列（600px）では説明は写真の横で残りの幅いっぱい',!r9[600].below&&r9[600].gap<20]);
+C.push(['⑧ サムネの直後にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.afterImg.two&&r3.afterImg.top&&r3.afterImg.notInCap&&r3.afterImg.row1Clean],
+ ['⑧ 前の画像のメモ欄にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.inCap.two&&r3.inCap.top&&r3.inCap.notInCap&&r3.inCap.row1Clean],
+ ['⑧ 前の版で欄の中に入ってしまった行も、見た目は時刻とサムネが1行',r3.oldOneLine]);
 const bad=errs.filter(e=>/Error/.test(e));
 let f=0;for(const [n,ok] of C){console.log((ok?'✓ ':'✗ ')+n);if(!ok)f++}
 if(bad.length)console.log('✗ JSエラー',bad);

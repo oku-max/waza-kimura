@@ -2,8 +2,8 @@
 // 使い方: node tools/vp-head-journal-check.mjs
 // オーナー「AIボタンは一番右」「ドリルボタンを動画のプレイヤーの方に。歯車の右、リストの左」
 //        「動画プレイヤーからつぶやきを作った時、その動画のリンクを入れよう。作成を押した瞬間の秒数」。本物の index.html で:
-//   ① ブックマークの見出しの AI は「DRILL ここから」の右（1行目の右端。「＋ 現在位置でブックマーク」は幅で2行目に回るのでその前）
-//   ② プレイヤーの上の ⚙ → DRILL → ☰。押すと見出しの「DRILL ここから」と同じ（2回押しでドリルのカード）。1回目の後は ■ で色が付く
+//   ① v53.118 からブックマークの見出しに AI・LOOP ここから・＋ 現在位置でブックマーク は無い（⚙ の引き出し）
+//   ② プレイヤーの上は ⚙ → ショートカット（最初は無し）→ ☰。「ループを作る」を入れると LOOP が出て、2回押しでループのカード。1回目の後は ■ で色が付く
 //   ③ 動画パネルの Journal から書くと、記録に ref = { vid, t（押した瞬間の秒）, title } が付く・✕ で外せる・ほかから開いたときは付かない・動画のデータは変えない
 //   ④ 記録の 🎬 を押すと、その動画をその位置から開く
 import http from 'http'; import fs from 'fs'; import path from 'path';
@@ -88,32 +88,27 @@ const FAKE_YT = () => {
   const setT = t => pg.evaluate(t => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = t; }); }, t);
 
   if (process.env.SHOT) { await setT(162.7); await pg.screenshot({ path: process.env.SHOT + '/top.png', clip: { x: 0, y: 0, width: 1300, height: 600 } }); }
-  console.log('── ① AI ボタンはブックマークの見出しの一番右 ──');
-  // 「＋ 現在位置でブックマーク」は幅が足りないと2行目に回るので、AI はその前（「DRILL ここから」の右＝1行目の右端）
-  const ids = await pg.evaluate(() => [...document.querySelector('#vp-bm-section-AAAAAAAAAAA > div > span:last-child').children].map(e => e.id).filter(Boolean));
-  const ia = ids.indexOf('vp-ai-AAAAAAAAAAA');
-  ck('① AI は「DRILL ここから」のすぐ右・その後ろは「＋ 現在位置でブックマーク」だけ', ids[ia - 1] === 'vp-drill-tap-AAAAAAAAAAA' && ids[ia + 1] === 'vp-bm-add-btn-AAAAAAAAAAA' && ia === ids.length - 2, ids);
-  for (const w of [1300, 390]) {
-    await pg.setViewportSize({ width: w, height: 900 }); await wait(200);
-    const r = await pg.evaluate(() => { const a = document.getElementById('vp-ai-AAAAAAAAAAA').getBoundingClientRect(), d = document.getElementById('vp-drill-tap-AAAAAAAAAAA').getBoundingClientRect(); return { sameRow: Math.abs(a.top - d.top) < 4, right: a.left > d.left }; });
-    ck(`① 幅 ${w}px: AI は「DRILL ここから」と同じ行の右`, r.sameRow && r.right, r);
-  }
-  await pg.setViewportSize({ width: 1300, height: 900 }); await wait(200);
+  console.log('── ① ブックマークの見出しに AI・LOOP ここから・＋ 現在位置でブックマーク は無い（v53.118 から ⚙ の引き出し）──');
+  const ids = await pg.evaluate(() => [...document.querySelectorAll('#vp-bm-section-AAAAAAAAAAA [id]')].map(e => e.id));
+  ck('① ブックマークの見出しに AI・LOOP ここから・＋ 現在位置でブックマーク が無い', !ids.some(x => /^vp-(ai|drill-tap|bm-add-btn)-/.test(x)), ids);
 
-  console.log('── ② プレイヤーの ⚙ と ☰ の間に DRILL ──');
-  const order = await pg.evaluate(() => { const g = document.getElementById('vp-more-btn'); return [...g.parentElement.children].map(e => e.id).filter(Boolean); });
+  console.log('── ② プレイヤーの ⚙ → ショートカット → ☰（v53.118。最初はショートカットなし）──');
+  const order0 = await pg.evaluate(() => { const g = document.getElementById('vp-more-btn'); return [...g.parentElement.querySelectorAll('button[id], .vp-sc-slot')].map(e => e.id || e.className); });
+  ck('② 最初は ⚙ のすぐ後ろが ☰（上の LOOP は無い）', order0[order0.indexOf('vp-more-btn') + 2] === 'vp-list-btn' && !order0.includes('vp-drill-hd-AAAAAAAAAAA'), order0);
+  await pg.evaluate(() => window.wkVpSc.set(['loop']));
+  const order = await pg.evaluate(() => { const g = document.getElementById('vp-more-btn'); return [...g.parentElement.querySelectorAll('button[id]')].map(e => e.id); });
   const gi = order.indexOf('vp-more-btn');
-  ck('② 並びが ⚙ → DRILL → ☰（リスト）', order[gi + 1] === 'vp-drill-hd-AAAAAAAAAAA' && order[gi + 2] === 'vp-list-btn', order);
+  ck('② ショートカットに「ループを作る」を入れると ⚙ → LOOP → ☰', order[gi + 1] === 'vp-drill-hd-AAAAAAAAAAA' && order[gi + 2] === 'vp-list-btn', order);
   await setT(100);
   await pg.click('#vp-drill-hd-AAAAAAAAAAA'); await wait(300);
   const s1 = await pg.evaluate(() => ({ hd: document.getElementById('vp-drill-hd-AAAAAAAAAAA').className + '|' + document.getElementById('vp-drill-hd-AAAAAAAAAAA').textContent,
-    tap: document.getElementById('vp-drill-tap-AAAAAAAAAAA')?.textContent, slot: document.getElementById('vp-drill-slot')?.textContent || '' }));
-  ck('② 1回目: 見出しの「DRILL ここから」を押したのと同じ（見出しは「■ ここまで」・下に開始の時刻）・上の DRILL は ■ で色が付く', /\bon\b/.test(s1.hd) && /■/.test(s1.hd) && /ここまで/.test(s1.tap) && /1:38/.test(s1.slot), s1);
+    slot: document.getElementById('vp-drill-slot')?.textContent || '' }));
+  ck('② 1回目: 下に開始の時刻・上の LOOP は ■ で色が付く', /\bon\b/.test(s1.hd) && /■/.test(s1.hd) && /1:38/.test(s1.slot), s1);
   await setT(130);
   await pg.click('#vp-drill-hd-AAAAAAAAAAA'); await wait(400);
   const s2 = await pg.evaluate(() => ({ hd: document.getElementById('vp-drill-hd-AAAAAAAAAAA').className + '|' + document.getElementById('vp-drill-hd-AAAAAAAAAAA').textContent,
-    tap: document.getElementById('vp-drill-tap-AAAAAAAAAAA')?.textContent, slot: document.getElementById('vp-drill-slot')?.textContent.replace(/\s+/g, ' ') || '', name: [...document.querySelectorAll('#vp-drill-slot input')].map(i => i.value).join('|') }));
-  ck('② 2回目: ドリルのカードが開く（1:38〜2:10・名前はトラック名）・上の DRILL は元に戻る', !/\bon\b/.test(s2.hd) && /DRILL/.test(s2.hd) && /ここから/.test(s2.tap) && /イントロ/.test(s2.name) && /1:38/.test(s2.slot) && /2:10/.test(s2.slot), s2);
+    slot: document.getElementById('vp-drill-slot')?.textContent.replace(/\s+/g, ' ') || '', name: [...document.querySelectorAll('#vp-drill-slot input')].map(i => i.value).join('|') }));
+  ck('② 2回目: ループのカードが開く（1:38〜2:10・名前はトラック名）・上の LOOP は元に戻る', !/\bon\b/.test(s2.hd) && /LOOP/.test(s2.hd) && /イントロ/.test(s2.name) && /1:38/.test(s2.slot) && /2:10/.test(s2.slot), s2);
   await pg.evaluate(() => window.wkDrillCancel?.()); 
 
   console.log('── ③ 動画パネルから Journal に書くと、その動画と押した瞬間の位置が付く ──');

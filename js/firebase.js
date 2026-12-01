@@ -135,7 +135,9 @@ auth.onAuthStateChanged(async (user) => {
     _vcShow(user.uid);
     _cvFiltStart(user.uid);           // リストごとの絞り込み（小さい文書）。待たない＝動画の読み込みと並んで走る
     _drillStart(user.uid);            // ドリル（data/drills・小さい文書）。待たない
+    _vpPrefStart(user.uid);           // 動画パネルのショートカット（data/vpPrefs・小さい文書）。待たない
     _grpStart(user.uid);              // グルーピング（data/groupings・小さい文書）。待たない
+    loadNotes(user.uid);              // ノート（v53.092）。待たない＝動画（10MB 超）の読み込みを待たずに届く。届くまでノートは保存しない（_notesReady）
     await loadUserData(user.uid);
     await loadCvStartup(user.uid);   // 起動設定(list/scope/共有直近ビュー)を settings より先に読む
     window.__pmark?.('cv_startup');
@@ -143,11 +145,11 @@ auth.onAuthStateChanged(async (user) => {
     window.__pmark?.('settings');
     await loadTagRegistry(user.uid);  // 設定（テンプレート含む）を読んだ後でないと、旧テンプレートを移せない
     _cvWatch(user.uid);               // 他端末のカスタムビュー変更を拾う（読むだけ）
-    await loadNotes(user.uid);
     await loadMurmurs(user.uid);
     await loadTagMasterAliases(user.uid);
     await loadTagRules(user.uid);
   } else {
+    _notesReady = false;
     window._notesClear?.();
     window._murmursClear?.();
     // 絞り込みの見張りを止めて、以後クラウドへ書かない（この端末の控えは消さない）
@@ -155,6 +157,8 @@ auth.onAuthStateChanged(async (user) => {
     _cvFiltReady = false; _cvFiltUid = null;
     if (_drillUnsub) { _drillUnsub(); _drillUnsub = null; }
     _drillReady = false; _drillUid = null;
+    if (_vpPrefUnsub) { _vpPrefUnsub(); _vpPrefUnsub = null; }
+    _vpPrefReady = false; _vpPrefUid = null;
     if (_grpUnsub) { _grpUnsub(); _grpUnsub = null; }
     _grpReady = false; _grpUid = null;
   }
@@ -202,8 +206,12 @@ let _settingsReady = false; // loadUserSettings がクラウドの設定状態�
 // セッションID: このタブ/ページロードを一意に識別（メモリのみ、再起動で再生成）
 const _sessionId = Math.random().toString(36).slice(2);
 
+// クラウドのノートを読み終えた（または「無い」と分かった）ときだけ true（v53.092）。
+// それまでは保存しない。以前は読み込みの前にノートを作る・直すと、その中身だけでクラウドのノート全部を上書きしていた。
+let _notesReady = false;
 window._firebaseSaveNotes = async function(payload) {
   if (!currentUser) { console.warn('[notes] save skipped: not logged in'); return; }
+  if (!_notesReady) { console.warn('[notes] save held: cloud notes not loaded yet'); window._notesMarkUnsent?.(); return; }
   try {
     const uid = currentUser.uid;
     const updatedAt = new Date().toISOString();
@@ -220,11 +228,26 @@ window._firebaseSaveNotes = async function(payload) {
 
 async function loadNotes(uid) {
   if (_notesUnsubscribe) { _notesUnsubscribe(); _notesUnsubscribe = null; }
+  _notesReady = false;
   const docRef = db.collection('users').doc(uid).collection('data').doc('notes');
+  let first = true;
 
   _notesUnsubscribe = docRef.onSnapshot(async snap => {
     if (currentUser?.uid !== uid) return; // stale listener guard: 別ユーザーに切り替わっていたら無視
-    const snapData = snap.data();
+    const snapData = snap.exists ? snap.data() : null;
+    if (first) {
+      // 1回目＝クラウドの今の中身。ここで初めて保存してよくなる。読み込み前に作ったノートは notes.js が足し合わせて送る
+      first = false;
+      _notesReady = true;
+      if (window.__perf) { try { window.__perf.notes_kb = Math.round(JSON.stringify(snapData || {}).length / 1024); } catch (e) {} }
+      window.__pmark?.('notes');
+      const has = !!(snapData && (snapData.data?.length || snapData.root?.length));
+      window._notesCloudReady?.(has ? {
+        folders: _unpackNested(snapData.data || []),
+        root: snapData.root ? _unpackNested(snapData.root) : []
+      } : null);
+      return;
+    }
     if (!snap.exists) return;
     // フォルダが0件でもroot（フォルダ外）ノートがあれば読み込む
     if (!snapData?.data?.length && !snapData?.root?.length) return;
@@ -941,6 +964,58 @@ async function _cvFiltStart(uid) {
   }, e => console.warn('[cvFilters] onSnapshot:', e));
 }
 
+// ── 動画パネルのショートカット（v53.118・オーナー決定 mock-vp-drawer.html「端末ごとではなくアカウント全体で」）──
+// 文書 users/{uid}/data/vpPrefs = { shortcuts: { list: [項目のキー…最大4], at }, savedBy, updatedAt }。
+// 動画・設定・リストの文書とは別。中身の判断（新しい方を採る・形が正しいか）は js/vp-drawer.js（wkVpSc）。
+// 【安全側の決まり】cvFilters・drills と同じ
+//   ・クラウドを読み終えるまで書かない（_vpPrefReady）。読めなかったら書かない
+//   ・書くのは shortcuts の1つの欄だけ（update）。文書のほかの欄には触らない
+//   ・書くのはユーザーが選び直したときだけ（既定＝何も無い、を書きに行かない）
+//   ・自分が書いた変更の知らせは受け取らない（savedBy）
+let _vpPrefReady = false, _vpPrefUid = null, _vpPrefUnsub = null;
+const _vpPrefRef = uid => _dataDoc(uid, 'vpPrefs');
+async function _vpPrefWrite(uid, entry) {
+  if (!entry || !Array.isArray(entry.list) || !(Number(entry.at) > 0)) return;
+  const payload = { list: entry.list.slice(0, 4).map(String), at: Number(entry.at) };
+  const meta = { savedBy: _sessionId, updatedAt: new Date().toISOString() };
+  try {
+    await _vpPrefRef(uid).update({ shortcuts: payload, ...meta });
+  } catch (e) {
+    if (e && (e.code === 'not-found' || /No document to update/i.test(String(e.message)))) {
+      try { await _vpPrefRef(uid).set({ shortcuts: payload, ...meta }, { merge: true }); }
+      catch (e2) { console.warn('[vpPrefs] 保存に失敗', e2); }
+    } else console.warn('[vpPrefs] 保存に失敗', e);
+  }
+}
+window._vpPrefPush = function(entry) {
+  if (!_vpPrefReady || !currentUser || currentUser.uid !== _vpPrefUid) return;   // 読み終えるまでは書かない（読んだ後に送る）
+  _vpPrefWrite(currentUser.uid, entry);
+};
+async function _vpPrefStart(uid) {
+  _vpPrefReady = false; _vpPrefUid = uid;
+  if (_vpPrefUnsub) { _vpPrefUnsub(); _vpPrefUnsub = null; }
+  let cloud = null;
+  try {
+    const snap = await _vpPrefRef(uid).get();
+    if (currentUser?.uid !== uid) return;
+    const d = snap.exists ? (snap.data() || {}) : {};
+    cloud = (d.shortcuts && typeof d.shortcuts === 'object') ? d.shortcuts : null;
+  } catch (e) { console.warn('[vpPrefs] 読み込みに失敗（この端末の分だけ使う・クラウドへは書かない）', e); return; }
+  // 手元と比べて新しい方を採る。手元の方が新しければ（ログアウト中に選んだ等・同じアカウントの分だけ）送る
+  const push = window.wkVpSc?.applyRemote(cloud, uid, true);
+  _vpPrefReady = true;
+  if (push) _vpPrefWrite(uid, push);
+  _vpPrefUnsub = _vpPrefRef(uid).onSnapshot(s => {
+    try {
+      if (currentUser?.uid !== uid || !s.exists) return;
+      if (s.metadata?.hasPendingWrites) return;
+      const d = s.data() || {};
+      if (d.savedBy === _sessionId) return;
+      window.wkVpSc?.applyRemote(d.shortcuts || null, uid, false);
+    } catch (e) { console.warn('[vpPrefs] 受け取りに失敗（現状維持）', e); }
+  }, e => console.warn('[vpPrefs] onSnapshot:', e));
+}
+
 // ── ドリル（v52.989・オーナー決定 mock-drill.html）──────────────
 // 文書 users/{uid}/data/drills = { items: { [ドリルid]: {...} }, menus: { [メニューid]: {...} }, savedBy, updatedAt }。
 // 動画（videos.json）・設定・リストの文書とは別。中身の判断（どちらが新しいか・形が正しいか）は js/drills.js。
@@ -1374,7 +1449,7 @@ export async function saveTagRegistry() {
   } catch (e) {
     _regWriteBlocked = true;
     console.error('[tagRegistry] save error:', e);
-    showToast('⚠️ タググループの一覧をクラウドに保存できませんでした（この端末の表示には影響ありません）', 6000);
+    showToast('⚠️ タグの一覧をクラウドに保存できませんでした（この端末の表示には影響ありません）', 6000);
     return false;
   }
 }
