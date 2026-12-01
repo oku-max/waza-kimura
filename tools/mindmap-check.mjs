@@ -14,7 +14,7 @@
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
 //  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144・㉑d 自由配置の線の形 v53.146）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
-//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146・⑲d 列を消す v53.147）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
@@ -580,6 +580,28 @@ for (const lay of ['free','right']) {
   ok('⑲c ノードの上で離すとそのノードの子・空いたマスで離すとそのマス', par('x')==='c1' && par('y')==='r2' && s2.nodes.find(n=>n.id==='y').col==null, {x:par('x'), y:par('y')});
   await ctx.close();
 }
+// ⑲d 列を消す（v53.147・オーナー「削除したい列はどうすればいいの」）: 見出しの × ・空の列はすぐ・中にノードがあれば確かめて枝ごと・右の列は左へ詰める・↶ 1回で戻る
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'D',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['A列','B列','C列','D列']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},
+    {id:'c0',x:0,y:0,name:'左'},{id:'c2',x:0,y:0,name:'消える',col:2},{id:'c2k',x:0,y:0,name:'その子'},{id:'c3',x:0,y:0,name:'右',col:3}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c0'],['r1','c2'],['c2','c2k'],['r2','c3']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const labs=()=>page.evaluate(()=>[...document.querySelectorAll('.mm-glab')].map(i=>i.value).join());
+  let asked=0; page.on('dialog', d=>{ asked++; d.accept(); });
+  await page.hover('.mm-glc:has(.mm-glab[data-j="1"])'); await page.click('.mm-gdel-c[data-j="1"]'); await page.waitForTimeout(250);
+  ok('⑲d 空の列（B列）は確かめずに消え、右の列が詰まる', asked===0 && await labs()==='A列,C列,D列', {asked, l:await labs()});
+  await page.hover('.mm-glc:has(.mm-glab[data-j="1"])'); await page.click('.mm-gdel-c[data-j="1"]'); await page.waitForTimeout(250);
+  ok('⑲d ノードのある列（C列）は確かめてから・中のノードは枝ごと消える', asked===1 && await labs()==='A列,D列' && !(await page.$('.mm-node[data-id="c2"]')) && !(await page.$('.mm-node[data-id="c2k"]')), {asked, l:await labs()});
+  ok('⑲d 右の列のノードは見出しと一緒に左へ（D列のマスのまま）', await page.evaluate(()=>{const g=document.querySelector('.mm-gc[data-row="r2"][data-j="1"]').getBoundingClientRect(), r=document.querySelector('.mm-node[data-id="c3"]').getBoundingClientRect(); return r.left>=g.left-1&&r.right<=g.right+1;}));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  ok('⑲d ↶ 1回で列も中のノードも戻る', await labs()==='A列,C列,D列' && !!(await page.$('.mm-node[data-id="c2k"]')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  await closeEd(page); const s=await last(page); const nd=i=>s.nodes.find(n=>n.id===i);
+  ok('⑲d ↶ 2回で最初の形（列・col が元のまま）', JSON.stringify(nd('m').matrixCols)==='["A列","B列","C列","D列"]' && nd('c2').col===2 && nd('c3').col===3 && nd('c0').col==null, {mc:nd('m').matrixCols});
+  await ctx.close();
+}
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'D1',abState:{},nodes:[{id:'r',x:0,y:0,name:'表',ly:'matrix',matrixCols:['だけ']},{id:'a',x:0,y:0,name:'行'}],edges:[{id:'e0',from:'r',to:'a',label:''}]});
+  ok('⑲d 列が1つだけなら × は出ない', !(await page.$('.mm-gdel-c'))); await ctx.close(); }
 // ⑲ マトリックスの操作（v53.111・mukuri の MindmapEditor.tsx と同じ）: 列を足す・列の見出しを直す・空いたマスに書く・マスをドラッグで別の行×列へ・行を足す
 { const data={mode:'mind',name:'X',abState:{},nodes:[
     {id:'r',x:0,y:0,name:'ガード',ly:'matrix'},{id:'a',x:0,y:0,name:'クローズド'},{id:'b',x:0,y:0,name:'ハーフ'},

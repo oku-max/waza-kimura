@@ -1022,7 +1022,8 @@
     const h = _grids.map(g => `<div class="mm-grid" data-gid="${esc(g.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px">` +
       `<div class="mm-gt" style="height:${g.titleH}px"></div>` +
       `<div class="mm-gl" style="height:${g.labelH}px"><div style="width:${g.col0W}px"></div>` +
-        g.colW.map((w, j) => `<div style="width:${w}px"><input class="mm-glab" data-j="${j}" value="${esc(g.labels[j])}" data-user-text spellcheck="false"></div>`).join('') + `</div>` +
+        g.colW.map((w, j) => `<div class="mm-glc" style="width:${w}px"><input class="mm-glab" data-j="${j}" value="${esc(g.labels[j])}" data-user-text spellcheck="false">` +
+          (g.colW.length > 1 ? `<button class="mm-gdel-c" data-j="${j}" title="この列を消す">×</button>` : '') + `</div>`).join('') + `</div>` +
       g.rows.map(r => `<div class="mm-grow" style="height:${r.h}px"><div class="mm-grh" data-row="${esc(r.id)}" style="width:${g.col0W}px" title="押して行の見出しを入力"></div>` +
         g.colW.map((w, j) => `<div class="mm-gc${r.filled[j] ? '' : ' empty'}" data-row="${esc(r.id)}" data-j="${j}" style="width:${w}px"${r.filled[j] ? '' : ' title="押して書き込む"'}></div>`).join('') + `</div>`).join('') +
       `<button class="mm-gadd-c" title="列を追加" style="top:${g.titleH + g.labelH / 2 - 11}px">＋</button>` +
@@ -1034,6 +1035,23 @@
     snap(); const r = node(rowId); if (r.collapsed) delete r.collapsed;
     const n = _newNode(''); if (j > 0) n.col = j;
     _newEdge(rowId, n.id); _newIds.add(n.id); _sel = n.id; changed(); render(); startEdit(n.id);
+  }
+  // 列を消す（v53.147・オーナー「削除したい列はどうすればいいの」）。右の列は1つずつ左へ詰める。
+  // 中にノードがあれば数を見せて確かめ、枝ごと消す。↶ 1回で列もノードも戻る。最後の1列は消さない
+  function delCol(gid, j){
+    const n = node(gid), g = _grids.find(x => x.id === gid); if (!n || !g || g.labels.length <= 1) return;
+    const inCol = []; kidsOf(gid).forEach(r => kidsOf(r).forEach(c => { if (colOf(c) === j) inCol.push(c); }));
+    const all = inCol.flatMap(c => _subtree(c));
+    const name = g.labels[j] || `ラベル${j + 1}`;
+    if (all.length && !confirm(`列「${name}」を消すと、中の${all.length}個のノードも消えます（↶ で戻せます）。消しますか？`)) return;
+    snap();
+    const gone = new Set(all);
+    _nodes = _nodes.filter(x => !gone.has(x.id));
+    _edges = _edges.filter(e => !gone.has(e.from) && !gone.has(e.to));
+    kidsOf(gid).forEach(r => kidsOf(r).forEach(c => { const x = node(c); if (x && colOf(c) > j){ const v = colOf(c) - 1; if (v > 0) x.col = v; else delete x.col; } }));
+    const next = g.labels.slice(); next.splice(j, 1); n.matrixCols = next;
+    buildTree(); if (gone.has(_sel)) _sel = gid;
+    changed(); render(); toast(`列「${name}」を消しました（↶ で戻せます）`);
   }
   function _setLabel(gid, j, v){
     const n = node(gid), g = _grids.find(x => x.id === gid); if (!n || !g) return;
@@ -1051,6 +1069,7 @@
       if (e.target.closest('.mm-gadd-c')){ const n = node(gid), g = _grids.find(x => x.id === gid); if (!n || !g) return;
         snap(); n.matrixCols = g.labels.concat(`ラベル${g.labels.length + 1}`); changed(); render(); return; }
       if (e.target.closest('.mm-gadd-r')) return addChild(gid);
+      const dc = e.target.closest('.mm-gdel-c'); if (dc) return delCol(gid, +dc.dataset.j);
     });
     box.addEventListener('change', e => { const i = e.target.closest('.mm-glab'); if (i) _setLabel(i.closest('.mm-grid').dataset.gid, +i.dataset.j, i.value); });
     box.addEventListener('keydown', e => { const i = e.target.closest('.mm-glab'); if (!i) return; e.stopPropagation();

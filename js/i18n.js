@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    'この列を消す':'Delete this column',
     // タグの中のタググループ（v53.095・js/tag-settings-ui.js ほか）
     'タグを押すと、名前の変更・まとめる・消すができます':'Tap a tag to rename, merge or remove it','✓ まとめて選ぶ（終える）':'✓ Select several (done)','まとめて選ぶ':'Select several','すべて畳む':'Collapse all',
     '＋ タググループ':'＋ Group','タググループの並び':'Group order','タグを押して選び、下の欄からタググループへ移します。ドラッグでも動かせます。':'Tap tags to select them, then move them to a group from the bar below. You can also drag them.',
@@ -2548,6 +2549,8 @@
     [/^「(.+)」の下に移しました$/, (m, a) => `Moved under “${a}”`],
     // マインドマップのドラッグ中の一言（v53.146）。行・列・ノードの名前はユーザーが付けたもの（訳さない）
     [/^マスに入れる：(.+) × (.*)$/, (m, a, b) => `Put in cell: ${a} × ${b}`],
+    [/^列「(.+)」を消しました（↶ で戻せます）$/, (m, a) => `Deleted column "${a}" (↶ to undo)`],
+    [/^列「(.+)」を消すと、中の(\d+)個のノードも消えます（↶ で戻せます）。消しますか？$/, (m, a, n) => `Deleting column "${a}" also deletes ${n} node(s) in it (↶ to undo). Delete?`],
     [/^「(.+)」の後ろにつなぐ（マスの中）$/, (m, a) => `Attach after “${a}” (inside the cell)`],
     [/^「(.+)」の後ろにつなぐ$/, (m, a) => `Attach after “${a}”`],
     // フィルターの窓の「選択中」（v53.051）。グループ名はユーザーが付けたもの（訳さない）

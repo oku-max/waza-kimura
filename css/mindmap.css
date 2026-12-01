@@ -195,6 +195,11 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 .mm-gl>div{display:flex;align-items:center}
 #mm-overlay .mm-glab{width:100%;border:0;background:transparent;text-align:center;font-size:11px;color:var(--text3,#70706c);outline:none;font-family:inherit;padding:0 4px}
 #mm-overlay .mm-glab:focus{color:var(--text,#111)}
+.mm-glc{position:relative}
+#mm-overlay .mm-gdel-c{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:var(--text3,#70706c);font-size:12px;line-height:18px;padding:0;cursor:pointer;opacity:0}
+.mm-glc:hover .mm-gdel-c,.mm-glc:focus-within .mm-gdel-c{opacity:1}
+#mm-overlay .mm-gdel-c:hover{background:#e5484d;color:#fff}
+@media (pointer:coarse){#mm-overlay .mm-gdel-c{opacity:.7}} /* 指の端末はホバーが無いので薄く出しておく */
 #mm-overlay .mm-gc.empty{padding:0;text-align:inherit;color:inherit} /* アプリ全体の .empty（空の一覧の案内・上下に50pxの余白）が空いたマスに当たり、マスが格子の下へはみ出していた（v53.145） */
 .mm-grh,.mm-gc.empty{cursor:pointer}
 .mm-grh:hover,.mm-gc.empty:hover{background:var(--surface2,#f1f1ef)}
