@@ -74,8 +74,10 @@
     _loopKick[nodeId]=true; _startNodeTimer(nodeId);
   }
 
+  let _extraN=null;
+  function _findN(id){ return _nodes.find(n=>n.id===id) || (_extraN ? _extraN(id) : null); }
   function _initVidNode(nodeId){
-    const nd=_nodes.find(n=>n.id===nodeId); if(!nd?.content?.videoId) return;
+    const nd=_findN(nodeId); if(!nd?.content?.videoId) return;
     const platform=nd.content.platform||'youtube';
     const rawId=nd.content.videoId;
     const div=document.getElementById('fc-vid-'+nodeId); if(!div) return;
@@ -932,7 +934,7 @@
   // ── Context menu ──────────────────────────────────────────────
   function _showCtx(nodeId,x,y){
     _ctxNodeId=nodeId;
-    const nd=_nodes.find(n=>n.id===nodeId), has=!!(nd?.content);
+    const nd=_findN(nodeId), has=!!(nd?.content);
     ['ctx-vid','ctx-img','ctx-txt'].forEach(id=>_el(id).style.display=has?'none':'');
     _el('ctx-chg').style.display=has?'':'none';
     _el('ctx-vp').style.display=(has&&nd.content?.type==='video'&&nd.content?.videoId)?'':'none';
@@ -1031,7 +1033,7 @@
     const inp = document.getElementById('fc-sheet-url-in'); if(!inp) return;
     const ytId = _extractVid(inp.value.trim());
     if(!ytId){ inp.style.outline='2px solid red'; setTimeout(()=>inp.style.outline='',1500); return; }
-    const nd = _nodes.find(n=>n.id===nid); if(!nd) return;
+    const nd = _findN(nid); if(!nd) return;
     window._fcAddSheetClose();
     nd.content = {type:'video', videoId:ytId, platform:'youtube', title:'', channel:''};
     if(!_abState[nd.id]) _abState[nd.id]={a:null,b:null,looping:false,activeTab:'a',bookmarks:[],abOpen:false};
@@ -1269,7 +1271,7 @@
     const toggle=abSection.querySelector('.ab-toggle'); if(toggle) toggle.textContent=st.abOpen?'∧':'∨';
     const body=abSection.querySelector('.ab-body');
     if(st.abOpen){
-      if(!body){ const nd=_nodes.find(n=>n.id===nid); abSection.insertAdjacentHTML('beforeend', _abBodyHTML(nd,st)); }
+      if(!body){ const nd=_findN(nid); abSection.insertAdjacentHTML('beforeend', _abBodyHTML(nd,st)); }
     } else {
       if(body) body.remove();
     }
@@ -1366,12 +1368,12 @@
     },60);
   }
   window._fcVpShow = function(nid){
-    const nd=_nodes.find(n=>n.id===nid); if(!nd?.content?.videoId) return;
+    const nd=_findN(nid); if(!nd?.content?.videoId) return;
     const v=_findLibVid(nd.content.videoId);
     window.openVPanel?.(v?.id||nd.content.videoId);
   };
   window._fcVpJump = function(nid){
-    const nd=_nodes.find(n=>n.id===nid); if(!nd?.content?.videoId) return;
+    const nd=_findN(nid); if(!nd?.content?.videoId) return;
     _closeEditor();
     const v=_findLibVid(nd.content.videoId);
     window.openVPanel?.(v?.id||nd.content.videoId);
@@ -1410,7 +1412,7 @@
     _triggerAutoSave();
   };
   function _syncBmsToLib(nid){
-    const nd=_nodes.find(n=>n.id===nid); if(!nd?.content?.videoId) return;
+    const nd=_findN(nid); if(!nd?.content?.videoId) return;
     const v=(window.videos||[]).find(v=>v.id===nd.content.videoId||v.ytId===nd.content.videoId);
     if(!v) return;
     const bms=_getAb(nid).bookmarks;
@@ -1424,7 +1426,7 @@
   function _updateAbDisplay(nid){ const st=_getAb(nid); const d=document.getElementById('fc-ab-disp-'+nid); if(d) d.textContent=_fmt(st.activeTab==='a'?st.a:st.b); }
   function _updateAbTimeLabels(nid,st){ const ea=document.getElementById('fc-ab-a-'+nid),eb=document.getElementById('fc-ab-b-'+nid); if(ea) ea.textContent=_fmt(st.a); if(eb) eb.textContent=_fmt(st.b); }
   function _reRenderVideoNode(nid){
-    const nd=_nodes.find(n=>n.id===nid); if(!nd||nd.content?.type!=='video') return;
+    const nd=_findN(nid); if(!nd||nd.content?.type!=='video') return;
     const el=document.getElementById('fc-node-'+nd.id); if(!el) return;
     if(nd.w) el.style.width=nd.w+'px';
     if(_vmPlayers[nid]){ try{ _vmPlayers[nid].destroy(); }catch(e){} delete _vmPlayers[nid]; delete _vmCurTimes[nid]; }
@@ -1452,9 +1454,10 @@
     if(_gdVideoEls[nid]){ try{ _gdVideoEls[nid].pause(); }catch(e){} delete _gdVideoEls[nid]; }
   }
   window._fcVidKit = {
-    bind(nodes, abState, onChange){
+    // extra(id): 保存しない仮のノード（マインドマップの一覧のプレビュー）を返す。_nodes には入れない（v53.168）
+    bind(nodes, abState, onChange, extra){
       _ensureOverlay(); if(!_wired){ _wireGlobal(); _wired=true; }
-      _nodes=nodes; _edges=[]; _abState=abState; _onSave=()=>onChange();
+      _nodes=nodes; _edges=[]; _abState=abState; _onSave=()=>onChange(); _extraN=(typeof extra==='function')?extra:null;
     },
     html(nd){ return _nodeHTML(nd); },
     wire(el, nd){ _wireNode(el, nd); if(nd.content?.videoId && _getAb(nd.id).vidOpen===true) setTimeout(()=>_initVidNode(nd.id),100); },
@@ -1471,7 +1474,7 @@
       // 待っている保存（ループ・ブックマークの変更）は捨てずにマインドマップへ知らせてから外す
       if(_autoSaveTimer){ clearTimeout(_autoSaveTimer); _autoSaveTimer=null; if(_onSave) _onSave(); }
       Object.keys({..._ytPlayers,..._ytTimers,..._vmPlayers,..._gdVideoEls}).forEach(_dropPlayer);
-      _nodes=[]; _edges=[]; _abState={}; _onSave=null; _editingBm=null; _onImgInsert=null; _pendingContent=null;
+      _nodes=[]; _edges=[]; _abState={}; _onSave=null; _extraN=null; _editingBm=null; _onImgInsert=null; _pendingContent=null;
     }
   };
 

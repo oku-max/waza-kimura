@@ -280,7 +280,7 @@
     const world = $('world');
     const vis = new Set(visible());
     const kit = window._fcVidKit;
-    if (kit) kit.bind(_nodes, _abState, changed); // 動画の部品（flowchart.js）にいまの配列を渡す。ループ・ブックマークの変更はこちらの保存に乗る
+    if (kit) kit.bind(_nodes, _abState, changed, id => id === PV ? _pv : null); // 動画の部品（flowchart.js）にいまの配列を渡す。ループ・ブックマークの変更はこちらの保存に乗る
     Object.keys(_els).forEach(id => { if (!vis.has(id)){ kit?.drop(id); _ro?.unobserve(_els[id]); _els[id].remove(); delete _els[id]; } });
     vis.forEach(id => {
       let el = _els[id];
@@ -1453,7 +1453,7 @@
   function _openDock(id){
     const kit = window._fcVidKit; const n = node(id); if (!kit || !n || n.content?.type !== 'video' || !n.content.videoId) return;
     _closeDock(true); // 動画の一覧は開いたまま（段は一覧の横・縦向きは上に出る v53.167）
-    kit.bind(_nodes, _abState, changed);
+    kit.bind(_nodes, _abState, changed, id => id === PV ? _pv : null);
     const st = _abState[id] || (_abState[id] = { a: null, b: null, looping: false, activeTab: 'a', bookmarks: [], abOpen: false });
     st.vidOpen = true; // 段の中ではいつも開いた形（▶ の開閉は使わない）
     const k = K(); const ov = $('overlay');

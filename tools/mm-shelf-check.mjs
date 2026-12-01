@@ -245,7 +245,13 @@ ck('ループ: ✕ で全部のループに戻る', (await rows()).length === 2)
 await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(200);
 const nodes0 = Object.keys(await nodes()).length;
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v7"]').scrollIntoView({ block: 'center' }));
+// プレーヤーが本当にできるか（v53.168・オーナー「真っ黒で再生できない」。見るだけのノードが動画の部品の一覧に無く、プレーヤーを作っていなかった）
+await A.evaluate(() => { window.__yt = []; window.YT = { PlayerState: { PLAYING: 1, PAUSED: 2, ENDED: 0 }, Player: function (el, opts) {
+  const api = { el, vid: opts?.videoId, getCurrentTime: () => 0, seekTo: () => {}, playVideo: () => {}, pauseVideo: () => {}, getDuration: () => 600, getPlayerState: () => 2, destroy: () => {} };
+  const px = new Proxy(api, { get: (o, k) => k in o ? o[k] : (() => undefined) }); window.__yt.push(px); setTimeout(() => opts?.events?.onReady?.({ target: px }), 30); return px; } }; });
 await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(700);
+ck('見る: 段の中にプレーヤーができる（真っ黒にならない）', await A.evaluate(() => (window.__yt || []).some(p => String(p.el).includes('__mm_preview') && document.querySelector('#mm-dock-body #fc-vid-__mm_preview, #mm-dock-body [id="fc-vid-__mm_preview"]'))),
+  await A.evaluate(() => JSON.stringify({ n: (window.__yt || []).length, els: (window.__yt || []).map(p => String(p.el)), dom: !!document.querySelector('#mm-dock-body [id^="fc-vid-"]') })));
 const pvPos = () => A.evaluate(() => { const d = document.getElementById('mm-dock').getBoundingClientRect(), sh = document.getElementById('mm-shelf').getBoundingClientRect();
   return { dock: document.getElementById('mm-overlay').classList.contains('mm-docked'), shelf: document.getElementById('mm-overlay').classList.contains('mm-shelved'),
     ttl: document.getElementById('mm-dock-ttl').textContent, dl: d.left, dr: d.right, dt: d.top, db: d.bottom, sl: sh.left, st: sh.top, on: !!document.querySelector('#mm-shelf .mm-shr-on[data-vid="v7"]') }; });
@@ -296,7 +302,7 @@ const steps = 10; for (let i = 1; i <= steps; i++) await touch('touchMove', [{ x
 const tipSp = await A.evaluate(() => document.getElementById('mm-drop-tip')?.textContent);
 if (SHOT) await A.screenshot({ path: SHOT + '/shelf-sp-drag.png' });
 await touch('touchEnd', []); await A.waitForTimeout(300);
-await A.waitForFunction(() => document.querySelector('.mm-node[data-id="n3"] .mm-vrow')?.innerText.includes('vid5'), null, { timeout: 2000 }).catch(() => {});
+await A.waitForFunction(() => document.querySelector('.mm-node[data-id="n3"] .mm-vrow')?.innerText.includes('vid5'), null, { timeout: 5000 }).catch(() => {});
 ck('スマホ: 長押ししてから動かすとドラッグになり、ノードに付く', tipSp === '「パス」に動画を付ける' && await A.evaluate(() => document.querySelector('.mm-node[data-id="n3"] .mm-vrow')?.innerText.includes('vid5')), tipSp);
 await A.click('#mm-back'); await A.waitForTimeout(300);
 // スマホの横向き（背の低い画面）: 一覧は右側・マップが見える（v53.162・オーナー「横長だとちょっと無理あるな」）
