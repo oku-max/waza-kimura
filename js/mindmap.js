@@ -731,17 +731,21 @@
         if (!drag) return;
         group.forEach(g => { _els[g].style.transform = `translate(${_pos[g].x + dx}px,${_pos[g].y + dy}px)`; });
         const under = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest?.('.mm-node')).find(x => x && !group.includes(x.dataset.id));
-        const t = under ? under.dataset.id : null;
+        let t = under ? under.dataset.id : null;
+        if (t && (lyOf(t) === 'matrix' || lyOf(parentOf(t)) === 'matrix') && _gridHit(id, ev.clientX, ev.clientY)) t = null; // 格子の題・行の見出しの上はマスとして扱う
         if (target && _els[target]) _els[target].classList.remove('mm-drop');
         target = (t && _tree.roots[0] !== id && !isDesc(t, id) && parentOf(id) !== t) ? t : null;
         if (target) _els[target].classList.add('mm-drop');
+        _dropCue(target, target ? null : _gridHit(id, ev.clientX, ev.clientY), ev); // 落とすと何が起きるかを、色と一言で出す（v53.146）
       };
       const up = ev => {
         removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
         if (drag){
           group.forEach(g => _els[g]?.classList.remove('mm-dragging'));
           const dx = (ev.clientX - sx) / k / _zoom, dy = (ev.clientY - sy) / k / _zoom;
-          if (_gridDrop(id, ev)){ if (target) _els[target]?.classList.remove('mm-drop'); return; } // マトリックスのマスは行×列へ
+          _dropCue(null, null);
+          // ノードの上で離したらそのノードの後ろ（子）へ・マスの空いている所で離したらそのマスへ（v53.146・オーナー「セルの中に入れるのと、そのノードの後ろにつける時の違いが分からない」。前はマスの中のノードの上でも必ずマスに入った）
+          if (!target && _gridDrop(id, ev)) return; // マトリックスのマスは行×列へ
           if (target){ _els[target]?.classList.remove('mm-drop');
             snap();
             if (free) _placeUnder(id, target, group); // 落とした所に重ねず、新しい親の横（兄弟の下）へ枝ごと並べる（v53.106）
@@ -1056,17 +1060,35 @@
   // マスのノードをドラッグで落とした所の行×列へ（mukuri の onNodeDragStop と同じ）。格子の外なら null（ふだんの動き）
   // マトリックスのマスへ落とす。v53.145 から、マスの外のノード（ほかの枝・独立したノード）も落とした所の行×列に入る
   // （オーナー「既存のノードをマトリックスのセルの中に入れられない」。前はそのマトリックスのマスのノードだけが対象で、外のノードは格子の上に置かれるだけだった）
-  function _gridDrop(id, ev){
-    if (_tree.roots[0] === id) return false; // 中心のテーマはマスに入れない
+  // ドラッグ中の行き先の見せ方（v53.146・オーナー「移動先のセルの色を変えるなどして分かりやすく」）。マスは色を付け、指のそばに一言
+  function _dropCue(target, hit, ev){
+    document.querySelectorAll('#mm-grids .mm-gc-drop').forEach(e => e.classList.remove('mm-gc-drop'));
+    let tip = $('drop-tip'); if (!target && !hit){ if (tip) tip.style.display = 'none'; return; }
+    if (!tip){ tip = document.createElement('div'); tip.id = 'mm-drop-tip'; $('wrap').appendChild(tip); }
+    let txt;
+    if (hit){ const c = document.querySelector(`#mm-grids .mm-grid[data-gid="${CSS.escape(hit.g.id)}"] [data-row="${CSS.escape(hit.row)}"][data-j="${hit.j}"]`); if (c) c.classList.add('mm-gc-drop');
+      txt = `マスに入れる：${node(hit.row)?.name || '無題'} × ${hit.g.labels[hit.j] || ''}`; }
+    else { const inCell = Number.isInteger(node(target)?.col) || lyOf(parentOf(parentOf(target))) === 'matrix';
+      txt = `「${node(target)?.name || '無題'}」の後ろにつなぐ` + (inCell ? '（マスの中）' : ''); }
+    tip.textContent = txt; tip.className = hit ? 'cell' : 'node'; tip.style.display = 'block';
+    if (ev){ const k = K(), r = $('wrap').getBoundingClientRect(); tip.style.left = (ev.clientX - r.left) / k + 14 + 'px'; tip.style.top = (ev.clientY - r.top) / k + 16 + 'px'; }
+  }
+  // 指の下のマス（行×列）。マスに入れられないときは null（_gridDrop と、ドラッグ中のマスの色づけ v53.146 が同じ判定を使う）
+  function _gridHit(id, cx, cy){
+    if (_tree.roots[0] === id) return null; // 中心のテーマはマスに入れない
     const pid = parentOf(id);
-    const k = K(), wx = (ev.clientX / k - _panX) / _zoom, wy = (ev.clientY / k - _panY) / _zoom;
+    const k = K(), wx = (cx / k - _panX) / _zoom, wy = (cy / k - _panY) / _zoom;
     const mine = new Set(_subtree(id));
     const g = _grids.find(x => !mine.has(x.id) && pid !== x.id && lyOf(x.id) === 'matrix'      // 自分の枝の中の格子・自分が行の見出しの格子は対象外（今までどおり）
       && wx >= x.x && wx <= x.x + x.w && wy >= x.y + x.titleH + x.labelH && wy <= x.y + x.h);
-    if (!g) return false;
+    if (!g) return null;
     let j = 0, ax = g.x + g.col0W; g.colW.forEach((w, i) => { if (wx >= ax) j = i; ax += w; });
     let row = g.rows[0]?.id, ay = g.y + g.titleH + g.labelH; g.rows.forEach(r => { if (wy >= ay) row = r.id; ay += r.h; });
-    if (!row) return false;
+    return row ? { g, row, j } : null;
+  }
+  function _gridDrop(id, ev){
+    const h = _gridHit(id, ev.clientX, ev.clientY); if (!h) return false;
+    const pid = parentOf(id), row = h.row, j = h.j;
     const n = node(id); if (row === pid && colOf(id) === j){ doLayout(); return true; } // 同じマス
     snap();
     if (row !== pid){ const e = pid != null ? treeEdge(pid, id) : null; if (e) _edges.splice(_edges.indexOf(e), 1); _newEdge(row, id); } // 親の無いノードは線を足すだけ
@@ -1171,7 +1193,7 @@
         window.uniClose?.();
         const r = _vdToContent(vd); if (r) _setVideo(id, r.content, r.bms);
       };
-      window.uniOpenForNote('__fc__', { scope: window._cvViewVideos?.(view) || [] });
+      window.uniOpenForNote('__fc__', { scope: window._cvViewVideos?.(view) || [], fresh: true }); // そのリストの動画だけ・ライブラリの絞り込みは持ち込まない
     });
   }
   // ドリルから（v53.114）: Drill タブと同じフィルターの窓（サムネつきの該当ドリル）で選ぶ。
@@ -1206,7 +1228,7 @@
       window.uniClose?.();
       const r = _vdToContent(vd); if (r) _setVideo(id, r.content, r.bms);
     };
-    window.uniOpenForNote('__fc__');
+    window.uniOpenForNote('__fc__', { fresh: true }); // 何も絞っていないライブラリから（v53.146）
   }
   // URL で付ける（既存のマップの「URLで追加」と同じく YouTube）
   function pickVideoUrl(id){

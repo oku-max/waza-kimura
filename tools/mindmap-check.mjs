@@ -14,7 +14,7 @@
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
 //  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144・㉑d 自由配置の線の形 v53.146）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
-//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
@@ -559,6 +559,26 @@ for (const lay of ['free','right']) {
   await closeEd(pg); s=await last(pg);
   ok(`⑲b ${lay}: ↶ 1回で元に戻る（親なし・列なし）`, !s.edges.some(e=>e.to==='f') && s.nodes.find(n=>n.id==='f').col==null, s.edges);
   await o.ctx.close();
+}
+// ⑲c ドラッグ中の行き先（v53.146・オーナー「移動先のセルの色を変えるなどして分かりやすく」「セルに入れるのと、そのノードの後ろにつけるのの違いをはっきり」）
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'C',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},{id:'c1',x:0,y:0,name:'既にある',col:0},
+    {id:'x',x:0,y:0,fx:200,fy:300,name:'外のノード'},{id:'y',x:0,y:0,fx:420,fy:300,name:'もう一つ'}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['n1','x'],['n1','y']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const ctr=sel=>page.evaluate(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},sel);
+  const hold=async(from,to)=>{ await page.mouse.move(from[0],from[1]); await page.mouse.down(); await page.mouse.move(from[0]+15,from[1]+15,{steps:3}); await page.mouse.move(to[0],to[1],{steps:12}); await page.waitForTimeout(80); };
+  const st=()=>page.evaluate(()=>({cells:[...document.querySelectorAll('.mm-gc.mm-gc-drop')].map(c=>c.dataset.row+':'+c.dataset.j), nodes:[...document.querySelectorAll('.mm-node.mm-drop')].map(n=>n.dataset.id), tip:(()=>{const t=document.getElementById('mm-drop-tip'); return t&&t.style.display!=='none'?t.textContent:'';})()}));
+  await hold(await ctr('.mm-node[data-id="x"]'), await ctr('.mm-gc[data-row="r2"][data-j="1"]'));
+  let a=await st(); ok('⑲c 空いたマスの上: そのマスだけ色が付き「マスに入れる：行B × スイープ」', JSON.stringify(a.cells)==='["r2:1"]' && !a.nodes.length && a.tip.includes('マスに入れる') && a.tip.includes('行B') && a.tip.includes('スイープ'), a);
+  await page.mouse.move(...(await ctr('.mm-node[data-id="c1"]')),{steps:6}); await page.waitForTimeout(80);
+  a=await st(); ok('⑲c マスの中のノードの上: そのノードに色・マスには色なし・「『既にある』の後ろにつなぐ（マスの中）」', !a.cells.length && JSON.stringify(a.nodes)==='["c1"]' && a.tip.includes('既にある') && a.tip.includes('後ろにつなぐ') && a.tip.includes('マスの中'), a);
+  await page.mouse.up(); await page.waitForTimeout(350);
+  ok('⑲c 離すと色と一言は消える', JSON.stringify(await st())==='{"cells":[],"nodes":[],"tip":""}', await st());
+  await hold(await ctr('.mm-node[data-id="y"]'), await ctr('.mm-gc[data-row="r2"][data-j="0"]')); await page.mouse.up(); await page.waitForTimeout(350);
+  await closeEd(page); const s2=await last(page); const par=i=>s2.edges.filter(e=>!e.rel&&e.to===i).map(e=>e.from).join();
+  ok('⑲c ノードの上で離すとそのノードの子・空いたマスで離すとそのマス', par('x')==='c1' && par('y')==='r2' && s2.nodes.find(n=>n.id==='y').col==null, {x:par('x'), y:par('y')});
+  await ctx.close();
 }
 // ⑲ マトリックスの操作（v53.111・mukuri の MindmapEditor.tsx と同じ）: 列を足す・列の見出しを直す・空いたマスに書く・マスをドラッグで別の行×列へ・行を足す
 { const data={mode:'mind',name:'X',abState:{},nodes:[

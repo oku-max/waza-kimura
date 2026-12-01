@@ -160,4 +160,26 @@ await A.evaluate(() => window.uniClose()); await A.evaluate(() => window.cvOpenV
 ck('後: リストの窓をふだんどおり開くとマスター・新しく作るが出る', await A.evaluate(() => document.getElementById('cv-picker-overlay').innerText.includes('マスター') && !!document.querySelector('#cv-picker-overlay .cv-picker-new')));
 await A.evaluate(() => window._closePicker());
 ck('動画・リスト・ドリルのデータを1文字も変えない', JSON.stringify(await A.evaluate(() => window.videos)) === vbefore && JSON.stringify(await views(A)) === viewsBefore && JSON.stringify(await A.evaluate(() => window.wkDrills.list())) === dBefore);
+// ── 何も絞っていないライブラリ／選んだリストの中身だけから選ぶ（v53.146・オーナー「直近の表示されているリストが表示されるのがおかしい」「ラッソーを選んでいるのに今のリストでフィルターされた状態」）──
+await A.evaluate(() => window.mmClose?.()); await A.evaluate(() => document.getElementById('mm-back')?.click()); await A.waitForTimeout(300);
+await A.evaluate(() => window._cvPickerSelect('DT')); await A.waitForTimeout(1500);
+await A.evaluate(() => window.wkSetSearchWord?.('vid')); await A.evaluate(() => window.AF?.()); await A.waitForTimeout(1200);
+const libState = () => A.evaluate(() => ({ cur: window._cvCurId?.(), ch: [...(window.filters?.channel || [])].join(), q: window.wkSearchWord?.() }));
+const before = await libState();
+const cvfBefore = JSON.stringify(CLOUD['users/u1/data/cvFilters'] || null);
+ck('前提: ライブラリで条件で作ったリスト（チャンネル C1）を開き、検索語も入っている', before.cur === 'DT' && before.ch.includes('C1') && before.q === 'vid', JSON.stringify(before));
+await openMap(); await A.waitForTimeout(500);
+await attach('n2'); await A.click('#mm-menu >> text=ライブラリから'); await A.waitForTimeout(700);
+const pickState = () => A.evaluate(() => ({ pills: document.getElementById('uni-pills')?.children.length || 0, pillText: document.getElementById('uni-pills')?.innerText, rows: [...document.querySelectorAll('#uni-popup .uni-vc-row')].map(r => (r.getAttribute('onclick') || '').match(/'(v\d+)'/)?.[1]).filter(Boolean) }));
+let ps = await pickState(); const allIds = await A.evaluate(() => window.videos.filter(v => !v.archived).map(v => v.id).sort().join());
+ck('ライブラリから: 何も絞っていない（選択中なし）・全部の動画（アーカイブなし）が並ぶ', (ps.pills === 0 || ps.pillText.trim() === 'なし') && ps.rows.slice().sort().join() === allIds, JSON.stringify(ps));
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(400);
+ck('ライブラリから: 閉じるとライブラリは元のリスト・絞り込み・検索語のまま', JSON.stringify(await libState()) === JSON.stringify(before), JSON.stringify(await libState()));
+await attach('n2'); await A.click('#mm-menu >> text=カスタムリストから'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('条件・カード')).click()); await A.waitForTimeout(700);
+ps = await pickState(); const dcIds = await A.evaluate(() => window._cvViewVideos((window._cvGetViews() || []).find(v => v.id === 'DC')).map(v => v.id).sort().join());
+ck('カスタムリストから: 選んだリスト（条件・カード）の中身だけ・ライブラリの絞り込み（C1）を持ち込まない', (ps.pills === 0 || ps.pillText.trim() === 'なし') && dcIds.length > 0 && ps.rows.slice().sort().join() === dcIds, JSON.stringify({ ps, dcIds }));
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(1600);
+ck('カスタムリストから: 閉じるとライブラリは元のまま', JSON.stringify(await libState()) === JSON.stringify(before), JSON.stringify(await libState()));
+ck('選ぶ窓を開いて閉じても、開いているリストの「前回の絞り込み」をクラウドに書かない', JSON.stringify(CLOUD['users/u1/data/cvFilters'] || null) === cvfBefore);
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部OK'); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
