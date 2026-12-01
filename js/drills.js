@@ -819,7 +819,7 @@
   const loopOn = d => { const st = KIT()?.loopState?.(); return !!(st && st.on && Math.abs(st.a - d.a) < 0.6 && Math.abs(st.b - d.b) < 0.6); };
   window.wkLoopsBoxHTML = function (vid) {
     if (window._srVpOpen || !videoOf(vid)) return '';
-    // v53.144（オーナー「ループもアコーディオンつけようか」「デフォルトでループも表示」）: ブックマーク・メモと同じ帯の見出しと丸い ＋／−。
+    // v53.148（オーナー「ループもアコーディオンつけようか」「デフォルトでループも表示」）: ブックマーク・メモと同じ帯の見出しと丸い ＋／−。
     // 0本でも枠を出し、作り方を一言だけ書く。畳む／開くは今までどおりこの端末だけ（wk_drillPrefs.vpFold）。
     const ls = vidLoops(vid), fold = !!prefs.vpFold, cur = ls.find(loopOn);
     const sum = `<span class="vp-fold-n">${ls.length}本</span>${cur ? `<span class="vp-fold-now" data-user-text="1">↻ ${esc(cur.title)}</span>` : ''}`;

@@ -34,7 +34,8 @@
   }
   let _autoScrolled = false;
   let _noteMode = null; // null = 通常, noteId = ノートに追加モード
-  let _noteScope = null; // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
+  let _noteScope = null;
+  let _noteFresh = null;  // 何も絞っていないライブラリから選ぶ（v53.146・マインドマップ）。開く前の絞り込みの控え。閉じたら戻す // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
   let _vlBlockTarget = null; // null = 通常, { noteId, path } = vidlistブロック条件編集モード
   let _vlFilterBackup = null; // 編集前のフィルタ状態（保存・キャンセルで復元）
@@ -62,6 +63,7 @@
   // 検索語は1回だけ読む（動画ごとに画面の入力欄を読みに行かない）。
   function _mainQMatcher() {
     if (_D()) return () => true;   // ドリルの検索語はドリルの名前に効かせる（drills.js）。動画の数え方には使わない
+    if (_noteFresh) return () => true; // 何も絞っていないライブラリから選ぶ: ライブラリの検索語も持ち込まない
     const isOrg = _ctx === 'org';
     const raw = isOrg
       ? (window.wkSearchWord ? window.wkSearchWord() : '')
@@ -892,7 +894,7 @@
     if (inp) {
       inp.placeholder = _phMap[t] || '🔍 検索...';
       // タイトルタブ: まだ入力がなければメイン検索バーの値を引き継ぐ
-      if (t === 'video' && !_queries[t]) {
+      if (t === 'video' && !_queries[t] && !_noteFresh) {
         const mainQ = window.wkSearchWord ? window.wkSearchWord() : '';
         _queries[t] = mainQ.toLowerCase();
       }
@@ -903,6 +905,10 @@
   window.uniOpenForNote = function (noteId, opt) {
     _noteMode = noteId;
     _noteScope = opt && Array.isArray(opt.scope) ? opt.scope : null;
+    // fresh: いまライブラリで開いているリスト・絞り込み・検索語を持ち込まず、全部の動画から選ぶ（オーナー「何のフィルターも入っていないライブラリーが表示されるべき」）。
+    // ライブラリの絞り込みは控えて空にし、閉じたら控えから戻す。開いている間はリストの「前回の絞り込み」として覚えない（_uniCvEditing）
+    if (opt && opt.fresh && !_noteFresh){ _noteFresh = _snapshotFilters(); _restoreFilters({});
+      if (!_noteScope) _noteScope = (window.videos || []).filter(v => !v.archived); }
     _ctx = 'lib';
     _autoScrolled = false;
     _inject();
@@ -1023,6 +1029,7 @@
     }
     _noteMode = null;
     _noteScope = null;
+    if (_noteFresh){ const bk = _noteFresh; _restoreFilters(bk); setTimeout(() => { if (_noteFresh === bk) _noteFresh = null; }, 900); } // 戻した後、覚える処理（0.6秒後）が走り終えるまで「編集中」のまま
     if (window._drillUni) window._drillUni.pick = null;
     _cvMode = null;
     document.getElementById('uni-bd')?.classList.remove('open');
@@ -1266,7 +1273,7 @@
 
   // リストの条件の編集画面（新しいリストの条件選びも）が開いているか。開いている間の window.filters は
   // 編集中の条件であって、そのリストの絞り込みではない（custom-view.js が「前回の絞り込み」として覚えないために読む）
-  window._uniCvEditing = () => !!_cvMode;
+  window._uniCvEditing = () => !!_cvMode || !!_noteFresh;
   // ビュー切替時のフィルタ状態保存・復元（custom-view.js から呼ぶ）
   window._uniSnapshotFilters = _snapshotFilters;
   window._uniRestoreFilters = function(snap) { _restoreFilters(snap || {}); };

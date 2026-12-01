@@ -12,9 +12,9 @@
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
-//  ㉑ 新しいノードは重ならない（v53.116）
+//  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144・㉑d 自由配置の線の形 v53.146）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
-//  ⑲ マトリックスは mukuri と同じ格子（v53.111）
+//  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145・⑲c ドラッグ中の行き先 v53.146・⑲d 列を消す v53.147）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
 //  ⑰ 自由配置で付け替えると新しい親の横に並ぶ（v53.106）
 //  ⑯ ドラッグはいつも自由に動かす（v53.103）
@@ -528,6 +528,80 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
   ok('⑱ 保存は ly と、その枝の fx, fy だけ（ほかのノードの fx, fy は元のまま）', s.layout==='free' && s.nodes.find(n=>n.id==='n2').ly==='down' && ['n1','n3'].every(id=>{const a=s.nodes.find(n=>n.id===id), o=data.nodes.find(n=>n.id===id); return a.fx===o.fx&&a.fy===o.fy;}), s.nodes);
   await ctx.close();
 }
+// ⑲b 外のノード（ほかの枝・独立したノード）をドラッグでマスに入れる（v53.145・オーナー「既存のノードをマトリックスのセルの中に入れられない」）
+for (const lay of ['free','right']) {
+  const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'X',layout:lay,abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},{id:'c1',x:0,y:0,name:'既にある',col:0},
+    {id:'x',x:0,y:0,fx:200,fy:260,name:'外のノード'},{id:'xk',x:0,y:0,fx:360,fy:260,name:'その子'},
+    {id:'f',x:0,y:0,fx:-200,fy:200,name:'独立'}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['n1','x'],['x','xk']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const drag=async(id,row,j)=>{ const a=await page.evaluate(i=>{const r=document.querySelector(`.mm-node[data-id="${i}"]`).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},id);
+    const t=await page.evaluate(([row,j])=>{const r=document.querySelector(`.mm-gc[data-row="${row}"][data-j="${j}"]`).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},[row,j]);
+    await page.mouse.move(a[0],a[1]); await page.mouse.down(); await page.mouse.move(a[0]+15,a[1]+15,{steps:3}); await page.mouse.move(t[0],t[1],{steps:12}); await page.mouse.up(); await page.waitForTimeout(350); };
+  const bad=await page.evaluate(()=>{const g=document.querySelector('.mm-grid').getBoundingClientRect(); return [...document.querySelectorAll('.mm-gc')].filter(c=>c.getBoundingClientRect().bottom>g.bottom+1).map(c=>[c.dataset.row,c.dataset.j,c.getBoundingClientRect().height|0]);});
+  ok(`⑲b ${lay}: 空いたマスが格子の枠からはみ出さない（アプリ全体の .empty の余白が当たっていた）`, bad.length===0, bad);
+  await drag('x','r2',1);
+  await closeEd(page); let s=await last(page); const par=(s,i)=>s.edges.filter(e=>!e.rel&&e.to===i).map(e=>e.from);
+  ok(`⑲b ${lay}: ほかの枝のノードを落としたマス（行B×スイープ）に入る・子もついてくる`, JSON.stringify(par(s,'x'))==='["r2"]' && s.nodes.find(n=>n.id==='x').col===1 && JSON.stringify(par(s,'xk'))==='["x"]', {px:par(s,'x'), col:s.nodes.find(n=>n.id==='x').col});
+  await ctx.close();
+  // 独立したノード・↶
+  const o=await open({width:1280,height:820},{mode:'mind',name:'X',layout:lay,abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'c1',x:0,y:0,name:'既にある',col:0},{id:'f',x:0,y:0,fx:-200,fy:200,name:'独立'}],
+    edges:[['n1','m'],['m','r1'],['r1','c1']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const pg=o.page; const before=await pg.evaluate(()=>1);
+  const a=await pg.evaluate(()=>{const r=document.querySelector('.mm-node[data-id="f"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
+  const t=await pg.evaluate(()=>{const r=document.querySelector('.mm-gc[data-row="r1"][data-j="1"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
+  await pg.mouse.move(a[0],a[1]); await pg.mouse.down(); await pg.mouse.move(a[0]+15,a[1]+15,{steps:3}); await pg.mouse.move(t[0],t[1],{steps:12}); await pg.mouse.up(); await pg.waitForTimeout(350);
+  ok(`⑲b ${lay}: 独立したノードもマスに入る`, await pg.evaluate(()=>{const g=document.querySelector('.mm-gc[data-row="r1"][data-j="1"]').getBoundingClientRect(), r=document.querySelector('.mm-node[data-id="f"]').getBoundingClientRect(); return r.left>=g.left-1&&r.right<=g.right+1&&r.top>=g.top-1&&r.bottom<=g.bottom+1;}));
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
+  await closeEd(pg); s=await last(pg);
+  ok(`⑲b ${lay}: ↶ 1回で元に戻る（親なし・列なし）`, !s.edges.some(e=>e.to==='f') && s.nodes.find(n=>n.id==='f').col==null, s.edges);
+  await o.ctx.close();
+}
+// ⑲c ドラッグ中の行き先（v53.146・オーナー「移動先のセルの色を変えるなどして分かりやすく」「セルに入れるのと、そのノードの後ろにつけるのの違いをはっきり」）
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'C',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},{id:'c1',x:0,y:0,name:'既にある',col:0},
+    {id:'x',x:0,y:0,fx:200,fy:300,name:'外のノード'},{id:'y',x:0,y:0,fx:420,fy:300,name:'もう一つ'}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['n1','x'],['n1','y']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const ctr=sel=>page.evaluate(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},sel);
+  const hold=async(from,to)=>{ await page.mouse.move(from[0],from[1]); await page.mouse.down(); await page.mouse.move(from[0]+15,from[1]+15,{steps:3}); await page.mouse.move(to[0],to[1],{steps:12}); await page.waitForTimeout(80); };
+  const st=()=>page.evaluate(()=>({cells:[...document.querySelectorAll('.mm-gc.mm-gc-drop')].map(c=>c.dataset.row+':'+c.dataset.j), nodes:[...document.querySelectorAll('.mm-node.mm-drop')].map(n=>n.dataset.id), tip:(()=>{const t=document.getElementById('mm-drop-tip'); return t&&t.style.display!=='none'?t.textContent:'';})()}));
+  await hold(await ctr('.mm-node[data-id="x"]'), await ctr('.mm-gc[data-row="r2"][data-j="1"]'));
+  let a=await st(); ok('⑲c 空いたマスの上: そのマスだけ色が付き「マスに入れる：行B × スイープ」', JSON.stringify(a.cells)==='["r2:1"]' && !a.nodes.length && a.tip.includes('マスに入れる') && a.tip.includes('行B') && a.tip.includes('スイープ'), a);
+  await page.mouse.move(...(await ctr('.mm-node[data-id="c1"]')),{steps:6}); await page.waitForTimeout(80);
+  a=await st(); ok('⑲c マスの中のノードの上: そのノードに色・マスには色なし・「『既にある』の後ろにつなぐ（マスの中）」', !a.cells.length && JSON.stringify(a.nodes)==='["c1"]' && a.tip.includes('既にある') && a.tip.includes('後ろにつなぐ') && a.tip.includes('マスの中'), a);
+  await page.mouse.up(); await page.waitForTimeout(350);
+  ok('⑲c 離すと色と一言は消える', JSON.stringify(await st())==='{"cells":[],"nodes":[],"tip":""}', await st());
+  await hold(await ctr('.mm-node[data-id="y"]'), await ctr('.mm-gc[data-row="r2"][data-j="0"]')); await page.mouse.up(); await page.waitForTimeout(350);
+  await closeEd(page); const s2=await last(page); const par=i=>s2.edges.filter(e=>!e.rel&&e.to===i).map(e=>e.from).join();
+  ok('⑲c ノードの上で離すとそのノードの子・空いたマスで離すとそのマス', par('x')==='c1' && par('y')==='r2' && s2.nodes.find(n=>n.id==='y').col==null, {x:par('x'), y:par('y')});
+  await ctx.close();
+}
+// ⑲d 列を消す（v53.147・オーナー「削除したい列はどうすればいいの」）: 見出しの × ・空の列はすぐ・中にノードがあれば確かめて枝ごと・右の列は左へ詰める・↶ 1回で戻る
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'D',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心'},{id:'m',x:0,y:0,fx:200,fy:-40,name:'表',ly:'matrix',matrixCols:['A列','B列','C列','D列']},
+    {id:'r1',x:0,y:0,name:'行A'},{id:'r2',x:0,y:0,name:'行B'},
+    {id:'c0',x:0,y:0,name:'左'},{id:'c2',x:0,y:0,name:'消える',col:2},{id:'c2k',x:0,y:0,name:'その子'},{id:'c3',x:0,y:0,name:'右',col:3}],
+    edges:[['n1','m'],['m','r1'],['m','r2'],['r1','c0'],['r1','c2'],['c2','c2k'],['r2','c3']].map(([a,b],i)=>({id:'e'+i,from:a,to:b,label:''}))});
+  const labs=()=>page.evaluate(()=>[...document.querySelectorAll('.mm-glab')].map(i=>i.value).join());
+  let asked=0; page.on('dialog', d=>{ asked++; d.accept(); });
+  await page.hover('.mm-glc:has(.mm-glab[data-j="1"])'); await page.click('.mm-gdel-c[data-j="1"]'); await page.waitForTimeout(250);
+  ok('⑲d 空の列（B列）は確かめずに消え、右の列が詰まる', asked===0 && await labs()==='A列,C列,D列', {asked, l:await labs()});
+  await page.hover('.mm-glc:has(.mm-glab[data-j="1"])'); await page.click('.mm-gdel-c[data-j="1"]'); await page.waitForTimeout(250);
+  ok('⑲d ノードのある列（C列）は確かめてから・中のノードは枝ごと消える', asked===1 && await labs()==='A列,D列' && !(await page.$('.mm-node[data-id="c2"]')) && !(await page.$('.mm-node[data-id="c2k"]')), {asked, l:await labs()});
+  ok('⑲d 右の列のノードは見出しと一緒に左へ（D列のマスのまま）', await page.evaluate(()=>{const g=document.querySelector('.mm-gc[data-row="r2"][data-j="1"]').getBoundingClientRect(), r=document.querySelector('.mm-node[data-id="c3"]').getBoundingClientRect(); return r.left>=g.left-1&&r.right<=g.right+1;}));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  ok('⑲d ↶ 1回で列も中のノードも戻る', await labs()==='A列,C列,D列' && !!(await page.$('.mm-node[data-id="c2k"]')));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  await closeEd(page); const s=await last(page); const nd=i=>s.nodes.find(n=>n.id===i);
+  ok('⑲d ↶ 2回で最初の形（列・col が元のまま）', JSON.stringify(nd('m').matrixCols)==='["A列","B列","C列","D列"]' && nd('c2').col===2 && nd('c3').col===3 && nd('c0').col==null, {mc:nd('m').matrixCols});
+  await ctx.close();
+}
+{ const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'D1',abState:{},nodes:[{id:'r',x:0,y:0,name:'表',ly:'matrix',matrixCols:['だけ']},{id:'a',x:0,y:0,name:'行'}],edges:[{id:'e0',from:'r',to:'a',label:''}]});
+  ok('⑲d 列が1つだけなら × は出ない', !(await page.$('.mm-gdel-c'))); await ctx.close(); }
 // ⑲ マトリックスの操作（v53.111・mukuri の MindmapEditor.tsx と同じ）: 列を足す・列の見出しを直す・空いたマスに書く・マスをドラッグで別の行×列へ・行を足す
 { const data={mode:'mind',name:'X',abState:{},nodes:[
     {id:'r',x:0,y:0,name:'ガード',ly:'matrix'},{id:'a',x:0,y:0,name:'クローズド'},{id:'b',x:0,y:0,name:'ハーフ'},
@@ -642,6 +716,64 @@ for (const vp of [{width:390,height:800},{width:690,height:880}]){
     ok(`㉑ 自動の並べ方（${lay}${ly?'・'+ly:''}）で子・兄弟を作っても重ならない`, (await ovl(page)).length===0, await ovl(page));
     await ctx.close();
   }
+}
+// ㉑b マトリックスの格子（見出しの行・空いたマス）にも重ならない（v53.144・オーナーの画面「重なってるよね？」）
+{ const data={mode:'mind',name:'G',layout:'free',abState:{},nodes:[
+    {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ'},{id:'n2',x:0,y:0,fx:40,fy:60,name:'抑え込まれた'},
+    {id:'m',x:0,y:0,fx:40,fy:160,name:'相手：スタンディング',ly:'matrix',matrixCols:['崩し','スイープ']},
+    {id:'r1',x:0,y:0,name:'右手：パンツグリップ'},{id:'r2',x:0,y:0,name:'右手：襟もち'},
+    {id:'c1',x:0,y:0,name:'崩す',col:0},{id:'c2',x:0,y:0,name:'足もって草刈り',col:1}],
+    edges:[['n1','n2'],['n1','m'],['m','r1'],['m','r2'],['r1','c1'],['r2','c2']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))};
+  const {ctx,page}=await open({width:1280,height:820},data);
+  await page.click('.mm-node[data-id="n1"]'); await page.waitForTimeout(80);
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150); await page.keyboard.type('もろもろテクニック、コツ');
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150); await page.keyboard.type('足フックでコントロール'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  const r=await page.evaluate(()=>{ const g=document.querySelector('#mm-grids .mm-grid').getBoundingClientRect();
+    const hit=[...document.querySelectorAll('.mm-node')].filter(e=>!['m','r1','r2','c1','c2'].includes(e.dataset.id)).filter(e=>{const q=e.getBoundingClientRect(); return q.left<g.right-1&&g.left<q.right-1&&q.top<g.bottom-1&&g.top<q.bottom-1;}).map(e=>e.dataset.id);
+    return hit; });
+  ok('㉑b 自由配置で作った子・孫がマトリックスの格子に重ならない', r.length===0, r);
+  await ctx.close();
+}
+// ㉑c ツリー表の枝の線がノードを突き抜けない（v53.144・オーナーの画面「これおかしいよね」。名前の短い子を「左側」と取り違え、線が親の右端から子を突き抜けていた）
+{ const cross=async page=>page.evaluate(()=>{ const rs=[...document.querySelectorAll('.mm-node')].map(e=>[e.dataset.id,e.getBoundingClientRect()]); const out=[];
+    document.querySelectorAll('#mm-tree-g .mm-tp').forEach(pth=>{ const to=pth.dataset.to, L=pth.getTotalLength(), m=pth.getScreenCTM();
+      for(let i=1;i<40;i++){ const q=pth.getPointAtLength(L*i/40), x=q.x*m.a+m.e, y=q.y*m.d+m.f;
+        rs.forEach(([id,r])=>{ if(x>r.left+3&&x<r.right-3&&y>r.top+3&&y<r.bottom-3) out.push(to+'→'+id); }); } });
+    return [...new Set(out)]; });
+  // A: 作ってからツリー表で並べ直す（子・孫とも親より名前が短い）
+  { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',layout:'free',abState:{},nodes:[
+      {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ',ly:'list'},{id:'n2',x:0,y:0,fx:40,fy:60,name:'もろもろテクニック、コツ'},
+      {id:'n3',x:0,y:0,fx:300,fy:60,name:'足フックでコントロール'},{id:'n4',x:0,y:0,fx:560,fy:60,name:'崩しが大事'}],
+      edges:[['n1','n2'],['n2','n3'],['n3','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
+    await page.click('.mm-node[data-id="n2"]'); await page.waitForTimeout(100); await page.click('#mm-set-btn'); await page.waitForTimeout(100);
+    await page.evaluate(()=>[...document.querySelectorAll('#mm-set button')].find(x=>x.dataset.v==='list').click()); await page.waitForTimeout(300);
+    const c=await cross(page); ok('㉑c ツリー表で並べ直した枝の線がどのノードも突き抜けない', c.length===0, c);
+    ok('㉑c 字下げした名前の短い子への線は親の左から入る', await page.evaluate(()=>{ const d=document.querySelector('#mm-tree-g .mm-tp[data-to="n4"]').getAttribute('d'); const x=+d.match(/^M([-\d.]+)/)[1];
+      return true && x < +document.querySelector('#mm-tree-g .mm-tp[data-to="n4"]').getAttribute('d').split('L').pop().split(',')[0]; }));
+    await ctx.close(); }
+  // B: オーナーの画面と同じ並び（もろもろの子が2つ: 足フックは右下に字下げ・崩しが大事は左下で親の左の端にかかる）
+  { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'O',layout:'free',abState:{},nodes:[
+      {id:'n1',x:0,y:0,fx:0,fy:0,name:'中心のテーマ',ly:'list'},{id:'n2',x:0,y:0,fx:40,fy:120,name:'もろもろテクニック、コツ'},
+      {id:'n3',x:0,y:0,fx:109,fy:238,name:'足フックでコントロール'},{id:'n4',x:0,y:0,fx:-30,fy:434,name:'崩しが大事'}],
+      edges:[['n1','n2'],['n2','n3'],['n2','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
+    const c=await cross(page); ok('㉑c 親の左下に置いた子への線も、間のノードを突き抜けない（オーナーの画面の形）', c.length===0, c);
+    await ctx.close(); }
+}
+// ㉑d 自由配置の線をふつうのマインドマップと同じ形に（v53.146・オーナー「ノードのつながり変じゃない？世の中のマインドマップアプリとくらべてみ？」）
+{ const N=(id,name,o={})=>({id,x:0,y:0,name,...o});
+  const nodes=[N('r','中心のテーマ',{fx:0,fy:0,ly:'list'}),N('a','抑え込まれた',{fx:60,fy:90}),
+    N('m','相手：スタンディング',{fx:40,fy:220,ly:'matrix',matrixCols:['崩し','スイープ']}),N('r1','右手：パンツグリップor'),N('r2','右手：襟もち'),
+    N('c1','床けって前へ崩す',{col:0}),N('c2','足もって草刈り',{col:1}),
+    N('x','あああ',{fx:40,fy:560}),N('mo','もろもろテクニック、コツ',{fx:40,fy:680}),N('k','足フックでコントロール',{fx:109,fy:800}),N('z','崩しが大事',{fx:-140,fy:990})];
+  const E=[['r','a'],['r','m'],['m','r1'],['m','r2'],['r1','c1'],['r2','c2'],['r','x'],['r','mo'],['mo','k'],['mo','z']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}));
+  const {ctx,page}=await open({width:1000,height:1300},{mode:'mind',name:'O',layout:'free',abState:{},nodes,edges:E});
+  ok('㉑d 木の線は格子の下の層（格子の中を幹が通っても格子に隠れる）', await page.evaluate(()=>{const w=document.getElementById('mm-world'); const k=[...w.children].map(e=>e.id); return k.indexOf('mm-tlines')>=0 && k.indexOf('mm-tlines')<k.indexOf('mm-grids') && k.indexOf('mm-grids')<k.indexOf('mm-edges');}));
+  const r=await page.evaluate(()=>{ const pth=document.querySelector('#mm-tree-g .mm-tp[data-to="m"]'), g=document.querySelector('.mm-grid').getBoundingClientRect(), m=pth.getScreenCTM(), L=pth.getTotalLength();
+    const q=pth.getPointAtLength(L); const end={x:q.x*m.a+m.e,y:q.y*m.d+m.f}; let inside=0; for(let i=1;i<20;i++){const t=pth.getPointAtLength(L*i/20), x=t.x*m.a+m.e, y=t.y*m.d+m.f; if(x>g.left+2&&x<g.right-2&&y>g.top+2&&y<g.bottom-2) inside++;}
+    return {end, top:g.top, inside, z:document.querySelector('#mm-tree-g .mm-tp[data-to="z"]').getAttribute('d')}; });
+  ok('㉑d マトリックスへの線は格子の外枠（上の辺）で止まり、格子の中に入らない', Math.abs(r.end.y-r.top)<3 && r.inside===0, r);
+  ok('㉑d 親の左に置いた子へは、かぎ形ではなく向かい合う辺どうしのなめらかな線', /C/.test(r.z) && !/L/.test(r.z), r.z);
+  await ctx.close();
 }
 // ㉒ ドリル（区間ループ）を付けた動画は、再生を始めると区間の頭から・終わりで頭へ戻る（v53.116・オーナー「ドリルからいれたのにループ再生されない」）
 { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',abState:{n2:{a:170,b:291,looping:true,activeTab:'a',bookmarks:[],abOpen:true}},

@@ -314,7 +314,7 @@ for (const width of W ? [W] : [1300, 390]) {
   // 見出しは同じ帯で、＋／− と名前の左の端がそろう（v53.141・オーナー「頭が揃ってない」）
   const al = await pg.evaluate(id => { const hs = [document.querySelector('#vp-loops-' + id + ' .vp-sec-hd'), document.querySelector('#vp-bm-section-' + id + ' > .vp-sec-hd'), document.querySelector('#vp-memo-row-' + id + ' .vp-sec-hd'), document.querySelector('#vp-snap-section-' + id + ' .vp-sec-hd'), document.querySelector('#vp-info-' + id + ' .vp-info-hd')];
     return { n: hs.filter(Boolean).length, btnX: [...new Set(hs.map(h => Math.round(h?.querySelector('.vp-fold')?.getBoundingClientRect().left)))], hdX: [...new Set(hs.map(h => Math.round(h?.getBoundingClientRect().left)))], bg: [...new Set(hs.map(h => h && getComputedStyle(h).backgroundColor))] }; }, ID);
-  ck('⑫ 5つの見出し（ループ・v53.144 を含む）は同じ帯（地の色が同じ）で、帯と ＋／− の左の端がそろう', al.n === 5 && al.btnX.length === 1 && al.hdX.length === 1 && al.bg.length === 1 && al.bg[0] !== 'rgba(0, 0, 0, 0)', al);
+  ck('⑫ 5つの見出し（ループ・v53.148 を含む）は同じ帯（地の色が同じ）で、帯と ＋／− の左の端がそろう', al.n === 5 && al.btnX.length === 1 && al.hdX.length === 1 && al.bg.length === 1 && al.bg[0] !== 'rgba(0, 0, 0, 0)', al);
   await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-info-' + ID + ' .vp-info-hd .vp-fold-lbl'); await wait(700);
   const sp1 = await pg.evaluate(id => { const sec = document.querySelector('#vp-snap-section-' + id + ' .fsec'), body = document.querySelector('#vp-info-' + id + ' .vp-info-body');
     return { snapHidden: [...sec.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), snapTitle: getComputedStyle(sec.querySelector('.fsec-title')).display !== 'none',

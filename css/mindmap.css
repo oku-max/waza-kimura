@@ -17,12 +17,17 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-wrap{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden}
 #mm-wrap.panning{cursor:grabbing}
 #mm-world{position:absolute;left:0;top:0;transform-origin:0 0}
-#mm-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#mm-edges path{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
+#mm-edges,#mm-tlines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none} /* 木の線は格子の下の層（#mm-tlines）・関係線は上（#mm-edges）v53.146 */
+#mm-edges path,#mm-tlines path{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
 .mm-node{position:absolute;left:0;top:0;width:max-content;min-width:28px;max-width:260px;padding:6px 10px;border:1.5px solid var(--border,#e0e0dc);border-radius:8px;background:var(--surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .18s ease;line-height:1.4}
 .mm-node.root{font-size:15px;font-weight:700;padding:9px 16px;border-color:var(--text,#111);border-width:2px}
 .mm-node.sel{border-color:#c8831a;box-shadow:0 0 0 3px rgba(200,131,26,.25)}
 .mm-node.mm-drop{border-color:var(--green,#2d6a4f);box-shadow:0 0 0 3px rgba(45,106,79,.3)}
+/* ドラッグ中の行き先（v53.146）: マスは青く塗って破線の枠・ノードは緑の枠（上の .mm-drop）。指のそばに一言 */
+#mm-overlay .mm-gc.mm-gc-drop{background:rgba(37,99,235,.14);box-shadow:inset 0 0 0 2px rgba(37,99,235,.75)}
+#mm-drop-tip{position:absolute;z-index:20;display:none;pointer-events:none;padding:4px 9px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#mm-drop-tip.cell{background:#2563eb}
+#mm-drop-tip.node{background:var(--green,#2d6a4f)}
 .mm-node.mm-dragging{transition:none;opacity:.75;pointer-events:none;z-index:3}
 .mm-node.mm-notrans{transition:none}
 .mm-lbl{white-space:pre-wrap;word-break:break-word;outline:none;min-height:1.4em;display:inline}
@@ -76,7 +81,7 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-overlay .mm-rs{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:ew-resize;background:linear-gradient(135deg,transparent 50%,rgba(0,0,0,.18) 50%);border-radius:0 0 7px 0;display:none}
 #mm-overlay .mm-node.sel .mm-rs{display:block}
 #mm-edges .mm-rel{fill:none;stroke:#7a6fd0;stroke-width:1.6;stroke-dasharray:6 4}
-#mm-edges .mm-tp{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
+#mm-tlines .mm-tp{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
 #mm-rels{position:absolute;left:0;top:0}
 #mm-overlay .mm-rel-lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;color:#4b3fb0;background:var(--surface,#fff);border:1px solid #b8b0ea;border-radius:10px;padding:1px 8px;white-space:nowrap;cursor:pointer;outline:none;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 #mm-overlay .mm-rel-lbl.empty{color:#b8b0ea;padding:0 6px}
@@ -181,15 +186,21 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-set .mm-set-row>.mm-set-note{flex:0 0 100%;margin-top:2px}
 /* マトリックスの格子（v53.111・mukuri と同じ作り） */
 #mm-grids{position:absolute;left:0;top:0}
-.mm-grid{position:absolute;border:1.5px solid var(--border,#e0e0dc);border-radius:8px;background:var(--surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06);box-sizing:border-box}
-.mm-gt{border-bottom:1px solid var(--border,#e0e0dc)}
-.mm-gl,.mm-grow{display:flex;border-bottom:1px solid var(--border,#e0e0dc)}
+.mm-grid{position:absolute;border-radius:8px;background:var(--surface,#fff);box-shadow:inset 0 0 0 1.5px var(--border,#e0e0dc),0 1px 3px rgba(0,0,0,.06);box-sizing:border-box} /* 枠は内側の影（線が高さを食わない＝行が枠の下へはみ出さない・v53.145） */
+.mm-gt{border-bottom:1px solid var(--border,#e0e0dc);box-sizing:border-box}
+.mm-gl,.mm-grow{display:flex;border-bottom:1px solid var(--border,#e0e0dc);box-sizing:border-box}
 .mm-grid>.mm-grow:last-of-type{border-bottom:none}
 .mm-gl>div,.mm-grow>div{flex:0 0 auto;box-sizing:border-box;border-right:1px solid var(--border,#e0e0dc)}
 .mm-gl>div:last-child,.mm-grow>div:last-child{border-right:none}
 .mm-gl>div{display:flex;align-items:center}
 #mm-overlay .mm-glab{width:100%;border:0;background:transparent;text-align:center;font-size:11px;color:var(--text3,#70706c);outline:none;font-family:inherit;padding:0 4px}
 #mm-overlay .mm-glab:focus{color:var(--text,#111)}
+.mm-glc{position:relative}
+#mm-overlay .mm-gdel-c{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:var(--text3,#70706c);font-size:12px;line-height:18px;padding:0;cursor:pointer;opacity:0}
+.mm-glc:hover .mm-gdel-c,.mm-glc:focus-within .mm-gdel-c{opacity:1}
+#mm-overlay .mm-gdel-c:hover{background:#e5484d;color:#fff}
+@media (pointer:coarse){#mm-overlay .mm-gdel-c{opacity:.7}} /* 指の端末はホバーが無いので薄く出しておく */
+#mm-overlay .mm-gc.empty{padding:0;text-align:inherit;color:inherit} /* アプリ全体の .empty（空の一覧の案内・上下に50pxの余白）が空いたマスに当たり、マスが格子の下へはみ出していた（v53.145） */
 .mm-grh,.mm-gc.empty{cursor:pointer}
 .mm-grh:hover,.mm-gc.empty:hover{background:var(--surface2,#f1f1ef)}
 #mm-overlay .mm-grid button{position:absolute;width:22px;height:22px;padding:0;border-radius:50%;font-size:12px;line-height:20px;text-align:center;color:var(--text3,#70706c)}
