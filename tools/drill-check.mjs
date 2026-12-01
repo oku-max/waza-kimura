@@ -78,7 +78,7 @@ const FAKE_YT = () => {
   await ctx.addInitScript(FAKE_YT);
   const pg = await ctx.newPage();
   const errs = [];
-  pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
+  pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|google is not|Failed to read the 'localStorage' property/i.test(s)) errs.push(s.split('\n')[0]); });   // プレビューの埋め込み枠（止めてある外部のページ）の中で検査用の下ごしらえが動いたときの SecurityError は数えない
   let promptAns = [];
   pg.on('dialog', d => { if (d.type() === 'prompt') d.accept(promptAns.length ? promptAns.shift() : undefined).catch(() => {}); else d.accept().catch(() => {}); });
   await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
@@ -323,17 +323,17 @@ const FAKE_YT = () => {
   await pg.evaluate(() => window.closeVPanel());
 
   console.log('── ⑥ Drill タブ（ライブラリと同じ部品・v52.991） ──');
-  await pg.evaluate(() => window.switchTab('drills')); await wait(300);
+  await pg.evaluate(() => { window.switchTab('drills'); window.wkDrillKind('loop'); }); await wait(300);   // ここからしばらくはループだけを並べて見る（★ は⑦で）
   const parts = await pg.evaluate(() => ['.lib-sidebar', '.lib-sb-cv-box .lvt-inner-btn', '.wk-seg.wk-seg-full', '.lib-sb-search', '.fs-acc-hdr', '.results-header .toolbar-normal', '.results-header .bulk-inline', '.lib-sb-toggle', '.card-list .card .card-thumb', '.card-actions .ca-btn']
     .filter(q => !document.querySelector('#drillsTab ' + q)));
   ck('⑥ ライブラリと同じ部品で組んである（左の欄・リスト・ビュー・検索・フィルター・上のバー・一括・カード）', parts.length === 0, parts);
-  const cardNames = () => pg.$$eval('#drillsTab .card-list .card-title', a => a.map(x => x.textContent));
+  const cardNames = () => pg.$$eval('#drillsTab .card-list .card-title [data-user-text]', a => a.map(x => x.textContent));
   let names = await cardNames();
-  ck('⑥ マスターループに3本', names.length === 3 && /3本/.test(await pg.textContent('#drl-rc')), names);
+  ck('⑥ 「すべて」にループ3本', names.length === 3 && /3本/.test(await pg.textContent('#drl-rc')), names);
   await pg.evaluate(() => window.wkDrillSortKey('video')); await wait(100);
   names = await cardNames();
   ck('⑥ 並べ替え「元の動画」: 動画の名前の順・同じ動画は時刻の順', names.join('|') === 'フックの出し入れ|仕上げ|エビ', names);
-  await pg.evaluate(() => window.wkDrillSortKey('last'));
+  await pg.evaluate(() => window.wkDrillSortKey('created'));
   promptAns = ['新しい名前'];
   await pg.locator('#drillsTab .card-actions .ca-btn:has-text("⋯")').first().click(); await wait(100);
   await pg.click('#drl-pop button[data-act="rename"]'); await wait(200);
@@ -346,16 +346,16 @@ const FAKE_YT = () => {
     for (let k = 1; k <= 8; k++) await pg.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * k / 8 + (b.y > a.y ? 4 : -4));
     await pg.mouse.up(); await wait(250); };
   const heads = () => pg.$$eval('#drillsTab .org-table thead th[data-col]', a => a.map(x => x.dataset.col).join(','));
-  ck('⑥ 列設定: 最初は「作った日」以外を出す', await heads() === 'title,video,range,len,mir,sp,last,n', await heads());
+  ck('⑥ 列設定: 最初は「作った日」以外を出す', await heads() === 'title,video,range,len,mir,sp', await heads());
   await pg.click('#drillsTab .drl-tool-btn:has-text("列設定")'); await wait(150);
   await pg.click('#drl-col-menu-panel [data-cv-id="mir"] input'); await wait(150);
   ck('⑥ チェックを外すとその列が消える', !/(^|,)mir(,|$)/.test(await heads()), await heads());
   await pg.click('#drl-col-menu-panel [data-cv-id="created"] input'); await wait(150);
   ck('⑥ チェックを入れるとその列が出る', /created/.test(await heads()), await heads());
-  await drag('#drl-col-menu-panel [data-cv-id="n"] .cv-drag-handle', '#drl-col-menu-panel [data-cv-id="video"] .cv-drag-handle');
-  ck('⑥ ⠿ をドラッグして列を並べ替える', (await heads()).startsWith('title,n,video'), await heads());
+  await drag('#drl-col-menu-panel [data-cv-id="sp"] .cv-drag-handle', '#drl-col-menu-panel [data-cv-id="video"] .cv-drag-handle');
+  ck('⑥ ⠿ をドラッグして列を並べ替える', (await heads()).startsWith('title,sp,video'), await heads());
   const cc = (await store()).conf?.cols;
-  const BASE8 = ['video', 'range', 'len', 'mir', 'sp', 'last', 'n', 'created'];
+  const BASE8 = ['video', 'range', 'len', 'mir', 'sp', 'created'];
   ck('⑥ 列設定は conf.cols に1件で持つ（全部の列が残る・並べ替えと隠すだけ）', cc && BASE8.every(k => cc.order.includes(k)) && new Set(cc.order).size === cc.order.length && cc.hide.includes('mir') && !cc.hide.includes('created') && BASE8.filter(k => cc.hide.includes(k)).join() === 'mir', cc);
   await pg.evaluate(() => document.getElementById('drl-col-menu')?.remove());
   // ── ⑥b 足した列（v52.997〜999）: チャンネル・プレイリスト・サムネイルを隠す。タグ・カスタム列・ドリル専用の列は v52.999 でやめた
@@ -371,8 +371,8 @@ const FAKE_YT = () => {
   }, oldDrill); await wait(150);
   await pg.click('#drillsTab .drl-tool-btn:has-text("列設定")'); await wait(150);
   const menuKeys = await pg.$$eval('#drl-col-menu-panel [data-cv-sort="drillcols"]', a => a.map(x => x.dataset.cvId));
-  ck('⑥b 列設定は ループの8列＋チャンネル・プレイリスト だけ（タグ・カスタム列・ループ専用の列は出さない・v52.999）',
-    menuKeys.length === 10 && ['channel', 'playlist'].every(k => menuKeys.includes(k)) && !menuKeys.some(k => /^(tag|cf:|dc:)/.test(k)), menuKeys);
+  ck('⑥b 列設定は ループの6列＋チャンネル・プレイリスト だけ（タグ・カスタム列・ループ専用の列は出さない・v52.999）',
+    menuKeys.length === 8 && ['channel', 'playlist'].every(k => menuKeys.includes(k)) && !menuKeys.some(k => /^(tag|cf:|dc:)/.test(k)), menuKeys);
   ck('⑥b ループ専用の列を作る入口は無い', await pg.evaluate(() => !document.querySelector('#drl-col-menu-panel .drl-col-add') && typeof window.wkDrillOwnColEdit === 'undefined'));
   ck('⑥b 足した列は最初は隠れている（表が勝手に広がらない）', !/channel|playlist/.test(await heads()), await heads());
   await pg.click('#drl-col-menu-panel [data-cv-id="channel"] input'); await wait(150);
@@ -419,11 +419,11 @@ const FAKE_YT = () => {
   // カスタムドリル（リストの窓はライブラリの .cv-picker-modal と同じ）
   await pg.click('#drillsTab .results-header .lib-sb-toggle'); await wait(350);   // ライブラリと同じく ≡ で左の欄を開く
   await pg.click('#drillsTab .lib-sb-cv-box .lvt-inner-btn'); await wait(150);
-  ck('⑥ リストの窓: マスターループ／カスタムループ／新しく作る', await pg.evaluate(() => { const o = document.querySelector('#drl-picker-overlay .cv-picker-modal'); return !!o && /マスターループ/.test(o.textContent) && /カスタムループ/.test(o.textContent) && /新しいカスタムループを作成/.test(o.textContent); }));
+  ck('⑥ リストの窓: マスターループ／カスタムループ／新しく作る', await pg.evaluate(() => { const o = document.querySelector('#drl-picker-overlay .cv-picker-modal'); return !!o && /すべて/.test(o.textContent) && /自分のリスト/.test(o.textContent) && /新しいリストを作成/.test(o.textContent); }));
   promptAns = ['空のメニュー'];
   await pg.click('#drl-picker-overlay .cv-picker-new'); await wait(250);
   const em = Object.values((await store()).menus).find(m => m.name === '空のメニュー');
-  ck('④ 空のカスタムループを作れる・作るとそれを開く', em && em.ids.length === 0 && /このカスタムループは空です/.test(await pg.textContent('#drl-body')), em);
+  ck('④ 空のカスタムループを作れる・作るとそれを開く', em && em.ids.length === 0 && /このリストは空です/.test(await pg.textContent('#drl-body')), em);
   await pg.evaluate(() => window.wkDrillPick('master')); await wait(150);
   await pg.locator('#drillsTab .card-actions .ca-btn:has-text("⋯")').first().click(); await wait(100);
   await pg.click('#drl-pop button[data-act="menu"]'); await wait(150);
@@ -435,7 +435,7 @@ const FAKE_YT = () => {
   await shot(pg, '2-list');
   ck('⑥ 一括編集で選ぶと上のバーが「2本選択」になる（ライブラリと同じ .bulk-inline）', /2本選択/.test(await pg.textContent('#drillsTab .bulk-inline.active')));
   promptAns = ['朝のガード'];
-  await pg.click('#drillsTab .bulk-inline .bbt:has-text("カスタムループに入れる")'); await wait(150);
+  await pg.click('#drillsTab .bulk-inline .bbt:has-text("リストに入れる")'); await wait(150);
   await pg.click('#drl-pop button[data-act="new"]'); await wait(250);
   s = await store();
   const menu = Object.values(s.menus).find(m => !m.del && m.name === '朝のガード');
@@ -461,7 +461,7 @@ const FAKE_YT = () => {
   // カスタムドリルから外しても、ドリルは消えない
   await pg.evaluate(id => window.wkDrillPick(id), em.id); await wait(150);
   await pg.evaluate(() => window.wkDrillBulk(true)); await pg.locator('#drillsTab .sel-circle').nth(0).click(); await wait(100);
-  await pg.click('#drillsTab .bulk-inline .bbt:has-text("このカスタムループから外す")'); await wait(200);
+  await pg.click('#drillsTab .bulk-inline .bbt:has-text("このリストから外す")'); await wait(200);
   s = await store();
   ck('⑥ 「このカスタムループから外す」はリストから外すだけ（ループは残る）', Object.values(s.menus).find(m => m.name === '空のメニュー').ids.length === 0 && alive(s).length === 3);
   await pg.evaluate(() => { window.wkDrillBulk(false); window.wkDrillPick('master'); }); await wait(150);
@@ -469,7 +469,7 @@ const FAKE_YT = () => {
   const libBefore = await pg.evaluate(() => JSON.stringify({ f: Object.fromEntries(Object.entries(window.filters || {}).map(([k, v]) => [k, v instanceof Set ? [...v] : v])), q: window._uniVideoQ || '' }));
   await pg.click('#drillsTab .results-header .lib-sb-toggle'); await wait(350);
   await pg.click('#drillsTab .fs-acc-hdr:has-text("その他")'); await wait(200);
-  ck('⑥ フィルターの「その他」はライブラリと同じ窓で、ループの項目（まだやっていない・1週間以上・反転）', await pg.evaluate(() => { const p = document.getElementById('uni-popup'); return p?.classList.contains('open') && /まだやっていない/.test(p.textContent) && /1週間以上やっていない/.test(p.textContent) && /該当ループ/.test(p.textContent); }));
+  ck('⑥ フィルターの「その他」はライブラリと同じ窓で、ループの項目（まだやっていない・1週間以上・反転）', await pg.evaluate(() => { const p = document.getElementById('uni-popup'); return p?.classList.contains('open') && /反転/.test(p.textContent) && !/まだやっていない/.test(p.textContent) && /該当/.test(p.textContent); }));
   await pg.click('#uni-popup .uni-row:has-text("反転")'); await wait(200);
   ck('⑥ 反転で絞ると、反転のループだけが出る（窓の件数も同じ）', (await cardNames()).join('|') === '新しい名前' && /1 本/.test(await pg.textContent('#uni-hit')), await cardNames());
   ck('⑥ ループの絞り込みはライブラリの絞り込み（filters・タイトル検索）を変えない', await pg.evaluate(() => JSON.stringify({ f: Object.fromEntries(Object.entries(window.filters || {}).map(([k, v]) => [k, v instanceof Set ? [...v] : v])), q: window._uniVideoQ || '' })) === libBefore);
@@ -487,84 +487,91 @@ const FAKE_YT = () => {
   vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length, st: window.__saveStacks }));
   ck('④ ここまでの操作で動画のデータは変わらない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
 
-  console.log('── ⑦ 回す ──');
-  await pg.evaluate(() => { localStorage.setItem('wk_drillPrefs', JSON.stringify({ mode: 'A', adv: 'loops', n: 3, secs: 60, sort: 'old' })); });
-  await pg.evaluate(() => location.reload()); await pg.waitForFunction(() => window.wkDrillRun && window.videos);
-  await pg.evaluate(BMS => {
-    window.videos.length = 0;
-    window.videos.push({ id: 'AAAAAAAAAAA', ytId: 'AAAAAAAAAAA', pt: 'youtube', title: '教則A', duration: 1800, bookmarks: BMS });
-    window.videos.push({ id: 'BBBBBBBBBBB', ytId: 'BBBBBBBBBBB', pt: 'youtube', title: '教則B', duration: 600, bookmarks: [] });
-  }, BMS);
-  s = await store();
-  const m = Object.values(s.menus).find(x => !x.del && x.name === '朝のガード');
-  // 字幕（v52.995）: 動画パネルと同じ所（users/{uid}/data/ytsub_<動画>）から読む。AAAAAAAAAAA にだけ字幕がある
-  await pg.evaluate(() => {
-    window._firebaseCurrentUser = () => ({ uid: 'u1' });
-    // 実際の字幕と同じく短い字幕が続く（整形で1つは最長7秒になるので、長い1つにしない）
-    const tc = n => `00:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')},000`;
-    const SRT = Array.from({ length: 360 }, (_, i) => `${i + 1}\n${tc(i * 5)} --> ${tc(i * 5 + 5)}\nフックを入れる\n`).join('\n');
-    const docOf = id => ({ get: async () => /AAAAAAAAAAA/.test(id) ? { exists: true, data: () => ({ tracks: { ja: { srt: SRT }, en: { srt: SRT.replace(/フックを入れる/g, 'Insert the hook') } } }) } : { exists: false, data: () => null } });
-    window.firebase.firestore = () => ({ collection: () => ({ doc: () => ({ collection: () => ({ doc: docOf }) }) }) });
-  });
-  await pg.evaluate(id => { window.switchTab('drills'); window.wkDrillRunMenu(id); }, m.id);
-  await pg.waitForFunction(() => window.__yt.some(p => !p.__st.dead && p.__st.t > 0)); await wait(400);
-  const run = () => pg.evaluate(() => ({ cls: document.getElementById('drill-run')?.className, title: document.querySelector('.drr-title')?.textContent, pos: document.querySelector('.drr-pos')?.textContent,
-    mir: document.getElementById('drr-frame')?.classList.contains('mir'), bigs: document.querySelectorAll('.drr-bigs button').length, q: document.querySelectorAll('.drr-qi').length,
-    yt: (() => { const p = window.__yt.filter(p => !p.__st.dead).pop(); return p && { t: p.__st.t, rate: p.__st.rate, vid: p.__st.vid }; })() }));
-  let r = await run();
-  const first = alive(s).find(d => d.id === m.ids[0]);
-  ck('⑦ 全画面で開き、道場モードは大きい3つのボタン', /drr-A/.test(r.cls) && r.bigs === 3 && r.pos === '1/2' && r.title === first.title, r);
-  { const firstHasSub = first.vid === 'AAAAAAAAAAA';
-    let subTxt = ''; for (let k = 0; k < 20 && firstHasSub && !subTxt; k++) { await wait(150); subTxt = await pg.textContent('#drr-sub'); }
-    ck('⑦ 字幕が出る（動画パネルと同じ字幕・同じ読み込み）', !firstHasSub || subTxt === 'フックを入れる', { vid: first.vid, subTxt });
-    if (firstHasSub) {
-      ck('⑦ 反転しても字幕は鏡文字にならない（反転する枠の外に重ねる）', await pg.evaluate(() => !document.getElementById('drr-sub').closest('.mir') && !!document.querySelector('#drr-frame')));
-      // 字幕が2つ以上（v52.996）: 押すたびに 日本語 → 2つ目 → オフ → 日本語
-      const sb = async () => ({ btn: (await pg.textContent('#drr-subbtn button')).replace(/\s/g, ''), sub: await pg.textContent('#drr-sub') });
-      let st = await sb();
-      ck('⑦ ボタンに今の字幕の名前が出る（最初は日本語）', /^字幕:日本語/.test(st.btn) && st.sub === 'フックを入れる', st);
-      await pg.click('#drr-subbtn button'); await wait(300); st = await sb();
-      ck('⑦ 押すと2つ目の字幕に切り替わる', !/日本語/.test(st.btn) && st.sub === 'Insert the hook', st);
-      await pg.click('#drr-subbtn button'); await wait(300); st = await sb();
-      ck('⑦ 最後の次はオフ（この端末の好み）', /オフ/.test(st.btn) && st.sub === '' && await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs')).sub === false), st);
-      await pg.click('#drr-subbtn button'); await wait(300); st = await sb();
-      ck('⑦ オフの次は1つ目に戻る', /^字幕:日本語/.test(st.btn) && st.sub === 'フックを入れる', st);
-      ck('⑦ 回す画面の選択は動画パネルの字幕の記憶に書かない', await pg.evaluate(() => !Object.keys(localStorage).some(k => /sub/i.test(k) && k !== 'wk_drillPrefs' && /off|en/.test(localStorage.getItem(k) || ''))));
-    } }
-  ck('⑦ 区間の頭から・ループの速度と反転で始まる', Math.abs(r.yt.t - first.a) < 2 && r.yt.rate === (first.sp || 1) && r.mir === !!first.mir, { r, first });
-  await shot(pg, '3-runA');
-  for (let i = 0; i < 2; i++) { await setT(first.b - 0.1); await wait(600); }
-  r = await run();
-  ck('⑦ ループする（N回の途中は同じループ・何回目かを出す）', r.pos === '1/2' && (await pg.textContent('#drr-loop')) === '3', { r, loop: await pg.textContent('#drr-loop') });
-  await setT(first.b - 0.1); await wait(700);
-  r = await run();
-  const second = alive(s).find(d => d.id === m.ids[1]);
-  ck('⑦ 3回で次のループへ（別の動画なら読み込み直す）', r.pos === '2/2' && r.title === second.title && r.yt?.vid === second.vid, r);
-  if (second.vid !== 'AAAAAAAAAAA') { await wait(800);
-    ck('⑦ 字幕の無い動画は「字幕なし」（押せない）・前の動画の字幕が残らない', await pg.evaluate(() => document.querySelector('#drr-subbtn button')?.disabled === true && /字幕なし/.test(document.querySelector('#drr-subbtn').textContent) && document.getElementById('drr-sub').textContent === '')); }
-  await pg.click('.drr-bigs .did'); await wait(200);
-  s = await store();
-  const sd = s.items[second.id];
-  ck('⑦ やった +1 で回数と記録（日時）が増える', sd.n === 1 && sd.log.length === 1 && Date.now() - sd.log[0] < 60000, sd);
-  await pg.click('.drr-set .drr-mir'); await wait(200);
-  s = await store();
-  ck('⑦ 回す画面で反転を変えると、そのループに覚える', s.items[second.id].mir === !second.mir && (await run()).mir === !second.mir, s.items[second.id]);
-  await pg.click('.drr-seg button:has-text("一覧")'); await wait(200);
-  r = await run();
-  ck('⑦ 一覧のまま に切り替えると今日の順番が並ぶ（再生はそのまま）', /drr-B/.test(r.cls) && r.q === 2 && r.yt?.vid === second.vid, r);
-  await shot(pg, '4-runB');
-  await pg.click('.drr-qi >> nth=0'); await wait(400);
-  r = await run();
-  ck('⑦ 一覧から押したループへ飛ぶ', r.pos === '1/2' && r.yt?.vid === first.vid, r);
-  await pg.evaluate(() => window.wkDrillAdv('hand')); await setT(first.b - 0.1); await wait(700);
-  ck('⑦ 「手で」なら終わりで頭に戻るだけ（次へ行かない）', (await run()).pos === '1/2');
-  await pg.evaluate(() => window.wkDrillNext()); await wait(200); await pg.evaluate(() => window.wkDrillNext()); await wait(200);
-  ck('⑦ 最後まで行くと「おつかれさま」と回数', /おつかれさま/.test(await pg.textContent('#drill-run')) && /1回/.test(await pg.textContent('#drill-run')));
-  await pg.click('.drr-close'); await wait(200);
-  ck('⑦ 終わると全画面を閉じ、プレーヤーを止める', await pg.evaluate(() => !document.getElementById('drill-run') && window.__yt.every(p => p.__st.dead || p.__st.el === 'vpanel-yt-player')));
-  ck('⑦ 回す画面の好みはこの端末だけ', (await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs')))).mode === 'B');
-  vv = await pg.evaluate(() => window.videos[0].bookmarks);
-  ck('④ 回しても動画のデータは変わらない', JSON.stringify(vv) === JSON.stringify(BMS), vv);
+  console.log('── ⑦ Picks＝ループと★（v53.168） ──');
+  // オーナー「ループと、星をつけたブックマーク。その部分だけを抽出して閲覧できる」「回す画面は消していい。元々の画面を使えばいい」
+  await pg.evaluate(() => { window.closeVPanel?.(); window.wkDrillPick('master'); window.wkDrillView('card'); window.wkDrillSortKey('video'); window.wkDrillKind('all'); }); await wait(300);
+  const cards = () => pg.evaluate(() => [...document.querySelectorAll('#drillsTab .card-list .card')].map(c => ({ id: c.dataset.id, star: c.querySelector('.drl-k-star')?.textContent || '', t: c.querySelector('.card-title').textContent })));
+  let ks = await cards();
+  const sid = ks.find(k => k.star)?.id;
+  ck('⑦ すべて: ループ2本と、★を付けたブックマーク1本（★★ デラヒーバフック）が並ぶ', ks.length === 3 && ks.filter(k => k.star).length === 1 && ks.find(k => k.star).star === '★★' && /デラヒーバフック/.test(ks.find(k => k.star).t) && sid === 'bm|AAAAAAAAAAA|60', ks);
+  ck('⑦ タブの名前は「Picks」', /Picks/.test(await pg.textContent('#tnav-drills')) && /Picks/.test(await pg.textContent('#drlSidebar .lib-sb-hdr-title')));
+  await pg.evaluate(() => window.wkDrillKind('star')); await wait(150);
+  ck('⑦ 「★」に切り替えると★だけ', (await cards()).map(k => k.id).join() === sid, await cards());
+  await pg.evaluate(() => window.wkDrillStarMin(3)); await wait(150);
+  ck('⑦ 「★3」にすると ★★ は出ない', (await cards()).length === 0);
+  await pg.evaluate(() => { window.wkDrillStarMin(1); window.wkDrillKind('loop'); }); await wait(150);
+  ck('⑦ 「ループ」に切り替えるとループだけ', (await cards()).length === 2 && (await cards()).every(k => !k.star));
+  await pg.evaluate(() => window.wkDrillKind('all')); await wait(150);
+  ck('⑦ 切り替えはこの端末だけ（wk_drillPrefs）', (await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs')))).kind === 'all');
+  ck('⑦ 回す画面・回数・道場は無い', await pg.evaluate(() => !document.getElementById('drill-run') && typeof window.wkDrillRun === 'undefined' && typeof window.wkDrillDid === 'undefined'
+    && !/回す|道場|やった|計\d+回/.test(document.getElementById('drillsTab').textContent)), await pg.evaluate(() => document.getElementById('drillsTab').textContent.match(/回す|道場|やった|計\d+回/)));
+  const lst = () => pg.evaluate(() => ({ open: window.openVPanelId, ...window._vpDrillKit?.loopState?.() }));
+  // ★ を押す: いつもの動画パネルがその位置から開く。既定はくり返さない
+  await pg.click(`#drillsTab .card[data-id="${sid}"] .card-thumb`); await wait(1700);
+  let l0 = await lst();
+  ck('⑦ ★ を押すと、いつもの動画パネルがその位置（1:00）から開く・くり返さない', l0.open === 'AAAAAAAAAAA' && !l0.on && (await yt()).t >= 59 && (await yt()).t < 75, [l0, await yt()]);
+  await pg.evaluate(() => window.wkDrillStarLoop(true)); await pg.evaluate(id => window.wkDrillOpen(id), sid); await wait(500);
+  l0 = await lst();
+  ck('⑦ 「★ を開いたとき」を「区間をくり返す」にすると、その区間（1:00〜3:20）をくり返す', l0.on && Math.abs(l0.a - 60) < 1 && Math.abs(l0.b - 200) < 1, l0);
+  // ⏮ ⏭: 一覧に並んでいた順で前後の1件へ
+  const want = await pg.evaluate(sid => { const ids = [...document.querySelectorAll('#drillsTab .card-list .card')].map(c => c.dataset.id), nx = ids[(ids.indexOf(sid) + 1) % ids.length];
+    const d = JSON.parse(localStorage.getItem('wk_drills')).items[nx]; return d && { vid: d.vid, a: d.a, b: d.b }; }, sid);
+  await pg.evaluate(() => window.vpNav(1)); await wait(1900);
+  l0 = await lst();
+  ck('⑦ 動画パネルの ⏭ で、一覧の次の1件（ループ）がくり返した状態で開く', want && l0.open === want.vid && l0.on && Math.abs(l0.a - want.a) < 1 && Math.abs(l0.b - want.b) < 1, [want, l0]);
+  await pg.evaluate(() => window.vpNav(-1)); await wait(1900);
+  l0 = await lst();
+  ck('⑦ ⏮ で元の ★ の区間へ戻る', l0.open === 'AAAAAAAAAAA' && l0.on && Math.abs(l0.a - 60) < 1, l0);
+  await pg.evaluate(() => { window.closeVPanel?.(); window.wkDrillStarLoop(false); }); await wait(200);
+  ck('⑦ パネルを閉じると ⏮ ⏭ の一覧は外れる', await pg.evaluate(() => !window._vpNavHook));
+  // カードの「プレビュー」（v53.169・オーナー「カードビューでは通常リストと同じようにプレビューボタン」）: ライブラリのカードと同じ部品
+  ck('⑦ カードに「プレビュー」（ライブラリと同じ .card-pv-btn・サムネの下）', await pg.evaluate(() => { const c = [...document.querySelectorAll('#drillsTab .card-list .card')]; return c.length === 3 && c.every(x => { const b = x.querySelector('.card-tcol > .card-pv-btn'); return b && b.textContent === 'プレビュー'; }); }));
+  await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-btn`); await wait(300);
+  let pv = await pg.evaluate(sid => { const c = document.querySelector(`#drillsTab .card[data-id="${sid}"]`), f = c.querySelector('.card-pv-layer iframe'); return { src: f?.src || '', pair: !!c.querySelector('.card-pv-pair'), panel: window.openVPanelId || null }; }, sid);
+  ck('⑦ 押すとサムネの上で、その区間の頭（1:00）から音なしで流れる・動画パネルは開かない', /embed\/AAAAAAAAAAA/.test(pv.src) && /mute=1/.test(pv.src) && /start=60/.test(pv.src) && pv.pair && !pv.panel, pv);
+  await pg.click(`#drillsTab .card[data-id="${sid}"] .card-pv-go`); await wait(1500);
+  ck('⑦ 「開く」で動画パネルがその位置から開き、プレビューは消える', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !document.querySelector('#drillsTab .card-pv-layer')) && (await yt()).t >= 59 && (await yt()).t < 80, await yt());
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
+  // テーブル表示: 行を押すと右に再生の段（v53.169・オーナー「リストビューではマインドマップでつくったプレビューを右に」）
+  await pg.setViewportSize({ width: 1300, height: 850 });
+  await pg.evaluate(() => window.wkDrillView('table')); await wait(250);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(900);
+  let dk = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), r = el?.getBoundingClientRect(), tb = document.querySelector('#drillsTab .org-table-wrap')?.getBoundingClientRect();
+    return { st: window.wkDrillDockState(), open: el?.classList.contains('open'), right: r && Math.round(window.innerWidth - r.right), left: r && r.left, tbRight: tb && tb.right, panel: window.openVPanelId || null,
+      bm: document.querySelectorAll('#drl-dk-list .mm-dbm').length, lp: document.querySelectorAll('#drl-dk-list .vp-loop-row').length, on: document.querySelector('#drillsTab tr.drl-dk-on')?.dataset.id, ttl: document.getElementById('drl-dk-ttl')?.textContent }; });
+  ck('⑦ テーブルの行を押すと、右に再生の段が出る（一覧は見えたまま・動画パネルは開かない）', dk.open && dk.right === 0 && dk.left > 600 && dk.tbRight <= dk.left + 1 && !dk.panel && dk.on === sid && /デラヒーバフック/.test(dk.ttl), dk);
+  ck('⑦ 段はその位置（1:00）から再生し、下にその動画のブックマークとループが並ぶ', dk.st && dk.st.vid === 'AAAAAAAAAAA' && !dk.st.loop && dk.st.t >= 59 && dk.st.t < 75 && dk.bm === 4 && dk.lp >= 1, dk);
+  const loopRow = await pg.evaluate(() => { const ids = [...document.querySelectorAll('#drillsTab tr.org-tr[data-id]')].map(t => t.dataset.id).filter(id => !id.startsWith('bm|')); const it = JSON.parse(localStorage.getItem('wk_drills')).items[ids[0]]; return { id: it.id, vid: it.vid, a: it.a, b: it.b }; });
+  await pg.click(`#drillsTab tr.org-tr[data-id="${loopRow.id}"] td[data-col="title"]`); await wait(1200);
+  dk = await pg.evaluate(() => window.wkDrillDockState());
+  ck('⑦ 別の行（ループ）を押すと段がそのループに替わり、区間をくり返す', dk && dk.id === loopRow.id && dk.loop && Math.abs(dk.a - loopRow.a) < 1 && Math.abs(dk.b - loopRow.b) < 1, [dk, loopRow]);
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b + 0.5; }); }, loopRow.b); await wait(700);
+  dk = await pg.evaluate(() => window.wkDrillDockState());
+  ck('⑦ 段のループは、終わりに着いたら頭へ戻る', dk && dk.t < loopRow.a + 3, dk);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${loopRow.id}"] td[data-col="title"]`); await wait(300);
+  ck('⑦ 同じ行をもう一度押すと段を閉じ、再生も止める', await pg.evaluate(() => !window.wkDrillDockState() && !document.getElementById('drl-dock').classList.contains('open') && !document.querySelector('#drl-dk-player iframe, #drl-dk-player video, #drl-dk-yt')));
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(900);
+  await pg.click('#drl-dk-vp'); await wait(1500);
+  ck('⑦ 段の「動画パネルで開く」で、段を閉じていつもの動画パネルへ', await pg.evaluate(() => window.openVPanelId === 'AAAAAAAAAAA' && !window.wkDrillDockState()));
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(200);
+  await pg.click(`#drillsTab tr.org-tr[data-id="${sid}"] td[data-col="title"]`); await wait(500);
+  await pg.evaluate(() => window.switchTab('home')); await wait(600);
+  ck('⑦ ほかのタブへ移ると段は閉じる', await pg.evaluate(() => !window.wkDrillDockState()));
+  await pg.evaluate(() => { window.switchTab('drills'); window.wkDrillView('card'); }); await wait(300);
+  await pg.setViewportSize({ width: 390, height: 844 });
+  // 自分のリストに ★ も入れられる
+  await pg.evaluate(([sid, mid]) => window.wkDrillToMenu(sid, mid), [sid, em.id]); await wait(150);
+  await pg.evaluate(id => window.wkDrillPick(id), em.id); await wait(200);
+  ck('⑦ 自分のリストに ★ の区間も入れられる（menus の ids に bm|… で入る）', (await cards()).map(k => k.id).join() === sid && Object.values((await store()).menus).find(m => m.id === em.id).ids.join() === sid, await cards());
+  // ★ はここでは消さない
+  await pg.evaluate(sid => { window.wkDrillBulk(true); window.wkDrillSel(sid, true); window.wkDrillDeleteSel(); window.wkDrillBulk(false); }, sid); await wait(150);
+  vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length, st: window.__saveStacks }));
+  ck('⑦ 一括の「ループを削除」は ★ のブックマークを消さない・ここまで動画のデータは変わらない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0 && (await cards()).length === 1, vv);
+  // ★ を外したら一覧から消えるだけ（リストの中身は書き換えない）
+  await pg.evaluate(() => { delete window.videos[0].bookmarks[1].star; window.renderDrills(); }); await wait(150);
+  ck('⑦ ★ を外すと一覧から消える（リストの ids は書き換えない）', (await cards()).length === 0 && Object.values((await store()).menus).find(m => m.id === em.id).ids.join() === sid);
+  await pg.evaluate(() => { window.videos[0].bookmarks[1].star = 2; window.wkDrillPick('master'); }); await wait(150);
+  ck('⑦ ★ を付け直すと戻る', (await cards()).some(k => k.id === sid));
   ck('ページのエラーなし', errs.length === 0, errs);
   await ctx.close();
 }

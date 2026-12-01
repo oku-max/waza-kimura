@@ -2252,6 +2252,8 @@ export function vpBmReset(id, idx) {
 export function vpNav(dir) {
   const cur = window.openVPanelId;
   if (!cur) return;
+  // Picks（ループと★の一覧）から開いたときは、その一覧の前後の1件へ（drills.js が置く。閉じたら外す）
+  try { if (window._vpNavHook && window._vpNavHook(dir)) return; } catch (e) {}
   const list = _vpOrderList();
   const idx = list.findIndex(v => v.id === cur);
   if (idx < 0) return;
@@ -2905,6 +2907,7 @@ export function closeVPanel() {
     document.body.style.overflow = '';
     window.openVPanelId = null;
     window._noteVidList = null;
+    window._vpNavHook = null;
     document.querySelector('.main-area')?.classList.remove('vpanel-main-blur');
     // pushStateで追加した履歴エントリを除去（Xボタン/Escape経由の場合のみ）
     // バックボタン経由（_backButtonClosing）またはジャンプ遷移（_vpJumpClosing）なら back()不要

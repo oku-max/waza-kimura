@@ -164,6 +164,19 @@ export function cardHTML(v) {
 // （動画パネル・サムネの読み込み直しがそれを読むため）。データには一切書かない。
 // 同時に1本だけ。一覧を描き直すと重ねたものごと消えるので、それで閉じたことにする。
 let _pvId = null;
+// ほかの一覧（Picks＝ループと★）からも同じプレビューを使う（v53.169）: wkCardPreview(key, {vid, start, go})。
+// key はカードの印（card-/thumb-/pvb- の後ろ）。vid が本当の動画・start はその秒から・go(秒) は「開く」を押したとき
+let _pvOpt = null;
+// 動画から埋め込みの URL と種類（cardHTML と同じ決まり）
+export function wkCardEmb(v) {
+  const pt = v.pt || v.src || 'youtube', isYT = pt === 'youtube', isGD = pt === 'gdrive', isX = pt === 'x';
+  const ytId = v.ytId || (isYT ? v.id : '');
+  if (ytId) return { plat: 'yt', emb: `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0` };
+  if (isGD) return { plat: 'gd', emb: `https://drive.google.com/file/d/${(v.id || '').replace('gd-', '')}/preview` };
+  if (isX) return { plat: 'x', emb: '' };
+  return { plat: 'vm', emb: `https://player.vimeo.com/video/${(v.id || '').replace('yt-', '')}?${v.vmHash ? `h=${v.vmHash}&` : ''}autoplay=1` };
+}
+window.wkCardEmb = wkCardEmb;
 function _pvUrl(card) {
   const emb = card.dataset.emb || '';
   const plat = card.dataset.plat;
@@ -230,8 +243,9 @@ function _pvShowPair(vid) {
   pair.querySelector('.card-pv-close2').onclick = e => { e.stopPropagation(); wkCardPreviewStop(); };
   pair.querySelector('.card-pv-go').onclick = e => {
     e.stopPropagation();
-    const t = _pvNow();
+    const t = _pvNow(), o = _pvOpt;
     wkCardPreviewStop();
+    if (o && typeof o.go === 'function') { o.go(t || 0); return; }
     if (window.vpOpenAt) window.vpOpenAt(vid, t || 0); else window.openVPanel?.(vid);
   };
   b.after(pair);
@@ -255,17 +269,20 @@ export function wkCardPreviewStop() {
     document.getElementById('card-' + _pvId)?.classList.remove('pv-wide', 'pv-gd');
     document.getElementById('thumb-' + _pvId)?.style.removeProperty('height');
   }
-  _pvId = null;
+  _pvId = null; _pvOpt = null;
 }
-export function wkCardPreview(vid) {
+export function wkCardPreview(vid, opt) {
   if (window.bulkMode) return;
   const same = _pvId === vid;
   wkCardPreviewStop();
   if (same) return;
   const card  = document.getElementById('card-' + vid);
   const thumb = document.getElementById('thumb-' + vid);
-  const url = card && _pvUrl(card);
-  if (!thumb || !url) return;
+  _pvOpt = opt && typeof opt === 'object' ? opt : null;
+  const st = Math.max(0, Math.floor(Number(_pvOpt?.start) || 0));
+  let url = card && _pvUrl(card);
+  if (!thumb || !url) { _pvOpt = null; return; }
+  if (st >= 1) url += card.dataset.plat === 'yt' ? '&start=' + st : card.dataset.plat === 'vm' ? '#t=' + st + 's' : '';
   const layer = document.createElement('div');
   if (thumb.clientWidth < PV_WIDE_BELOW) card.classList.add('pv-wide');
   layer.className = 'card-pv-layer';
@@ -276,8 +293,8 @@ export function wkCardPreview(vid) {
   // v52.901 は認証が無いと黙って埋め込みに戻していたので、スマホでは何も変わらなかった。
   const isGd = card.dataset.plat === 'gd';
   const gdToken = isGd ? window.getDriveTokenIfAvailable?.() : null;
-  const gdFile = vid.replace(/^gd-/, '');
-  const gdVideo = tk => `<video src="/api/drive?fileId=${encodeURIComponent(gdFile)}&token=${encodeURIComponent(tk)}" muted autoplay playsinline webkit-playsinline controls></video>`;
+  const gdFile = String(_pvOpt?.vid || vid).replace(/^gd-/, '');
+  const gdVideo = tk => `<video src="/api/drive?fileId=${encodeURIComponent(gdFile)}&token=${encodeURIComponent(tk)}${st >= 1 ? '#t=' + st : ''}" muted autoplay playsinline webkit-playsinline controls></video>`;
   layer.id = 'pv-' + vid;
   layer.onclick = e => e.stopPropagation();   // 重ねた上の操作で動画パネルを開かない
   const player = gdToken ? gdVideo(gdToken)
