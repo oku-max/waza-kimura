@@ -37,9 +37,10 @@
   let _noteScope = null;
   let _noteOnChange = null; // 絞り込みが変わるたびに、いまの該当動画を渡す（マインドマップの動画の一覧・その場で合わせる v53.161）
   function _noteNotify(){ if (!_noteOnChange) return; let vids = [], on = false;
-    try { vids = _ctxVideos(null); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) { return; }
+    try { vids = _ctxVideos(null); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video'] || !!(_noteQ || '').trim(); } catch (e) { return; }
     try { _noteOnChange(vids, on); } catch (e) { console.warn('[uni] onChange', e); } }
-  let _noteOnClose = null; // 閉じるときに、絞り込んだ動画と条件を渡す（マインドマップの動画の一覧・試作 v53.158）
+  let _noteOnClose = null;
+  let _noteQ = '';         // fresh で開くときの検索語（マインドマップ: 語で作ったリスト。ライブラリの検索語の代わりに使う・v53.162） // 閉じるときに、絞り込んだ動画と条件を渡す（マインドマップの動画の一覧・試作 v53.158）
   let _noteFresh = null;  // 何も絞っていないライブラリから選ぶ（v53.146・マインドマップ）。開く前の絞り込みの控え。閉じたら戻す // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
   let _vlBlockTarget = null; // null = 通常, { noteId, path } = vidlistブロック条件編集モード
@@ -68,7 +69,9 @@
   // 検索語は1回だけ読む（動画ごとに画面の入力欄を読みに行かない）。
   function _mainQMatcher() {
     if (_D()) return () => true;   // ドリルの検索語はドリルの名前に効かせる（drills.js）。動画の数え方には使わない
-    if (_noteFresh) return () => true; // 何も絞っていないライブラリから選ぶ: ライブラリの検索語も持ち込まない
+    if (_noteFresh){ // 何も絞っていないライブラリから選ぶ: ライブラリの検索語は持ち込まない（渡された語だけ・ライブラリと同じ検索）
+      const q = (_noteQ || '').trim(); if (!q || !window._parseQuery || !window._matchQuery) return () => true;
+      const pq = window._parseQuery(q); return v => window._matchQuery(v, pq, null); }
     const isOrg = _ctx === 'org';
     const raw = isOrg
       ? (window.wkSearchWord ? window.wkSearchWord() : '')
@@ -920,6 +923,7 @@
     if (opt && opt.fresh && opt.preset) _restoreFilters(opt.preset); // 前に絞った条件から始める（控えは上で取った開く前のライブラリのもの）
     _noteOnClose = opt && typeof opt.onClose === 'function' ? opt.onClose : null;
     _noteOnChange = opt && typeof opt.onChange === 'function' ? opt.onChange : null;
+    _noteQ = (opt && opt.fresh && typeof opt.q === 'string') ? opt.q : '';
     _ctx = 'lib';
     _autoScrolled = false;
     _inject();
@@ -1040,12 +1044,12 @@
     }
     _noteOnChange = null;
     if (_noteOnClose){ const cb = _noteOnClose; _noteOnClose = null; let vids = [], snap = null, on = false;
-      try { vids = _ctxVideos(null); snap = _snapshotFilters(); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) {}
+      try { vids = _ctxVideos(null); snap = _snapshotFilters(); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video'] || !!(_noteQ || '').trim(); } catch (e) {}
       try { cb(vids, snap, on); } catch (e) { console.warn('[uni] onClose', e); } }
     _noteMode = null;
-    _noteScope = null;
+    _noteScope = null; _noteQ = '';
     if (_noteFresh){ const bk = _noteFresh; _restoreFilters(bk); setTimeout(() => { if (_noteFresh === bk) _noteFresh = null; }, 900); } // 戻した後、覚える処理（0.6秒後）が走り終えるまで「編集中」のまま
-    if (window._drillUni) window._drillUni.pick = null;
+    if (window._drillUni){ const h = window._drillUni.closeHook; window._drillUni.closeHook = null; window._drillUni.pick = null; if (h) h(); }
     _cvMode = null;
     document.getElementById('uni-bd')?.classList.remove('open');
     document.getElementById('uni-popup')?.classList.remove('open');

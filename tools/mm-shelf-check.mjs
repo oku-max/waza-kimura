@@ -107,7 +107,7 @@ const A = await open(cx);
 const SHOT = process.env.SHOT;
 const views0 = JSON.stringify(await views(A));
 await A.evaluate(() => { const now = Date.now();
-  localStorage.setItem('wk_drills', JSON.stringify({ uid: 'u1', items: { dX: { id: 'dX', vid: 'v4', title: 'ベータのドリル', a: 12, b: 34, created: now, at: now } }, menus: {} })); });
+  localStorage.setItem('wk_drills', JSON.stringify({ uid: 'u1', items: { dX: { id: 'dX', vid: 'v4', title: 'ベータのドリル', a: 12, b: 34, created: now, at: now }, dY: { id: 'dY', vid: 'v3', title: 'アルファのドリル', a: 5, b: 9, created: now, at: now } }, menus: {} })); });
 await reload(A);
 const vbefore = JSON.stringify(await A.evaluate(() => window.videos));
 const dBefore = JSON.stringify(await A.evaluate(() => window.wkDrills.list()));
@@ -205,6 +205,42 @@ ck('絞り込み: もう一度開くと前に選んだ C1 から始まる', awai
 await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
 await A.click('#mm-shelf [data-shact="unflt"]'); await A.waitForTimeout(200);
 ck('絞り込み: ✕ で外すとリストの全部に戻る', (await rows()).length === 8);
+// 条件で作ったリスト（条件・表＝チャンネル C1）: ライブラリと同じく「保存した絞り込み」。窓で条件を足せる（v53.162・オーナー「マインドマップ上からだと固定したものでしか表示されない」）
+await A.click('#mm-shelf [data-shact="list"]'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('条件・表')).click()); await A.waitForTimeout(400);
+let dr = await rows();
+ck('条件のリスト: 最初はリストの中身（C1 だけ）', dr.length > 0 && await A.evaluate(ids => ids.every(id => window.videos.find(v => v.id === id).channel === 'C1'), dr), dr.join());
+await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
+ck('条件のリスト: 窓は全部の動画から・リストの条件（C1）が選ばれた状態で開く', await A.evaluate(() => !!document.querySelector('#uni-popup .uni-row.on[data-k="channel"][data-n="C1"]') && !!document.querySelector('#uni-popup .uni-row[data-k="channel"][data-n="C2"]')));
+await A.evaluate(() => document.querySelector('#uni-popup .uni-row[data-k="channel"][data-n="C2"]').click()); await A.waitForTimeout(300);
+dr = await rows();
+ck('条件のリスト: 窓で C2 を足すと一覧に C2 の動画も出る（固定されない）', await A.evaluate(ids => ids.some(id => window.videos.find(v => v.id === id).channel === 'C2') && ids.some(id => window.videos.find(v => v.id === id).channel === 'C1'), dr), dr.join());
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
+ck('条件のリスト: リストの条件は書き換えない', JSON.stringify(await views(A)) === views0);
+// 語で作ったリスト: 窓の該当動画も語で絞られている
+await A.click('#mm-shelf [data-shact="list"]'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('語で作ったリスト')).click()); await A.waitForTimeout(400);
+await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
+const winRows = await A.evaluate(() => [...document.querySelectorAll('#uni-popup .uni-vc-row')].map(r => (r.getAttribute('onclick') || '').match(/'(v\d+)'/)?.[1]).filter(Boolean));
+ck('語のリスト: 窓の該当動画も語（beta）に当たるものだけ', winRows.length === 5 && await A.evaluate(ids => ids.every(id => window.videos.find(v => v.id === id).title.includes('beta')), winRows), winRows.join());
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
+// ループの絞り込み（v53.162・オーナー「ループでも絞り込みできるようにするべき」）
+await A.click('#mm-shelf [data-shsrc="drill"]'); await A.waitForTimeout(200);
+const loopF0 = await A.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(window._drillUni.f).map(([k, v]) => [k, [...v]]))));
+ck('ループ: 絞り込みのボタンがある', await A.evaluate(() => !!document.querySelector('#mm-shelf [data-shact="flt"]')));
+await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
+ck('ループ: Loop タブと同じフィルターの窓が開く（該当ループ）', await A.evaluate(() => document.getElementById('uni-popup').classList.contains('open') && document.getElementById('uni-popup').innerText.includes('該当ループ')));
+await A.evaluate(() => document.querySelector('#uni-popup .uni-row[data-k="channel"][data-n="C1"]')?.click()); await A.waitForTimeout(300);
+const lr = await rows();
+ck('ループ: 窓でチャンネル C1 を選ぶとその場で一覧も C1 の動画のループだけ', lr.join() === 'dX', lr.join());
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
+ck('ループ: 閉じても一覧は絞ったまま・「絞り込み中」', (await rows()).join() === 'dX' && await A.evaluate(() => document.querySelector('#mm-shelf [data-shact="flt"]').innerText.includes('絞り込み中')));
+ck('ループ: Loop タブの絞り込みは元のまま（窓で選んだ C1 が残らない）', await A.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(window._drillUni.f).map(([k, v]) => [k, [...v]])))) === loopF0);
+await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
+ck('ループ: もう一度開くと前に選んだ C1 から', await A.evaluate(() => !!document.querySelector('#uni-popup .uni-row.on[data-k="channel"][data-n="C1"]')));
+await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
+await A.click('#mm-shelf [data-shact="unflt"]'); await A.waitForTimeout(200);
+ck('ループ: ✕ で全部のループに戻る', (await rows()).length === 2);
 // 保存の中身
 await A.click('#mm-back'); await A.waitForTimeout(400);
 const sv = await A.evaluate(() => window.__mmSaved);
@@ -230,6 +266,7 @@ await touch('touchStart', [p]); for (let i = 1; i <= 6; i++) await touch('touchM
 ck('スマホ: 長押しせずに指を動かすと一覧のスクロール（ノードを作らない）', Object.keys(await nodes()).length === 3 && await A.evaluate(s => document.querySelector('#mm-shelf .uni-col-body').scrollTop > s, body.st), await A.evaluate(() => document.querySelector('#mm-shelf .uni-col-body').scrollTop));
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v5"]').scrollIntoView({ block: 'center' })); await A.waitForTimeout(150);
 p = await center('#mm-shelf .mm-shr[data-vid="v5"] .uni-vc-info');
+await A.waitForTimeout(400); // 一覧を開いたときの「全体を表示」が落ち着くまで
 const tgt = await center('.mm-node[data-id="n3"]');
 await touch('touchStart', [p]); await A.waitForTimeout(450);
 const steps = 10; for (let i = 1; i <= steps; i++) await touch('touchMove', [{ x: p.x + (tgt.x - p.x) * i / steps, y: p.y + (tgt.y - p.y) * i / steps }]);
@@ -237,5 +274,15 @@ const tipSp = await A.evaluate(() => document.getElementById('mm-drop-tip')?.tex
 if (SHOT) await A.screenshot({ path: SHOT + '/shelf-sp-drag.png' });
 await touch('touchEnd', []); await A.waitForTimeout(300);
 ck('スマホ: 長押ししてから動かすとドラッグになり、ノードに付く', tipSp === '「パス」に動画を付ける' && await A.evaluate(() => document.querySelector('.mm-node[data-id="n3"] .mm-vrow')?.innerText.includes('vid5')), tipSp);
+await A.click('#mm-back'); await A.waitForTimeout(300);
+// スマホの横向き（背の低い画面）: 一覧は右側・マップが見える（v53.162・オーナー「横長だとちょっと無理あるな」）
+await A.setViewportSize({ width: 915, height: 412 }); await A.waitForTimeout(300);
+await openMap(); await A.waitForTimeout(500);
+await A.click('#mm-shelf-btn'); await A.waitForTimeout(500);
+if (SHOT) await A.screenshot({ path: SHOT + '/shelf-land.png' });
+ck('スマホ横向き: 一覧は右側（画面の高さいっぱい・幅は半分より狭い）、中心のテーマは一覧の外に見える', await A.evaluate(() => { const r = document.getElementById('mm-shelf').getBoundingClientRect(); const n = document.querySelector('.mm-node.root').getBoundingClientRect();
+  return r.left > 915 / 2 && r.right <= 915 && r.height > 250 && n.right <= r.left && n.top >= 0 && n.bottom <= 412; }));
+await A.setViewportSize({ width: 800, height: 340 }); await A.waitForTimeout(400);
+ck('スマホ横向き（800×340）でも右側・横にはみ出さない', await A.evaluate(() => { const r = document.getElementById('mm-shelf').getBoundingClientRect(); return r.left > 400 && r.right <= 800 && document.documentElement.scrollWidth <= 800; }));
 await A.click('#mm-back'); await A.waitForTimeout(300);
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部OK'); await b.close(); srv.close(); process.exit(fail ? 1 : 0);

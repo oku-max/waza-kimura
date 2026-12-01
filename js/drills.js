@@ -445,8 +445,9 @@
     hitLabel() { return shown().length + ' 本'; },
     colHtml() {
       const arr = shown();
+      if (shelfHook) shelfHook.change(arr); // マインドマップの動画の一覧: 窓で絞るたびに一覧も合わせる（v53.162）
       const rows = arr.slice(0, 50).map(d => { const v = videoOf(d.vid), th = thumbOf(v);
-        const act = window._drillUni.pick ? `wkDrillPicked('${esc(d.id)}')` : `uniClose();wkDrillRun(['${esc(d.id)}'])`;
+        const act = shelfHook ? 'uniClose()' : window._drillUni.pick ? `wkDrillPicked('${esc(d.id)}')` : `uniClose();wkDrillRun(['${esc(d.id)}'])`;
         return `<div class="uni-vc-row" onclick="${act}">
           <div class="uni-vc-thumb">${th ? `<img src="${esc(th)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : ''}</div>
           <div class="uni-vc-info"><div class="uni-vc-title">${esc(d.title)}</div><div class="uni-vc-meta">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</div></div></div>`; }).join('');
@@ -457,6 +458,27 @@
   // ほかの画面から「ドリルを1つ選ぶ」（v53.114・マインドマップの「ドリル」）: 同じフィルターの窓を開き、押したドリルを fn に渡すだけ。
   // ドリルのデータには書かない。窓を閉じると選ぶ状態は消える（unified-filter.js の uniClose）
   window.wkDrillPickFor = fn => { window._drillUni.pick = typeof fn === 'function' ? fn : null; window.uniOpen?.('src', 'drill'); };
+  // マインドマップの動画の一覧の「絞り込み」（v53.162・オーナー「ループでも絞り込みできるようにするべき」）: Loop タブと同じフィルターの窓。
+  // 絞り込みの状態（F・ST・検索語・開いているカスタムループ）は Loop タブと共有なので、開く前に控えて、閉じたら必ず元に戻す（Loop タブの絞り込みを変えない）。
+  // 窓の中はマスターループ全部から・前に選んだ条件（preset）から始める。ループのデータには書かない
+  let shelfHook = null;
+  const _fSnap = () => ({ F: Object.fromEntries(Object.keys(F).map(k => [k, [...F[k]]])), ST: { ...ST } });
+  const _fPut = s => { Object.keys(F).forEach(k => F[k].clear()); Object.entries((s && s.F) || {}).forEach(([k, a]) => { if (!F[k]) F[k] = new Set(); (a || []).forEach(x => F[k].add(x)); });
+    Object.assign(ST, { never: false, week: false, mir: false }, (s && s.ST) || {}); };
+  window.wkDrillFilterFor = (opt = {}) => {
+    const bk = { ..._fSnap(), q: L.q, list: L.list };
+    _fPut(opt.preset); L.q = ''; L.list = 'master';
+    const on = () => videoFiltersOn() || stateCount() > 0;
+    shelfHook = { change: arr => { try { opt.onChange?.(arr.map(d => d.id), on()); } catch (e) {} } };
+    window._drillUni.closeHook = () => {
+      const ids = shown().map(d => d.id), snap = _fSnap(), act = on();
+      shelfHook = null; _fPut(bk); L.q = bk.q; L.list = bk.list;
+      try { renderMain(); window.uniSyncBadges?.(); } catch (e) {}
+      try { opt.onClose?.(ids, snap, act); } catch (e) {}
+    };
+    window._drillUni.pick = null;
+    window.uniOpen?.('src', 'drill');
+  };
   window.wkDrillPicked = id => { const fn = window._drillUni.pick, d = drill(id); window.uniClose?.(); if (fn && d) fn({ ...d }); };
   function resetFilters() {
     Object.keys(F).forEach(k => F[k].clear?.()); ST.never = ST.week = ST.mir = false; L.q = '';
