@@ -814,21 +814,24 @@
   // ── 動画パネルの「ループ」の枠（v53.115・オーナー決定 mock-vp-loops.html の A）──
   // ブックマークの見出しの上に、この動画から作ったループだけを並べる。読むだけ（ループのデータも動画も書かない）。
   // ↻ 時刻を押すと動画パネルの区間ループ（_vpDrillKit.loop＝ループ再生のバーと同じ _ab）でその区間をくり返す。もう一度押すと止める。
-  // 畳む／開くはこの端末だけ（wk_drillPrefs.vpFold）。ループが0本の動画では枠ごと出さない。
+  // 畳む／開くはこの端末だけ（wk_drillPrefs.vpFold）。v53.148 から0本の動画でも枠を出す。
   const vidLoops = vid => drills().filter(d => d.vid === vid).sort((x, y) => x.a - y.a || (x.created || 0) - (y.created || 0));
   const loopOn = d => { const st = KIT()?.loopState?.(); return !!(st && st.on && Math.abs(st.a - d.a) < 0.6 && Math.abs(st.b - d.b) < 0.6); };
   window.wkLoopsBoxHTML = function (vid) {
     if (window._srVpOpen || !videoOf(vid)) return '';
-    const ls = vidLoops(vid); if (!ls.length) return '';
-    const fold = !!prefs.vpFold;
+    // v53.148（オーナー「ループもアコーディオンつけようか」「デフォルトでループも表示」）: ブックマーク・メモと同じ帯の見出しと丸い ＋／−。
+    // 0本でも枠を出し、作り方を一言だけ書く。畳む／開くは今までどおりこの端末だけ（wk_drillPrefs.vpFold）。
+    const ls = vidLoops(vid), fold = !!prefs.vpFold, cur = ls.find(loopOn);
+    const sum = `<span class="vp-fold-n">${ls.length}本</span>${cur ? `<span class="vp-fold-now" data-user-text="1">↻ ${esc(cur.title)}</span>` : ''}`;
     return `<div class="vp-loops">
-      <div class="vp-loops-hd"><span class="vp-loops-lbl">↻ ループ</span><span class="vp-loops-n">${ls.length}本</span>
-        <button class="vp-loops-fold" onclick="wkLoopsFold()">${fold ? '開く ▸' : '畳む ▾'}</button></div>
-      ${fold ? '' : ls.map(d => { const last = lastDone(d), on = loopOn(d);
+      <div class="vp-sec-hd vp-loops-hd" style="display:flex;align-items:center;width:100%">
+        <button type="button" class="vp-fold" onclick="event.stopPropagation();wkLoopsFold()" aria-expanded="${!fold}" title="ループを畳む／開く">${fold ? '＋' : '−'}</button><span class="vp-lbl vp-fold-hit vp-loops-lbl" onclick="wkLoopsFold()">↻ ループ</span><span class="vp-fold-sum vp-fold-hit vp-loops-n" onclick="wkLoopsFold()">${sum}</span></div>
+      ${fold ? '' : `<div class="vp-loops-body">${ls.length ? ls.map(d => { const last = lastDone(d), on = loopOn(d);
         return `<div class="vp-loop-row">
           <button class="vp-loop-t${on ? ' on' : ''}" onclick="wkLoopPlay('${esc(d.id)}')" title="${on ? 'ループを止める' : 'この区間をくり返し再生'}">${fmt(d.a)}–${fmt(d.b)}</button>
           <span class="vp-loop-nm"><b data-user-text="1">${esc(d.title)}</b><small>${fmt(d.b - d.a)} · ${Number(d.n) ? `計${Number(d.n)}回 · ${ago(last)}` : 'まだやっていない'}${d.mir ? '<span class="vp-loop-mir">⇋ 反転</span>' : ''}${d.sp && d.sp !== 1 ? ` · ×${d.sp}` : ''}</small></span>
-          <button class="vp-loop-more" onclick="wkLoopAct('${esc(d.id)}',this)" title="回す・直す・名前・削除">⋯</button></div>`; }).join('')}
+          <button class="vp-loop-more" onclick="wkLoopAct('${esc(d.id)}',this)" title="回す・直す・名前・削除">⋯</button></div>`; }).join('')
+        : '<div class="vp-loops-empty">まだありません。⚙ の「残す」の「ループを作る」で、この動画の区間をくり返し練習できます。</div>'}</div>`}
     </div>`;
   };
   window.wkLoopsRefresh = function () {
