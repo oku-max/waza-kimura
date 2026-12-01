@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.171）
+    // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.172）
     '📁 フォルダ名':'📁 Folder name','✏️ 名前を指定':'✏️ Set a name','入れない':'None','ファイル名から':'From file name','フォルダ名から':'From folder name',
     '新規':'New','既存に追加':'Add to existing','フォルダ名':'Folder name','既存プレイリスト':'Existing playlist','ファイルごとに別々':'Different per file',
     '1本ずつ違うチャンネル名が入ります。「内訳」で確認できます。もう一度押すと解除。':'Each video gets its own channel name. Check it under "Details". Tap again to turn off.',

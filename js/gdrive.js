@@ -783,7 +783,7 @@ export function gdOptsSummary() {
 }
 
 // ════════════════════════════════════════════════════════════
-// チャンネル名の候補 / プレイリストの決め方（v53.171・mock-gd-import-names.html）
+// チャンネル名の候補 / プレイリストの決め方（v53.172・mock-gd-import-names.html）
 // ════════════════════════════════════════════════════════════
 // 前は pl: フォルダ名 || 入力した名前 だった。フォルダ名は必ず入っているので、欄に打った名前が
 // 必ず負け、空欄でも「プレイリストなし」にならなかった。決め方を先に選ぶ形にして、
@@ -1300,7 +1300,7 @@ export async function gdImport() {
   const checks = document.querySelectorAll('#gd-file-list .gd-vid-cb:not([disabled]):checked');
   if (!checks.length) { window.toast?.('動画を選択してください'); return; }
 
-  // チャンネル名・プレイリスト名は、画面の「結果」「内訳」と同じ関数で決める（v53.171）
+  // チャンネル名・プレイリスト名は、画面の「結果」「内訳」と同じ関数で決める（v53.172）
   const exist = _chPer ? _existIndex(_countBy(v => v.ch || v.channel)) : null;
 
   document.getElementById('yt-import-ov')?.classList.remove('open');

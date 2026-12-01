@@ -412,7 +412,7 @@ for (const [kind, inputId, ddId, listId, want] of [
 }
 // Drive取り込みタブの「▼ 既存」も、同じ仕掛けから同じ候補が出ること。
 // （この検証ページでは取り込みオーバーレイと重なるので、見る間だけ出す）
-// プレイリスト名の欄は「名前を指定」を選んだときだけ出る（v53.171）。ここでは欄そのものの動きを見るので出しておく。
+// プレイリスト名の欄は「名前を指定」を選んだときだけ出る（v53.172）。ここでは欄そのものの動きを見るので出しておく。
 await page.evaluate(() => { document.getElementById('gd-import-body').style.display = 'block'; document.getElementById('gd-pl-namebox').style.display = ''; });
 await page.waitForTimeout(150);
 // ここが別実装だったせいで、プレイリスト側には「▼ 既存」自体が無かった。
