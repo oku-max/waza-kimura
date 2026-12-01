@@ -726,7 +726,10 @@ let _bootView = null, _bootEl = null, _bootT = null;
 function _bootPos() {
   const m = document.getElementById('libMain'); if (!m || !_bootEl) return;
   const r = m.getBoundingClientRect();
-  if (r.width > 0) Object.assign(_bootEl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  // 右と下は画面の端に合わせる（幅・高さを測った値で決めない）。測った値は表示の大きさ（body.style.zoom）や
+  // 測った瞬間の並びで画面より大きくなることがあり、文字サイズ105%のスマホで右が切れた（v53.155）。左と上は本体の位置（拡大を割り戻す）
+  const k = window.wkZoomK ? window.wkZoomK() : 1;
+  if (r.width > 0) Object.assign(_bootEl.style, { left: Math.max(0, r.left / k) + 'px', top: Math.max(0, r.top / k) + 'px', right: '0', bottom: '0', width: 'auto', height: 'auto' });
 }
 function _bootShow() {
   if (_bootEl || _curId || _lastViewRestoreDone) return;
@@ -756,7 +759,9 @@ function _bootShow() {
     document.head.appendChild(st);
   }
   document.getElementById('libSidebar')?.classList.add('cv-booting');
+  // 起動中は本体の位置が動く（上の帯が出入りする）ので、出ている間は毎フレーム合わせる（v53.155。最初に測った位置のままだと上にすき間ができ、マスターが見えた）
   _bootPos(); window.addEventListener('resize', _bootPos);
+  { const tick = () => { if (!_bootEl) return; _bootPos(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   _bootT = setTimeout(_bootHide, 20000);   // 何かで開けなかったときに出しっぱなしにしない
   _renderViewBar();
 }
