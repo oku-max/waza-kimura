@@ -58,12 +58,12 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 </style>
 </head>
 <body>
-<div class="banner"><b>見本です。</b>見出しの行を押すと畳む／開く。3案とも、ブックマーク・メモ・スナップショット・<b>チャンネル・プレイリスト</b>・タグの5つを同じ形にして、<b>＋ と見出しの左の端を全部そろえ</b>ます。</div>
+<div class="banner"><b>見本です。</b>見出しの行を押すと畳む／開く。3案とも、ブックマーク・メモ・スナップショット・<b>チャンネル・プレイリスト・タグ（1つの欄）</b>の4つを同じ形にして、<b>＋ と見出しの左の端を全部そろえ</b>ます。</div>
 <div class="grid" id="grid"></div>
-<div class="note"><b>どれでも同じこと:</b> チャンネル・プレイリストにも ＋／−（畳むと見出しに「Lachlan Giles & Ariel Tabak ／ 01-02. 理論・基本」）。開いたときの中身は見出しの名前と同じ位置から始まる（左の端がそろう）。Notes に追加・アーカイブ・タグリセットは今までどおり一番下。畳んでいるかどうかはこの端末だけ。</div>
+<div class="note"><b>どれでも同じこと:</b> チャンネル・プレイリストとタグは1つの欄（畳むと見出しに「チャンネル ／ プレイリスト ／ タグN個 …」を2行まで）。⚙ の「タグ・情報」で開く中身と同じ。開いたときの中身は見出しの名前と同じ位置から始まる（左の端がそろう）。Notes に追加・アーカイブ・タグリセットは今までどおり一番下。畳んでいるかどうかはこの端末だけ。</div>
 <script>
 const CASES = [
-  ['A', '全部を枠に入れる', '5つとも同じ角丸の枠（今のスナップショット・タグと同じ）。カードが縦に並ぶ形。区切りがはっきりする。'],
+  ['A', '全部を枠に入れる', '4つとも同じ角丸の枠（今のスナップショット・タグと同じ）。カードが縦に並ぶ形。区切りがはっきりする。'],
   ['B', '枠をやめて線で区切る', '枠を外して、欄の間に1本の線。いちばん軽くて縦に詰まる。iPhone の設定画面に近い。'],
   ['C', '見出しを薄い帯に', '枠は無しで、見出しの行だけ薄い地の帯。どこからどこまでが1つの欄かが見出しで分かる。'],
 ];
@@ -71,8 +71,7 @@ const SECS = [
   { k:'bm', lbl:'🔖 ブックマーク', sum:'18件 <span class="now">▶ 0:48 相手を前に引き出す利点</span>', tools:'<button class="tb">⚙</button>', body:'<div class="bm"><span class="t">0:01</span>アップ／フレーム</div><div class="bm"><span class="t">0:48</span>相手を前に引き出す利点</div>', closed:true },
   { k:'memo', lbl:'MEMO', sum:'50行', tools:'<button class="tb">⏱</button><button class="tb">🖼</button><button class="tb">⚙</button><button class="tb">⛶</button>', body:'<div class="memo">▶0:12 腕が曲がったフレームは相手のプレッシャーに耐えられず…</div>', closed:true },
   { k:'snap', lbl:'SNAPSHOT', sum:'20枚', tools:'<button class="tb del">🗑 全削除</button>', body:'<div class="shots"><i></i><i></i><i></i><i></i></div>', closed:true },
-  { k:'ch', lbl:'チャンネル・プレイリスト', sum:'Lachlan Giles & Ariel Tabak ／ 01-02. 理論・基本', tools:'', body:'<div class="glbl">チャンネル</div><div class="chips"><span class="chip fill">Lachlan Giles & Ariel Tabak</span><span class="chip dash">✎ 変更</span></div><div class="glbl">プレイリスト</div><div class="chips"><span class="chip fill">01-02. 理論・基本</span><span class="chip dash">✎ 変更・検索</span></div><div class="chips" style="margin-top:6px"><span class="chip">↪ 移動</span><span class="chip">⧉ コピー</span><span class="chip" style="color:#ff8080;border-color:#7a3030">✕ 削除</span></div>' },
-  { k:'tag', lbl:'タグ', sum:'3個 ボトム・ガードリテンション・コンセプト・原理', tools:'', body:'<div class="glbl">TOP/BOTTOM</div><div class="chips"><span class="chip">トップ</span><span class="chip fill">ボトム</span><span class="chip">スタンディング</span></div>', closed:true },
+  { k:'info', lbl:'チャンネル・プレイリスト・タグ', sum:'Lachlan Giles & Ariel Tabak ／ 01-02. 理論・基本 ／ タグ3個 ボトム・ガードリテンション・コンセプト・原理', tools:'', body:'<div class="glbl">チャンネル</div><div class="chips"><span class="chip fill">Lachlan Giles & Ariel Tabak</span><span class="chip dash">✎ 変更</span></div><div class="glbl">プレイリスト</div><div class="chips"><span class="chip fill">01-02. 理論・基本</span><span class="chip dash">✎ 変更・検索</span></div><div class="chips" style="margin-top:6px"><span class="chip">↪ 移動</span><span class="chip">⧉ コピー</span><span class="chip" style="color:#ff8080;border-color:#7a3030">✕ 削除</span></div><div class="glbl" style="margin-top:12px">TOP/BOTTOM</div><div class="chips"><span class="chip">トップ</span><span class="chip fill">ボトム</span><span class="chip">スタンディング</span></div><div class="glbl">POSITION</div><div class="chips"><span class="chip dash">＋ Position</span></div><div class="glbl">テクニック</div><div class="chips"><span class="chip fill">ガードリテンション</span><span class="chip dash">＋ テクニック</span></div>' },
 ];
 window.ST = {};
 function render(){
