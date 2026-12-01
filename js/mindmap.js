@@ -152,7 +152,7 @@
 </div>
 <div id="mm-set"></div>
 <div id="mm-table"></div>
-<div id="mm-wrap"><div id="mm-world"><div id="mm-grids"></div><svg id="mm-edges"><g id="mm-tree-g"></g><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
+<div id="mm-wrap"><div id="mm-world"><svg id="mm-tlines" class="mm-lines"><g id="mm-tree-g"></g></svg><div id="mm-grids"></div><svg id="mm-edges" class="mm-lines"><g id="mm-rel-paths"></g></svg><div id="mm-rels"></div></div></div>
 <div id="mm-banner"><span>つなぐ先のノードを押してください</span><button id="mm-banner-x">やめる</button></div>
 <div id="mm-hint"><span class="mm-pc"><b>Tab</b> 子を作る　<b>Enter</b> 兄弟を作る　<b>Shift+Enter</b> 改行　<b>Esc</b> 入力を終える　<b>矢印</b> 移動　<b>Space</b> 名前を直す　<b>Delete</b> 枝ごと消す</span><span class="mm-touch">押して選ぶ → もう一度押すと名前を直す</span>　<span id="mm-hint-drag"></span></div>
 <div id="mm-bar">
@@ -513,6 +513,23 @@
       requestAnimationFrame(() => el.classList.remove('mm-notrans')); });
     _drawLines();
   }
+  // 自由配置の木の線（v53.146・オーナー「ノードのつながり変じゃない？世の中のマインドマップアプリとくらべてみ？」）。
+  // 自由に置けるマインドマップ（MindNode・Whimsical 等）と同じく、親と子の向かい合っている辺どうしをなめらかにつなぐ。
+  // マトリックスは格子の外枠につなぐ（前は題まで線が格子の中に入り込んでいた）。
+  // ツリー表・組織図・タイムラインの線の形は、子がその並べ方らしい位置にあるときだけ使う（前は位置に関わらず使い、親の左下の子へ逆向きのかぎ形・格子を貫く幹になっていた）
+  function _boxOf(id, q, z){ const g = _grids.find(x => x.id === id); return g ? { x: g.x, y: g.y, w: g.w, h: g.h, my: g.y + Math.min(g.titleH, g.h) / 2 } : { x: q.x, y: q.y, w: z.w, h: z.h, my: q.y + z.h / 2 }; }
+  function _freeLine(pid, id, p, ps, c, cs){
+    const P = _boxOf(pid, p, ps), R = _boxOf(id, c, cs), lk = c.lk;
+    const below = R.y >= P.y + P.h - 1, rightOf = R.x >= P.x + P.w - 1, leftOf = R.x + R.w <= P.x + 1;
+    if (lk === 'list' && below){ const a1 = P.x + 12;
+      if (R.x >= a1) return `M${a1},${P.y + P.h} L${a1},${R.my} L${R.x},${R.my}`;   // 右に字下げした子: 幹から横へ
+      if (R.x + R.w > a1) return `M${a1},${P.y + P.h} L${a1},${R.y}`; }             // 幹の上にかかる子（格子など）: 幹をその上の辺まで
+    if (lk === 'timeline' && rightOf) return `M${P.x + P.w},${P.my} L${R.x},${R.my}`;
+    if (rightOf || leftOf){ const x1 = rightOf ? P.x + P.w : P.x, x2 = rightOf ? R.x : R.x + R.w, mx = (x1 + x2) / 2; return `M${x1},${P.my} C${mx},${P.my} ${mx},${R.my} ${x2},${R.my}`; }
+    const down = R.y + R.h / 2 >= P.y + P.h / 2;
+    const a1 = P.x + P.w / 2, b1 = down ? P.y + P.h : P.y, a2 = R.x + R.w / 2, b2 = down ? R.y : R.y + R.h, my = (b1 + b2) / 2;
+    return `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`;
+  }
   function _drawLines(){
     const pos = _pos, sz = _sz;
     // 木の線は1本ずつ（枝の色・太さは子のノードから上へたどって最初に指定のあるもの＝子孫に受け継がれる。v53.100）
@@ -522,15 +539,9 @@
       if (c.lk === 'none') return; // マトリックスの行・マスへの線は出さない（格子で分かる）
       const x1 = right ? p.x + ps.w : p.x, y1 = p.y + ps.h / 2, x2 = right ? c.x : c.x + cs.w, y2 = c.y + cs.h / 2, mx = (x1 + x2) / 2;
       let pd = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
-      if (c.lk === 'down'){ const a1 = p.x + ps.w / 2, b1 = p.y + ps.h, a2 = c.x + cs.w / 2, b2 = c.y, my = (b1 + b2) / 2; pd = `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`; }
-      else if (c.lk === 'list'){ const b1 = p.y + ps.h;
-        if (!isFree()){ const a1 = right ? p.x + 12 : p.x + ps.w - 12; pd = `M${a1},${b1} L${a1},${y2} L${x2},${y2}`; }
-        else { // 自由配置は子をどこに置いても、親の左の端から下ろす（v53.144・オーナーの画面「これおかしいよね」。親の左下に置いた子を「左側」とみて親の右の端から下ろし、線が間のノードを突き抜けていた）
-          const a1 = p.x + 12;
-          if (c.x >= a1) pd = `M${a1},${b1} L${a1},${y2} L${c.x},${y2}`;           // 右に字下げした子: 左の端へ
-          else if (c.x + cs.w <= a1) pd = `M${a1},${b1} L${a1},${y2} L${c.x + cs.w},${y2}`; // 左に置いた子: 右の端へ
-          else pd = `M${a1},${b1} L${a1},${c.y}`; }                                  // 下の線にかかる子: 上の端へ
-      }
+      if (isFree()) pd = _freeLine(pid, id, p, ps, c, cs);
+      else if (c.lk === 'down'){ const a1 = p.x + ps.w / 2, b1 = p.y + ps.h, a2 = c.x + cs.w / 2, b2 = c.y, my = (b1 + b2) / 2; pd = `M${a1},${b1} C${a1},${my} ${a2},${my} ${a2},${b2}`; }
+      else if (c.lk === 'list'){ const a1 = right ? p.x + 12 : p.x + ps.w - 12, b1 = p.y + ps.h; pd = `M${a1},${b1} L${a1},${y2} L${x2},${y2}`; }
       else if (c.lk === 'timeline') pd = `M${x1},${y1} L${x2},${y2}`;
       const col = _inh(id, 'bc'), w = _inh(id, 'bw');
       const st = (col ? `stroke:${esc(col)};stroke-opacity:1;` : '') + (w ? `stroke-width:${+w};` : '');

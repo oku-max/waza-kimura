@@ -12,7 +12,7 @@
 //  ⑨ スマホ幅・表示の大きさ 1.25 でも、中心のテーマが画面の中に出る・ノードが重ならない
 //  ⑩ ノートの3つの入口に「マインドマップ」がある（mode:'mind' で作る）
 //  ㉒ ドリルの区間ループは再生を始めると区間の頭から（v53.116）
-//  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144）
+//  ㉑ 新しいノードは重ならない（v53.116。㉑b マトリックスの格子にも・㉑c ツリー表の線 v53.144・㉑d 自由配置の線の形 v53.146）
 //  ⑳ 動画を付ける入口: ライブラリ・カスタムリスト・ドリル・URL（v53.112。v53.114 から既存の窓で選ぶ＝本物の窓は mm-pick-check）
 //  ⑲ マトリックスは mukuri と同じ格子（v53.111。⑲b 外のノードもマスへ v53.145）
 //  ⑱ 自由配置でも並べ方を選ぶとその枝だけ並べ直す（v53.109）
@@ -716,6 +716,22 @@ for (const lay of ['free','right']) {
       edges:[['n1','n2'],['n2','n3'],['n2','n4']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}))});
     const c=await cross(page); ok('㉑c 親の左下に置いた子への線も、間のノードを突き抜けない（オーナーの画面の形）', c.length===0, c);
     await ctx.close(); }
+}
+// ㉑d 自由配置の線をふつうのマインドマップと同じ形に（v53.146・オーナー「ノードのつながり変じゃない？世の中のマインドマップアプリとくらべてみ？」）
+{ const N=(id,name,o={})=>({id,x:0,y:0,name,...o});
+  const nodes=[N('r','中心のテーマ',{fx:0,fy:0,ly:'list'}),N('a','抑え込まれた',{fx:60,fy:90}),
+    N('m','相手：スタンディング',{fx:40,fy:220,ly:'matrix',matrixCols:['崩し','スイープ']}),N('r1','右手：パンツグリップor'),N('r2','右手：襟もち'),
+    N('c1','床けって前へ崩す',{col:0}),N('c2','足もって草刈り',{col:1}),
+    N('x','あああ',{fx:40,fy:560}),N('mo','もろもろテクニック、コツ',{fx:40,fy:680}),N('k','足フックでコントロール',{fx:109,fy:800}),N('z','崩しが大事',{fx:-140,fy:990})];
+  const E=[['r','a'],['r','m'],['m','r1'],['m','r2'],['r1','c1'],['r2','c2'],['r','x'],['r','mo'],['mo','k'],['mo','z']].map(([f,t],i)=>({id:'e'+i,from:f,to:t,label:''}));
+  const {ctx,page}=await open({width:1000,height:1300},{mode:'mind',name:'O',layout:'free',abState:{},nodes,edges:E});
+  ok('㉑d 木の線は格子の下の層（格子の中を幹が通っても格子に隠れる）', await page.evaluate(()=>{const w=document.getElementById('mm-world'); const k=[...w.children].map(e=>e.id); return k.indexOf('mm-tlines')>=0 && k.indexOf('mm-tlines')<k.indexOf('mm-grids') && k.indexOf('mm-grids')<k.indexOf('mm-edges');}));
+  const r=await page.evaluate(()=>{ const pth=document.querySelector('#mm-tree-g .mm-tp[data-to="m"]'), g=document.querySelector('.mm-grid').getBoundingClientRect(), m=pth.getScreenCTM(), L=pth.getTotalLength();
+    const q=pth.getPointAtLength(L); const end={x:q.x*m.a+m.e,y:q.y*m.d+m.f}; let inside=0; for(let i=1;i<20;i++){const t=pth.getPointAtLength(L*i/20), x=t.x*m.a+m.e, y=t.y*m.d+m.f; if(x>g.left+2&&x<g.right-2&&y>g.top+2&&y<g.bottom-2) inside++;}
+    return {end, top:g.top, inside, z:document.querySelector('#mm-tree-g .mm-tp[data-to="z"]').getAttribute('d')}; });
+  ok('㉑d マトリックスへの線は格子の外枠（上の辺）で止まり、格子の中に入らない', Math.abs(r.end.y-r.top)<3 && r.inside===0, r);
+  ok('㉑d 親の左に置いた子へは、かぎ形ではなく向かい合う辺どうしのなめらかな線', /C/.test(r.z) && !/L/.test(r.z), r.z);
+  await ctx.close();
 }
 // ㉒ ドリル（区間ループ）を付けた動画は、再生を始めると区間の頭から・終わりで頭へ戻る（v53.116・オーナー「ドリルからいれたのにループ再生されない」）
 { const {ctx,page}=await open({width:1280,height:820},{mode:'mind',name:'L',abState:{n2:{a:170,b:291,looping:true,activeTab:'a',bookmarks:[],abOpen:true}},

@@ -17,8 +17,8 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-wrap{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden}
 #mm-wrap.panning{cursor:grabbing}
 #mm-world{position:absolute;left:0;top:0;transform-origin:0 0}
-#mm-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#mm-edges path{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
+#mm-edges,#mm-tlines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none} /* 木の線は格子の下の層（#mm-tlines）・関係線は上（#mm-edges）v53.146 */
+#mm-edges path,#mm-tlines path{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
 .mm-node{position:absolute;left:0;top:0;width:max-content;min-width:28px;max-width:260px;padding:6px 10px;border:1.5px solid var(--border,#e0e0dc);border-radius:8px;background:var(--surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .18s ease;line-height:1.4}
 .mm-node.root{font-size:15px;font-weight:700;padding:9px 16px;border-color:var(--text,#111);border-width:2px}
 .mm-node.sel{border-color:#c8831a;box-shadow:0 0 0 3px rgba(200,131,26,.25)}
@@ -76,7 +76,7 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 #mm-overlay .mm-rs{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:ew-resize;background:linear-gradient(135deg,transparent 50%,rgba(0,0,0,.18) 50%);border-radius:0 0 7px 0;display:none}
 #mm-overlay .mm-node.sel .mm-rs{display:block}
 #mm-edges .mm-rel{fill:none;stroke:#7a6fd0;stroke-width:1.6;stroke-dasharray:6 4}
-#mm-edges .mm-tp{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
+#mm-tlines .mm-tp{fill:none;stroke:var(--text3,#9a9a95);stroke-opacity:.6;stroke-width:1.6}
 #mm-rels{position:absolute;left:0;top:0}
 #mm-overlay .mm-rel-lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;color:#4b3fb0;background:var(--surface,#fff);border:1px solid #b8b0ea;border-radius:10px;padding:1px 8px;white-space:nowrap;cursor:pointer;outline:none;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 #mm-overlay .mm-rel-lbl.empty{color:#b8b0ea;padding:0 6px}
