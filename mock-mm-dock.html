@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOCK — マインドマップの再生パネル（A: 動画パネルの部品をそのまま）</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない（localStorage も Firestore も触らない）。押した結果はこのページの中だけ。
+  オーナー（2026-12-01）:「したのブックマークって入ってても表示されないよね」「この画面元々の旧仕様だからちょっと見直したい」
+  「既存のデザインとか既存にもうすでにある機能を使う方がいいに決まってる」→ 案A「動画パネルの部品をそのまま並べる」
+  ループの枠・ブックマーク・⚙ の引き出しは、本物の index.html の動画パネルから取り出した HTML をそのまま使い、
+  見た目は本物の css（css/style.css・css/drills.css ほか）を読む。
+-->
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/snapshot.css">
+<link rel="stylesheet" href="css/mindmap.css">
+<link rel="stylesheet" href="css/drills.css">
+<style>
+html,body{margin:0;height:100%;background:var(--bg)}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif;color:var(--text)}
+.mk-top{padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12px;line-height:1.7}
+.mk-top h1{font-size:14px;margin:0 0 4px}
+.mk-top .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mk-top .sw button{border:1.5px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+.mk-top .sw button.on{border-color:var(--accent)}
+.mk-stage{display:flex;height:calc(100vh - 128px);min-height:560px}
+.mk-map{flex:1;position:relative;overflow:hidden;background:var(--bg);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px}
+.mk-nd{position:absolute;padding:7px 14px;border-radius:999px;background:var(--surface);border:1.5px solid var(--border);font-size:13px;white-space:nowrap}
+.mk-nd.root{font-weight:700;font-size:15px}
+.mk-nd.vid{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-color:#c8831a;box-shadow:0 0 0 2px rgba(200,131,26,.25)}
+.mk-nd.vid .th{width:38px;height:22px;border-radius:4px;background:#000}
+.mk-nd.vid .pl{width:22px;height:22px;border-radius:50%;background:#c8831a;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center}
+.mk-map svg{position:absolute;inset:0;width:100%;height:100%}
+.mk-dock{width:440px;flex:0 0 440px;border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;position:relative}
+.mk-dock-hd{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.mk-dock-hd b{flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-dock-hd .x{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;width:30px;height:30px;cursor:pointer}
+.mk-body{flex:1;overflow:auto;padding:0 10px 14px}
+.mk-video{position:relative;margin:0 -10px 10px;background:#000;aspect-ratio:16/9;display:flex;align-items:flex-end}
+.mk-video .bar{width:100%;padding:8px 12px;color:#fff;font-size:12px;display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.mk-video .bar i{flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px;position:relative}
+.mk-video .bar i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p,26%);background:#c8831a;border-radius:2px}
+.mk-video .lp{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#7fd6a3;font-size:11px;padding:3px 8px;border-radius:6px}
+.mk-video .lp:empty{display:none}
+.mk-node .vp-loop-mir.mk-node,.mk-node{}
+.vp-loop-mir.mk-node{color:#c8831a!important;border-color:#c8831a!important}
+#mk-drawer{position:absolute;right:8px;top:48px;width:400px;max-width:calc(100% - 16px);max-height:calc(100% - 60px);overflow:auto;z-index:20;display:none}
+#mk-drawer.open{display:block}
+.mk-only{margin-top:12px;border:1px dashed var(--border);border-radius:9px;padding:8px 10px}
+.mk-only .hd{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text2)}
+.mk-only .hd small{font-weight:400;color:var(--text3)}
+.mk-only .row{display:flex;align-items:center;gap:6px;padding:5px 0;font-size:11px}
+.mk-only .row button.t{border:1.5px solid #c8831a;color:#c8831a;background:transparent;border-radius:6px;font-size:11px;padding:2px 6px}
+.mk-only .acts{display:flex;gap:6px;margin-top:6px}
+.mk-only .acts button{flex:1;border:1.5px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:6px;font-size:11.5px;font-family:inherit;cursor:pointer}
+.mk-n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#3b82f6;color:#fff;font-size:10.5px;font-weight:700;flex:0 0 auto;margin-right:4px}
+.mk-tag{position:relative}
+.mk-tag>.mk-n{position:absolute;left:-14px;top:-6px;z-index:1;box-shadow:0 0 0 2px var(--surface)}
+.mk-notes{font-size:12px;line-height:1.8;padding:10px 14px;border-top:1px solid var(--border);background:var(--surface)}
+.mk-notes li{margin:2px 0}
+.mk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;font-size:12.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;z-index:99}
+.mk-toast.on{opacity:1}
+/* スマホ: 段は画面の下（今のマインドマップと同じ） */
+body.phone .mk-stage{flex-direction:column;max-width:390px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border);height:760px}
+body.phone .mk-map{flex:0 0 230px}
+body.phone .mk-in{position:absolute;inset:0;transform:scale(.78) translateX(-40px);transform-origin:0 0}
+.mk-in{position:absolute;inset:0}
+.mk-dock{min-height:0;overflow:hidden}
+body.phone .mk-dock{width:auto;flex:1;border-left:0;border-top:1px solid var(--border)}
+body.phone #mk-drawer{width:auto;left:8px}
+body.phone .mk-tag>.mk-n{left:-6px}
+</style>
+</head>
+<body class="dark">
+<div class="mk-top">
+  <h1>マインドマップの再生パネル — A「動画パネルの部品をそのまま並べる」</h1>
+  ▶ を押したときに右（スマホは下）に出るパネルの中身を、<b>動画パネルと同じ部品</b>にします。下のループの枠・ブックマーク・⚙ の引き出しは、本物の動画パネルから取り出したものです。押した結果はこのページの中だけ（データには書きません）。
+  <div class="sw"><button data-w="pc" class="on">PC</button><button data-w="phone">スマホ</button><button data-th="dark" class="on">ダーク</button><button data-th="light">ライト</button></div>
+</div>
+<div class="mk-stage">
+  <div class="mk-map">
+    <div class="mk-in"><svg><path d="M170 150 C 230 150, 230 90, 290 90" stroke="#888" stroke-width="2" fill="none"/><path d="M170 150 C 230 150, 230 215, 290 215" stroke="#888" stroke-width="2" fill="none"/></svg>
+    <div class="mk-nd root" style="left:40px;top:132px">Xガード</div>
+    <div class="mk-nd" style="left:290px;top:72px">入り方</div>
+    <div class="mk-nd vid" style="left:290px;top:198px"><span class="th"></span>Xガードスイープ<span class="pl">■</span></div></div>
+  </div>
+  <div class="mk-dock">
+    <div class="mk-dock-hd"><b>Xガードスイープ</b><span class="mk-tag"><span class="mk-n">1</span><button class="on" id="vp-more-btn" style="flex-shrink:0;width:26px;height:26px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;display:inline-flex;align-items:center;justify-content:center;position:relative" title="字幕・再生・残す・AI・その他"><svg fill="currentColor" height="15" viewbox="0 0 24 24" width="15"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"></path></svg><span class="vp-gear-ai"></span></button></span><button class="x" title="閉じる">✕</button></div>
+    <div class="vp-drawer" id="mk-drawer" style=""><div class="vpd-h"><button class="vpd-back" data-back="" type="button">← 戻る</button><b data-ttl="">⚙ プレイヤー</b><button class="vpd-x" data-x="" type="button">閉じる ✕</button></div><div class="vpd-hint" data-hint=""></div><div class="vpd-g vpd-subg" style="font-size:11.5px;color:var(--text3);padding:6px 2px">CC 字幕 … 動画パネルと同じ字幕の選択（この見本では省略）</div><div data-groups=""><div class="vpd-g vpd-g-play"><div class="vpd-gh">再生</div><div class="vpd-tiles"><button class="vpd-tile" data-k="mir" title="リバース" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><b class="vpd-mir">R|Я</b></span><span class="vpd-nm">リバース</span></button><button class="vpd-tile" data-k="ab" title="ループ再生" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24" width="19"><path d="M4 7h13a3 3 0 0 1 3 3v1"></path><polyline points="14 4 17 7 14 10"></polyline><path d="M20 17H7a3 3 0 0 1-3-3v-1"></path><polyline points="10 20 7 17 10 14"></polyline></svg></span><span class="vpd-nm">ループ再生</span></button></div><div class="vpd-speed"><button class="vp-rate-chip" data-rate="0.5" type="button">0.5×</button><button class="vp-rate-chip" data-rate="0.75" type="button">0.75×</button><button class="vp-rate-chip on" data-rate="1" type="button">1×</button><button class="vp-rate-chip" data-rate="1.25" type="button">1.25×</button><button class="vp-rate-chip" data-rate="1.5" type="button">1.5×</button><button class="vp-rate-chip" data-rate="2" type="button">2×</button></div></div><div class="vpd-g vpd-g-rec"><div class="vpd-gh">残す</div><div class="vpd-tiles"><button class="vpd-tile" data-k="bm" title="ブックマーク" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24" width="19"><path d="M6 3h12v18l-6-4-6 4z"></path></svg></span><span class="vpd-nm">ブックマーク</span></button><button class="vpd-tile" data-k="loop" title="ループを作る" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><span class="drl-pill">LOOP</span></span><span class="vpd-nm">ループを作る</span></button></div></div><div class="vpd-g"><div class="vpd-gh">その他</div><div class="vpd-tiles"><button class="vpd-tile" data-k="vp" title="動画パネルで開く" type="button"><span class="vpd-ic" style="font-size:17px">⛶</span><span class="vpd-nm">動画パネルで開く</span></button></div></div></div><div data-info=""></div></div>
+    <div class="mk-body" id="vpanel">
+      <div class="mk-video"><span class="lp" id="mk-lp">↻ 1:35–2:30 をループ中</span><div class="bar"><span>▶</span><span id="mk-t">1:35</span><i id="mk-bar" style="--p:26%"></i><span>6:05</span></div></div>
+      <div class="mk-tag"><span class="mk-n">2</span><div id="mk-loops"><div id="vp-loops-AAAAAAAAAAA" style="width:100%"><div class="vp-loops">
+<div class="vp-sec-hd vp-loops-hd" style="display:flex;align-items:center;width:100%">
+<button aria-expanded="true" class="vp-fold" title="ループを畳む／開く" type="button">−</button><span class="vp-lbl vp-fold-hit vp-loops-lbl">↻ ループ</span><span class="vp-fold-sum vp-fold-hit vp-loops-n"><span class="vp-fold-n">2本</span></span></div>
+<div class="vp-loops-body"><div class="vp-loop-row">
+<button class="vp-loop-t on" title="この区間をくり返し再生">1:35–2:30</button>
+<span class="vp-loop-nm"><b data-user-text="1">Xガードスイープ</b><small>0:55 · 計6回 · 2日前<span class="vp-loop-mir mk-node">● このノード</span></small></span>
+<button class="vp-loop-more" title="回す・直す・名前・削除">⋯</button></div><div class="vp-loop-row">
+<button class="vp-loop-t" title="この区間をくり返し再生">2:30–3:02</button>
+<span class="vp-loop-nm"><b data-user-text="1">スタンドアップだけ</b><small>0:32 · まだやっていない</small></span>
+<button class="vp-loop-more" title="回す・直す・名前・削除">⋯</button></div></div>
+</div></div></div></div>
+      <div class="mk-tag"><span class="mk-n">3</span><div id="mk-bms"><div class="vp-row" id="vp-bm-section-AAAAAAAAAAA">
+
+<div class="vp-sec-hd" style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
+<button aria-expanded="true" class="vp-fold" data-fold="bm" title="ブックマークを畳む／開く" type="button">−</button><span class="vp-lbl vp-fold-hit" style="margin-bottom:0">🔖 ブックマーク</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-bm-AAAAAAAAAAA"></span>
+<span id="vp-bm-divedit-AAAAAAAAAAA" style="margin-left:auto;display:none"><button data-div-edit="AAAAAAAAAAA" style="font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;font-weight:normal" title="ブックマークの間に、文字だけの仕切りを入れる・名前を変える・動かす・消す">✎ 仕切り</button></span>
+<button class="vp-bm-gear" id="vp-bm-gear-AAAAAAAAAAA" title="ブックマークの表示（再生に合わせる・説明・仕切り）">⚙</button>
+</div>
+<div class="vp-bm-body" style="width:100%">
+<div id="vp-bm-list-AAAAAAAAAAA"><div class="vp-bm-starflt"><button class="on" type="button">すべて</button><button class="" type="button">★1以上</button><button class="" type="button">★2以上</button><button class="" type="button">★3</button></div><div class="vp-bm-rowwrap" data-bm-idx="0" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">0:00</button><span class="vp-bm-ttl">イントロ</span><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div><div aria-expanded="true" class="vp-bm-div vp-bm-div-fold open" data-div-idx="0" role="button" tabindex="0" title="この区切りを閉じる">
+<span class="vp-bm-div-car">▶</span><span class="vp-bm-div-t">入り方</span><span class="vp-bm-div-n"><span class="vp-bm-div-range">0:42–2:30</span> · <span>1分</span> · <span>2件</span><span class="vp-bm-div-star">★1</span></span>
+</div><div class="vp-bm-rowwrap starred lv2" data-bm-idx="1" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">0:42</button><span class="vp-bm-ttl" style="cursor:pointer" title="説明を表示">Xガードに入る（足の位置）</span><button class="vp-bm-note-tog" title="説明を表示">⌄</button><span class="vp-bm-lvmark">★★</span><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div><div class="vp-bm-rowwrap" data-bm-idx="2" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">1:35</button><span class="vp-bm-ttl">崩しの方向</span><button class="vp-bm-loopmark" title="この区間のループ"><span class="drl-pill">LOOP</span><b class="drl-bm-n">1</b></button><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div><div aria-expanded="true" class="vp-bm-div vp-bm-div-fold open" data-div-idx="1" role="button" tabindex="0" title="この区切りを閉じる">
+<span class="vp-bm-div-car">▶</span><span class="vp-bm-div-t">仕上げ</span><span class="vp-bm-div-n"><span class="vp-bm-div-range">2:30–6:05</span> · <span>3分</span> · <span>3件</span><span class="vp-bm-div-star">★1</span></span>
+</div><div class="vp-bm-rowwrap starred lv1" data-bm-idx="3" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">2:30</button><span class="vp-bm-ttl">テクニカルスタンドアップ</span><span class="vp-bm-lvmark">★</span><button class="vp-bm-loopmark" title="この区間のループ"><span class="drl-pill">LOOP</span><b class="drl-bm-n">1</b></button><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div><div class="vp-bm-rowwrap" data-bm-idx="4" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">3:50</button><span class="vp-bm-ttl" style="cursor:pointer" title="説明を表示">よくある失敗</span><button class="vp-bm-note-tog" title="説明を表示">⌄</button><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div><div class="vp-bm-rowwrap" data-bm-idx="5" style="border-bottom:1px solid var(--border);padding:6px 8px;">
+<div class="vp-bm-line"><button class="vp-bm-tbtn" style="flex-shrink:0;padding:2px 8px;border-radius:5px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap" title="ここから再生">5:00</button><span class="vp-bm-ttl">まとめ</span><button aria-label="ループ・星・編集" class="vp-bm-more" title="ループ・星・編集">⋯</button></div>
+</div></div>
+</div>
+</div></div></div>
+      <div class="mk-tag mk-only"><span class="mk-n">4</span>
+        <div class="hd">このノードだけのブックマーク <small>2件（ライブラリの動画には無いもの）</small></div>
+        <div class="row"><button class="t">0:20</button>グリップの確認</div>
+        <div class="row"><button class="t">2:10</button>相手が立ったとき</div>
+        <div class="acts"><button data-only="lib">ライブラリの動画に入れる</button><button data-only="keep">このノードだけで残す</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="mk-notes">
+  <ol>
+    <li><span class="mk-n">1</span><b>⚙ は動画パネルの ⚙ と同じ引き出し</b>。字幕・リバース・ループ再生・速度、「残す」のブックマーク・ループを作る。マップに関係ないもの（AI・メモに時刻・写真・タグ・YouTube検索・リストに追加）は出しません。全部使いたいときは「動画パネルで開く」。</li>
+    <li><span class="mk-n">2</span><b>ループは動画パネルと同じ枠</b>（↻ で区間ループ・もう一度押すと止まる・⋯ で 回す画面で開く／区間を直す／名前を変える）。ループから付けたノードは、そのループに「● このノード」の印が付き、▶ で開くとその区間でループが始まります。<br>今の「開始・終了の大きなボタン・微調整・保存」は無くします。区間は ⋯ →「区間を直す」（動画パネルと同じ ± ボタン）で直します。</li>
+    <li><span class="mk-n">3</span><b>ブックマークは動画パネルの一覧そのもの</b>（仕切り・★・説明・⋯）。ライブラリの動画のブックマークを毎回読むので、動画パネルで足したものもここに出て、ここで足したものも動画パネルに出ます（今は付けた瞬間に写すので、後から足したものが出ません）。</li>
+    <li><span class="mk-n">4</span><b>決めてほしいこと</b>: 今のパネルの「＋ 現在位置」で足してあった、ライブラリに無いブックマーク。消しはしません。<b>(a) ライブラリの動画に入れる</b>（動画パネルにも出るようになる）か、<b>(b) このノードだけで残す</b>（この枠に出し続ける）か。ライブラリに無い動画（URL で付けた動画）はブックマークを書く先が無いので、その場合はいつもこの枠です。</li>
+  </ol>
+</div>
+<div class="mk-toast" id="mk-toast"></div>
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  let tt; const toast=t=>{const e=$('#mk-toast'); e.textContent=t; e.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>e.classList.remove('on'),2600);};
+  const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const sec=t=>{const [m,s]=t.split(':').map(Number); return m*60+s;};
+  const seek=t=>{$('#mk-t').textContent=t; $('#mk-bar').style.setProperty('--p',(sec(t)/365*100)+'%');};
+  $$('.sw [data-w]').forEach(b=>b.onclick=()=>{$$('.sw [data-w]').forEach(x=>x.classList.toggle('on',x===b)); document.body.classList.toggle('phone',b.dataset.w==='phone');});
+  $$('.sw [data-th]').forEach(b=>b.onclick=()=>{$$('.sw [data-th]').forEach(x=>x.classList.toggle('on',x===b)); document.body.classList.toggle('dark',b.dataset.th==='dark');});
+  const gear=$('.mk-dock-hd #vp-more-btn')||$('.mk-dock-hd button:not(.x)');
+  gear&&(gear.onclick=e=>{e.stopPropagation(); $('#mk-drawer').classList.toggle('open');});
+  $('#mk-drawer .vpd-x')&&($('#mk-drawer .vpd-x').onclick=()=>$('#mk-drawer').classList.remove('open'));
+  $$('#mk-drawer .vpd-tile').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+    if(k==='bm') toast('今の位置でブックマーク → ライブラリの動画に入る（動画パネルと同じ）');
+    else if(k==='loop') toast('ループを作る（2回押し）→ 上の「ループ」の枠に入る（動画パネルと同じ）');
+    else if(k==='vp') toast('動画パネルで開く（今のマップの ⋮ と同じ）');
+    else { b.classList.toggle('on'); toast(b.title+'（動画パネルと同じ）'); } });
+  $$('#mk-drawer .vpd-sp button, #mk-drawer [data-sp]').forEach(b=>b.onclick=()=>toast('速度 '+b.textContent));
+  $('.x').onclick=()=>toast('閉じる（今と同じ）');
+  $$('#mk-loops .vp-loop-t').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on'); $$('#mk-loops .vp-loop-t').forEach(x=>x.classList.remove('on')); if(on){b.classList.add('on'); $('#mk-lp').textContent='↻ '+b.textContent.trim()+' をループ中'; seek(b.textContent.trim().split(/[–-]/)[0]);} else $('#mk-lp').textContent='';});
+  $$('#mk-loops .vp-loop-more').forEach(b=>b.onclick=()=>toast('⋯ 回す画面で開く／区間を直す／名前を変える／カスタムループに入れる／削除（動画パネルと同じ）'));
+  $$('#mk-loops .vp-fold, #mk-loops .vp-fold-hit').forEach(b=>b.onclick=()=>toast('＋／− で畳む（動画パネルと同じ・この端末だけ）'));
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('#mk-bms button'); if(!t) return;
+    const tx=t.textContent.trim();
+    if(/^\d+:\d\d$/.test(tx)){ seek(tx); return; }
+    if(t.classList.contains('vp-bm-more')||tx==='⋯'){ toast('⋯ LOOP・★・編集（動画パネルと同じ）'); return; }
+    if(t.classList.contains('vp-bm-gear')){ toast('⚙ 再生に合わせる・説明・仕切り（動画パネルと同じ）'); return; }
+    toast('動画パネルと同じ動き');
+  });
+  $$('#mk-bms .vp-bm-div, #mk-bms [class*="div-fold"]').forEach(d=>d.addEventListener('click',()=>toast('仕切りを押すと開閉（動画パネルと同じ）')));
+  $$('.mk-only .t').forEach(b=>b.onclick=()=>seek(b.textContent));
+  $$('.mk-only [data-only]').forEach(b=>b.onclick=()=>toast(b.dataset.only==='lib'?'(a) ライブラリの動画のブックマークに足す → 上の一覧と動画パネルに出る':'(b) このノードだけで残す → この枠に出し続ける'));
+  document.addEventListener('click',e=>{ if(!e.target.closest('#mk-drawer')&&!e.target.closest('.mk-dock-hd')) $('#mk-drawer').classList.remove('open'); });
+})();
+</script>
+</body>
+</html>
