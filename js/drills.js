@@ -814,7 +814,7 @@
   // ── 動画パネルの「ループ」の枠（v53.115・オーナー決定 mock-vp-loops.html の A）──
   // ブックマークの見出しの上に、この動画から作ったループだけを並べる。読むだけ（ループのデータも動画も書かない）。
   // ↻ 時刻を押すと動画パネルの区間ループ（_vpDrillKit.loop＝ループ再生のバーと同じ _ab）でその区間をくり返す。もう一度押すと止める。
-  // 畳む／開くはこの端末だけ（wk_drillPrefs.vpFold）。v53.144 から0本の動画でも枠を出す。
+  // 畳む／開くはこの端末だけ（wk_drillPrefs.vpFold）。v53.148 から0本の動画でも枠を出す。
   const vidLoops = vid => drills().filter(d => d.vid === vid).sort((x, y) => x.a - y.a || (x.created || 0) - (y.created || 0));
   const loopOn = d => { const st = KIT()?.loopState?.(); return !!(st && st.on && Math.abs(st.a - d.a) < 0.6 && Math.abs(st.b - d.b) < 0.6); };
   window.wkLoopsBoxHTML = function (vid) {

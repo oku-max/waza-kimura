@@ -240,7 +240,7 @@ const FAKE_YT = () => {
     await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t').nth(1).click(); await wait(200);
     await pg.evaluate(() => window.vpAbToggleLoop()); await wait(200);
     ck('LP ループのバーの方で止めても、枠の印が消える', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t.on').count() === 0);
-    // v53.144: 見出しはブックマーク・メモと同じ帯（.vp-sec-hd）と丸い ＋／−
+    // v53.148: 見出しはブックマーク・メモと同じ帯（.vp-sec-hd）と丸い ＋／−
     const hd = await pg.evaluate(() => { const h = document.querySelector('#vp-loops-AAAAAAAAAAA .vp-sec-hd'), b = document.querySelector('#vp-bm-section-AAAAAAAAAAA > .vp-sec-hd');
       return { band: !!h, bg: h && getComputedStyle(h).backgroundColor, bmBg: b && getComputedStyle(b).backgroundColor, btn: h?.querySelector('.vp-fold')?.textContent,
         x: [h?.querySelector('.vp-fold')?.getBoundingClientRect().left, b?.querySelector('.vp-fold')?.getBoundingClientRect().left].map(Math.round) }; });
