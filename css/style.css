@@ -2059,7 +2059,8 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-drawer [data-info] .fsec{border:none;padding:0;margin:0;background:transparent}
 .vp-drawer [data-info] .fsec-title,.vp-drawer [data-info] .vp-sec-title{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;padding:9px 2px 6px;margin:0;border-top:1px solid var(--border,#3a3a3a)}
 /* ブックマーク・メモを畳む（v53.138）: 見出しの左の ▾ と、畳んだときの件数・再生中 */
-.vp-fold{flex-shrink:0;width:20px;height:20px;padding:0;margin-right:2px;border:none;background:transparent;color:var(--text3);font-size:12px;line-height:20px;cursor:pointer;font-family:inherit}
+.vp-fold{flex-shrink:0;width:28px;height:28px;padding:0;margin:-4px 0 -4px -6px;border:none;background:transparent;color:var(--text3);font-size:13px;line-height:28px;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.vp-fold-hit{cursor:pointer;-webkit-user-select:none;user-select:none}   /* 見出しの文字・件数を押しても畳む（v53.139・オーナー「たためない」）*/
 .vp-fold:hover{color:var(--text)}
 .vp-fold-sum{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none}
 .vp-fold-sum:empty{display:none}

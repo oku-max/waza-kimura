@@ -1804,7 +1804,7 @@ function _bookmarkSectionHTML(id) {
     <div class="vp-row" id="vp-bm-section-${id}">
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
       <div style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px">
-        ${_foldBtn('bm')}<span class="vp-lbl" style="margin-bottom:0">🔖 ブックマーク</span><span class="vp-fold-sum" id="vp-fold-sum-bm-${id}"></span>
+        ${_foldBtn('bm')}<span class="vp-lbl vp-fold-hit" style="margin-bottom:0" onclick="wkVpFold('bm')">🔖 ブックマーク</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-bm-${id}" onclick="wkVpFold('bm')"></span>
         ${''/* 見出しのボタンは ⚙ 1つ（v53.126）。押すとメモの「再生に合わせる ▾」と同じ形のメニュー（v53.127・オーナー「こういう感じのわかりやすい見方にすればいいじゃん」） */}
         <span id="vp-bm-divedit-${id}" style="margin-left:auto;display:${_divEditing(id) ? 'inline-flex' : 'none'}">${_divBtnHTML(id)}</span>
         <button id="vp-bm-gear-${id}" class="vp-bm-gear${_bmToolsActive(id) ? ' act' : ''}" onclick="vpBmToolsToggle('${id}', this)" title="ブックマークの表示（再生に合わせる・説明・仕切り）">⚙</button>
@@ -2486,7 +2486,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid)
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}Memo<span class="vp-fold-sum" id="vp-fold-sum-memo-${vid}"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
+            <span class="vp-lbl" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="true"

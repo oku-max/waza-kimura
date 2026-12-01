@@ -297,6 +297,15 @@ for (const width of W ? [W] : [1300, 390]) {
   ck('⑪ 畳んだまま ⏱ を押すとメモが開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display !== 'none' && JSON.parse(localStorage.getItem('wk_vpFold')).memo === false, ID));
   await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(200);
   ck('⑪ もう一度押すと開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display !== 'none', ID));
+  // 見出しの文字を押しても畳める（v53.139・オーナー「たためない」。▾ は小さく指で外しやすい）
+  await pg.click('#vp-bm-section-' + ID + ' .vp-lbl.vp-fold-hit'); await wait(200);
+  const lb1 = await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, ID);
+  await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
+  const lm1 = await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display, ID);
+  await pg.click('#vp-bm-section-' + ID + ' .vp-lbl.vp-fold-hit'); await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
+  const back = await pg.evaluate(id => [getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, getComputedStyle(document.getElementById('vp-memo-' + id)).display], ID);
+  ck('⑪ 「🔖 ブックマーク」「Memo」の文字を押しても畳む・もう一度で開く', lb1 === 'none' && lm1 === 'none' && back.every(d => d !== 'none'), { lb1, lm1, back });
+  ck('⑪ ▾ の押せる範囲は 28px 以上', await pg.evaluate(id => document.querySelector('#vp-bm-section-' + id + ' .vp-fold').getBoundingClientRect().width >= 28, ID));
 
   const dd = await pg.evaluate(() => { const a = window.videos[0], b = JSON.parse(window.__snapV)[0];
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
