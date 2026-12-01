@@ -194,6 +194,8 @@ ck('絞り込み: 今のフィルターの窓が開く（リストの動画だ�
 if (SHOT) await A.screenshot({ path: SHOT + '/shelf-filter.png' });
 await A.evaluate(() => document.querySelector('#uni-popup .uni-row[data-k="channel"][data-n="C1"]')?.click()); await A.waitForTimeout(300);
 const inWin = await A.evaluate(() => document.querySelectorAll('#uni-popup .uni-vc-row').length);
+const liveRows = await rows();
+ck('絞り込み: 窓を開いたまま、選んだそばから一覧が窓の該当動画と同じになる（閉じるのを待たない）', liveRows.length === inWin && await A.evaluate(ids => ids.every(id => window.videos.find(v => v.id === id).channel === "C1"), liveRows), JSON.stringify({ inWin, liveRows }));
 await A.evaluate(() => window.uniClose()); await A.waitForTimeout(400);
 rs = await rows();
 ck('絞り込み: 窓でチャンネル C1 を選んで閉じると、一覧はリストの中の C1 だけ・「絞り込み中」', inWin === 4 && rs.length === 4 && await A.evaluate(ids => ids.every(id => window.videos.find(v => v.id === id).channel === 'C1'), rs) && await A.evaluate(() => document.querySelector('#mm-shelf [data-shact="flt"]').innerText.includes('絞り込み中')), JSON.stringify({ inWin, rs }));

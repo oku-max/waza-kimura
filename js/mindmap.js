@@ -1743,7 +1743,9 @@
     if (!window.uniOpenForNote){ toast('フィルターの窓を開けませんでした'); return; }
     window._notesFcVideoCallback = () => { window.uniClose?.(); }; // 窓の中で動画を押したら閉じて一覧へ
     const scope = _sh.src === 'list' ? (_sh.list ? _sh.list.vids : []) : null;
-    window.uniOpenForNote('__fc__', { fresh: true, scope, preset: _sh.flt ? _sh.flt.snap : null, onClose: (vids, snap, on) => {
+    // 窓で絞るたびに、一覧もその場で合わせる（v53.161・オーナー「タグの UI で絞った一番右の列のものが、右のリストに表示される」）
+    const onChange = (vids, on) => { _sh.flt = on ? { snap: _sh.flt?.snap || null, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); };
+    window.uniOpenForNote('__fc__', { fresh: true, scope, preset: _sh.flt ? _sh.flt.snap : null, onChange, onClose: (vids, snap, on) => {
       window._notesFcVideoCallback = null;
       _sh.flt = on ? { snap, ids: new Set((vids || []).map(v => v.id)) } : null; _shRender(); } });
   }

@@ -35,6 +35,10 @@
   let _autoScrolled = false;
   let _noteMode = null; // null = 通常, noteId = ノートに追加モード
   let _noteScope = null;
+  let _noteOnChange = null; // 絞り込みが変わるたびに、いまの該当動画を渡す（マインドマップの動画の一覧・その場で合わせる v53.161）
+  function _noteNotify(){ if (!_noteOnChange) return; let vids = [], on = false;
+    try { vids = _ctxVideos(null); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) { return; }
+    try { _noteOnChange(vids, on); } catch (e) { console.warn('[uni] onChange', e); } }
   let _noteOnClose = null; // 閉じるときに、絞り込んだ動画と条件を渡す（マインドマップの動画の一覧・試作 v53.158）
   let _noteFresh = null;  // 何も絞っていないライブラリから選ぶ（v53.146・マインドマップ）。開く前の絞り込みの控え。閉じたら戻す // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
@@ -497,6 +501,7 @@
   }
 
   function _rebuildVideoCol() {
+    _noteNotify();
     const existing = document.querySelector('#uni-popup .uni-col-vc');
     if (!existing) return;
     const tmp = document.createElement('div');
@@ -543,6 +548,7 @@
   }
 
   function _render() {
+    _noteNotify();
     // タイトルタブのクエリをグローバルに同期（filter.js の filt() が参照する）
     const D = _D();
     if (!D) window._uniVideoQ = _queries['video'] || '';   // ドリルの窓はライブラリのタイトル検索に触らない
@@ -913,6 +919,7 @@
       if (!_noteScope) _noteScope = (window.videos || []).filter(v => !v.archived); }
     if (opt && opt.fresh && opt.preset) _restoreFilters(opt.preset); // 前に絞った条件から始める（控えは上で取った開く前のライブラリのもの）
     _noteOnClose = opt && typeof opt.onClose === 'function' ? opt.onClose : null;
+    _noteOnChange = opt && typeof opt.onChange === 'function' ? opt.onChange : null;
     _ctx = 'lib';
     _autoScrolled = false;
     _inject();
@@ -1031,6 +1038,7 @@
       _restoreFilters(window._cvFilterBackup);
       window._cvFilterBackup = null;
     }
+    _noteOnChange = null;
     if (_noteOnClose){ const cb = _noteOnClose; _noteOnClose = null; let vids = [], snap = null, on = false;
       try { vids = _ctxVideos(null); snap = _snapshotFilters(); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video']; } catch (e) {}
       try { cb(vids, snap, on); } catch (e) { console.warn('[uni] onClose', e); } }
