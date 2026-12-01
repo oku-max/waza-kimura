@@ -150,7 +150,7 @@ const actsDT = await menuActs('DT');
 ck('A: 条件で作ったリストの「編集」には出さない', actsDT && !actsDT.includes('add'), JSON.stringify(actsDT));
 await A.evaluate(() => window._closePicker?.()); await A.waitForTimeout(300);
 
-// ── B: 動画パネルの「リストに追加」（今までのリストの窓を使う・v53.148 オーナー「すでにあるやんそれつかえよ」）──
+// ── B: 動画パネルの「リストに追加」（今までのリストの窓を使う・v53.149 オーナー「すでにあるやんそれつかえよ」）──
 await A.evaluate(() => window.openVPanel('v7')); await A.waitForTimeout(1500);
 ck('B: 引き出しの「リストに追加」が押せる（ライブラリにある動画）', await A.evaluate(() => !window._vpActKit.state('list', 'v7').off));
 await A.evaluate(() => window._vpActKit.run('list', 'v7', document.body)); await A.waitForTimeout(500);

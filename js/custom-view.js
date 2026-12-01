@@ -961,7 +961,7 @@ function _buildPickerHTML() {
     const modeLbl = v.saveMode === 'dynamic' ? T('cv.dynamic','条件で自動選択') : T('cv.manual','手動選択');
     // 動画が未読込のときは 0 と嘘をつかず「—」を出す
     const cnt = _cvPickerCountLabel(v);
-    // 「リストに追加」の窓（v53.148）: ✓ は「その動画（選んだ動画すべて）が入っている」
+    // 「リストに追加」の窓（v53.149）: ✓ は「その動画（選んだ動画すべて）が入っている」
     const inN = _cvAddIds ? _cvAddIds.filter(id => (v.videoIds || []).includes(id)).length : 0;
     const isActive = _cvAddIds ? (inN > 0 && inN === _cvAddIds.length) : (v.id === _curId && !_cvPickFn);
     const addMeta = _cvAddIds && _cvAddIds.length > 1 && inN && inN < _cvAddIds.length ? ` · <span>${inN}本は入っています</span>` : '';
@@ -1117,7 +1117,7 @@ window.wkListScope = function () {
 // 同じリストの窓（_buildPickerHTML）を開き、押したリストの id を fn に渡すだけ。開いているリスト・_views・動画には触らない。
 // この間は、マスター・新しく作る・整理・テンプレ・編集の行は出さない（選ぶだけの窓）。
 let _cvPickFn = null;
-let _cvAddIds = null;   // 「リストに追加」の窓で入れる動画（v53.148）。null なら今までの窓
+let _cvAddIds = null;   // 「リストに追加」の窓で入れる動画（v53.149）。null なら今までの窓
 window.cvOpenViewPickerFor = function(fn) {
   _cvAddIds = null;
   _cvPickFn = typeof fn === 'function' ? fn : null;
@@ -3687,7 +3687,7 @@ window.cvCloseQuickAdd = function() {
   if (ov && ov.style.display !== 'none' && ov.innerHTML) ov.innerHTML = _buildPickerHTML();
 };
 
-// ── B・C: 動画（1本／選んだ何本か）をリストに入れる（v53.148・オーナー「すでにあるやんそれつかえよ」）──
+// ── B・C: 動画（1本／選んだ何本か）をリストに入れる（v53.149・オーナー「すでにあるやんそれつかえよ」）──
 // 窓は今までのリストの窓（_buildPickerHTML）そのもの。手で選んだリストだけを並べ、押すと開く代わりに入れる。
 // 1本（B）: 押すたびに入れる／外す（✓ が入っている印）。何本か（C）: 足すだけ（外さない）。窓は閉じずに続けて押せる。
 function _cvAddToggle(viewId) {
