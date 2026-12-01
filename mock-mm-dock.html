@@ -87,18 +87,18 @@ body.phone .mk-tag>.mk-n{left:-6px}
   <div class="mk-dock">
     <div class="mk-dock-hd"><b>Xガードスイープ</b><span class="mk-tag"><span class="mk-n">1</span><button class="on" id="vp-more-btn" style="flex-shrink:0;width:26px;height:26px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;display:inline-flex;align-items:center;justify-content:center;position:relative" title="字幕・再生・残す・AI・その他"><svg fill="currentColor" height="15" viewbox="0 0 24 24" width="15"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"></path></svg><span class="vp-gear-ai"></span></button></span><button class="x" title="閉じる">✕</button></div>
     <div class="vp-drawer" id="mk-drawer" style=""><div class="vpd-h"><button class="vpd-back" data-back="" type="button">← 戻る</button><b data-ttl="">⚙ プレイヤー</b><button class="vpd-x" data-x="" type="button">閉じる ✕</button></div><div class="vpd-hint" data-hint=""></div><div class="vpd-g vpd-subg" style="font-size:11.5px;color:var(--text3);padding:6px 2px">CC 字幕 … 動画パネルと同じ字幕の選択（この見本では省略）</div><div data-groups=""><div class="vpd-g vpd-g-play"><div class="vpd-gh">再生</div><div class="vpd-tiles"><button class="vpd-tile" data-k="mir" title="リバース" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><b class="vpd-mir">R|Я</b></span><span class="vpd-nm">リバース</span></button><button class="vpd-tile" data-k="ab" title="ループ再生" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24" width="19"><path d="M4 7h13a3 3 0 0 1 3 3v1"></path><polyline points="14 4 17 7 14 10"></polyline><path d="M20 17H7a3 3 0 0 1-3-3v-1"></path><polyline points="10 20 7 17 10 14"></polyline></svg></span><span class="vpd-nm">ループ再生</span></button></div><div class="vpd-speed"><button class="vp-rate-chip" data-rate="0.5" type="button">0.5×</button><button class="vp-rate-chip" data-rate="0.75" type="button">0.75×</button><button class="vp-rate-chip on" data-rate="1" type="button">1×</button><button class="vp-rate-chip" data-rate="1.25" type="button">1.25×</button><button class="vp-rate-chip" data-rate="1.5" type="button">1.5×</button><button class="vp-rate-chip" data-rate="2" type="button">2×</button></div></div><div class="vpd-g vpd-g-rec"><div class="vpd-gh">残す</div><div class="vpd-tiles"><button class="vpd-tile" data-k="bm" title="ブックマーク" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewbox="0 0 24 24" width="19"><path d="M6 3h12v18l-6-4-6 4z"></path></svg></span><span class="vpd-nm">ブックマーク</span></button><button class="vpd-tile" data-k="loop" title="ループを作る" type="button"><span class="vpd-pn">📌</span><span class="vpd-ic"><span class="drl-pill">LOOP</span></span><span class="vpd-nm">ループを作る</span></button></div></div><div class="vpd-g"><div class="vpd-gh">その他</div><div class="vpd-tiles"><button class="vpd-tile" data-k="vp" title="動画パネルで開く" type="button"><span class="vpd-ic" style="font-size:17px">⛶</span><span class="vpd-nm">動画パネルで開く</span></button></div></div></div><div data-info=""></div></div>
-    <div class="mk-body">
+    <div class="mk-body" id="vpanel">
       <div class="mk-video"><span class="lp" id="mk-lp">↻ 1:35–2:30 をループ中</span><div class="bar"><span>▶</span><span id="mk-t">1:35</span><i id="mk-bar" style="--p:26%"></i><span>6:05</span></div></div>
       <div class="mk-tag"><span class="mk-n">2</span><div id="mk-loops"><div id="vp-loops-AAAAAAAAAAA" style="width:100%"><div class="vp-loops">
-<div class="vp-loops-hd"><span class="vp-loops-lbl">↻ ループ</span><span class="vp-loops-n">2本</span>
-<button class="vp-loops-fold">畳む ▾</button></div>
-<div class="vp-loop-row">
+<div class="vp-sec-hd vp-loops-hd" style="display:flex;align-items:center;width:100%">
+<button aria-expanded="true" class="vp-fold" title="ループを畳む／開く" type="button">−</button><span class="vp-lbl vp-fold-hit vp-loops-lbl">↻ ループ</span><span class="vp-fold-sum vp-fold-hit vp-loops-n"><span class="vp-fold-n">2本</span></span></div>
+<div class="vp-loops-body"><div class="vp-loop-row">
 <button class="vp-loop-t on" title="この区間をくり返し再生">1:35–2:30</button>
 <span class="vp-loop-nm"><b data-user-text="1">Xガードスイープ</b><small>0:55 · 計6回 · 2日前<span class="vp-loop-mir mk-node">● このノード</span></small></span>
 <button class="vp-loop-more" title="回す・直す・名前・削除">⋯</button></div><div class="vp-loop-row">
 <button class="vp-loop-t" title="この区間をくり返し再生">2:30–3:02</button>
 <span class="vp-loop-nm"><b data-user-text="1">スタンドアップだけ</b><small>0:32 · まだやっていない</small></span>
-<button class="vp-loop-more" title="回す・直す・名前・削除">⋯</button></div>
+<button class="vp-loop-more" title="回す・直す・名前・削除">⋯</button></div></div>
 </div></div></div></div>
       <div class="mk-tag"><span class="mk-n">3</span><div id="mk-bms"><div class="vp-row" id="vp-bm-section-AAAAAAAAAAA">
 
@@ -166,7 +166,7 @@ body.phone .mk-tag>.mk-n{left:-6px}
   $('.x').onclick=()=>toast('閉じる（今と同じ）');
   $$('#mk-loops .vp-loop-t').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on'); $$('#mk-loops .vp-loop-t').forEach(x=>x.classList.remove('on')); if(on){b.classList.add('on'); $('#mk-lp').textContent='↻ '+b.textContent.trim()+' をループ中'; seek(b.textContent.trim().split(/[–-]/)[0]);} else $('#mk-lp').textContent='';});
   $$('#mk-loops .vp-loop-more').forEach(b=>b.onclick=()=>toast('⋯ 回す画面で開く／区間を直す／名前を変える／カスタムループに入れる／削除（動画パネルと同じ）'));
-  $$('#mk-loops .vp-loops-fold').forEach(b=>b.onclick=()=>toast('畳む（動画パネルと同じ・この端末だけ）'));
+  $$('#mk-loops .vp-fold, #mk-loops .vp-fold-hit').forEach(b=>b.onclick=()=>toast('＋／− で畳む（動画パネルと同じ・この端末だけ）'));
   document.addEventListener('click',e=>{
     const t=e.target.closest('#mk-bms button'); if(!t) return;
     const tx=t.textContent.trim();
