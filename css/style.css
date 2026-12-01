@@ -2059,13 +2059,18 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-drawer [data-info] .fsec{border:none;padding:0;margin:0;background:transparent}
 .vp-drawer [data-info] .fsec-title,.vp-drawer [data-info] .vp-sec-title{font-size:10px;font-weight:800;letter-spacing:.08em;color:#4a8fe0;padding:9px 2px 6px;margin:0;border-top:1px solid var(--border,#3a3a3a)}
 /* ブックマーク・メモを畳む（v53.138）: 見出しの左の ▾ と、畳んだときの件数・再生中 */
-.vp-fold{flex-shrink:0;width:28px;height:28px;padding:0;margin:-4px 0 -4px -6px;border:none;background:transparent;color:var(--text3);font-size:13px;line-height:28px;cursor:pointer;font-family:inherit;touch-action:manipulation}
-.vp-fold-hit{cursor:pointer;-webkit-user-select:none;user-select:none}   /* 見出しの文字・件数を押しても畳む（v53.139・オーナー「たためない」）*/
-.vp-fold:hover{color:var(--text)}
-.vp-fold-sum{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none}
+.vp-fold{flex-shrink:0;width:26px;height:26px;padding:0;margin:0 2px 0 0;border:1.5px solid var(--border);border-radius:50%;background:var(--surface2);color:var(--text);font-size:15px;font-weight:700;line-height:22px;text-align:center;cursor:pointer;font-family:inherit;touch-action:manipulation}   /* B「左に丸い ＋／−」（v53.140・オーナー決定 mock-vp-fold-design.html） */
+.vp-fold:hover{border-color:var(--text3)}
+.vp-drawer .vp-fold{display:none}   /* ⚙ の「タグ・情報」の中では畳まない */
+.vp-fold-hit{cursor:pointer;-webkit-user-select:none;user-select:none}
+/* 見出しの名前は折り返さず先に場所を取る。件数・再生中・付いているタグは残りの幅で2行まで（ブックマーク名の詰まりを直した v53.121 と同じ考え方） */
+[id^="vp-bm-section-"] .vp-lbl,.vp-fold-lbl,[id^="vp-memo-row-"] .vp-fold-hit:not(.vp-fold-sum){white-space:nowrap;flex-shrink:0}
+.vp-fold-head{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.vp-fold-sum{flex:1 1 auto;min-width:0;margin-left:6px;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .vp-fold-sum:empty{display:none}
-.vp-fold-n{color:var(--text3);white-space:nowrap}
-.vp-fold-now{color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vp-fold-n{color:var(--text3);margin-right:6px;white-space:nowrap}
+.vp-fold-now{color:var(--accent)}
+.vp-fold-tags{color:var(--text2)}
 .vpd-hint{font-size:11px;line-height:1.6;color:var(--vpd-rec);background:color-mix(in srgb,var(--vpd-rec) 10%,transparent);border-radius:8px;padding:6px 9px;margin-bottom:6px}
 .vpd-hint:empty{display:none}
 .vpd-g{padding:9px 0 8px}

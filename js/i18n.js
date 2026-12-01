@@ -1119,7 +1119,7 @@
     '✎ 一括編集':'✎ Bulk edit',
     '✎ 一括編集する':'✎ Bulk edit',
     '✎ 編集':'✎ Edit',
-    'タグ・情報':'Tags & info','ブックマークを畳む／開く':'Collapse / expand bookmarks','メモを畳む／開く':'Collapse / expand memo',
+    'タグ・情報':'Tags & info','ブックマークを畳む／開く':'Collapse / expand bookmarks','メモを畳む／開く':'Collapse / expand memo','スナップショットを畳む／開く':'Collapse / expand snapshots','タグを畳む／開く':'Collapse / expand tags',
     '✏️ ペン':'✏️ Pen',
     '✓ 保存':'✓ Save',
     '✓ 確定':'✓ Confirm',

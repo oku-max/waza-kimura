@@ -1223,18 +1223,37 @@ let _bmNowKey = '';
 // 開いているかどうかはこの端末だけ（localStorage wk_vpFold）。動画のデータには書かない・保存を呼ばない。
 // 隠すのは <style id="vp-fold-style"> だけ（一覧・メモを作り直しても畳んだまま・メモの中身に何も足さない）。
 const _FOLD_KEY = 'wk_vpFold';
-function _foldGet() { try { const o = JSON.parse(localStorage.getItem(_FOLD_KEY) || '{}') || {}; return { bm: o.bm === true, memo: o.memo === true }; } catch (_) { return { bm: false, memo: false }; } }
+// v53.140: スナップショット・タグも畳む（オーナー「スナップショットもたためるように」「あとタグも」）。ボタンは B「左に丸い ＋／−」（オーナー決定 mock-vp-fold-design.html）
+const _FOLD_KS = ['bm', 'memo', 'snap', 'tag'];
+function _foldGet() { let o = {}; try { o = JSON.parse(localStorage.getItem(_FOLD_KEY) || '{}') || {}; } catch (_) {} const f = {}; _FOLD_KS.forEach(k => { f[k] = o[k] === true; }); return f; }
+const _FOLD_TTL = { bm: 'ブックマーク', memo: 'メモ', snap: 'スナップショット', tag: 'タグ' };
+// スナップショット（snapshot-editor.js・ノートでも使う）とタグ（vpanel-v4.js）の見出しには、動画パネルの中でだけボタンを差し込む（部品そのものは変えない・作り直されたら差し直す）
+function _foldDecorate() {
+  const id = window.openVPanelId; if (!id) return;
+  [['snap', document.querySelector(`#vp-snap-section-${CSS.escape(id)} .fsec-title`)], ['tag', document.querySelector(`#vpanel #vp-tag-fsec-${CSS.escape(id)} > .fsec-title`)]].forEach(([k, t]) => {
+    if (!t || t.querySelector('.vp-fold')) return;
+    t.classList.add('vp-fold-head');
+    t.insertAdjacentHTML('afterbegin', _foldBtn(k));
+    const lbl = [...t.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+    if (lbl) { const sp = document.createElement('span'); sp.className = 'vp-fold-hit vp-fold-lbl'; sp.textContent = lbl.textContent.trim(); sp.onclick = () => window.wkVpFold(k); lbl.replaceWith(sp); }
+    if (k === 'tag') t.insertAdjacentHTML('beforeend', `<span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-tag-${id}" onclick="wkVpFold('tag')"></span>`);
+  });
+}
 function _foldApply() {
   const f = _foldGet();
   let st = document.getElementById('vp-fold-style');
   if (!st) { st = document.createElement('style'); st.id = 'vp-fold-style'; document.head.appendChild(st); }
   st.textContent = (f.bm ? '[id^="vp-bm-list-"]{display:none!important}' : '')
-    + (f.memo ? '[id^="vp-memo-row-"] > :not(.vp-memo-stickyhead),[id^="vp-memo-row-"] .vp-memo-stickyhead > :not(.vp-lbl){display:none!important}' : '');
-  document.querySelectorAll('.vp-fold[data-fold]').forEach(b => { const c = f[b.dataset.fold]; b.textContent = c ? '▸' : '▾'; b.setAttribute('aria-expanded', String(!c)); });
+    + (f.memo ? '[id^="vp-memo-row-"] > :not(.vp-memo-stickyhead),[id^="vp-memo-row-"] .vp-memo-stickyhead > :not(.vp-lbl){display:none!important}' : '')
+    + (f.snap ? '[id^="vp-snap-section-"] .fsec > :not(.fsec-title){display:none!important}' : '')
+    + (f.tag ? '#vpanel [id^="vp-tag-fsec-"] > :not(.fsec-title){display:none!important}' : '');   // ⚙ の「タグ・情報」の中（#vpanel の外）は畳まない
+  _foldDecorate();
+  document.querySelectorAll('.vp-fold[data-fold]').forEach(b => { const c = f[b.dataset.fold]; b.textContent = c ? '＋' : '−'; b.setAttribute('aria-expanded', String(!c)); });
   _foldSum();
 }
 function _foldSum() {
   const id = window.openVPanelId; if (!id) return;
+  _foldDecorate();
   const f = _foldGet();
   const bs = document.getElementById('vp-fold-sum-bm-' + id);
   if (bs) {
@@ -1257,6 +1276,16 @@ function _foldSum() {
     }
     if (ms._h !== h) { ms._h = h; ms.innerHTML = h; }
   }
+  const ts = document.getElementById('vp-fold-sum-tag-' + id);
+  if (ts) {
+    let h = '';
+    if (f.tag) {
+      const v = (window.videos || []).find(x => x.id === id);
+      const vals = v && window.tagRegistry?.allTagValues ? [...new Set(window.tagRegistry.allTagValues(v))] : [];
+      h = vals.length ? `<span class="vp-fold-n">${vals.length}個</span><span class="vp-fold-tags">${_escHtml(vals.join('・'))}</span>` : '<span class="vp-fold-n">なし</span>';
+    }
+    if (ts._h !== h) { ts._h = h; ts.innerHTML = h; }
+  }
 }
 window.wkVpFold = function (k) {
   const f = _foldGet(); f[k] = !f[k];
@@ -1265,8 +1294,8 @@ window.wkVpFold = function (k) {
 };
 // メモに何か入れたときは開いて見せる（畳んだまま入れると、入ったのが見えない）
 window.wkVpFoldOpen = function (k) { if (_foldGet()[k]) window.wkVpFold(k); };
+const _foldBtn = k => { const c = _foldGet()[k]; return `<button type="button" class="vp-fold" data-fold="${k}" onclick="event.stopPropagation();wkVpFold('${k}')" aria-expanded="${!c}" title="${_FOLD_TTL[k]}を畳む／開く">${c ? '＋' : '−'}</button>`; };
 _foldApply();
-const _foldBtn = k => { const c = _foldGet()[k]; return `<button type="button" class="vp-fold" data-fold="${k}" onclick="event.stopPropagation();wkVpFold('${k}')" aria-expanded="${!c}" title="${k === 'bm' ? 'ブックマーク' : 'メモ'}を畳む／開く">${c ? '▸' : '▾'}</button>`; };
 
 function _bmNowSync(force) {
   const id = window.openVPanelId; if (!id) return;

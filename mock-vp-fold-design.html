@@ -18,7 +18,24 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .banner{background:#3a2f12;color:#f3dc9f;font-size:12px;line-height:1.7;padding:10px 14px}
 .banner b{color:#fff}
 .grid{display:flex;flex-wrap:wrap;gap:14px;padding:12px;justify-content:center}
-.case{width:340px}
+.case{width:var(--cw,340px)}
+.wbar{padding:10px 14px 0;font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wbar button{border:1.5px solid var(--border);border-radius:8px;background:transparent;padding:4px 10px;font-size:12px;font-weight:700}
+.wbar button.on{border-color:var(--accent);background:var(--sel-bg)}
+.wbar small{color:var(--text3);font-size:11px}
+/* 狭い幅: 見出しの名前は1行目に折らずに・件数と再生中は2行目へ（v53.125 の仕切りの名前と同じ） */
+.col{container-type:inline-size}
+.hd{flex-wrap:wrap;row-gap:2px}
+@container (max-width: 300px){
+  .hd .sum{order:9;flex-basis:100%;padding-left:var(--sumpad,0)}
+  .B .hd .sum,.C .hd .sum{--sumpad:34px}
+}
+@container (max-width: 260px){
+  .tb{min-width:26px;height:26px;font-size:12px}
+  .tools{gap:3px}
+  .A .chev{width:22px}
+  .D .word{padding:4px 7px}
+}
 .case h2{font-size:13px;margin:4px 2px 2px}
 .case p{font-size:11px;color:var(--text3);line-height:1.6;margin:0 2px 8px;min-height:3.2em}
 .col{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px}
@@ -31,7 +48,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .sum{flex:1;min-width:0;display:flex;gap:6px;align-items:center;font-size:11px;white-space:nowrap;overflow:hidden}
 .sum .n{color:var(--text3)}
 .sum .now{color:var(--accent);overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tools{display:flex;gap:4px;flex-shrink:0}
+.tools{display:flex;gap:4px;flex-shrink:0;margin-left:auto}
 .tb{min-width:30px;height:28px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px}
 .tb.dot{position:relative}.tb.dot::after{content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .bm{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #3a3a3c;font-size:12px}
@@ -64,6 +81,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <body>
 <div class="banner"><b>見本です。</b>見出しの行を押すと畳む／開くが切り替わります（どの案でも、見出しの文字のどこを押しても畳めるようにします）。<br>
 4つとも、ブックマーク・メモ・スナップショット・タグ に同じ形で付けます。ブックマークだけ最初から畳んだ形にしてあります。</div>
+<div class="wbar">右の列の幅: <span id="wbtns"></span> <small>（オーナーのスマホの横向き・縦向きの右の列はおよそ 300〜360px）</small></div>
 <div class="grid" id="grid"></div>
 <div class="note">
 <b>「ブックマ／ク」の折れ:</b> 見出しの名前（ブックマーク・MEMO・SNAPSHOT・タグ）は折り返さず先に場所を取り、件数と再生中の名前は残りの幅で入りきらない分を … にします（ブックマーク名の詰まりを直した v53.121 と同じ考え方）。<br>
@@ -101,6 +119,10 @@ function render(){
     '</div></div>').join('');
 }
 window.ST = {};
+const WS=[360,320,290,260,230];
+function wbtns(){document.getElementById('wbtns').innerHTML=WS.map(w=>`<button data-w="${w}" class="${(window.CW||340)==w?'on':''}">${w}px</button>`).join('');}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;window.CW=+b.dataset.w;document.documentElement.style.setProperty('--cw',(window.CW+22)+'px');wbtns();});
+wbtns();
 document.addEventListener('click', e => { const h = e.target.closest('.hd'); if (!h) return; const sec = h.closest('.sec'); const key = sec.dataset.c + sec.dataset.k; window.ST[key] = !sec.classList.contains('closed'); render(); });
 render();
 </script>

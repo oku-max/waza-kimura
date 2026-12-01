@@ -4,7 +4,7 @@
 //   ② ⚙ で引き出し: 字幕／再生／残す／AI／その他・線で区切る・画面に収まる・字幕が無ければ要約は押せない
 //   ③ 再生の切り替えは開いたまま・速度　④ ブックマーク・ループを作る（2回押し）は今までのボタンと同じ
 //   ⑤ この端末で撮れないなら写真は押せない　⑥ ショートカットは4つまで・⚙ と ☰ の間・押すと同じ動き・アカウントに送る
-//   ⑩ 残すの「タグ・情報」で下の欄を引き出しの中へ　⑪ ブックマーク・メモを畳む
+//   ⑩ 残すの「タグ・情報」で下の欄を引き出しの中へ　⑪ ブックマーク・メモを畳む　⑫ スナップショット・タグも畳む・狭い列でも見出しの名前が折れない
 //   ⑦ 設定の画面でも選べる　⑧ 新しい方を採る・既定（何も選んでいない）は送らない・ほかのアカウントの控えは使わない
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
@@ -292,7 +292,7 @@ for (const width of W ? [W] : [1300, 390]) {
   ck('⑪ 畳んだ見出しに 件数＋再生中のブックマーク名／行数', /^3件▶ 1:35/.test(f1.bmSum) && /\d+行/.test(f1.memoSum), f1);
   ck('⑪ この端末だけに覚える・保存を呼ばない', f1.ls.bm === true && f1.ls.memo === true && f1.saves === f0.saves, f1);
   await pg.evaluate(id => window.openVPanel(id), ID); await pg.waitForSelector('#vp-bm-list-' + ID, { state: 'attached' }); await wait(200);
-  ck('⑪ 開き直しても畳んだまま', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display === 'none' && document.querySelector('#vp-bm-section-' + id + ' .vp-fold').textContent === '▸', ID));
+  ck('⑪ 開き直しても畳んだまま', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-bm-list-' + id)).display === 'none' && document.querySelector('#vp-bm-section-' + id + ' .vp-fold').textContent === '＋', ID));
   await pg.click('#vp-ts-btn-' + ID); await wait(250);
   ck('⑪ 畳んだまま ⏱ を押すとメモが開く', await pg.evaluate(id => getComputedStyle(document.getElementById('vp-memo-' + id)).display !== 'none' && JSON.parse(localStorage.getItem('wk_vpFold')).memo === false, ID));
   await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(200);
@@ -305,7 +305,29 @@ for (const width of W ? [W] : [1300, 390]) {
   await pg.click('#vp-bm-section-' + ID + ' .vp-lbl.vp-fold-hit'); await pg.click('#vp-memo-row-' + ID + ' .vp-fold-hit'); await wait(200);
   const back = await pg.evaluate(id => [getComputedStyle(document.getElementById('vp-bm-list-' + id)).display, getComputedStyle(document.getElementById('vp-memo-' + id)).display], ID);
   ck('⑪ 「🔖 ブックマーク」「Memo」の文字を押しても畳む・もう一度で開く', lb1 === 'none' && lm1 === 'none' && back.every(d => d !== 'none'), { lb1, lm1, back });
-  ck('⑪ ▾ の押せる範囲は 28px 以上', await pg.evaluate(id => document.querySelector('#vp-bm-section-' + id + ' .vp-fold').getBoundingClientRect().width >= 28, ID));
+  ck('⑪ 畳むボタンは左の丸い ＋／−（B・v53.140）・押せる範囲 26px 以上', await pg.evaluate(id => { const b = document.querySelector('#vp-bm-section-' + id + ' .vp-fold'), r = b.getBoundingClientRect(); return r.width >= 26 && b.textContent === '−' && getComputedStyle(b).borderRadius === '50%'; }, ID));
+  // スナップショット・タグも畳む（v53.140）
+  await wait(700);
+  const sp0 = await pg.evaluate(id => ({ snapBtn: !!document.querySelector('#vp-snap-section-' + id + ' .fsec-title .vp-fold'), tagBtn: !!document.querySelector('#vpanel #vp-tag-fsec-' + id + ' > .fsec-title .vp-fold') }), ID);
+  ck('⑫ スナップショット・タグの見出しにも ＋／−', sp0.snapBtn && sp0.tagBtn, sp0);
+  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-tag-fsec-' + ID + ' > .fsec-title .vp-fold-lbl'); await wait(700);
+  const sp1 = await pg.evaluate(id => { const sec = document.querySelector('#vp-snap-section-' + id + ' .fsec'), tg = document.getElementById('vp-tag-fsec-' + id);
+    return { snapHidden: [...sec.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), snapTitle: getComputedStyle(sec.querySelector('.fsec-title')).display !== 'none',
+      tagHidden: [...tg.children].filter(e => !e.classList.contains('fsec-title')).every(e => getComputedStyle(e).display === 'none'), tagSum: document.getElementById('vp-fold-sum-tag-' + id)?.textContent, ls: JSON.parse(localStorage.getItem('wk_vpFold')) }; }, ID);
+  ck('⑫ スナップショット（＋ボタン）・タグ（見出しの文字）で畳む・見出しは残る・タグは付いているものを見出しに', sp1.snapHidden && sp1.snapTitle && sp1.tagHidden && /なし|\d+個/.test(sp1.tagSum) && sp1.ls.snap && sp1.ls.tag, sp1);
+  // ⚙ の「タグ・情報」の中のタグは畳まない
+  await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await pg.click('#vp-more-menu [data-k="info"]'); await wait(200);
+  const inD = await pg.evaluate(id => { const tg = document.getElementById('vp-tag-fsec-' + id); return { inDrawer: !!document.getElementById('vp-more-menu')?.contains(tg), shown: [...tg.children].filter(e => !e.classList.contains('fsec-title')).some(e => getComputedStyle(e).display !== 'none'), btn: getComputedStyle(tg.querySelector('.vp-fold')).display }; }, ID);
+  ck('⑫ 「タグ・情報」の中ではタグは畳まず、＋／− も出さない', inD.inDrawer && inD.shown && inD.btn === 'none', inD);
+  await pg.evaluate(() => window.wkVpDrawerClose?.());
+  await pg.click('#vp-snap-section-' + ID + ' .vp-fold'); await pg.click('#vpanel #vp-tag-fsec-' + ID + ' > .fsec-title .vp-fold'); await wait(200);
+  // 狭い列でも見出しの名前は折れない（「ブックマ／ク」・v53.121 と同じ考え方）
+  await pg.evaluate(id => { const v = window.videos[0]; v.bookmarks.push({ time: 99, label: 'とても長いブックマークの名前で見出しの横の幅を使い切るくらいの長さ', note: '' }); }, ID);
+  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await setT(100); await wait(800);
+  const nw = await pg.evaluate(id => { const l = document.querySelector('#vp-bm-section-' + id + ' .vp-lbl'), s = document.getElementById('vp-fold-sum-bm-' + id);
+    const lh = parseFloat(getComputedStyle(l).lineHeight) || 16; return { lblH: l.getBoundingClientRect().height, lh, sumLines: Math.round(s.getBoundingClientRect().height / (parseFloat(getComputedStyle(s).lineHeight) || 15)) }; }, ID);
+  ck('⑫ 畳んだ見出しの「ブックマーク」は1行・件数と再生中は2行まで', nw.lblH < nw.lh * 1.6 && nw.sumLines <= 2, nw);
+  await pg.click('#vp-bm-section-' + ID + ' .vp-fold'); await wait(150);
 
   const dd = await pg.evaluate(() => { const a = window.videos[0], b = JSON.parse(window.__snapV)[0];
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
