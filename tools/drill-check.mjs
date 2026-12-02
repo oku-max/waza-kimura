@@ -637,6 +637,19 @@ const FAKE_YT = () => {
   let vb = await pg.evaluate(() => { const el = document.getElementById('drl-vpbar'); return el && { in: el.parentElement?.id, first: el.parentElement.firstElementChild === el, nm: el.querySelector('.drl-vb-nm').textContent, n: el.querySelector('.drl-vb-n')?.textContent, st: window.wkDrillNavState() }; });
   const firstName = await pg.evaluate(id => document.querySelector(`#drillsTab .card[data-id="${id}"] .card-title [data-user-text]`)?.textContent, order[0]);
   ck('⑧b Picks から開くと、動画パネルの題名の上にループ／★ の名前と何件目かが出る', vb && vb.in === 'vpanel-title-area' && vb.first && vb.nm === firstName && vb.n === `1/${order.length}` && !vb.st.seq, [vb, firstName]);
+  // 帯の名前を押して、再生したまま名前を変える（v53.178）
+  const rnId = (await pg.evaluate(() => window.wkDrillNavState())).id, rnStar = rnId.startsWith('bm|');
+  if (!rnStar) {
+    const t0 = (await yt()).t;
+    await pg.click('#drl-vpbar .drl-vb-nm'); await wait(150);
+    await pg.fill('#drl-vpbar .drl-vb-inp', '帯で変えた名前'); await wait(700);
+    ck('⑧b 名前を打っている間も帯は消えず、再生は止まらない', await pg.evaluate(() => !!document.querySelector('#drl-vpbar .drl-vb-inp')) && (await yt()).t > t0, [t0, await yt()]);
+    await pg.press('#drl-vpbar .drl-vb-inp', 'Enter'); await wait(300);
+    ck('⑧b Enter でループの名前が変わる（書くのは名前だけ・動画は変えない）', (await store()).items[rnId].title === '帯で変えた名前' && await pg.evaluate(() => document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent === '帯で変えた名前' && window.openVPanelId === 'AAAAAAAAAAA'));
+    await pg.click('#drl-vpbar .drl-vb-nm'); await wait(150);
+    await pg.fill('#drl-vpbar .drl-vb-inp', 'やめる名前'); await pg.press('#drl-vpbar .drl-vb-inp', 'Escape'); await wait(300);
+    ck('⑧b Esc では変えない', (await store()).items[rnId].title === '帯で変えた名前');
+  } else ck('⑧b ★ のブックマークの名前は帯では変えない（押せない）', await pg.evaluate(() => !document.querySelector('#drl-vpbar .drl-vb-nm.ed')));
   await pg.click('#drl-vpbar button[title="次の区間"]'); await wait(1200);
   vb = await pg.evaluate(() => ({ st: window.wkDrillNavState(), nm: document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent }));
   ck('⑧b 帯の ⏭ で次の区間へ・名前も替わる', vb.st.id === order[1] && !!vb.nm, vb);

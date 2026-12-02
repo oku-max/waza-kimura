@@ -9877,6 +9877,8 @@ window._vpDrillKit = {
   },
   seek: (sec) => _seekTo(sec),
   duration: (id) => _getDurationSec(id),
+  // 再生を止める（v53.178・Picks の連続再生が最後まで行ったとき。前は Drive の <video> しか止めておらず、YouTube はそのまま流れ続けた）
+  pause() { try { if (_gdVideoEl) _gdVideoEl.pause(); else if (_vmPlayer) _vmPlayer.pause?.(); else if (_ytPlayer && _ytPlayerReady) _ytPlayer.pauseVideo(); } catch (e) {} },
   // 保存したループ（ドリル）を動画パネルでくり返す（v53.115）。ループ再生のバー（_ab）と同じ仕組み・同じ止め方（バーの ✕）。
   // 反転・速度は変えない（区間だけ）。動画のデータには書かない
   loop(a, b) {

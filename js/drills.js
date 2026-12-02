@@ -943,7 +943,7 @@
     if (!NAV) return false;
     for (let step = 1; step < NAV.ids.length + 1; step++) {
       const j = NAV.i + dir * step;
-      if (auto && j >= NAV.ids.length) { NAV.seq = false; navBar(); toast('連続再生が終わりました'); try { window._vpDrillKit && document.querySelector('#vpanel video')?.pause(); } catch (e) {} return false; }
+      if (auto && j >= NAV.ids.length) { NAV.seq = false; navBar(); toast('連続再生が終わりました'); try { KIT()?.pause?.(); } catch (e) {} return false; }
       const jj = ((j % NAV.ids.length) + NAV.ids.length) % NAV.ids.length, d = item(NAV.ids[jj]);
       if (NAV.ids.length < 2) return false;
       if (d && videoOf(d.vid)) { NAV.i = jj; openItem(d); navBar(); return true; }
@@ -971,19 +971,35 @@
     const area = document.getElementById('vpanel-title-area'), d = NAV && item(NAV.ids[NAV.i]);
     let el = document.getElementById('drl-vpbar');
     if (!area || !d || window.openVPanelId !== d.vid) { el?.remove(); return; }
+    if (NAV.editing && el && el.parentElement === area) return;   // 名前を打っている間は描き直さない
     const many = NAV.ids.length > 1;
     const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, NAV.seq, seqRep(), NAV.done || 0].join('|');
     if (el && el.parentElement === area && el.dataset.sig === sig) return;
     if (!el) { el = document.createElement('div'); el.id = 'drl-vpbar'; }
     el.dataset.sig = sig;
     el.innerHTML = `<span class="drl-vb-k ${isStar(d) ? 'star' : 'loop'}">${isStar(d) ? '★'.repeat(d.star) : '↻'}</span>
-      <span class="drl-vb-nm" data-user-text="1">${esc(d.title)}</span><span class="drl-vb-r">${fmt(d.a)}–${fmt(d.b)}</span>
+      <span class="drl-vb-nm${isStar(d) ? '' : ' ed'}" data-user-text="1"${isStar(d) ? '' : ' onclick="wkDrillBarRename()" title="押して名前を変える"'}>${esc(d.title)}</span><span class="drl-vb-r">${fmt(d.a)}–${fmt(d.b)}</span>
       ${many ? `<span class="drl-vb-n">${NAV.i + 1}/${NAV.ids.length}</span><button onclick="wkDrillNavGo(-1)" title="前の区間">⏮</button><button onclick="wkDrillNavGo(1)" title="次の区間">⏭</button>
       <button class="drl-vb-seq${NAV.seq ? ' on' : ''}" onclick="wkDrillSeqTog()" title="一覧の順に、区間だけを続けて再生">${NAV.seq ? '■ <span>連続再生中</span>' : '▶ <span>連続再生</span>'}</button>
       <button class="drl-vb-rep" onclick="wkDrillSeqRep()" title="連続再生で、各区間を何回流してから次へ進むか（押すたびに 1→2→3→5 回）">×${seqRep()}${NAV.seq && seqRep() > 1 ? `<small> ${(NAV.done || 0) + 1}/${seqRep()}</small>` : ''}</button>` : ''}
       <button onclick="wkDrillNavEnd()" title="この帯を消す（ふつうの再生に戻る）">✕</button>`;
     if (el.parentElement !== area || area.firstChild !== el) area.insertBefore(el, area.firstChild);
   }
+  // 帯の名前を押して、その場でループの名前を変える（v53.178・オーナー「ループの名前は再生中でも編集できるようにしたい」）。
+  // 再生は止めない。書くのは名前だけ（wkDrillRename と同じ1件）。空・同じ名前・Esc では書かない。★ のブックマークの名前はここでは変えない（動画のデータなので動画パネルのブックマークで）
+  window.wkDrillBarRename = function () {
+    const d = NAV && item(NAV.ids[NAV.i]), sp = document.querySelector('#drl-vpbar .drl-vb-nm'); if (!d || isStar(d) || !sp || NAV.editing) return;
+    NAV.editing = true;
+    const inp = document.createElement('input'); inp.className = 'drl-vb-inp'; inp.value = d.title; inp.maxLength = 120; inp.setAttribute('data-user-text', '1');
+    sp.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const end = save => { if (done) return; done = true; const t = inp.value.trim(), cur = drill(d.id);
+      if (save && cur && t && t !== cur.title) put('items', { ...cur, title: t.slice(0, 120) });
+      if (NAV) NAV.editing = false; const el = document.getElementById('drl-vpbar'); if (el) el.dataset.sig = ''; navBar(); window.wkLoopsRefresh?.(); };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
+    ['keyup', 'keypress', 'click', 'pointerdown'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
+    inp.addEventListener('blur', () => end(true));
+  };
   const REPS = [1, 2, 3, 5];
   const seqRep = () => REPS.includes(prefs.seqRep) ? prefs.seqRep : 1;   // この端末だけ（wk_drillPrefs.seqRep）
   window.wkDrillSeqRep = () => { prefs.seqRep = REPS[(REPS.indexOf(seqRep()) + 1) % REPS.length]; savePrefs(); navBar(); };
