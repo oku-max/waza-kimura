@@ -379,7 +379,12 @@ await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v7"]'
 await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(700);
 if (SHOT) await A.screenshot({ path: SHOT + '/preview-fold.png' });
 vz = await vidSz();
-ck('開いた折りたたみ: 段は一覧の上で重ならない・幅いっぱい・見る動画は段の高さを使い切る', vz && vz.db <= vz.st + 2 && vz.dl === 0 && vz.dr >= 883 && vz.h >= (vz.db - vz.dt) - 150, JSON.stringify(vz));
+ck('開いた折りたたみ（横長）: 一覧は右・段はその左で上から下まで・見る動画は段の幅いっぱい（v53.174・オーナー「動画サイズ小さいな」。前は一覧の上の細い帯で 140px ほど）', vz && vz.sl > 884 / 2 && Math.abs(vz.dr - vz.sl) <= 2 && vz.dt <= 60 && vz.w >= vz.dw - 4 && vz.w >= 380, JSON.stringify(vz));
+// 動画の本当の縦横比で枠を作る（v53.174。Drive は 4:3 と決め打ちしていたので 16:9 の動画の上下が黒く小さく見えた）
+const ar = await A.evaluate(async () => { const w = document.querySelector('#mm-dock-body .node-yt-div'); w.dataset.platform = 'gdrive';
+  const v = document.createElement('video'); Object.defineProperty(v, 'videoWidth', { value: 1920 }); Object.defineProperty(v, 'videoHeight', { value: 1080 });
+  w.appendChild(v); v.dispatchEvent(new Event('loadedmetadata')); await new Promise(r => setTimeout(r, 50)); const r = w.getBoundingClientRect(); v.remove(); return r.width / r.height; });
+ck('Drive の動画は読み込めたら本当の縦横比（16:9）の枠になる', Math.abs(ar - 16 / 9) < 0.05, ar);
 // 再生できないとき黙らない（v53.173・オーナー「YouTube は押しても再生されない」「ドライブ動画は再生されない」）
 await A.evaluate(() => { window.YT.Player = function (el, opts) { setTimeout(() => opts?.events?.onError?.({ data: 150 }), 30); return new Proxy({ destroy: () => {} }, { get: (o, k) => k in o ? o[k] : (() => undefined) }); }; });
 await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(300);

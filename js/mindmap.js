@@ -204,6 +204,7 @@
     _wireGrids();
     $('dock-x').onclick = _closeDock;
     _wireDockGrip(); _wireDlist(); _shWire();
+    $('dock-body').addEventListener('loadedmetadata', () => _fitDockVideo(), true); // 動画の縦横比が分かったら測り直す（メディアの出来事は伝わらないので捕まえる側で）
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (_dockId) _fitDockVideo(); }).observe($('dock'));
     // 段の中の ⋮ は、この画面のメニュー（動画パネルで開く・変える・外す）
     $('dock').addEventListener('click', e => { const b = e.target.closest('.node-menu-btn'); if (!b || !_dockId) return; e.stopPropagation(); e.preventDefault(); _vidMenu(_dockId, b); }, true);
@@ -1328,7 +1329,9 @@
   // ── 再生の段（v53.096・オーナー決定 mock-mm-video.html の C）─────────────
   // スマホは画面の下、PC（横幅 900px 以上）は右側。マップは残りの所に見え、押したノードがその真ん中に来る。
   // 中身は既存のマップの動画ノードの部品そのもの（flowchart.js の _fcVidKit）。同時に1本。
-  const _dockSide = () => innerWidth >= 900;
+  // 段・一覧を右側に出す横長の画面（CSS の @media と同じ。v53.174 から開いた折りたたみ・横向きのタブレットも＝オーナー「動画サイズ小さいな」）
+  const _WIDE = '(min-width:900px), (orientation:landscape) and (min-width:700px) and (min-height:561px)';
+  const _dockSide = () => matchMedia(_WIDE).matches;
   const _compact = () => matchMedia('(orientation:landscape) and (max-height:560px), (max-width:560px)').matches; // スマホ（CSS の @media と同じ・v53.167） // CSS の @media と同じ（表示の大きさでは変わらない）
   function _thumbOf(c){
     const raw = String(c.videoId || '').replace(/^yt-/, '').replace(/^gd-/, ''); const p = c.platform || 'youtube';
@@ -1504,7 +1507,9 @@
   // 動画の大きさは段の高さから決める（タイトル行・ループ・ブックマークの見出しを引いた残り）。横幅を超えるときだけ横幅に合わせる
   function _fitDockVideo(){
     const body = $('dock-body'); const wrap = body.querySelector('.node-yt-div'); if (!wrap) return;
-    const ratio = wrap.dataset.platform === 'gdrive' ? 4 / 3 : 16 / 9;
+    // Drive の <video> は読み込めたら本当の縦横比で（v53.174。4:3 の枠に 16:9 の動画が入って上下が黒く小さく見えていた）
+    const gv = wrap.querySelector('video'), real = gv && gv.videoWidth && gv.videoHeight ? gv.videoWidth / gv.videoHeight : 0;
+    const ratio = real || (wrap.dataset.platform === 'gdrive' ? 4 / 3 : 16 / 9);
     const dock = $('dock'); let used = 0;
     if (!_dockSide()) used += dock.querySelector('.mm-dock-grip')?.offsetHeight || 0; // PC ではつまみは左の縁に重なるので高さを取らない
     used += dock.querySelector('.mm-dock-hd')?.offsetHeight || 0;
@@ -1579,7 +1584,7 @@
   // 絞り込みは今のフィルターの窓そのもの（uniOpenForNote の fresh・閉じたときの絞り込みを一覧に出す）。リストは今のリストの窓、ループは今のループ。
   // 書くのはマップ（ノード・線・abState）だけ。動画・リスト・ループのデータは読むだけ。↶ 1回で戻る。
   // 試作なので出すのは ?mmshelf=1 を付けて開いた端末（localStorage wk_mmShelfTrial・?mmshelf=0 で戻る）とオーナーだけ。
-  const _shelfSide = () => matchMedia('(min-width:900px), (orientation:landscape) and (max-height:560px)').matches; // CSS の @media と同じ（右に出すか）
+  const _shelfSide = () => matchMedia(_WIDE + ', (orientation:landscape) and (max-height:560px)').matches; // CSS の @media と同じ（右に出すか）
   const SHELF_TRIAL = 'wk_mmShelfTrial', SHELF_PREF = 'wk_mmShelf';
   try { const q = new URLSearchParams(location.search).get('mmshelf'); if (q === '1') localStorage.setItem(SHELF_TRIAL, '1'); else if (q === '0') localStorage.removeItem(SHELF_TRIAL); } catch (e) {}
   function _shelfOn(){ try { if (localStorage.getItem(SHELF_TRIAL) === '1') return true; } catch (e) {} return !!window.wkIsOwner?.(); }
