@@ -62,7 +62,7 @@ await pg.evaluate(() => {
   window.videos.length = 0;
   ['AAAAAAAAAAA','BBBBBBBBBBB','CCCCCCCCCCC','DDDDDDDDDDD'].forEach(id => window.videos.push({ id, ytId: id, pt:'youtube', title:'V'+id[0], tb:[], cat:[], pos:[], tags:[], bookmarks:[] }));
   window.__vsnap = JSON.stringify(window.videos);
-  window._firebaseCurrentUser = () => ({ uid:'u1', getIdToken: async () => 'tok' });
+  window._firebaseCurrentUser = () => ({ uid:'u1', email:'okujournal@gmail.com', getIdToken: async () => 'tok' });   // AI を使う作り方はオーナーだけ（v53.181）
   window.__tokAsked = 0;
   window.google = { accounts: { oauth2: { initTokenClient: () => ({ requestAccessToken: () => { window.__tokAsked++; } }) } } };
 });

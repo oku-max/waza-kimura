@@ -147,9 +147,16 @@
       const cj = K.chapJob?.();
       const mine = cj && cj.id === id;
       const yt = K.ytChaps?.(id);
-      let st = '';
+      // AI を使う作り方はオーナーだけ（v53.181）。ほかの人は YouTube のチャプターの取り込みだけ
+      const own = !!K.isOwner?.();
+      const isYtV = !!(K.ytChaps && K.ytChaps(id) !== null);   // null＝YouTube の動画ではない
+      let st = '', off = false;
       if (block) st = block;
-      else {
+      else if (!own) {
+        if (!isYtV) { st = 'YouTubeの動画だけで使えます'; off = true; }
+        else if (Array.isArray(yt) && !yt.length) { st = 'この動画にはYouTubeのチャプターがありません'; off = true; }
+        else if (Array.isArray(yt)) st = `この動画にはYouTubeのチャプターが${yt.length}個あります（取り込めます）`;
+      } else {
         const parts = [];
         if (Array.isArray(yt) && yt.length) parts.push(`この動画にはYouTubeのチャプターが${yt.length}個あります（取り込めます）`);
         if (has === false) parts.push('字幕が無いときは、字幕を作ってからブックマークを検出します');
@@ -158,9 +165,10 @@
       const btn = mine && cj.phase === 'run' ? `<button class="vp-ai-run busy" data-run="chap"><span class="vp-flow-spin"></span>${el(cj.start)}</button>`
         : mine && cj.phase === 'ready' ? `<button class="vp-ai-run" data-run="chap">確認する</button>`
         : mine ? `<button class="vp-ai-run" data-run="chap">開く</button>`
-        : `<button class="vp-ai-run" data-run="chap" ${block ? 'disabled' : ''}>実行</button>`;
-      rows.push({ k: 'chap', ic: '📑', nm: '自動ブックマーク', ds: '話の区切りを見つけて、ブックマークにします。', st, cls: '', btn,
-        dis: !!(block && !mine), busy: !!(mine && cj.phase === 'run'), start: mine ? cj.start : 0, go: mine && cj.phase === 'ready' ? '確認する' : mine ? '開く' : '' });
+        : `<button class="vp-ai-run" data-run="chap" ${block || off ? 'disabled' : ''}>実行</button>`;
+      rows.push({ k: 'chap', ic: '📑', nm: '自動ブックマーク',
+        ds: own ? '話の区切りを見つけて、ブックマークにします。' : 'YouTubeのチャプターを取り込んで、ブックマークにします。', st, cls: '', btn,
+        dis: !!((block || off) && !mine), busy: !!(mine && cj.phase === 'run'), start: mine ? cj.start : 0, go: mine && cj.phase === 'ready' ? '確認する' : mine ? '開く' : '' });
     }
     {
       const sj = window.vpSumRangeBusy?.();

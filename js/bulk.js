@@ -897,6 +897,68 @@ const _bulkEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':
 const _bulkSelVids = () => [...(window.selIds || new Set())]
   .map(id => (window.videos || []).find(v => v.id === id)).filter(Boolean);
 
+// 長さ・間隔の書き方（切り上げない）
+const _bulkDurLabel = d => { d = Math.floor(Number(d) || 0); if (!d) return '';
+  const h = Math.floor(d / 3600), m = Math.floor((d % 3600) / 60), s = d % 60;
+  return h ? `${h}時間${m}分` : m ? `${m}分${s ? s + '秒' : ''}` : `${s}秒`; };
+const _bulkEvery = (d, n) => { const a = Math.floor((Number(d) || 0) / n); if (a <= 0) return '';
+  return a >= 60 ? `約${Math.floor(a / 60)}分${a % 60 ? (a % 60) + '秒' : ''}` : `約${a}秒`; };
+// 1本のときの件数の画面と同じ書き方（平均 約◯分ごと）。動画ごとに長さが違うので、いちばん短い〜長いで出す
+const _bulkAvg = a => a >= 60 ? `約${Math.floor(a / 60)}分` : `約${a}秒`;
+let _bulkChapSt = null;   // 開いている間だけ { targets, n, yt:{id: 配列|null} }
+
+function _bulkChapOptDesc(n) {
+  const ds = (_bulkChapSt?.targets || []).filter(v => !_bulkChapYtN(v)).map(v => Number(v.duration) || 0).filter(Boolean);
+  if (!ds.length) return '動画全体にまんべんなく';
+  const lo = _bulkAvg(Math.floor(Math.min(...ds) / n)), hi = _bulkAvg(Math.floor(Math.max(...ds) / n));
+  return lo === hi ? `動画全体にまんべんなく（平均 ${lo}ごと）` : `動画全体にまんべんなく（平均 ${lo}〜${hi}ごと）`;
+}
+const _bulkChapYtN = v => { const y = _bulkChapSt?.yt?.[v.id]; return Array.isArray(y) ? y.length : 0; };
+// 動画ごとの1行: 長さ・件数 → 何秒ごと（YouTube のチャプターがある動画は、その個数）
+function _bulkChapRowsHTML() {
+  const st = _bulkChapSt; if (!st) return '';
+  return st.targets.map((v, i) => {
+    const yn = _bulkChapYtN(v), dl = _bulkDurLabel(v.duration);
+    const line = yn ? `YouTubeのチャプター ${yn}個を取り込みます（件数の設定は使いません）`
+      : dl ? `長さ ${dl} ・ ${st.n}件 → ${_bulkEvery(v.duration, st.n) || '約1秒'}ごと`
+      : `長さが分かりません ・ ${st.n}件`;
+    return `<div class="bulk-chap-row" data-id="${_bulkEsc(v.id)}" style="padding:6px 0;${i ? 'border-top:0.5px solid var(--border)' : ''}">
+      <div style="font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="color:var(--text3);font-weight:400">${i + 1}.</span> <span data-user-text="1">${_bulkEsc(v.title || v.id)}</span></div>
+      <div class="bulk-chap-row-d" style="font-size:11px;color:${yn ? 'var(--accent)' : 'var(--text2)'};margin-top:1px">${line}</div></div>`;
+  }).join('');
+}
+function _bulkChapPaint() {
+  const st = _bulkChapSt; if (!st) return;
+  const K = window._vpChapKit || {};
+  document.querySelectorAll('#bulk-chap-opts .bulk-chap-opt').forEach(b => {
+    const on = b.dataset.g === String(st.n);
+    b.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
+    b.style.background  = on ? 'var(--gold-soft)' : 'transparent';
+    b.classList.toggle('on', on);
+    const d = b.querySelector('.bulk-chap-opt-d'); if (d) d.textContent = _bulkChapOptDesc(Number(b.dataset.g));
+  });
+  const hid = document.getElementById('bulk-chap-count'); if (hid) hid.value = String(st.n);
+  const rows = document.getElementById('bulk-chap-rows'); if (rows) rows.innerHTML = _bulkChapRowsHTML();
+  const hint = document.getElementById('bulk-chap-numhint'), num = document.getElementById('bulk-chap-num');
+  if (hint && num) {
+    const raw = String(num.value || '').trim(), bad = !!raw && !K.countOf?.(raw);
+    hint.textContent = bad ? `${K.min || 1}〜${K.max || 100}の数字で入れてください` : `${K.min || 1}〜${K.max || 100}件で入れられます`;
+    hint.style.color = bad ? 'var(--red,#e05a4a)' : 'var(--text3)';
+  }
+}
+window._bulkChapPick = function(k) {
+  if (!_bulkChapSt) return;
+  _bulkChapSt.n = Number(k) || 20;
+  const num = document.getElementById('bulk-chap-num'); if (num) num.value = '';
+  _bulkChapPaint();
+};
+window._bulkChapNum = function(val) {
+  if (!_bulkChapSt) return;
+  const n = window._vpChapKit?.countOf?.(val);
+  if (n) _bulkChapSt.n = n;   // 読めない間は、前に選んだ件数のまま
+  _bulkChapPaint();
+};
+
 export function bulkChapRun() {
   const all   = _bulkSelVids();
   const cands = _bulkChapEligible(all);
@@ -908,22 +970,46 @@ export function bulkChapRun() {
   }
   const have    = cands.filter(_bulkChapHas).length;
   const skipped = all.length - cands.length;
+  const targets = cands.filter(v => !_bulkChapHas(v));
+  const K = window._vpChapKit || {};
+  const st = _bulkChapSt = { targets, n: 20, yt: {} };
   const sel = 'width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:12px';
   const ttl = 'font-size:11.5px;font-weight:700;margin-bottom:5px';
   _bulkAiOverlay(`
     <div style="font-size:14px;font-weight:800;margin-bottom:4px">📑 自動ブックマークを一括作成</div>
     <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">
-      1本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。<br>追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。
+      1本ずつ順番に、ブックマークを作って追加します。確認画面は出しません。<br>
+      YouTube のチャプターがある動画はそれを取り込みます（無料・時刻が正確）。無い動画と Drive の動画は、字幕から検出します。<br>追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。
     </div>
     <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
-      <div>対象: <b>${cands.length - have}本</b>${skipped ? `<span style="color:var(--text3)">（対象外 ${skipped}本を除外）</span>` : ''}</div>
+      <div>対象: <b>${targets.length}本</b>${skipped ? `<span style="color:var(--text3)">（対象外 ${skipped}本を除外）</span>` : ''}</div>
       ${have ? `<div style="color:var(--text3)">すでに自動ブックマークがある ${have}本は飛ばします</div>` : ''}
     </div>
     <div style="margin-top:12px">
-      <div style="${ttl}">1本あたりの件数</div>
-      <select id="bulk-chap-count" style="${sel}">
-        ${[5, 10, 20, 30, 40, 50, 60].map(n => `<option value="${n}"${n === 20 ? ' selected' : ''}>${n}件</option>`).join('')}
-      </select>
+      <div style="${ttl}">ブックマークの数（字幕から検出するとき・1本あたり）</div>
+      <input type="hidden" id="bulk-chap-count" value="20">
+      <div id="bulk-chap-opts" style="display:flex;flex-direction:column;gap:7px">
+        ${(K.keys || ['5', '10', '20', '30', '40', '50', '60']).map(k => `
+          <button class="bulk-chap-opt" data-g="${k}" onclick="_bulkChapPick('${k}')"
+            style="display:block;width:100%;text-align:left;padding:9px 12px;border-radius:9px;cursor:pointer;font-family:inherit;border:1.5px solid var(--border);background:transparent">
+            <div style="font-size:12.5px;font-weight:700;color:var(--text)">${k}件</div>
+            <div class="bulk-chap-opt-d" style="font-size:10.5px;color:var(--text3);margin-top:2px"></div>
+          </button>`).join('')}
+        <div style="border:1.5px dashed var(--border);border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:12px;font-weight:700;color:var(--text)">自分で決める</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="bulk-chap-num" inputmode="numeric" placeholder="例 15" autocomplete="off" oninput="_bulkChapNum(this.value)"
+              style="width:76px;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);
+                     color:var(--text);font-size:16px;text-align:right;font-family:inherit;outline:none">
+            <span style="font-size:12px;color:var(--text2)">件</span>
+          </div>
+          <div id="bulk-chap-numhint" style="font-size:10.5px;color:var(--text3)"></div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <div style="${ttl}">動画ごとの区切り</div>
+      <div id="bulk-chap-rows" style="background:var(--surface2);border-radius:9px;padding:4px 12px;max-height:210px;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
     </div>
     <div style="margin-top:12px">
       <div style="${ttl}">字幕が無い動画</div>
@@ -942,13 +1028,18 @@ export function bulkChapRun() {
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button onclick="_bulkAiCloseBtn()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
         background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">キャンセル</button>
-      <button id="bulk-chap-go" onclick="_bulkChapStart()" ${cands.length - have ? '' : 'disabled'} style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
-        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${cands.length - have ? '' : 'opacity:.4;cursor:default'}">開始する</button>
+      <button id="bulk-chap-go" onclick="_bulkChapStart()" ${targets.length ? '' : 'disabled'} style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${targets.length ? '' : 'opacity:.4;cursor:default'}">開始する</button>
     </div>`);
+  _bulkChapPaint();
+  // YouTube のチャプターの有無を調べて、ある動画の行を書き換える（読むだけ。調べられなければ今の行のまま）
+  targets.filter(v => v.pt === 'youtube').forEach(v => {
+    Promise.resolve(K.ytChaps?.(v.id)).then(r => { if (_bulkChapSt !== st) return; st.yt[v.id] = r; _bulkChapPaint(); }).catch(() => {});
+  });
 }
 
 window._bulkChapStart = async function() {
-  const count   = document.getElementById('bulk-chap-count')?.value || '20';
+  const count   = String(_bulkChapSt?.n || document.getElementById('bulk-chap-count')?.value || '20');
   const noSub   = document.getElementById('bulk-chap-nosub')?.value === 'make' ? 'make' : 'skip';
   const subLang = document.getElementById('bulk-chap-lang')?.value || 'ja';
   const cands   = _bulkChapEligible(_bulkSelVids());
@@ -957,7 +1048,7 @@ window._bulkChapStart = async function() {
 
   _bulkAiAbort = false;
   window.wkAiBusyBegin?.();
-  let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0;
+  let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0, ytN = 0;
   const errors = [];
   const paint = (cur) => {
     _bulkAiOverlay(`
@@ -986,7 +1077,15 @@ window._bulkChapStart = async function() {
       paint(name);
       let r = null;
       try {
-        r = await window.vpGenChapters?.(v.id, preset);
+        // YouTube のチャプターがある動画はそれを取り込む（v53.181・オーナー決定 A。AI も料金も通らない）。
+        // 無い・調べられないときは { noYt } が返るので、今までどおり字幕から検出する
+        let viaYt = false;
+        if (v.pt === 'youtube') {
+          r = await window.vpGenChapters?.(v.id, { silent: true, via: 'yt' });
+          viaYt = !r?.noYt;
+        }
+        if (!viaYt) r = await window.vpGenChapters?.(v.id, preset);
+        if (viaYt && r?.ok) ytN++;
         if (r?.noSub && noSub === 'make') {
           // 字幕の一括生成と同じ呼び方（対話なし）。字幕が1つも無い動画にしか来ないので、既存の字幕には触らない
           const s = await window.vpGenSubtitle?.(v.id, { subLang, silent: true, existing: 'skip' });
@@ -1018,6 +1117,7 @@ window._bulkChapStart = async function() {
     <div style="font-size:14px;font-weight:800;margin-bottom:8px">${stopped ? '⏹ 中止しました' : '✅ 完了しました'}</div>
     <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
       <div>追加した動画: <b>${ok}本</b>（ブックマーク ${added}件）</div>
+      ${ytN ? `<div style="color:var(--text3)">うち YouTube のチャプターから: ${ytN}本</div>` : ''}
       <div>字幕が無いので飛ばした: ${noSubN}本</div>
       <div>失敗: ${ng}本</div>
       ${stopped ? `<div>未処理: ${targets.length - done}本</div>` : ''}

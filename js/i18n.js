@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    '📑 自動ブックマークを作成中':'📑 Creating auto bookmarks','追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。':'Bookmarks are only added; existing ones are never removed. You can stop at any time.','字幕が無い動画':'Videos without subtitles','飛ばす':'Skip','先に字幕を作ってから検出する':'Create subtitles first, then detect','作る字幕の言語':'Subtitle language','追加した動画:':'Videos updated:',
+    '📑 自動ブックマークを作成中':'📑 Creating auto bookmarks','YouTubeの動画だけで使えます':'Available for YouTube videos only','YouTubeのチャプターを取り込んで、ブックマークにします。':'Imports the YouTube chapters as bookmarks.','自動ブックマークは YouTube の動画だけで使えます':'Auto bookmarks are available for YouTube videos only','動画ごとの区切り':'Per video','YouTube のチャプターがある動画はそれを取り込みます（無料・時刻が正確）。無い動画と Drive の動画は、字幕から検出します。':'Videos that have YouTube chapters import those (free, exact times). Other videos and Drive videos are detected from the subtitles.','追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。':'Bookmarks are only added; existing ones are never removed. You can stop at any time.','字幕が無い動画':'Videos without subtitles','飛ばす':'Skip','先に字幕を作ってから検出する':'Create subtitles first, then detect','作る字幕の言語':'Subtitle language','追加した動画:':'Videos updated:',
     // マインドマップの動画の取込み（v53.175）
     '動画の取込み':'Import videos','動画を取り込む（一覧から選んでドラッグでマップへ）':'Import videos (pick from the list and drag onto the map)','ループ・★・動画の名前で探す':'Search loops, ★ and videos','ループ・★ のブックマークがありません':'No loops or ★ bookmarks','マスター':'Master',
     // マップの動画が再生できないとき（v53.173）
@@ -2239,7 +2239,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
-    '#本あたりの件数':'Bookmarks per video','#本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。':'Videos are processed one at a time: bookmarks are detected from the subtitles and added. No review screen is shown.','字幕を作る動画は、#本ごとに字幕生成の時間と料金がかかります。':'Each video that needs subtitles takes the time and cost of subtitle generation.','すでに自動ブックマークがある #本は飛ばします':'# video(s) that already have auto bookmarks will be skipped','（ブックマーク #件）':' (# bookmarks)','字幕が無いので飛ばした: #本':'Skipped (no subtitles): #','未処理: #本':'Not processed: #','失敗: #本':'Failed: #','スキップ: #本':'Skipped: #',
+    '#本あたりの件数':'Bookmarks per video','ブックマークの数（字幕から検出するとき・#本あたり）':'Number of bookmarks (per video, when detecting from subtitles)','#本ずつ順番に、ブックマークを作って追加します。確認画面は出しません。':'Videos are processed one at a time and bookmarks are added. No review screen is shown.','#〜#の数字で入れてください':'Enter a number from # to #','うち YouTube のチャプターから: #本':'From YouTube chapters: #','#本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。':'Videos are processed one at a time: bookmarks are detected from the subtitles and added. No review screen is shown.','字幕を作る動画は、#本ごとに字幕生成の時間と料金がかかります。':'Each video that needs subtitles takes the time and cost of subtitle generation.','すでに自動ブックマークがある #本は飛ばします':'# video(s) that already have auto bookmarks will be skipped','（ブックマーク #件）':' (# bookmarks)','字幕が無いので飛ばした: #本':'Skipped (no subtitles): #','未処理: #本':'Not processed: #','失敗: #本':'Failed: #','スキップ: #本':'Skipped: #',
     'YouTube から再生できないと返ってきました（コード #）':'YouTube reported that it cannot play this video (code #)',
     'ファイルごとに別々（#人）':'Different per file (#)','既存 #本':'# existing','#つのプレイリストに分かれます':'Split into # playlists','ほか #件':'# more',
     '上位#件を表示中（全#件）。検索・絞り込みで探せます':'Showing the top # (# total). Search or filter to find more',
@@ -2660,6 +2660,14 @@
     // ── チャプターの数の説明（平均の長さが入る・v52.966）──
     [/^動画全体にまんべんなく（平均 約(\d+)(分|秒)ごと）$/,
       (m, n, u) => `Spread evenly over the whole video (about every ${n} ${u === '分' ? 'min' : 'sec'})`],
+    // ── まとめて作る画面（v53.181）: 平均の幅・動画ごとの行 ──
+    [/^動画全体にまんべんなく（平均 約(\d+)(分|秒)〜約(\d+)(分|秒)ごと）$/,
+      (m, a, au, b, bu) => `Spread evenly over the whole video (about every ${a} ${au === '分' ? 'min' : 'sec'} – ${b} ${bu === '分' ? 'min' : 'sec'})`],
+    [/^(?:長さ (?:(\d+)時間)?(?:(\d+)分)?(?:(\d+)秒)?|長さが分かりません) ・ (\d+)件(?: → 約(?:(\d+)分)?(?:(\d+)秒)?ごと)?$/,
+      (m, h, mi, se, n, am, as) => { const d = [h && h + ' h', mi && mi + ' min', se && se + ' s'].filter(Boolean).join(' ');
+        const e = [am && am + ' min', as && as + ' s'].filter(Boolean).join(' ');
+        return `${d ? 'Length ' + d : 'Length unknown'} · ${n} bookmarks${e ? ` → about every ${e}` : ''}`; }],
+    [/^YouTubeのチャプター (\d+)個を取り込みます（件数の設定は使いません）$/, (m, n) => `Imports ${n} YouTube chapters (the count setting is not used)`],
     // ── 自動チャプターが動画の終わりより手前で止まったとき（時刻が入る・v52.965）──
     [/^最後の(?:チャプター|ブックマーク)が ([\d:]+) です（動画は ([\d:]+)）。後半が検出できていない可能性があります$/,
       (m, last, dur) => `The last chapter starts at ${last} (the video is ${dur}). The later part may not have been detected`],

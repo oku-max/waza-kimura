@@ -6246,6 +6246,11 @@ function _chapMergeAligned(titles, aligned) {
 // 「動画から検出」はメニューから外した（2026-09-20）。遅くて高いうえ、
 // 時刻がAIの推測になるため、上の3つで足りる。一括処理の経路だけは残してある。
 function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
+  // AI を使う作り方（字幕から検出・自分で一括入力）はオーナーだけ（v53.181・オーナー決定 B）。
+  // サーバー（/api/ai-summary）がオーナー以外を断るので、ほかの人には押しても必ず失敗する選択肢だった。
+  // ほかの人に出すのは、AI を通らない「YouTubeのチャプターを取得」だけ。
+  const own = !!window._vpAiKit?.isOwner?.();
+  if (!own && !hasYt) { window.toast?.('自動ブックマークは YouTube の動画だけで使えます'); return Promise.resolve(null); }
   // 窓が開いていれば、その中に選択肢を並べる（v52.955）。勝手に「おすすめ」は付けない（オーナー指示）
   if (_flowWin.el) {
     const items = [];
@@ -6254,10 +6259,12 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
       : { v: 'yt', label: Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
           sub: '動画に付いているブックマークをそのまま取り込む（無料・最も正確）' });
     // 字幕が無ければ、先に字幕を作ってから検出する（v53.086 で戻した。v53.024 で押せなくしていた＝オーナー「前はそれできてたはず」）
-    items.push({ v: 'sub', label: '字幕から検出', sub: hasSubs
-      ? 'AIが字幕から内容を判断してブックマークを作る'
-      : 'この動画には字幕がまだ無いので、先に字幕を作ってから検出します（数分）' });
-    items.push({ v: 'list', label: '自分で一括入力', sub: 'ブックマーク名と時間をまとめて貼り付け・手入力する' });
+    if (own) {
+      items.push({ v: 'sub', label: '字幕から検出', sub: hasSubs
+        ? 'AIが字幕から内容を判断してブックマークを作る'
+        : 'この動画には字幕がまだ無いので、先に字幕を作ってから検出します（数分）' });
+      items.push({ v: 'list', label: '自分で一括入力', sub: 'ブックマーク名と時間をまとめて貼り付け・手入力する' });
+    }
     return _flowWinChoose(items, false);
   }
   return new Promise(resolve => {
@@ -6280,9 +6287,9 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
                 ? item('yt', 'YouTubeのチャプターを取得', 'この動画にはYouTubeのチャプターがありません', true)
                 : item('yt', Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
                        '動画に付いているブックマークをそのまま取り込む（無料・最も正確）', false)) : '')
-      + item('sub', '字幕から検出',
+      + (own ? item('sub', '字幕から検出',
              'AI が字幕から内容を判断してブックマークを作成。字幕がない場合は先に「字幕生成」を実行。', false)
-      + item('list', '自分で一括入力', 'ブックマーク名と時間をまとめて貼り付け・手入力する', false);
+      + item('list', '自分で一括入力', 'ブックマーク名と時間をまとめて貼り付け・手入力する', false) : '');
     document.body.appendChild(menu);
     _fitPopup(menu, anchorEl);
     menu.style.visibility = '';
@@ -6677,6 +6684,13 @@ async function _ytChapPrecheck(id) {
   window._wkAiMenuRefresh?.();   // AI のメニューが開いていれば、自動チャプターの行に数を出す
 }
 window._vpYtChapPrecheck = _ytChapPrecheck;
+// まとめて作る画面（js/bulk.js）が、1本のときと同じ件数の選択肢・同じ読み方を使うための窓口（v53.181）。読むだけ
+window._vpChapKit = {
+  keys: CHAP_GRAIN_KEYS.slice(), min: CHAP_COUNT_MIN, max: CHAP_COUNT_MAX,
+  countOf: _chapCountOf,
+  // YouTube のチャプター（自前のサーバー・Google のログインなし）。配列／null（調べられない・YouTube でない）
+  ytChaps(id) { const v = (window.videos || []).find(x => x.id === id); const yt = v && v.pt !== 'gdrive' ? _vYtId(v) : ''; return yt ? _ytChapLookup(yt) : Promise.resolve(null); },
+};
 
 async function _ytPeekChapters(ytId) {
   try {
@@ -6743,7 +6757,7 @@ window.vpGenChapters = async function(id, preset) {
       ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
       : _ytSubList(await _ytSubFetch(_vYtId(v), true));
     // YouTubeのチャプターの有無も同時に調べる（メニューで「無い」なら押せないようにする）
-    const [subsFound, ytPeek] = await Promise.all([findSubs(), (isYt && !preset) ? _ytChapLookup(_vYtId(v)) : Promise.resolve(null)]);
+    const [subsFound, ytPeek] = await Promise.all([findSubs(), (isYt && (!preset || preset.via === 'yt')) ? _ytChapLookup(_vYtId(v)) : Promise.resolve(null)]);
     subs = subsFound;
     endBtn();
     if (job?.cancelled) return { ok: false, skipped: true };
@@ -6763,6 +6777,9 @@ window.vpGenChapters = async function(id, preset) {
       // 「字幕から」と指定されて字幕が無いときは、動画から検出へ倒さず、料金がかかる前にそう返す
       // （まとめて作る bulk.js が、飛ばすか・先に字幕を作るかを決める）
       if (via === 'sub' && !subs.length) return { ok: false, skipped: true, noSub: true };
+      // 「YouTubeのチャプターから」と指定されて無い（調べられない）ときも、そう返すだけ
+      // （Google のログインを出す読み方へは倒さない。bulk.js が字幕からの検出へ回す）
+      if (via === 'yt' && !(Array.isArray(ytPeek) && ytPeek.length)) return { ok: false, skipped: true, noYt: true };
     } else {
       for (;;) {
         curVia = null; job.phase = 'ask';

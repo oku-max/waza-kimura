@@ -53,7 +53,7 @@ await pg.waitForFunction(() => Array.isArray(window.videos));
 await pg.evaluate(() => {
   window.videos.length = 0;
   window.videos.push({ id:'gd-FILE1', pt:'gdrive', title:'Drive教則', duration: 1800, tb:[], cat:[], pos:[], tags:[], bookmarks:[] });
-  window._firebaseCurrentUser = () => ({ uid:'u1', getIdToken: async () => 'tok' });
+  window._firebaseCurrentUser = () => ({ uid:'u1', email:'okujournal@gmail.com', getIdToken: async () => 'tok' });
   window.getDriveTokenIfAvailable = () => 'gdtok';
   window.__saves = 0; window.debounceSave = () => { window.__saves++; };
   window.__ai = [];

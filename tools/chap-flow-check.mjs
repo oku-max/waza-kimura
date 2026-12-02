@@ -64,7 +64,7 @@ await pg.evaluate(() => {
   window.videos.length = 0;
   window.videos.push({ id:'AAAAAAAAAAA', ytId:'AAAAAAAAAAA', pt:'youtube', title:'教則A', duration: 3660, tb:[], cat:[], pos:[], tags:[], bookmarks:[] });
   window.videos.push({ id:'BBBBBBBBBBB', ytId:'BBBBBBBBBBB', pt:'youtube', title:'教則B', duration: 3660, tb:[], cat:[], pos:[], tags:[], bookmarks:[] });
-  window._firebaseCurrentUser = () => ({ uid:'u1', getIdToken: async () => 'tok' });
+  window._firebaseCurrentUser = () => ({ uid:'u1', email:'okujournal@gmail.com', getIdToken: async () => 'tok' });   // AI を使う作り方はオーナーだけ（v53.181）
   // AIの呼び出しだけ差し替える。delay ミリ秒待ってから、貼り付けた一覧を読んだ結果を返す。hang なら返さない
   const orig = window.fetch.bind(window);
   window.__ai = { delay: 50, hang: false, calls: [] };
