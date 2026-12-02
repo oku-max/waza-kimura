@@ -131,3 +131,17 @@ body.dark .dr-save{color:#111}
 #drl-body.drl-docked:not(.drl-docked-side),#libMain.drl-docked:not(.drl-docked-side){padding-bottom:52dvh}
 #drillsTab tr.org-tr.drl-dk-on>td,#orgList tr.org-tr.drl-dk-on>td{background:rgba(200,131,26,.14)}
 @media (max-width:899px){#drl-dk-vp span{display:none}}
+
+/* 動画パネルの題名の上の Picks の帯（v53.176）: いま見ているループ／★ の名前・区間・何件目か・連続再生 */
+#drl-vpbar{display:flex;align-items:center;gap:6px;padding:4px 10px;border-bottom:1px solid var(--border);font-size:12px;min-width:0}
+#drl-vpbar .drl-vb-k{flex-shrink:0;font-weight:700}
+#drl-vpbar .drl-vb-k.star{color:#d9a400}
+#drl-vpbar .drl-vb-k.loop{color:var(--green)}
+#drl-vpbar .drl-vb-nm{flex:1;min-width:0;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#drl-vpbar .drl-vb-r,#drl-vpbar .drl-vb-n{flex-shrink:0;font-size:10.5px;color:var(--text3);font-family:'DM Mono',monospace;white-space:nowrap}
+#drl-vpbar button{flex-shrink:0;border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:7px;padding:2px 8px;font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.5}
+#drl-vpbar .drl-vb-seq.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+@media (max-width:560px){#drl-vpbar .drl-vb-r,#drl-vpbar .drl-vb-seq span{display:none}}
+/* リストの中身を選ぶ窓（右の列を押して入れる／外す） */
+.uni-vc-row .drl-addck{flex-shrink:0;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--text3);margin-right:6px}
+.uni-vc-row.drl-in .drl-addck{border-color:var(--accent);background:var(--accent);color:var(--on-accent,#fff)}

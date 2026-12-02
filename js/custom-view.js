@@ -3800,7 +3800,7 @@ function _cvNewAddMode(on) {
   const modal = document.getElementById('cv-new-modal');
   const pickBlock = document.getElementById('cv-sel-manual-lbl')?.parentElement?.parentElement;
   if (pickBlock) pickBlock.style.display = on ? 'none' : '';
-  if (modal) modal.style.zIndex = on ? '10020' : '';   // 追加の窓（10010）の上に出す
+  if (modal) modal.style.zIndex = on ? '10020' : '10000';   // '' にすると index.html の z-index:10000 まで消え、ほかの画面の下に隠れる（v53.176 で発見）   // 追加の窓（10010）の上に出す
 }
 window._cvAddNewList = function() {
   const ids = (_cvAddIds || []).slice();
@@ -3809,8 +3809,25 @@ window._cvAddNewList = function() {
   _cvNewForAdd = ids;
   _cvNewAddMode(true);
 };
+// ほかの画面（Picks）が、この同じ窓で名前と「手動で選択／条件で自動選択」を聞くための入口（v53.176・オーナー「Picks上でのリスト作成は、Libraryと同じ方式にして」）。
+// 「次へ」で fn(名前, 'static'|'dynamic') を呼んで閉じる。テンプレート（表の列）の段は出さない。ライブラリのリストは作らない・何も書かない。
+// opt.noMode: 追加方法を聞かない（選んだものを入れた手動のリストを作るとき）
+let _cvNewHook = null;
+function _cvNewHookMode(on) {
+  const st = document.getElementById('cv-step1')?.firstElementChild;   // 「1 ビュー名・追加方法 ― 2 テンプレート」の帯
+  if (st) st.style.display = on ? 'none' : '';
+}
+window.cvOpenNewModalFor = function(fn, opt) {
+  // 窓はライブラリの画面の中に置いてあり、ほかのタブ（Picks）の画面の下に隠れる。body の直下へ移す（位置は fixed なので見た目は同じ）
+  const md = document.getElementById('cv-new-modal'); if (md && md.parentElement !== document.body) document.body.appendChild(md);
+  window.cvOpenNewModal();
+  _cvNewHook = typeof fn === 'function' ? fn : null;
+  _cvNewHookMode(!!_cvNewHook);
+  if (opt && opt.noMode) _cvNewAddMode(true);
+};
 window.cvOpenNewModal = function() {
   _cvNewForAdd = null;
+  _cvNewHook = null; _cvNewHookMode(false);
   _cvNewAddMode(false);
   document.getElementById('cv-new-name').value = '';
   _selectedTplId = CV_TEMPLATES[0].id;
@@ -3829,6 +3846,7 @@ window.cvOpenNewModal = function() {
 
 window.cvCloseModal = function() {
   _cvNewForAdd = null;
+  _cvNewHook = null; _cvNewHookMode(false);
   _cvNewAddMode(false);
   document.getElementById('cv-new-modal').style.display = 'none';
   const sheet = document.getElementById('cv-src-sheet');
@@ -3845,6 +3863,7 @@ window.cvGoStep2 = function() {
     setTimeout(() => inp.style.outline = '', 1200);
     return;
   }
+  if (_cvNewHook) { const h = _cvNewHook, mode = _selectedSelectionMode === 'condition' ? 'dynamic' : 'static'; window.cvCloseModal(); h(name, mode); return; }
   if (_cvNewForAdd) { _goStep3(null, _cvNewForAdd.slice(), 'static'); return; }   // 追加の窓から: 選んだ動画を入れた手動リスト
   _goStep3(null, null, _selectedSelectionMode === 'condition' ? 'dynamic' : 'static');
 };

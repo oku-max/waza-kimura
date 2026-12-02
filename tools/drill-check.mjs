@@ -420,10 +420,40 @@ const FAKE_YT = () => {
   await pg.click('#drillsTab .results-header .lib-sb-toggle'); await wait(350);   // ライブラリと同じく ≡ で左の欄を開く
   await pg.click('#drillsTab .lib-sb-cv-box .lvt-inner-btn'); await wait(150);
   ck('⑥ リストの窓: マスターループ／カスタムループ／新しく作る', await pg.evaluate(() => { const o = document.querySelector('#drl-picker-overlay .cv-picker-modal'); return !!o && /すべて/.test(o.textContent) && /自分のリスト/.test(o.textContent) && /新しいリストを作成/.test(o.textContent); }));
-  promptAns = ['空のメニュー'];
+  // v53.176: リストの作り方はライブラリと同じ窓（名前 → 手動で選択／条件で自動選択）→ フィルターの窓で中身を決める
+  const libViews0 = await pg.evaluate(() => JSON.stringify(window._cvViews || null));
   await pg.click('#drl-picker-overlay .cv-picker-new'); await wait(250);
-  const em = Object.values((await store()).menus).find(m => m.name === '空のメニュー');
+  ck('⑥ 新しいリストは、ライブラリと同じ「新しいビューを作成」の窓（名前・手動で選択／条件で自動選択・テンプレートの帯なし）', await pg.evaluate(() => { const m = document.getElementById('cv-new-modal'); return m.style.display === 'flex' && !!document.getElementById('cv-sel-manual-lbl').offsetParent && !!document.getElementById('cv-sel-condition-lbl').offsetParent && !document.getElementById('cv-step1').firstElementChild.offsetParent; }));
+  await pg.fill('#cv-new-name', '空のメニュー'); await pg.click('#cv-step1 button:has-text("次へ")'); await wait(500);
+  let em = Object.values((await store()).menus).find(m => m.name === '空のメニュー');
+  let win = await pg.evaluate(() => ({ open: (document.getElementById('uni-popup')?.getBoundingClientRect().width || 0) > 0, hd: document.querySelector('#uni-popup .uni-col-vc .uni-col-hdr')?.textContent || '', rows: document.querySelectorAll('#uni-popup .uni-col-vc .uni-vc-row').length, modal: document.getElementById('cv-new-modal').style.display }));
+  ck('⑥ 作ると、フィルターの窓が「押して入れる／外す」で開く（全部のループと★が並ぶ）', em && em.ids.length === 0 && !em.cond && win.open && /押して入れる/.test(win.hd) && win.rows >= 2 && win.modal === 'none', [em, win]);
+  await pg.locator('#uni-popup .uni-col-vc .uni-vc-row').nth(0).click(); await wait(200);
+  ck('⑥ 右の列を押すと入る（✓ が付く・窓は開いたまま）', Object.values((await store()).menus).find(m => m.name === '空のメニュー').ids.length === 1 && await pg.evaluate(() => (document.getElementById('uni-popup')?.getBoundingClientRect().width || 0) > 0 && document.querySelectorAll('#uni-popup .uni-vc-row.drl-in').length === 1));
+  await shot(pg, '8-listadd');
+  await pg.locator('#uni-popup .uni-col-vc .uni-vc-row.drl-in').click(); await wait(200);
+  ck('⑥ もう一度押すと外れる', Object.values((await store()).menus).find(m => m.name === '空のメニュー').ids.length === 0);
+  await pg.evaluate(() => window.uniClose()); await wait(300);
+  em = Object.values((await store()).menus).find(m => m.name === '空のメニュー');
   ck('④ 空のカスタムループを作れる・作るとそれを開く', em && em.ids.length === 0 && /このリストは空です/.test(await pg.textContent('#drl-body')), em);
+  ck('⑥ ライブラリのリストは作らない・変えない', (await pg.evaluate(() => JSON.stringify(window._cvViews || null))) === libViews0);
+  // 条件で自動選択: 絞り込みそのものがリストの中身になる
+  await pg.evaluate(() => window.wkDrillNewMenu()); await wait(200);
+  await pg.fill('#cv-new-name', '条件のリスト'); await pg.click('#cv-sel-condition-lbl'); await pg.click('#cv-step1 button:has-text("次へ")'); await wait(500);
+  let cm = Object.values((await store()).menus).find(m => m.name === '条件のリスト');
+  ck('⑥ 条件のリストを作ると、フィルターの窓が条件を決める形で開く', cm && cm.cond && cm.ids.length === 0 && await pg.evaluate(() => /このリストに入るもの/.test(document.querySelector('#uni-popup .uni-col-vc .uni-col-hdr')?.textContent || '')), cm);
+  const chName = await pg.evaluate(() => (window.videos[0].channel || window.videos[0].ch));
+  await pg.evaluate(n => window.uniToggle('channel', n), chName); await wait(200);
+  await pg.evaluate(() => window.uniClose()); await wait(300);
+  cm = Object.values((await store()).menus).find(m => m.name === '条件のリスト');
+  const cmShown = await pg.evaluate(() => ({ n: document.querySelectorAll('#drillsTab .card-list .card').length, all: document.querySelectorAll('#drillsTab .card-list .card').length }));
+  ck('⑥ 閉じると条件がリストに保存され、そのリストには条件に当たるものが並ぶ（Picks の絞り込みは元のまま）', cm && JSON.stringify(cm.cond.F.channel) === JSON.stringify([chName]) && cm.ids.length === 0 && cmShown.n >= 1 && await pg.evaluate(() => window._drillUni.f.channel.size === 0), [cm, cmShown]);
+  await pg.evaluate(() => window.wkDrillPick('master')); await wait(150);
+  await pg.locator('#drillsTab .card-actions .ca-btn:has-text("⋯")').first().click(); await wait(100);
+  await pg.click('#drl-pop button[data-act="menu"]'); await wait(150);
+  ck('⑥ 「リストに入れる」の行き先に条件のリストは出ない', await pg.evaluate(([a, b]) => !!document.querySelector(`#drl-pop button[data-act="m:${a}"]`) && !document.querySelector(`#drl-pop button[data-act="m:${b}"]`), [em.id, cm.id]));
+  await pg.mouse.click(5, 5); await wait(150);
+  await pg.evaluate(id => { window.wkDrillPick('master'); const S = JSON.parse(localStorage.getItem('wk_drills')); }, cm.id);
   await pg.evaluate(() => window.wkDrillPick('master')); await wait(150);
   await pg.locator('#drillsTab .card-actions .ca-btn:has-text("⋯")').first().click(); await wait(100);
   await pg.click('#drl-pop button[data-act="menu"]'); await wait(150);
@@ -434,9 +464,10 @@ const FAKE_YT = () => {
   await pg.locator('#drillsTab .sel-circle').nth(0).click(); await pg.locator('#drillsTab .sel-circle').nth(1).click(); await wait(100);
   await shot(pg, '2-list');
   ck('⑥ 一括編集で選ぶと上のバーが「2本選択」になる（ライブラリと同じ .bulk-inline）', /2本選択/.test(await pg.textContent('#drillsTab .bulk-inline.active')));
-  promptAns = ['朝のガード'];
   await pg.click('#drillsTab .bulk-inline .bbt:has-text("リストに入れる")'); await wait(150);
   await pg.click('#drl-pop button[data-act="new"]'); await wait(250);
+  ck('⑥ 選んだものから作るときは、追加方法を聞かない', await pg.evaluate(() => document.getElementById('cv-new-modal').style.display === 'flex' && !document.getElementById('cv-sel-manual-lbl').offsetParent));
+  await pg.fill('#cv-new-name', '朝のガード'); await pg.click('#cv-step1 button:has-text("次へ")'); await wait(300);
   s = await store();
   const menu = Object.values(s.menus).find(m => !m.del && m.name === '朝のガード');
   ck('⑥ 選んだものでカスタムループを作る', menu && menu.ids.length === 2, s.menus);
@@ -591,6 +622,40 @@ const FAKE_YT = () => {
   ck('⑦ ★ を外すと一覧から消える（リストの ids は書き換えない）', (await cards()).length === 0 && Object.values((await store()).menus).find(m => m.id === em.id).ids.join() === sid);
   await pg.evaluate(() => { window.videos[0].bookmarks[1].star = 2; window.wkDrillPick('master'); }); await wait(150);
   ck('⑦ ★ を付け直すと戻る', (await cards()).some(k => k.id === sid));
+  // ── 動画パネルの Picks の帯・連続再生（v53.176）──
+  await pg.setViewportSize({ width: 1300, height: 850 });
+  await pg.evaluate(() => { window.closeVPanel?.(); window.switchTab('drills'); window.wkDrillPick('master'); window.wkDrillKind('all'); window.wkDrillView('card'); }); await wait(300);
+  const order = await pg.evaluate(() => [...document.querySelectorAll('#drillsTab .card-list .card')].map(c => c.dataset.id));
+  await pg.evaluate(id => window.wkDrillOpen(id), order[0]); await wait(1600);
+  let vb = await pg.evaluate(() => { const el = document.getElementById('drl-vpbar'); return el && { in: el.parentElement?.id, first: el.parentElement.firstElementChild === el, nm: el.querySelector('.drl-vb-nm').textContent, n: el.querySelector('.drl-vb-n')?.textContent, st: window.wkDrillNavState() }; });
+  const firstName = await pg.evaluate(id => document.querySelector(`#drillsTab .card[data-id="${id}"] .card-title [data-user-text]`)?.textContent, order[0]);
+  ck('⑧b Picks から開くと、動画パネルの題名の上にループ／★ の名前と何件目かが出る', vb && vb.in === 'vpanel-title-area' && vb.first && vb.nm === firstName && vb.n === `1/${order.length}` && !vb.st.seq, [vb, firstName]);
+  await pg.click('#drl-vpbar button[title="次の区間"]'); await wait(1200);
+  vb = await pg.evaluate(() => ({ st: window.wkDrillNavState(), nm: document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent }));
+  ck('⑧b 帯の ⏭ で次の区間へ・名前も替わる', vb.st.id === order[1] && !!vb.nm, vb);
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(700);
+  ck('⑧b パネルを閉じると帯の状態は消える', await pg.evaluate(() => !window.wkDrillNavState() && !document.getElementById('drl-vpbar')));
+  ck('⑧b 一覧に「連続再生」のボタン', await pg.evaluate(() => /連続再生/.test(document.querySelector('#drillsTab .drl-seq-btn')?.textContent || '')));
+  await pg.click('#drillsTab .drl-seq-btn'); await wait(1800);
+  const it0 = await pg.evaluate(id => { const S = JSON.parse(localStorage.getItem('wk_drills')); if (S.items[id]) return { a: S.items[id].a, b: S.items[id].b }; const p = id.split('|'); return { a: Number(p[2]), b: null }; }, order[0]);
+  let sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), loop: window._vpDrillKit.loopState().on, t: window._vpDrillKit.now(), on: !!document.querySelector('#drl-vpbar .drl-vb-seq.on') }));
+  await shot(pg, '9-vpbar');
+  ck('⑧c 連続再生: 最初の区間の頭から始まる（ループにはしない・帯に「連続再生中」）', sq.st && sq.st.seq && sq.st.i === 0 && !sq.loop && sq.on && sq.t >= it0.a - 1 && sq.t < it0.a + 8, [sq, it0]);
+  const endOf = await pg.evaluate(id => { const c = window.wkDrillNavState(); return null; }, order[0]);
+  // 区間の終わりの少し手前へ進めて、ふつうの再生で終わりに着かせる
+  const bEnd = await pg.evaluate(() => { const r = document.querySelector('#drl-vpbar .drl-vb-r').textContent.split('–')[1].split(':').map(Number); return r.length === 3 ? r[0] * 3600 + r[1] * 60 + r[2] : r[0] * 60 + r[1]; });
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, bEnd); await wait(600);
+  sq = await pg.evaluate(() => window.wkDrillNavState());
+  ck('⑧c 手で終わりの近くへ動かしただけでは次へ行かない', sq && sq.i === 0, sq);
+  await wait(2600);
+  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), nm: document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent, n: document.querySelector('#drl-vpbar .drl-vb-n')?.textContent }));
+  ck('⑧c 区間の終わりに着くと、次の区間へ進む（帯の名前と件数も替わる）', sq.st && sq.st.seq && sq.st.i === 1 && sq.n === `2/${order.length}`, sq);
+  await pg.click('#drl-vpbar .drl-vb-seq'); await wait(200);
+  ck('⑧c 帯の「連続再生中」を押すと止まる（区間はそのまま）', await pg.evaluate(() => { const s = window.wkDrillNavState(); return s && !s.seq && s.i === 1; }));
+  vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length }));
+  ck('⑧c 帯・連続再生は動画のデータを書かない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
+  await pg.evaluate(() => window.closeVPanel?.()); await wait(300);
+  await pg.setViewportSize({ width: 390, height: 844 });
   ck('ページのエラーなし', errs.length === 0, errs);
   await ctx.close();
 }

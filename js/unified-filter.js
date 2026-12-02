@@ -1072,6 +1072,7 @@
     _syncSearchbar(t);
     _render();
   };
+  window.uniRerender = function () { if (document.getElementById('uni-popup')) _render(); };   // 窓を開いたまま描き直す（Picks のリストに入れる／外す）
   window.uniSetSort = function (k, v) { _sort[k] = v; _saveSort(); _render(); };
   window._uniVcSortKey = function (v) { _vcSort = v; _saveSort(); _rebuildVideoCol(); };
   window._uniVcSortDir = function ()  { _vcSortAsc = !_vcSortAsc; _saveSort(); _rebuildVideoCol(); };

@@ -216,7 +216,7 @@ ck('新規: 作ってもそのリストは開かず、条件の編集画面も�
 ck('新規: 窓は閉じて、追加の窓に ✓ 付きで並ぶ', await A.evaluate(() => document.getElementById('cv-new-modal').style.display === 'none') && (await rowsOf())?.find(r => r.id === made?.id)?.on, JSON.stringify(await rowsOf()));
 await A.evaluate(() => window._closePicker()); await A.waitForTimeout(200);
 await A.evaluate(() => window.cvOpenNewModal()); await A.waitForTimeout(200);
-ck('新規: ふつうに「新しいビューを作成」を開くと「動画の追加方法」は今までどおり出る', await A.evaluate(() => document.getElementById('cv-sel-manual-lbl').offsetParent !== null && !document.getElementById('cv-new-modal').style.zIndex));
+ck('新規: ふつうに「新しいビューを作成」を開くと「動画の追加方法」は今までどおり出る', await A.evaluate(() => document.getElementById('cv-sel-manual-lbl').offsetParent !== null && document.getElementById('cv-new-modal').style.zIndex === '10000'));
 await A.evaluate(() => window.cvCloseModal()); await A.waitForTimeout(200);
 
 // ── 取り消しは、その後の変更を消さない ──

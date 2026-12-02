@@ -432,6 +432,7 @@
   const P = { kind: null, vid: null, yt: null, ytReady: false, video: null };
   let DOCK = null, dockTimer = null, dockSig = '';
   const F = { platform: new Set(), channel: new Set(), playlist: new Set(), videoIds: new Set() };   // タグの集合は tagFilter が足す
+  const FILT = F;
   const ST = { mir: false };
   if (!['card', 'table'].includes(prefs.view)) prefs.view = 'card';
   const SORTS = [['menu', 'このリストの順'], ['video', '元の動画'], ['title', '名前'], ['star', '★の数'], ['len', '長さ'], ['created', '作った日'], ['channel', 'チャンネル'], ['playlist', 'プレイリスト']];
@@ -441,8 +442,18 @@
   function scope() {
     const m = curMenu();
     if (!m) { if (L.list !== 'master') L.list = 'master'; return loopsOnly() ? drills() : [...drills(), ...stars()]; }
-    const arr = m.ids.filter((id, i, a) => a.indexOf(id) === i).map(id => item(id)).filter(Boolean);
+    const arr = listItems(m);
     return loopsOnly() ? arr.filter(d => !isStar(d)) : arr;
+  }
+  // リストの中身。手で選んだリスト＝ids の順。条件のリスト（m.cond・v53.176）＝全部のループと★のうち、保存した絞り込みに当たるもの
+  const isCond = m => !!(m && m.cond && typeof m.cond === 'object');
+  function listItems(m) {
+    if (!isCond(m)) return m.ids.filter((id, i, a) => a.indexOf(id) === i).map(id => item(id)).filter(Boolean);
+    const FX = { platform: new Set(), channel: new Set(), playlist: new Set(), videoIds: new Set() };
+    Object.entries(m.cond.F || {}).forEach(([k, a]) => { if (Array.isArray(a)) FX[k] = new Set(a); });
+    const on = ['platform', 'channel', 'playlist'].some(k => FX[k].size) || (TF() ? TF().hasAny(FX, 'lib') : false);
+    const vp = videoPass(FX), mir = !!(m.cond.ST && m.cond.ST.mir);
+    return [...drills(), ...stars()].filter(d => (!on || vp(videoOf(d.vid))) && (!mir || !!d.mir));
   }
   const kindOk = d => { if (loopsOnly()) return true; const k = kindOf();
     return isStar(d) ? (k !== 'loop' && d.star >= starMinOf()) : k !== 'star'; };
@@ -456,7 +467,8 @@
   const lenOf = ids => ids.reduce((s, id) => { const d = item(id); return s + (d ? d.b - d.a : 0); }, 0);
   const TF = () => window.tagFilter;
   const videoFiltersOn = () => ['platform', 'channel', 'playlist'].some(k => F[k].size) || (TF() ? TF().hasAny(F, 'lib') : false);
-  function videoPass() {   // 元の動画の絞り込み（フィルターの窓と同じ判定）
+  function videoPass(FX) {   // 元の動画の絞り込み（フィルターの窓と同じ判定）。FX: 条件のリストの保存した絞り込み
+    const F = FX || FILT;
     const tagOk = TF() ? TF().compile(F, 'lib') : () => true;
     return v => !!v && window.wkSetHit(F.platform, v.pt || v.src || 'youtube') && window.wkSetHit(F.channel, v.channel || v.ch)
       && window.wkSetHit(F.playlist, v.pl) && tagOk(v);
@@ -502,12 +514,13 @@
       const arr = shown();
       if (shelfHook) shelfHook.change(arr); // マインドマップの動画の一覧: 窓で絞るたびに一覧も合わせる（v53.162）
       const rows = arr.slice(0, 50).map(d => { const v = videoOf(d.vid), th = thumbOf(v);
-        const act = shelfHook ? 'uniClose()' : window._drillUni.pick ? `wkDrillPicked('${esc(d.id)}')` : `uniClose();wkDrillOpen('${esc(d.id)}')`;
-        return `<div class="uni-vc-row" onclick="${act}">
+        const act = EDIT ? (EDIT.cond ? '' : `wkDrillAddTog('${esc(d.id)}')`) : shelfHook ? 'uniClose()' : window._drillUni.pick ? `wkDrillPicked('${esc(d.id)}')` : `uniClose();wkDrillOpen('${esc(d.id)}')`;
+        const inL = EDIT && !EDIT.cond && (S.menus[EDIT.id]?.ids || []).includes(d.id);
+        return `<div class="uni-vc-row${inL ? ' drl-in' : ''}" onclick="${act}">${EDIT && !EDIT.cond ? `<span class="drl-addck">${inL ? '✓' : '＋'}</span>` : ''}
           <div class="uni-vc-thumb">${th ? `<img src="${esc(th)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : ''}</div>
           <div class="uni-vc-info"><div class="uni-vc-title">${isStar(d) ? '★'.repeat(d.star) + ' ' : ''}${esc(d.title)}</div><div class="uni-vc-meta">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</div></div></div>`; }).join('');
       const notice = arr.length ? `<div class="uni-vc-notice uni-vc-notice-sm"><span>${arr.length}本</span></div>` : '<div class="uni-vc-notice">条件に一致するループがありません</div>';
-      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${window._drillUni.pick ? '押したループを付けます' : loopsOnly() ? '該当ループ' : '該当'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
+      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${EDIT ? (EDIT.cond ? 'このリストに入るもの（閉じると保存）' : '押して入れる／外す') : window._drillUni.pick ? '押したループを付けます' : loopsOnly() ? '該当ループ' : '該当'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
     },
   };
   // ほかの画面から「ドリルを1つ選ぶ」（v53.114・マインドマップの「ドリル」）: 同じフィルターの窓を開き、押したドリルを fn に渡すだけ。
@@ -533,6 +546,32 @@
     };
     window._drillUni.pick = null;
     window.uniOpen?.('src', 'drill');
+  };
+  // ── リストの中身を決める窓（v53.176・オーナー「Picks上でのリスト作成は、Libraryと同じ方式にして」）──
+  // ライブラリと同じく、フィルターの窓で絞りながら決める。手で選んだリスト＝右の列を押して入れる／外す。条件のリスト＝絞り込みそのものを保存。
+  // 窓の絞り込みは Picks の絞り込みと共有なので、開く前に控えて閉じたら必ず戻す（wkDrillFilterFor と同じ）。
+  let EDIT = null;
+  window.wkDrillListEdit = function (mid) {
+    const m = S.menus[mid]; if (!m || m.del) return;
+    const bk = { ..._fSnap(), q: L.q };
+    EDIT = { id: mid, cond: isCond(m) };
+    _fPut(EDIT.cond ? m.cond : null); L.q = ''; L.list = 'master';
+    window._drillUni.closeHook = () => {
+      const snap = _fSnap(), wasCond = EDIT && EDIT.cond, cur = S.menus[mid];
+      EDIT = null; _fPut(bk); L.q = bk.q; L.list = (cur && !cur.del) ? mid : 'master';
+      if (wasCond && cur && !cur.del) {
+        const next = { F: Object.fromEntries(Object.entries(snap.F).filter(([, a]) => a.length)), ST: snap.ST.mir ? { mir: true } : {} };
+        if (JSON.stringify(next) !== JSON.stringify({ F: cur.cond.F || {}, ST: cur.cond.ST || {} })) { put('menus', { ...cur, cond: next }); toast('リストの条件を保存しました'); }
+      }
+      try { window.renderDrills(); window.uniSyncBadges?.(); } catch (e) {}
+    };
+    window._drillUni.pick = null;
+    window.uniOpen?.('src', 'drill');
+  };
+  window.wkDrillAddTog = function (id) {
+    const m = EDIT && S.menus[EDIT.id]; if (!m || m.del || isCond(m) || !item(id)) return;
+    put('menus', { ...m, ids: m.ids.includes(id) ? m.ids.filter(x => x !== id) : [...m.ids, id] });   // 押した1件だけ足す／外す
+    window.uniRerender?.();
   };
   window.wkDrillPicked = id => { const fn = window._drillUni.pick, d = drill(id); window.uniClose?.(); if (fn && d) fn({ ...d }); };
   function resetFilters() {
@@ -649,7 +688,7 @@
     commit: (newIds) => { const m = curMenu(); if (m && manualOn()) menuReorder(m, shown().map(d => d.id), newIds); },
     render: () => renderMain(),
   };
-  const manualOn = () => !!curMenu() && sortOf() === 'menu' && ascOf();
+  const manualOn = () => !!curMenu() && !isCond(curMenu()) && sortOf() === 'menu' && ascOf();
 
   const KSEG = () => [['all', 'すべて'], ['star', '★'], ['loop', 'ループ']].map(([k, l]) => `<button class="wk-seg-btn${kindOf() === k ? ' lvt-active' : ''}" onclick="wkDrillKind('${k}')">${l}</button>`).join('');
   window.wkDrillKind = k => { prefs.kind = k; savePrefs(); window.renderDrills(); };
@@ -717,7 +756,8 @@
             <span class="wk-vsep"></span><button class="wk-bulk-btn" onclick="wkDrillBulk(true)">${BULK_IC}<span class="hdr-full">一括編集</span><span class="hdr-short">一括</span></button>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
-            ${m ? `<button class="bulk-btn drl-tool-btn" onclick="wkDrillOrderMenu()" title="このリストの順を、つかんで並べ替える">⇅<span class="drl-tl"> 並べ替え</span></button>` : ''}
+            <button class="bulk-btn drl-tool-btn drl-seq-btn" onclick="wkDrillSeq()" title="いま並んでいる順に、ループと★の区間だけを続けて再生">▶<span class="drl-tl"> 連続再生</span></button>
+            ${m && !isCond(m) ? `<button class="bulk-btn drl-tool-btn" onclick="wkDrillOrderMenu()" title="このリストの順を、つかんで並べ替える">⇅<span class="drl-tl"> 並べ替え</span></button>` : ''}
             ${prefs.view === 'table' ? `<button class="bulk-btn org-col-vis-btn org-settings-btn drl-tool-btn" onclick="wkDrillColMenu()" title="表示する列"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" style="vertical-align:-1px;margin-right:3px"><rect x="0" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="5" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="10" y="1" width="3" height="11" rx="1" fill="currentColor"/></svg><span class="drl-tl">列設定</span></button>` : ''}
             <select onchange="wkDrillSortKey(this.value)" style="font-size:11px;padding:4px 6px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:inherit;cursor:pointer">
               ${SORTS.filter(x => x[0] !== 'menu' || m).map(([k, l]) => `<option value="${k}"${sortOf() === k ? ' selected' : ''}>${l}</option>`).join('')}
@@ -850,7 +890,8 @@
   let NAV = null;
   function openItem(d) {
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
-    const loop = !isStar(d) || !!prefs.starLoop;
+    const loop = !(NAV && NAV.seq) && (!isStar(d) || !!prefs.starLoop);   // 連続再生中は区間を1回だけ流して次へ
+    if (NAV) { NAV.in = false; NAV.pt = null; NAV.at = Date.now(); NAV.seen = window.openVPanelId === d.vid; }
     const same = window.openVPanelId === d.vid && KIT();
     if (same) KIT().seek(d.a); else (window.vpOpenAt || window.openVPanel)?.(d.vid, d.a);
     let n = 0;
@@ -866,17 +907,80 @@
   // その区間の頭から流し（v53.170 から音あり）、「開く」で見ていた位置から動画パネル
   window.wkDrillPreview = function (id) {
     const d = item(id); if (!d || !window.wkCardPreview) return;
-    window.wkCardPreview('pk-' + id, { vid: d.vid, start: d.a, go: t => { NAV = null; window._vpNavHook = null; (window.vpOpenAt || window.openVPanel)?.(d.vid, t >= 1 ? t : d.a); } });
+    window.wkCardPreview('pk-' + id, { vid: d.vid, start: d.a, go: t => { navEnd(); (window.vpOpenAt || window.openVPanel)?.(d.vid, t >= 1 ? t : d.a); } });
   };
   window.wkDrillOpen = function (id) {
     const d = item(id); if (!d) return;
     // テーブル表示では、右に小さな再生の段を出す（一覧は見えたまま）
     if (prefs.view === 'table' && tabOn() && document.getElementById('drl-body')) return dockOpen(d);
     const ids = shown().map(x => x.id), i = ids.indexOf(id);
-    NAV = i >= 0 && ids.length > 1 ? { ids, i } : null;
-    window._vpNavHook = NAV ? navHook : null;
-    openItem(d);
+    navStart(i >= 0 ? ids : [id], Math.max(0, i), false);
   };
+  // ── 動画パネルの上の「Picks の帯」と連続再生（v53.176）──
+  // 帯: Picks から開いた間、題名の上に いま見ているループ／★ の名前・区間・何件目か を出す（オーナー「ループ名・★のブックマーク名がどこにも表示されない」）。
+  // 連続再生: 一覧の順に、ループと★の区間だけを続けて流す（オーナー「ループや★の区間だけを連続再生したい」）。
+  //   区間の終わりに自然に着いたら次へ。手で区間の外へ動かした・止めた ときは進めない（帯の ⏭ で進む）。最後まで行ったら止まる。
+  // 状態は画面の中だけ（NAV）。動画・ループ・リストには何も書かない。パネルを閉じる・ほかの動画を開くと消える。
+  let navTimer = null;
+  function navStart(ids, i, seq) {
+    if (DOCK) dockClose();
+    NAV = { ids, i, seq: !!seq, in: false, pt: null, at: Date.now() };
+    window._vpNavHook = navHook;
+    const d = item(ids[i]); if (!d) { navEnd(); return; }
+    openItem(d);
+    if (!navTimer) navTimer = setInterval(navTick, 250);
+    navBar();
+  }
+  function navEnd() { NAV = null; window._vpNavHook = null; clearInterval(navTimer); navTimer = null; document.getElementById('drl-vpbar')?.remove(); }
+  function navStep(dir, auto) {
+    if (!NAV) return false;
+    for (let step = 1; step < NAV.ids.length + 1; step++) {
+      const j = NAV.i + dir * step;
+      if (auto && j >= NAV.ids.length) { NAV.seq = false; navBar(); toast('連続再生が終わりました'); try { window._vpDrillKit && document.querySelector('#vpanel video')?.pause(); } catch (e) {} return false; }
+      const jj = ((j % NAV.ids.length) + NAV.ids.length) % NAV.ids.length, d = item(NAV.ids[jj]);
+      if (NAV.ids.length < 2) return false;
+      if (d && videoOf(d.vid)) { NAV.i = jj; openItem(d); navBar(); return true; }
+    }
+    return false;
+  }
+  function navTick() {
+    if (!NAV) return navEnd();
+    const d = item(NAV.ids[NAV.i]);
+    if (!d || window.openVPanelId !== d.vid) { if (NAV.seen || Date.now() - NAV.at > 4000) navEnd(); return; }   // 開いた後で閉じた・ほかの動画にした → 終わり
+    NAV.seen = true; navBar();
+    if (!NAV.seq) return;
+    const t = KIT()?.now?.(); if (t == null) return;
+    const dur = KIT().duration?.(d.vid) || 0, end = dur > 0 && d.b > dur - 0.8 ? dur - 0.8 : d.b - 0.15;
+    if (!NAV.in) { if (t >= d.a - 1 && t < end - 0.3) { NAV.in = true; NAV.pt = t; } return; }
+    const adv = t - (NAV.pt ?? t); NAV.pt = t;
+    if (t >= end && adv >= 0 && adv < 3) navStep(1, true);
+    else if (t < d.a - 2 || t > d.b + 3) NAV.in = false;   // 手で外へ動かした: 戻ってくるまで待つ
+  }
+  function navBar() {
+    const area = document.getElementById('vpanel-title-area'), d = NAV && item(NAV.ids[NAV.i]);
+    let el = document.getElementById('drl-vpbar');
+    if (!area || !d || window.openVPanelId !== d.vid) { el?.remove(); return; }
+    const many = NAV.ids.length > 1;
+    const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, NAV.seq].join('|');
+    if (el && el.parentElement === area && el.dataset.sig === sig) return;
+    if (!el) { el = document.createElement('div'); el.id = 'drl-vpbar'; }
+    el.dataset.sig = sig;
+    el.innerHTML = `<span class="drl-vb-k ${isStar(d) ? 'star' : 'loop'}">${isStar(d) ? '★'.repeat(d.star) : '↻'}</span>
+      <span class="drl-vb-nm" data-user-text="1">${esc(d.title)}</span><span class="drl-vb-r">${fmt(d.a)}–${fmt(d.b)}</span>
+      ${many ? `<span class="drl-vb-n">${NAV.i + 1}/${NAV.ids.length}</span><button onclick="wkDrillNavGo(-1)" title="前の区間">⏮</button><button onclick="wkDrillNavGo(1)" title="次の区間">⏭</button>
+      <button class="drl-vb-seq${NAV.seq ? ' on' : ''}" onclick="wkDrillSeqTog()" title="一覧の順に、区間だけを続けて再生">${NAV.seq ? '■ <span>連続再生中</span>' : '▶ <span>連続再生</span>'}</button>` : ''}
+      <button onclick="wkDrillNavEnd()" title="この帯を消す（ふつうの再生に戻る）">✕</button>`;
+    if (el.parentElement !== area || area.firstChild !== el) area.insertBefore(el, area.firstChild);
+  }
+  window.wkDrillNavGo = dir => { navStep(dir, false); };
+  window.wkDrillNavEnd = () => navEnd();
+  window.wkDrillSeqTog = () => { if (!NAV) return; NAV.seq = !NAV.seq; const d = item(NAV.ids[NAV.i]); if (NAV.seq) { NAV.in = false; KIT()?.loopStop?.(); window.wkLoopsRefresh?.(); const t = KIT()?.now?.(); if (d && (t == null || t < d.a - 1 || t >= d.b - 0.5)) KIT()?.seek?.(d.a); } navBar(); };
+  // 一覧の「▶ 連続再生」: いま並んでいる順に、最初から（from があればそこから）
+  window.wkDrillSeq = function (from) {
+    const ids = shown().filter(d => videoOf(d.vid)).map(d => d.id); if (!ids.length) { toast('再生できるものがありません'); return; }
+    navStart(ids, Math.max(0, ids.indexOf(from)), true);
+  };
+  window.wkDrillNavState = () => NAV ? { id: NAV.ids[NAV.i], i: NAV.i, n: NAV.ids.length, seq: NAV.seq } : null;
   // ── テーブル表示の「再生の段」（v53.169・オーナー「リストビューではマインドマップでつくったプレビューを右に」）──
   // 行を押すと、一覧は見えたまま右（狭い画面は下）に動画が出る。下にその動画のブックマークとループ（読むだけ・書かない）。
   // ループの行は区間をくり返す・★は設定どおり。別の行で替わる・同じ行でもう一度押すと閉じる。
@@ -939,7 +1043,7 @@
         <div class="drl-dk-video"><div id="drl-dk-player"></div></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
       document.body.appendChild(el);
       el.querySelector('#drl-dk-x').onclick = () => dockClose();
-      el.querySelector('#drl-dk-vp').onclick = () => { const c = DOCK; if (!c) return; const t = pnow(); dockClose(); NAV = null; window._vpNavHook = null; (window.vpOpenAt || window.openVPanel)?.(c.vid, t != null && t >= 1 ? t : c.a); };
+      el.querySelector('#drl-dk-vp').onclick = () => { const c = DOCK; if (!c) return; const t = pnow(); dockClose(); navEnd(); (window.vpOpenAt || window.openVPanel)?.(c.vid, t != null && t >= 1 ? t : c.a); };
       el.querySelector('#drl-dk-list').addEventListener('click', e => {
         const c = DOCK; if (!c) return;
         const tb = e.target.closest('[data-t]'), lb = e.target.closest('[data-la]');
@@ -1026,12 +1130,8 @@
   function navHook(dir) {
     if (!NAV) return false;
     const curIt = item(NAV.ids[NAV.i]);
-    if (!curIt || window.openVPanelId !== curIt.vid) { NAV = null; window._vpNavHook = null; return false; }   // ほかの動画を開いていたら、ふだんの前後へ
-    for (let step = 1; step <= NAV.ids.length; step++) {
-      const j = ((NAV.i + dir * step) % NAV.ids.length + NAV.ids.length) % NAV.ids.length, d = item(NAV.ids[j]);
-      if (d && videoOf(d.vid)) { NAV.i = j; openItem(d); return true; }
-    }
-    return false;
+    if (!curIt || window.openVPanelId !== curIt.vid) { navEnd(); return false; }   // ほかの動画を開いていたら、ふだんの前後へ
+    return navStep(dir, false);
   }
 
   // ── リストの窓（ライブラリの cv-picker-modal と同じ作り） ──
@@ -1044,9 +1144,9 @@
       document.body.appendChild(ov);
     }
     const isM = L.list === 'master';
-    const items = menus().map(m => { const ids = menuIdsAlive(m), on = L.list === m.id;
+    const items = menus().map(m => { const ids = isCond(m) ? listItems(m).map(d => d.id) : menuIdsAlive(m), on = L.list === m.id;
       return `<div class="cv-picker-item${on ? ' active' : ''}" onclick="wkDrillPick('${esc(m.id)}')">
-        <span class="cv-picker-icon">📌</span>
+        <span class="cv-picker-icon">${isCond(m) ? '🔄' : '📌'}</span>
         <span class="cv-picker-info"><span class="cv-picker-name" data-user-text="1">${esc(m.name)}</span><span class="cv-picker-meta">${ids.length}本 · ${fmt(lenOf(ids))}</span></span>
         <span class="cv-picker-check">${on ? '✓' : ''}</span>
         <button class="cv-picker-edit-btn" onclick="event.stopPropagation();wkDrillMenuEdit('${esc(m.id)}',this)">編集</button></div>`; }).join('');
@@ -1062,7 +1162,7 @@
         ${items || '<div style="padding:10px 16px;font-size:12px;color:var(--text3)">リストがありません</div>'}
         <div class="cv-picker-item cv-picker-new" onclick="wkDrillPickerClose();wkDrillNewMenu()">
           <span class="cv-picker-icon" style="color:var(--accent);font-size:18px">＋</span>
-          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいリストを作成</span><span class="cv-picker-meta">空で作って、あとから入れる</span></span></div>
+          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいリストを作成</span><span class="cv-picker-meta">手動で選ぶ／条件で自動</span></span></div>
       </div></div>`;
     ov.style.display = 'flex';
   };
@@ -1085,9 +1185,11 @@
     return new Promise(res => m.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; e.stopPropagation(); m.remove(); res(b.dataset.act); }));
   }
   window.wkDrillMenuEdit = async function (mid, btn) {
-    const act = await popMenu(btn, [['rename', '✏️ <span>名前を変える</span>'], ['del', '🗑 <span>削除</span>']], document.getElementById('drl-picker-overlay'));
+    const m0 = S.menus[mid];
+    const act = await popMenu(btn, [['rename', '✏️ <span>名前を変える</span>'], ['pick', `⚙ <span>${isCond(m0) ? '条件を編集' : '中身を選び直す'}</span>`], ['del', '🗑 <span>削除</span>']], document.getElementById('drl-picker-overlay'));
     const m = S.menus[mid]; if (!m || m.del) return;
-    if (act === 'rename') {
+    if (act === 'pick') { window.wkDrillPickerClose(); L.list = mid; window.renderDrills(); window.wkDrillListEdit(mid); }
+    else if (act === 'rename') {
       const name = prompt(tr('リストの名前'), m.name); if (name == null) return;
       const t = name.trim(); if (t && t !== m.name) put('menus', { ...m, name: t.slice(0, 80) });
     } else if (act === 'del') {
@@ -1141,9 +1243,10 @@
   };
   window.wkDrillAct = async function (id, btn) {
     const st = isStarId(id);   // ★ のブックマークは、ここでは直さない・消さない（動画パネルで）
-    const act = await popMenu(btn, [...(st ? [] : [['edit', '✂️ <span>区間を直す</span>'], ['rename', '✏️ <span>名前を変える</span>']]),
-      ['menu', '📌 <span>リストに入れる</span>'], ...(curMenu() ? [['out', '↩ <span>このリストから外す</span>']] : []), ...(st ? [] : [['del', '🗑 <span>削除</span>']])]);
-    if (act === 'edit') window.wkDrillEdit(id);
+    const act = await popMenu(btn, [['seq', '▶ <span>ここから連続再生</span>'], ...(st ? [] : [['edit', '✂️ <span>区間を直す</span>'], ['rename', '✏️ <span>名前を変える</span>']]),
+      ['menu', '📌 <span>リストに入れる</span>'], ...(curMenu() && !isCond(curMenu()) ? [['out', '↩ <span>このリストから外す</span>']] : []), ...(st ? [] : [['del', '🗑 <span>削除</span>']])]);
+    if (act === 'seq') window.wkDrillSeq(id);
+    else if (act === 'edit') window.wkDrillEdit(id);
     else if (act === 'rename') window.wkDrillRename(id);
     else if (act === 'menu') window.wkDrillToMenuPick(btn, [id]);   // 一括の選択（sel）は使わない・変えない
     else if (act === 'out') window.wkDrillOutOfMenu([id]);
@@ -1173,7 +1276,7 @@
     const fromSel = !Array.isArray(only);
     const ids = (fromSel ? window.wkDrillSelIds() : only).filter(id => item(id));
     if (!ids.length) { toast('先に選んでください'); return; }
-    const ms = menus().filter(m => m.id !== L.list);
+    const ms = menus().filter(m => m.id !== L.list && !isCond(m));   // 条件のリストには手で入れない
     const anchor = btn || document.querySelector('#drillsTab .bulk-inline-edit') || document.body;
     const act = await popMenu(anchor, [...ms.map(m => ['m:' + m.id, `📌 <span data-user-text="1">${esc(m.name)}</span>`]), ['new', '＋ <span>新しいリストを作って入れる</span>']]);
     if (act === 'new') return window.wkDrillNewMenu(ids);
@@ -1185,23 +1288,34 @@
     toast(`「${m.name}」に${add.length}本入れました`); if (fromSel) { sel.clear(); renderMain(); }
   };
   window.wkDrillToMenu = function (id, mid) {   // 1本だけ入れる（前の版の呼び方）
-    const m = S.menus[mid]; if (!m || m.del || !mid) return;
+    const m = S.menus[mid]; if (!m || m.del || !mid || isCond(m)) return;
     if (m.ids.includes(id)) { toast('もう入っています'); return; }
     put('menus', { ...m, ids: [...m.ids, id] });
     toast(`「${m.name}」に入れました`);
   };
   window.wkDrillOutOfMenu = function (only) {
-    const m = curMenu(); if (!m) return;
+    const m = curMenu(); if (!m || isCond(m)) return;
     const ids = new Set(Array.isArray(only) ? only : window.wkDrillSelIds()); if (!ids.size) return;
     put('menus', { ...m, ids: m.ids.filter(id => !ids.has(id)) });   // ドリル自体は消さない
     toast(`${ids.size}本をこのリストから外しました（ループと★は残ります）`); sel.clear(); renderMain();
   };
+  // 新しいリスト（v53.176・オーナー「Picks上でのリスト作成は、Libraryと同じ方式にして」）: ライブラリの「新しいビューを作成」と同じ窓で
+  // 名前と「手動で選択／条件で自動選択」を聞き、作ったらそのリストを開いて、フィルターの窓で中身を決める。
+  // 選んだものから作るとき（preIds）は追加方法を聞かず、それを入れた手動のリスト。
   window.wkDrillNewMenu = function (preIds) {
-    const ids = Array.isArray(preIds) ? preIds : [];   // 空でも作れる（v52.990）
-    const name = prompt(tr('リストの名前'), `${tr('リスト')} ${menus().length + 1}`); if (name == null) return;
-    const id = newId('dm');
-    put('menus', { id, name: (name.trim() || `${tr('リスト')} ${menus().length + 1}`).slice(0, 80), ids, created: Date.now() });
-    sel.clear(); L.bulk = false; if (document.getElementById('drillsTab')?.classList.contains('active')) L.list = id; window.renderDrills();
-    toast(ids.length ? 'リストを作りました' : '空のリストを作りました（カードの ⋯ から入れられます）');
+    const ids = Array.isArray(preIds) ? preIds : [];
+    const make = (name, mode) => {
+      const id = newId('dm'), nm = (String(name || '').trim() || `${tr('リスト')} ${menus().length + 1}`).slice(0, 80);
+      const dyn = mode === 'dynamic' && !ids.length;
+      put('menus', { id, name: nm, ids, created: Date.now(), ...(dyn ? { cond: { F: {}, ST: {} } } : {}) });
+      sel.clear(); L.bulk = false;
+      const here = !!document.getElementById('drillsTab')?.classList.contains('active');
+      if (here) L.list = id; window.renderDrills();
+      if (ids.length) { toast('リストを作りました'); return; }
+      if (here) window.wkDrillListEdit(id);
+    };
+    if (L.sb) { L.sb = false; window.renderDrills(); }   // 左の欄の幕が窓に重ならないように閉じる
+    if (window.cvOpenNewModalFor) return window.cvOpenNewModalFor(make, { noMode: !!ids.length });
+    const name = prompt(tr('リストの名前'), `${tr('リスト')} ${menus().length + 1}`); if (name != null) make(name, 'static');
   };
 })();
