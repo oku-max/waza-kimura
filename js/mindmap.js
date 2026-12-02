@@ -1511,7 +1511,8 @@
     // 下のループとブックマークの欄に、段の4割（最低150px）を残す。欄はその中だけでスクロールするので、どの高さでも下が切れない（v53.151）
     // 畳んで中身が少ないときは、そのぶん動画を大きくする（v53.154）
     const dl = document.getElementById('mm-dlist'); const need = dl ? [...dl.children].reduce((a, c) => a + c.offsetHeight, 0) + 22 : 150;
-    const keep = Math.min(Math.max(150, dock.clientHeight * 0.4), Math.max(60, need));
+    // 一覧から見ているとき（PV）は見るのが目的なので動画を先に大きくし、下の欄は見出しの分だけ残す（中はスクロール。v53.173・オーナー「プレビュー画面がスマホだと小さすぎる」）
+    const keep = _dockId === PV ? Math.min(Math.max(60, need), 76) : Math.min(Math.max(150, dock.clientHeight * 0.4), Math.max(60, need));
     const bw = body.clientWidth; const hMax = Math.max(90, dock.clientHeight - used - keep);
     const h = Math.min(hMax, bw / ratio), w = h * ratio;
     wrap.style.aspectRatio = 'auto'; wrap.style.height = Math.floor(h) + 'px'; wrap.style.width = Math.floor(w) + 'px'; wrap.style.margin = '0 auto';

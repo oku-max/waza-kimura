@@ -69,11 +69,40 @@
     video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','');
     video.style.cssText='width:100%;height:100%;background:#000';
     video.addEventListener('loadedmetadata',()=>_updateDurLabel(nodeId,video.duration));
+    // 読めなかったときに黒いまま黙らない（v53.173・オーナー「ドライブ動画は再生されない」）。動画パネルの _onGDriveVideoError と同じ: 理由と「再認証して再生」
+    video.addEventListener('error',()=>{
+      console.error('GDrive video error (map):', video.error?.code, video.error?.message);
+      if(_gdVideoEls[nodeId]===video) delete _gdVideoEls[nodeId];
+      _vidFail(div, '再生に失敗しました', '認証の期限切れか、ファイルへのアクセス権がない可能性があります', `https://drive.google.com/file/d/${encodeURIComponent(gdId)}/view`, 'Driveで開く', async(btn,msg)=>{
+        window.clearDriveToken?.(); const t=await window.ensureDriveToken?.().catch(()=>null);
+        if(t){ _createGDriveVideo(nodeId, gdId, div, t); return true; }
+        if(msg) msg.textContent=window.getDriveAuthError?.()||''; return false; });
+    });
     _gdVideoEls[nodeId]=video;
     div.innerHTML=''; div.appendChild(video);
     _loopKick[nodeId]=true; _startNodeTimer(nodeId);
   }
 
+  // 再生できなかったことを枠の中に出す（理由・開くリンク・やり直しのボタン）。retry は true を返せば作り直した
+  function _vidFail(div, title, why, href, hrefLabel, retry){
+    div.innerHTML=`<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#000;padding:10px;box-sizing:border-box;text-align:center">
+      <div style="color:var(--red,#f66);font-size:12px;font-weight:600">${_esc(title)}</div>
+      <div style="color:#aaa;font-size:11px;line-height:1.6">${_esc(why)}</div>
+      ${retry?'<button class="fc-vf-retry" style="padding:6px 16px;background:var(--accent,#2563eb);color:var(--on-accent,#fff);border:none;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit">再認証して再生</button>':''}
+      ${href?`<a href="${href}" target="_blank" rel="noopener" style="color:#ccc;font-size:11px;text-decoration:underline">${_esc(hrefLabel)}</a>`:''}
+      <div class="fc-vf-msg" style="color:var(--red,#f66);font-size:10px;line-height:1.6"></div></div>`;
+    const btn=div.querySelector('.fc-vf-retry'), msg=div.querySelector('.fc-vf-msg');
+    if(btn) btn.onclick=async e=>{ e.stopPropagation(); btn.textContent='認証中…'; btn.disabled=true;
+      const ok=await retry(btn,msg); if(!ok){ btn.textContent='認証に失敗しました。再試行'; btn.disabled=false; } };
+  }
+  // YouTube の onError のコード（https://developers.google.com/youtube/iframe_api_reference#onError）
+  function _ytWhy(c){
+    if(c===101||c===150) return 'この動画は、ほかのサイトでの再生が許可されていません（投稿者の設定）';
+    if(c===100) return '動画が見つかりません（削除・非公開の可能性があります）';
+    if(c===2) return '動画のIDが正しくありません';
+    if(c===5) return 'この端末のブラウザで再生できませんでした';
+    return 'YouTube から再生できないと返ってきました（コード '+c+'）';
+  }
   let _extraN=null;
   function _findN(id){ return _nodes.find(n=>n.id===id) || (_extraN ? _extraN(id) : null); }
   function _initVidNode(nodeId){
@@ -87,7 +116,12 @@
         _ytPlayers[nodeId]=new YT.Player('fc-vid-'+nodeId,{
           videoId:rawId,
           playerVars:{rel:0,modestbranding:1,autoplay:0,playsinline:1},
-          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _loopKick[nodeId]=true; _startNodeTimer(nodeId); }}
+          events:{onReady:(e)=>{ _updateDurLabel(nodeId,e.target.getDuration()); _loopKick[nodeId]=true; _startNodeTimer(nodeId); },
+            // 押しても再生されないときに黙らない（v53.173）。理由と YouTube で開くリンクを枠に出す
+            onError:(e)=>{ const c=e?.data; console.warn('YT error (map):', c); const p=_ytPlayers[nodeId]; delete _ytPlayers[nodeId];
+              const box=document.getElementById('fc-vid-wrap-'+nodeId); if(!box) return; try{p?.destroy?.();}catch(er){}
+              let d=document.getElementById('fc-vid-'+nodeId); if(!d){ d=document.createElement('div'); d.id='fc-vid-'+nodeId; d.style.cssText='width:100%;height:100%'; box.innerHTML=''; box.appendChild(d); }
+              _vidFail(d, '再生できません', _ytWhy(c), `https://www.youtube.com/watch?v=${encodeURIComponent(rawId)}`, 'YouTubeで開く', null); }}
         });
       };
       if(window.YT && window.YT.Player){

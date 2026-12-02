@@ -252,6 +252,8 @@ await A.evaluate(() => { window.__yt = []; window.YT = { PlayerState: { PLAYING:
 await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(700);
 ck('見る: 段の中にプレーヤーができる（真っ黒にならない）', await A.evaluate(() => (window.__yt || []).some(p => String(p.el).includes('__mm_preview') && document.querySelector('#mm-dock-body #fc-vid-__mm_preview, #mm-dock-body [id="fc-vid-__mm_preview"]'))),
   await A.evaluate(() => JSON.stringify({ n: (window.__yt || []).length, els: (window.__yt || []).map(p => String(p.el)), dom: !!document.querySelector('#mm-dock-body [id^="fc-vid-"]') })));
+const vidSz = () => A.evaluate(() => { const w = document.querySelector('#mm-dock-body .node-yt-div'), d = document.getElementById('mm-dock').getBoundingClientRect(), sh = document.getElementById('mm-shelf').getBoundingClientRect();
+  const r = w ? w.getBoundingClientRect() : null; return r && { w: Math.round(r.width), h: Math.round(r.height), dw: Math.round(d.width), dt: Math.round(d.top), db: Math.round(d.bottom), dl: Math.round(d.left), dr: Math.round(d.right), st: Math.round(sh.top), sl: Math.round(sh.left) }; });
 const pvPos = () => A.evaluate(() => { const d = document.getElementById('mm-dock').getBoundingClientRect(), sh = document.getElementById('mm-shelf').getBoundingClientRect();
   return { dock: document.getElementById('mm-overlay').classList.contains('mm-docked'), shelf: document.getElementById('mm-overlay').classList.contains('mm-shelved'),
     ttl: document.getElementById('mm-dock-ttl').textContent, dl: d.left, dr: d.right, dt: d.top, db: d.bottom, sl: sh.left, st: sh.top, on: !!document.querySelector('#mm-shelf .mm-shr-on[data-vid="v7"]') }; });
@@ -296,8 +298,8 @@ ck('スマホ: 長押しせずに指を動かすと一覧のスクロール（�
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v5"]').scrollIntoView({ block: 'center' })); await A.waitForTimeout(150);
 p = await center('#mm-shelf .mm-shr[data-vid="v5"] .uni-vc-info');
 await A.waitForTimeout(400); // 一覧を開いたときの「全体を表示」が落ち着くまで
-const tgt = await center('.mm-node[data-id="n3"]');
 await touch('touchStart', [p]); await A.waitForTimeout(450);
+const tgt = await center('.mm-node[data-id="n3"]'); // 長押しの後に測る（地図が「全体を表示」で動き終わってから）
 const steps = 10; for (let i = 1; i <= steps; i++) await touch('touchMove', [{ x: p.x + (tgt.x - p.x) * i / steps, y: p.y + (tgt.y - p.y) * i / steps }]);
 const tipSp = await A.evaluate(() => document.getElementById('mm-drop-tip')?.textContent);
 if (SHOT) await A.screenshot({ path: SHOT + '/shelf-sp-drag.png' });
@@ -336,6 +338,8 @@ await A.click('#mm-shelf .mm-shr .uni-vc-info'); await A.waitForTimeout(700);
 if (SHOT) await A.screenshot({ path: SHOT + '/preview-land.png' });
 pv = await pvPos();
 ck('スマホ横向き: 見るときも一覧は右に開いたまま・段は一覧の横（重ならない）', pv.dock && pv.shelf && pv.dr <= pv.sl + 2 && pv.db <= 412 + 1, JSON.stringify(pv));
+let vz = await vidSz();
+ck('スマホ横向き: 見る動画は段の幅いっぱい（v53.173・オーナー「プレビュー画面がスマホだと小さすぎる」。前は 174×98）', vz && vz.w >= vz.dw - 4, JSON.stringify(vz));
 await A.click('#mm-shelf [data-shact="x"]'); await A.waitForTimeout(300);
 ck('スマホ横向き: 一覧を閉じると見ていた段も閉じる', !(await pvPos()).dock);
 await A.click('#mm-shelf-btn'); await A.waitForTimeout(400);
@@ -353,7 +357,9 @@ await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr').scrollIntoVie
 await A.click('#mm-shelf .mm-shr .uni-vc-info'); await A.waitForTimeout(700);
 if (SHOT) await A.screenshot({ path: SHOT + '/preview-sp.png' });
 pv = await pvPos();
-ck('スマホ縦向き: 見るときは段が一覧の上（重ならない）・一覧は開いたまま', pv.dock && pv.shelf && pv.db <= pv.st + 2 && pv.dt > 40, JSON.stringify(pv));
+ck('スマホ縦向き: 見るときは段が一覧の上（重ならない）・一覧は開いたまま', pv.dock && pv.shelf && pv.db <= pv.st + 2 && pv.dt >= 40, JSON.stringify(pv));
+vz = await vidSz();
+ck('スマホ縦向き: 見る動画は段の幅いっぱい・上のバーのすぐ下から（前は 209×118）', vz && vz.w >= vz.dw - 4 && vz.dt <= 60, JSON.stringify(vz));
 
 await A.click('#mm-back'); await A.waitForTimeout(300);
 await A.setViewportSize({ width: 1300, height: 860 }); await A.waitForTimeout(300);
@@ -361,5 +367,30 @@ await openMap(); await A.waitForTimeout(400);
 ck('PC: 今までどおり（並べ方の3つ・全体を表示・表で見る・設定のボタン・下のバーは画面の端）', await A.evaluate(() => { const vis = id => { const e = document.getElementById(id); return getComputedStyle(e).display !== 'none'; };
   const b = document.getElementById('mm-bar').getBoundingClientRect();
   return vis('mm-ly-right') && vis('mm-fit') && vis('mm-tbl-btn') && vis('mm-set-btn') && !vis('mm-ly-btn') && !vis('mm-more') && b.bottom >= 859 && b.width >= 1299; }));
+// 開いた折りたたみ（幅 884・高さ 800 の横向き）: 段と一覧が重ならない（v53.173・オーナーの画面で段が一覧に重なっていた）
+await A.click('#mm-back'); await A.waitForTimeout(300);
+await A.setViewportSize({ width: 884, height: 800 }); await A.waitForTimeout(300);
+await openMap(); await A.waitForTimeout(400);
+await A.click('#mm-shelf-btn'); await A.waitForTimeout(400);
+await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(200);
+await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v7"]').scrollIntoView({ block: 'center' }));
+await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(700);
+if (SHOT) await A.screenshot({ path: SHOT + '/preview-fold.png' });
+vz = await vidSz();
+ck('開いた折りたたみ: 段は一覧の上で重ならない・幅いっぱい・見る動画は段の高さを使い切る', vz && vz.db <= vz.st + 2 && vz.dl === 0 && vz.dr >= 883 && vz.h >= (vz.db - vz.dt) - 150, JSON.stringify(vz));
+// 再生できないとき黙らない（v53.173・オーナー「YouTube は押しても再生されない」「ドライブ動画は再生されない」）
+await A.evaluate(() => { window.YT.Player = function (el, opts) { setTimeout(() => opts?.events?.onError?.({ data: 150 }), 30); return new Proxy({ destroy: () => {} }, { get: (o, k) => k in o ? o[k] : (() => undefined) }); }; });
+await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(300);
+await A.click('#mm-shelf .mm-shr[data-vid="v9"] .uni-vc-info'); await A.waitForTimeout(700);
+ck('YouTube が再生できないと返したら、段の中に理由と「YouTubeで開く」', await A.evaluate(() => { const t = document.getElementById('mm-dock-body').innerText; return t.includes('再生できません') && t.includes('ほかのサイトでの再生が許可されていません') && !!document.querySelector('#mm-dock-body a[href*="youtube.com/watch?v=v9"]'); }),
+  await A.evaluate(() => document.getElementById('mm-dock-body').innerText.slice(0, 200)));
+await A.evaluate(() => { window.getDriveTokenIfAvailable = () => 'tok'; window.__ensure = 0; window.ensureDriveToken = async () => { window.__ensure++; return null; }; window.getDriveAuthError = () => ''; });
+await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v11'); window.__v11 = JSON.stringify(v); v.pt = 'gdrive'; });
+await A.click('#mm-shelf .mm-shr[data-vid="v11"] .uni-vc-info'); await A.waitForTimeout(1500);
+ck('Drive の動画が読めなかったら、段の中に「再生に失敗しました」と「再認証して再生」（前は黒いまま）', await A.evaluate(() => { const t = document.getElementById('mm-dock-body').innerText; return t.includes('再生に失敗しました') && !!document.querySelector('#mm-dock-body .fc-vf-retry'); }),
+  await A.evaluate(() => document.getElementById('mm-dock-body').innerText.slice(0, 200)));
+await A.click('#mm-dock-body .fc-vf-retry'); await A.waitForTimeout(400);
+ck('「再認証して再生」は認証をやり直す（できなければ再試行のボタン）', await A.evaluate(() => window.__ensure === 1 && /再試行/.test(document.querySelector('#mm-dock-body .fc-vf-retry')?.textContent || '')));
+await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v11'); Object.keys(v).forEach(k => delete v[k]); Object.assign(v, JSON.parse(window.__v11)); });
 await A.click('#mm-back'); await A.waitForTimeout(300);
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部OK'); await b.close(); srv.close(); process.exit(fail ? 1 : 0);

@@ -314,6 +314,7 @@ body:has(#mm-overlay.open) #vp-tut-overlay{z-index:10001}
 /* 一覧から動画を見る（v53.167）: 再生の段は一覧の横（一覧が右に出るとき）・一覧の上（一覧が下に出るとき）。一覧は開いたまま */
 #mm-overlay.mm-shelved.mm-docked #mm-dock{right:340px}
 @media (orientation:landscape) and (max-height:560px){#mm-overlay.mm-shelved.mm-docked #mm-dock{left:auto;right:min(340px,46vw);top:var(--mm-top-h,44px);bottom:0;height:auto;width:calc((100vw - min(340px,46vw)) * .6);transform:none;visibility:visible;box-shadow:-8px 0 24px rgba(0,0,0,.25)}} /* 横向きのスマホ: 段は一覧の横の縦の列（地図は左に残る＝見ながら置ける） */
-@media (max-width:899px) and (orientation:portrait), (max-width:560px){#mm-overlay.mm-shelved.mm-docked #mm-dock{right:0;bottom:50%;height:min(var(--mm-dock-h,45%),40%)}}
+/* 幅が 900px 未満で背の低い横向きでない画面（縦向き・開いた折りたたみ）: 段は一覧の上の上の端から一覧まで（v53.173・開いた折りたたみで段が一覧に重なっていた） */
+@media (max-width:899px) and (min-height:561px), (max-width:560px){#mm-overlay.mm-shelved.mm-docked #mm-dock{right:0;left:0;width:auto;top:var(--mm-top-h,44px);bottom:calc(50% + var(--mm-bar-h,58px));height:auto;transform:none;visibility:visible}}
 @media (orientation:landscape) and (max-height:560px), (max-width:560px){#mm-overlay.mm-shelved.mm-docked #mm-bar{display:none}}
 #mm-shelf .mm-shr.mm-shr-on{background:rgba(233,196,106,.16);box-shadow:inset 3px 0 0 #e9c46a}
