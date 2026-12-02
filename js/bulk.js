@@ -107,12 +107,18 @@ export function buildBulkDrawerHTML() {
   // AI一括実行（オーナー限定・Geminiを使うため）
   const _owner = window._firebaseCurrentUser?.()?.email === 'okujournal@gmail.com';
   const _gdCount = selVids.filter(v => v.pt === 'gdrive').length;
-  // 一括で走らせるのは字幕生成だけ。AI要約は廃止した（2026-09-20）。
+  const _chapCount = _bulkChapEligible(selVids).length;
+  // 一括で走らせるのは字幕生成と自動ブックマーク。AI要約は廃止した（2026-09-20）。
   const _aiBulkSec = _owner ? `<div style="padding:8px 0 4px">
       <button onclick="bulkAiRun()" ${_gdCount ? '' : 'disabled'}
         style="width:100%;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
                color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_gdCount ? '' : 'opacity:.4;cursor:default'}">
         💬 字幕を一括生成${_gdCount ? `（${_gdCount}本）` : ''}
+      </button>
+      <button onclick="bulkChapRun()" ${_chapCount ? '' : 'disabled'}
+        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
+               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
+        📑 自動ブックマークを一括作成${_chapCount ? `（${_chapCount}本）` : ''}
       </button>
     </div>` : '';
 
@@ -875,3 +881,158 @@ window._bulkAiCancel = function() {
 };
 
 window.bulkAiRun = bulkAiRun;
+
+// ═══ 自動ブックマークをまとめて作る（v53.180・オーナー「ひとつひとつやるのがめんどくさい」）═══
+// 選んだ動画を1本ずつ、動画パネルの「自動ブックマーク」の「字幕から検出」と同じ処理
+// （vpGenChapters の一括用の呼び方）に通す。
+//   ・確認画面は出さず、そのまま追加する。**足すだけ**（今あるブックマークは1件も消さない・入れ替えない）
+//   ・すでに自動ブックマークがある動画は飛ばす（二重にしない・料金もかからない）
+//   ・字幕が無い動画は、飛ばすか、先に字幕を作る（字幕の一括生成と同じ呼び方）かを最初に選ぶ
+//   ・聞くことは最初に全部聞く。長い処理はそのあと
+function _bulkChapEligible(vids) {
+  return vids.filter(v => v && (v.pt === 'gdrive' || v.pt === 'youtube'));
+}
+const _bulkChapHas = v => (v.bookmarks || []).some(b => b && b.auto === 'chapter');
+const _bulkEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const _bulkSelVids = () => [...(window.selIds || new Set())]
+  .map(id => (window.videos || []).find(v => v.id === id)).filter(Boolean);
+
+export function bulkChapRun() {
+  const all   = _bulkSelVids();
+  const cands = _bulkChapEligible(all);
+  if (!cands.length) { window.toast?.('YouTube または Google Drive の動画が選択されていません'); return; }
+  if (!window._firebaseCurrentUser?.()) { window.toast?.('ログインが必要です'); return; }
+  if (cands.some(v => v.pt === 'gdrive') && !window.getDriveTokenIfAvailable?.()) {
+    window.toast?.('Google Drive の認証が必要です。動画を一度再生してください。');
+    return;
+  }
+  const have    = cands.filter(_bulkChapHas).length;
+  const skipped = all.length - cands.length;
+  const sel = 'width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:12px';
+  const ttl = 'font-size:11.5px;font-weight:700;margin-bottom:5px';
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:4px">📑 自動ブックマークを一括作成</div>
+    <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">
+      1本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。<br>追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。
+    </div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      <div>対象: <b>${cands.length - have}本</b>${skipped ? `<span style="color:var(--text3)">（対象外 ${skipped}本を除外）</span>` : ''}</div>
+      ${have ? `<div style="color:var(--text3)">すでに自動ブックマークがある ${have}本は飛ばします</div>` : ''}
+    </div>
+    <div style="margin-top:12px">
+      <div style="${ttl}">1本あたりの件数</div>
+      <select id="bulk-chap-count" style="${sel}">
+        ${[5, 10, 20, 30, 40, 50, 60].map(n => `<option value="${n}"${n === 20 ? ' selected' : ''}>${n}件</option>`).join('')}
+      </select>
+    </div>
+    <div style="margin-top:12px">
+      <div style="${ttl}">字幕が無い動画</div>
+      <select id="bulk-chap-nosub" style="${sel}" onchange="document.getElementById('bulk-chap-langrow').style.display = this.value === 'make' ? '' : 'none'">
+        <option value="skip">飛ばす</option>
+        <option value="make">先に字幕を作ってから検出する</option>
+      </select>
+      <div id="bulk-chap-langrow" style="display:none;margin-top:8px">
+        <div style="${ttl}">作る字幕の言語</div>
+        <select id="bulk-chap-lang" style="${sel}">
+          <option value="ja">日本語</option><option value="orig">原語のまま</option>
+        </select>
+        <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-top:4px">字幕を作る動画は、1本ごとに字幕生成の時間と料金がかかります。</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+        background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">キャンセル</button>
+      <button id="bulk-chap-go" onclick="_bulkChapStart()" ${cands.length - have ? '' : 'disabled'} style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${cands.length - have ? '' : 'opacity:.4;cursor:default'}">開始する</button>
+    </div>`);
+}
+
+window._bulkChapStart = async function() {
+  const count   = document.getElementById('bulk-chap-count')?.value || '20';
+  const noSub   = document.getElementById('bulk-chap-nosub')?.value === 'make' ? 'make' : 'skip';
+  const subLang = document.getElementById('bulk-chap-lang')?.value || 'ja';
+  const cands   = _bulkChapEligible(_bulkSelVids());
+  const targets = cands.filter(v => !_bulkChapHas(v));
+  if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
+
+  _bulkAiAbort = false;
+  window.wkAiBusyBegin?.();
+  let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0;
+  const errors = [];
+  const paint = (cur) => {
+    _bulkAiOverlay(`
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">📑 自動ブックマークを作成中</div>
+      <div style="font-size:12px;margin-bottom:6px"><b>${done}</b> / ${targets.length} 本</div>
+      <div style="height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-bottom:10px">
+        <div style="height:100%;width:${Math.round(done / targets.length * 100)}%;background:var(--accent);transition:width .3s"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--text3);line-height:1.6;word-break:break-all;min-height:34px" data-user-text="1">${_bulkEsc(cur || '')}</div>
+      <div style="font-size:11.5px;line-height:1.8;margin-top:8px">
+        <span>完了 ${ok} ／ スキップ ${noSubN} ／ 失敗 ${ng}</span><br>
+        実測コスト: <b>${_bulkAiFmtUsd(cost)}</b>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:14px">
+        <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
+          background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
+      </div>`);
+  };
+  paint('');
+
+  const preset = { silent: true, via: 'sub', grain: count };
+  try {
+    for (const v of targets) {
+      if (_bulkAiAbort) break;
+      const name = v.title || v.id;
+      paint(name);
+      let r = null;
+      try {
+        r = await window.vpGenChapters?.(v.id, preset);
+        if (r?.noSub && noSub === 'make') {
+          // 字幕の一括生成と同じ呼び方（対話なし）。字幕が1つも無い動画にしか来ないので、既存の字幕には触らない
+          const s = await window.vpGenSubtitle?.(v.id, { subLang, silent: true, existing: 'skip' });
+          if (s?.ok) {
+            cost += Number(s.cost) || 0;
+            r = await window.vpGenChapters?.(v.id, preset);
+            // Drive は作った直後の検索に出てこないことがあるので、一度だけ待って引き直す
+            if (r?.noSub) { await new Promise(res => setTimeout(res, 1500)); r = await window.vpGenChapters?.(v.id, preset); }
+            if (r?.noSub) r = { ok: false, error: '字幕は作成できましたが、まだ一覧に出てきません。あとでもう一度実行してください' };
+          } else {
+            r = { ok: false, error: '字幕を作れませんでした' + (s?.error ? `（${s.error}）` : '') };
+          }
+        }
+      } catch (e) {
+        r = { ok: false, error: e?.message || String(e) };
+      }
+      done++;
+      if (r?.ok)         { ok++; added += Number(r.added) || 0; cost += Number(r.cost) || 0; }
+      else if (r?.noSub) { noSubN++; }
+      else               { ng++; errors.push(`${name}: ${r?.error || '不明なエラー'}`); }
+      paint(name);
+    }
+  } finally {
+    window.wkAiBusyEnd?.();
+  }
+
+  const stopped = _bulkAiAbort;
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">${stopped ? '⏹ 中止しました' : '✅ 完了しました'}</div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      <div>追加した動画: <b>${ok}本</b>（ブックマーク ${added}件）</div>
+      <div>字幕が無いので飛ばした: ${noSubN}本</div>
+      <div>失敗: ${ng}本</div>
+      ${stopped ? `<div>未処理: ${targets.length - done}本</div>` : ''}
+      <div>実測コスト: <b>${_bulkAiFmtUsd(cost)}</b></div>
+    </div>
+    ${errors.length ? `<div style="margin-top:10px">
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">失敗した動画</div>
+      <div style="font-size:10.5px;color:var(--text3);line-height:1.7;max-height:150px;overflow-y:auto;word-break:break-all" data-user-text="1">
+        ${errors.map(e => '・' + _bulkEsc(e)).join('<br>')}
+      </div></div>` : ''}
+    <div style="display:flex;justify-content:flex-end;margin-top:16px">
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じる</button>
+    </div>`);
+  window.AF?.();   // 表のブックマークの本数などを出し直す
+};
+
+window.bulkChapRun = bulkChapRun;

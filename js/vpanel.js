@@ -6760,6 +6760,9 @@ window.vpGenChapters = async function(id, preset) {
       via = preset.via || (subs.length ? 'sub' : 'video');
       input = via === 'list' ? (preset.input || null) : null;
       if (via === 'list' && !input) return { ok: false, skipped: true };
+      // 「字幕から」と指定されて字幕が無いときは、動画から検出へ倒さず、料金がかかる前にそう返す
+      // （まとめて作る bulk.js が、飛ばすか・先に字幕を作るかを決める）
+      if (via === 'sub' && !subs.length) return { ok: false, skipped: true, noSub: true };
     } else {
       for (;;) {
         curVia = null; job.phase = 'ask';
