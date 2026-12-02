@@ -1737,6 +1737,27 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .gdp-optsum{margin-left:auto;font-weight:400;color:var(--text3);font-size:11px}
 .gdp-optsbody{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
 .gdp-foot{display:flex;gap:8px;padding-top:12px}
+/* 取り込みの設定: 名前の候補・プレイリストの決め方（v53.172） */
+.gdp-sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.gdp-sugg:empty{display:none}
+.gdp-sg{font:inherit;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;text-align:left;line-height:1.25;max-width:100%}
+.gdp-sg b{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gdp-sg small{font-size:9.5px;color:var(--text3)}
+.gdp-sg[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.gdp-sg.multi{border-style:dashed}
+.gdp-hint{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.5}
+.gdp-hint:empty{display:none}
+.gdp-seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface3,var(--border));border-radius:9px;padding:3px;gap:3px}
+.gdp-seg button{font:inherit;font-size:11.5px;font-weight:700;padding:7px 4px;border-radius:7px;border:none;background:none;color:var(--text2);cursor:pointer}
+.gdp-seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.gdp-result{font-size:11.5px;line-height:1.55;background:var(--surface);border:1px solid var(--border2);border-radius:8px;
+  padding:8px 10px;display:flex;flex-direction:column;gap:3px;margin-top:6px;color:var(--text2)}
+.gdp-result .pl{display:flex;gap:6px;align-items:baseline;color:var(--text)}
+.gdp-result .pl b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gdp-result .ct{margin-left:auto;font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums;flex-shrink:0}
+.gdp-result .mute{color:var(--text3)}
+.gdp-pill{display:inline-block;font-size:10px;padding:0 7px;border-radius:10px;background:var(--green-soft);color:var(--green);font-weight:700;white-space:nowrap;flex-shrink:0}
 @media (prefers-reduced-motion: reduce){.gdp-tw{transition:none}}
 
 /* ═══ 端末アップロード取り込み（📤 端末から）═══

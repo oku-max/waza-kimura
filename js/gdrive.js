@@ -660,6 +660,8 @@ export async function gdOpenBrowser() {
   _browserCurrentName = 'My Drive';
   _pick.clear();
   _stripTouched = false;
+  _setChPer(false);
+  _plMode = 'folder';
   const p = document.getElementById('gd-picker');
   if (p) p.style.display = '';
   window.itagMount?.('gdTagMount', { perVideo: false });
@@ -739,11 +741,13 @@ function _videoItemHtml(v) {
 }
 
 // ── 選択の操作 ───────────────────────────────────────────
-function _pickAdd(v, folderName, ancestors) {
+function _pickAdd(v, folderName, ancestors, extraPath) {
   if ((window.videos || []).some(x => x.id === 'gd-' + v.id)) return;   // 取込済は入れない
   _pick.set(v.id, { id: v.id, name: v.name, duration: v.duration || 0,
                     thumbnailLink: v.thumbnailLink || '', folderName,
-                    ancestors: ancestors || _curAncestors() });
+                    ancestors: ancestors || _curAncestors(),
+                    // 名前の候補を出すための、選んだ時点の道のり（フォルダ名）
+                    path: [..._browserStack.map(x => x.name), _browserCurrentName].concat(extraPath || []) });
 }
 
 // 今いる場所の祖先フォルダid（ルートから現在地まで）
@@ -771,10 +775,192 @@ export function gdToggleDrawer() {
 export function gdStripTouched() { _stripTouched = true; _paintList(); gdRenderDrawer(); gdOptsSummary(); }
 
 export function gdOptsSummary() {
-  const any = ['gd-channel', 'gd-playlist', 'gd-strip-suffix']
-    .some(id => (document.getElementById(id)?.value || '').trim());
+  const any = ['gd-channel', 'gd-strip-suffix']
+    .some(id => (document.getElementById(id)?.value || '').trim()) || _plMode !== 'folder' || _chPer;
   const el = document.getElementById('gd-optsum');
   if (el) el.textContent = any ? '変更あり' : '既定のまま';
+  _renderNames();      // 欄に打つ・「▼ 既存」で選ぶたびにここを通るので、候補の印と結果も合わせる
+}
+
+// ════════════════════════════════════════════════════════════
+// チャンネル名の候補 / プレイリストの決め方（v53.172・mock-gd-import-names.html）
+// ════════════════════════════════════════════════════════════
+// 前は pl: フォルダ名 || 入力した名前 だった。フォルダ名は必ず入っているので、欄に打った名前が
+// 必ず負け、空欄でも「プレイリストなし」にならなかった。決め方を先に選ぶ形にして、
+// 動画に入る値は _plFor / _chFor の1か所で決める（画面の「結果」も同じ関数から出す）。
+// 候補は押すまで入れない（推測で埋めない）。
+let _plMode  = 'folder';   // folder＝フォルダ名 / name＝欄の名前に全部まとめる / none＝入れない
+let _chPer   = false;      // チャンネル名をファイルごとに別々に入れる
+let _chSaved = '';         // 「ファイルごとに別々」の間、欄に打ってあった名前を預かる
+
+const _GD_ROOT_NAME = 'My Drive';
+const _gdVal = id => (document.getElementById(id)?.value || '').trim();
+
+function _countBy(pick) {
+  const m = new Map();
+  for (const v of (window.videos || [])) {
+    const n = String(pick(v) || '').trim();
+    if (n) m.set(n, (m.get(n) || 0) + 1);
+  }
+  return m;
+}
+// 既存の名前を、大文字小文字を気にせず引く（返すのは既存の書き方）
+function _existIndex(counts) {
+  const idx = new Map();
+  for (const n of counts.keys()) if (!idx.has(n.toLowerCase())) idx.set(n.toLowerCase(), n);
+  return s => idx.get(String(s || '').trim().toLowerCase()) || '';
+}
+function _gdBase(name) {
+  return _stripVideoExt(name).replace(/\s*[(（]\d{3,4}p[)）]\s*/gi, ' ').trim();
+}
+// ファイル名を区切りで割って、先頭・末尾の「名前らしい語」と、既存チャンネルと同じ語を拾う
+function _nameTokens(name, exist) {
+  const base  = _gdBase(name);
+  const parts = base.split(/[_＿\s　]+/).map(x => x.trim()).filter(Boolean);
+  const looks = x => !!x && x.length >= 2 && x.length <= 12 && !/^\d+$/.test(x) && !/^(part|vol|ep|no)\.?\d*$/i.test(x);
+  const out = [];
+  const add = x => { const n = exist(x) || x; if (n && !out.includes(n)) out.push(n); };
+  if (/[_＿]/.test(base)) { const first = base.split(/[_＿]/)[0].trim(); if (looks(first)) add(first); }
+  if (/　/.test(base))    { const after = base.split('　').pop().trim().split(/\s+/)[0]; if (looks(after)) add(after); }
+  for (const x of parts) if (exist(x)) add(x);
+  return out;
+}
+function _perFileCh(name, exist) {
+  const t = _nameTokens(name, exist);
+  return t.find(x => exist(x)) || t[0] || '';
+}
+function _chCandidates() {
+  const counts = _countBy(v => v.ch || v.channel);
+  const exist  = _existIndex(counts);
+  const picks  = [..._pick.values()];
+  const cands  = new Map();
+  const add = (name, src) => {
+    if (!name) return;
+    const c = cands.get(name) || { name, srcs: [], hits: 0 };
+    if (!c.srcs.includes(src)) c.srcs.push(src);
+    c.hits++; cands.set(name, c);
+  };
+  for (const v of picks) for (const t of _nameTokens(v.name, exist)) add(t, 'ファイル名から');
+  const folders = new Set();
+  for (const v of picks) for (const n of [...(v.path || []), v.folderName]) if (n && n !== _GD_ROOT_NAME) folders.add(n);
+  for (const f of folders) {
+    add(exist(f), 'フォルダ名から');
+    for (const t of f.split(/[\s　_＿]+/)) add(exist(t), 'フォルダ名から');
+  }
+  const list = [...cands.values()]
+    .map(c => ({ ...c, n: counts.get(c.name) || 0 }))
+    .sort((a, b) => ((b.n ? 100 : 0) + b.hits * 10) - ((a.n ? 100 : 0) + a.hits * 10))
+    .slice(0, 4);
+  const per = picks.map(v => _perFileCh(v.name, exist));
+  const distinct = [...new Set(per.filter(Boolean))];
+  const multi = picks.length >= 2 && distinct.length >= 2 && per.every(Boolean) ? distinct : null;
+  return { list, multi, exist };
+}
+// 動画に入るチャンネル名・プレイリスト名。取り込みと画面の両方がここを読む。
+function _chFor(rawName, exist) {
+  if (!_chPer) return _gdVal('gd-channel');
+  return _perFileCh(rawName, exist || _existIndex(_countBy(v => v.ch || v.channel)));
+}
+function _plFor(folderName) {
+  if (_plMode === 'name') return _gdVal('gd-playlist');
+  if (_plMode === 'none') return '';
+  return folderName || '';
+}
+
+export function gdPlMode(mode) {
+  if (!['folder', 'name', 'none'].includes(mode)) return;
+  _plMode = mode;
+  gdOptsSummary();
+  if (mode === 'name' && !window.matchMedia?.('(pointer: coarse)').matches) document.getElementById('gd-playlist')?.focus();
+}
+
+function _setChPer(on) {
+  const inp = document.getElementById('gd-channel');
+  if (on === _chPer || !inp) return;
+  _chPer = on;
+  if (on) { _chSaved = inp.value; inp.value = ''; inp.disabled = true; inp.dataset.ph = inp.placeholder; inp.placeholder = 'ファイルごとに別々'; }
+  else    { inp.disabled = false; inp.value = _chSaved; _chSaved = ''; if (inp.dataset.ph) inp.placeholder = inp.dataset.ph; }
+}
+
+function _sgHtml(attr, name, on, subs, cls) {
+  return `<button type="button" class="gdp-sg${cls ? ' ' + cls : ''}" ${attr}="${_gdEsc(name)}" aria-pressed="${on ? 'true' : 'false'}">`
+    + `<b data-user-text>${_gdEsc(name)}</b><small>${subs.map(x => `<span>${_gdEsc(x)}</span>`).join('・')}</small></button>`;
+}
+
+function _renderNames() {
+  const chS = document.getElementById('gd-ch-sugg');
+  const res = document.getElementById('gd-pl-result');
+  if (!chS || !res) return;
+  const picks = [..._pick.values()];
+  if (!picks.length && _chPer) _setChPer(false);
+
+  // ── チャンネル名の候補 ──
+  const { list, multi } = picks.length ? _chCandidates() : { list: [], multi: null };
+  if (!multi && _chPer) _setChPer(false);
+  const chVal = _gdVal('gd-channel');
+  let html = '';
+  if (multi) html += `<button type="button" class="gdp-sg multi" data-chmulti="1" aria-pressed="${_chPer ? 'true' : 'false'}">`
+    + `<b>ファイルごとに別々（${multi.length}人）</b><small data-user-text>${_gdEsc(multi.join('・'))}</small></button>`;
+  html += list.map(c => _sgHtml('data-ch', c.name, !_chPer && chVal === c.name,
+    [...c.srcs, c.n ? `既存 ${c.n}本` : '新規'])).join('');
+  chS.innerHTML = html;
+  const hint = document.getElementById('gd-ch-hint');
+  if (hint) hint.textContent = _chPer ? '1本ずつ違うチャンネル名が入ります。「内訳」で確認できます。もう一度押すと解除。'
+    : (html ? '候補を押すと入ります。空欄のままでも登録できます。' : '');
+  if (!chS.dataset.bound) {
+    chS.dataset.bound = '1';
+    chS.addEventListener('click', e => {
+      const b = e.target.closest('.gdp-sg'); if (!b) return;
+      const inp = document.getElementById('gd-channel');
+      if (b.dataset.chmulti) _setChPer(!_chPer);
+      else { _setChPer(false); inp.value = inp.value.trim() === b.dataset.ch ? '' : b.dataset.ch; }
+      gdOptsSummary();
+    });
+  }
+
+  // ── プレイリスト ──
+  document.querySelectorAll('#gd-pl-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pl === _plMode)));
+  const box = document.getElementById('gd-pl-namebox');
+  if (box) box.style.display = _plMode === 'name' ? '' : 'none';
+  const plCounts = _countBy(v => v.pl);
+  const byFolder = new Map();
+  for (const v of picks) byFolder.set(v.folderName, (byFolder.get(v.folderName) || 0) + 1);
+  const pill = n => plCounts.has(n) ? '<span class="gdp-pill">既存に追加</span>' : '<span class="gdp-pill">新規</span>';
+  const plS = document.getElementById('gd-pl-sugg');
+  if (plS && _plMode === 'name') {
+    const cur = _gdVal('gd-playlist');
+    const folders = [...new Set([...byFolder.keys(), _browserCurrentName])].filter(n => n && n !== _GD_ROOT_NAME);
+    const words = folders.join(' ').split(/[\s　_＿]+/).filter(w => w.length >= 2);
+    const more = [...plCounts.keys()].filter(p => !folders.includes(p) && words.some(w => p.includes(w) || w.includes(p)));
+    plS.innerHTML = [...folders.map(n => [n, 'フォルダ名']), ...more.map(n => [n, '既存プレイリスト'])].slice(0, 6)
+      .map(([n, src]) => _sgHtml('data-plname', n, cur === n, plCounts.has(n) && src === 'フォルダ名' ? [src, '既存に追加'] : [src])).join('');
+    if (!plS.dataset.bound) {
+      plS.dataset.bound = '1';
+      plS.addEventListener('click', e => {
+        const b = e.target.closest('.gdp-sg'); if (!b) return;
+        document.getElementById('gd-playlist').value = b.dataset.plname;
+        gdOptsSummary();
+      });
+    }
+  }
+  if (_plMode === 'none') {
+    res.innerHTML = '<span class="mute">プレイリストには入れません（あとから追加できます）</span>';
+  } else if (_plMode === 'name') {
+    const name = _gdVal('gd-playlist');
+    res.innerHTML = !name ? '<span class="mute">名前を入れるか、候補を選んでください</span>'
+      : `<div class="pl"><span>→</span><b data-user-text>${_gdEsc(name)}</b>${pill(name)}`
+        + (picks.length ? `<span class="ct">${picks.length}本</span>` : '') + '</div>'
+        + '<span class="mute">選んだ動画をすべてこの1つにまとめます</span>';
+  } else if (!picks.length) {
+    res.innerHTML = '<span class="mute">動画が入っているフォルダの名前が、そのままプレイリスト名になります</span>';
+  } else {
+    const rows = [...byFolder];
+    res.innerHTML = (rows.length > 1 ? `<span class="mute">${rows.length}つのプレイリストに分かれます</span>` : '')
+      + rows.slice(0, 8).map(([n, c]) =>
+        `<div class="pl"><span>→</span><b data-user-text>${_gdEsc(n)}</b>${pill(n)}<span class="ct">${c}本</span></div>`).join('')
+      + (rows.length > 8 ? `<span class="mute">ほか ${rows.length - 8}件</span>` : '');
+  }
+  gdRenderDrawer();
 }
 
 // 内訳。取り込まれる「実際のタイトル」を出すので、除去文字列の効きもここで確認できる。
@@ -783,12 +969,17 @@ export function gdRenderDrawer() {
   if (!d || d.style.display === 'none') return;
   const strip = document.getElementById('gd-strip-suffix')?.value || '';
   if (!_pick.size) { d.innerHTML = ''; return; }
-  d.innerHTML = [..._pick.values()].map(v => `
+  // 📁 は実際に入るプレイリスト名（決め方で変わる）。チャンネル名が入るなら後ろに出す。
+  const exist = _chPer ? _existIndex(_countBy(x => x.ch || x.channel)) : null;
+  d.innerHTML = [..._pick.values()].map(v => {
+    const pl = _plFor(v.folderName), ch = _chFor(v.name, exist);
+    return `
     <div class="gdp-drow">
-      <span style="color:var(--text3);flex-shrink:0">📁 ${_gdEsc(v.folderName)} /</span>
+      ${pl ? `<span data-user-text style="color:var(--text3);flex-shrink:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📁 ${_gdEsc(pl)} /</span>` : ''}
       <span class="n">${_gdEsc(cleanTitle(v.name, strip))}</span>
+      ${ch ? `<span class="gdp-pill" data-user-text style="max-width:30%;overflow:hidden;text-overflow:ellipsis">${_gdEsc(ch)}</span>` : ''}
       <button class="gdp-x" data-unpick="${_gdEsc(v.id)}" title="選択から外す">×</button>
-    </div>`).join('');
+    </div>`; }).join('');
   d.querySelectorAll('[data-unpick]').forEach(b =>
     b.addEventListener('click', () => { _pick.delete(b.dataset.unpick); _refresh(); }));
 }
@@ -804,6 +995,7 @@ function _renderSelBar() {
     const db = document.getElementById('gd-drawer-btn');
     if (db) db.textContent = '内訳';
     if (btn) { btn.disabled = true; btn.textContent = '取り込む'; }
+    _renderNames();
     return;
   }
   _autoDetectStrip();
@@ -813,7 +1005,7 @@ function _renderSelBar() {
   if (cnt) cnt.textContent = `選択中 ${n}本`;
   if (sub) sub.textContent = mins >= 60 ? `合計 ${Math.floor(mins / 60)}時間${mins % 60}分` : `合計 ${mins}分`;
   if (btn) { btn.disabled = false; btn.textContent = `${n}本を取り込む`; }
-  gdRenderDrawer();
+  _renderNames();      // 候補と結果（中で内訳も描き直す）
 }
 
 // フォルダ丸ごとの選択。中身はここで初めて走査する（一覧の描画では走査しない）。
@@ -833,7 +1025,7 @@ async function _togglePickFolder(f) {
     _folderScan.set(f.id, usable.map(x => ({ id: x.v.id, folderName: x.folderName })));
     const allOn = usable.length > 0 && usable.every(x => _pick.has(x.v.id));
     if (allOn) usable.forEach(x => _pick.delete(x.v.id));
-    else       usable.forEach(x => _pickAdd(x.v, x.folderName, _curAncestors().concat(f.id)));
+    else       usable.forEach(x => _pickAdd(x.v, x.folderName, _curAncestors().concat(f.id), [f.name]));
     if (!usable.length) window.toast?.('このフォルダに取り込める動画がありません');
   } catch (e) {
     console.error('folder pick error:', e);
@@ -1002,7 +1194,13 @@ export function gdBrowserJump(index) {
 // （選択の見た目だけ変えて、登録処理そのものは作り変えない）。
 export function gdDoImport() {
   if (!_pick.size) return;
-  // フォルダごとにまとめると、プレイリスト名がフォルダ単位で入る（従来と同じ挙動）
+  // 「名前を指定」なのに名前が無いまま取り込むと、黙ってプレイリストなしになる。止めて知らせる。
+  if (_plMode === 'name' && !_gdVal('gd-playlist')) {
+    window.toast?.('プレイリスト名を入れるか、「フォルダ名」「入れない」を選んでください');
+    document.getElementById('gd-playlist')?.focus();
+    return;
+  }
+  // 隠し領域にはフォルダごとに展開する。実際に入るプレイリスト名は gdImport が _plFor で決める
   const byFolder = new Map();
   for (const v of _pick.values()) {
     if (!byFolder.has(v.folderName)) byFolder.set(v.folderName, []);
@@ -1046,6 +1244,7 @@ export function gdRenderFileList() {
         <input type="checkbox" class="gd-vid-cb"
           data-id="${item.id}"
           data-title="${item.title.replace(/"/g, '&quot;')}"
+          data-raw="${_gdEsc(item.rawName || '')}"
           data-folder="${item.folderName.replace(/"/g, '&quot;')}"
           data-isqr="${item.isQR}"
           data-duration="${item.duration || 0}"
@@ -1101,8 +1300,8 @@ export async function gdImport() {
   const checks = document.querySelectorAll('#gd-file-list .gd-vid-cb:not([disabled]):checked');
   if (!checks.length) { window.toast?.('動画を選択してください'); return; }
 
-  const channel  = (document.getElementById('gd-channel')?.value || '').trim();
-  const playlist = (document.getElementById('gd-playlist')?.value || '').trim();
+  // チャンネル名・プレイリスト名は、画面の「結果」「内訳」と同じ関数で決める（v53.172）
+  const exist = _chPer ? _existIndex(_countBy(v => v.ch || v.channel)) : null;
 
   document.getElementById('yt-import-ov')?.classList.remove('open');
 
@@ -1114,13 +1313,15 @@ export async function gdImport() {
     const newId  = 'gd-' + fileId;
     if ((window.videos || []).find(v => v.id === newId)) return;
     window.videos = window.videos || [];
+    const channel  = _chFor(cb.dataset.raw || cb.dataset.title, exist);
+    const playlist = _plFor(cb.dataset.folder);
     const v = {
       id:       newId,
       pt:       'gdrive',
       title:    cb.dataset.title,
       channel:  channel,
       ch:       channel,
-      pl:       cb.dataset.folder || playlist,
+      pl:       playlist,
       thumb:    '',
       addedAt:  new Date().toISOString().slice(0, 10),
       watched:  false,
@@ -1129,7 +1330,7 @@ export async function gdImport() {
       duration: parseInt(cb.dataset.duration) || 0,
       // 取り込み画面で選んだタグ。選んでいなければ空（推測しない・v52.814）
       ...(window.itagGetTagsFor
-        ? window.itagGetTagsFor(newId, cb.dataset.title, cb.dataset.folder || playlist, channel)
+        ? window.itagGetTagsFor(newId, cb.dataset.title, playlist, channel)
         : { tb: [], cat: [], pos: [], tags: [] }),
     };
     window.videos.push(v);

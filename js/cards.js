@@ -181,9 +181,11 @@ function _pvUrl(card) {
   const emb = card.dataset.emb || '';
   const plat = card.dataset.plat;
   if (!emb || plat === 'x') return '';
+  // v53.170: 音ありで流す（オーナー「音量ありにできる？」。前は mute=1 / muted）。押した操作から始めるので音つきで自動再生できる。
+  // 端末が音つきの自動再生を止めたときは、埋め込みの ▶ を押せば音つきで始まる
   // enablejsapi / api=1: 見ていた位置を受け取るため（「開く（0:42 から）」）
-  if (plat === 'yt') return emb + '&mute=1&playsinline=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
-  if (plat === 'vm') return emb + '&muted=1&playsinline=1&api=1';
+  if (plat === 'yt') return emb + '&playsinline=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+  if (plat === 'vm') return emb + '&playsinline=1&api=1';
   return emb;   // Drive は自動再生・音なしを指定できない（▶ を押せば再生）
 }
 // サムネがこれより狭いときは、プレビュー中だけカードの幅いっぱいに広げる（スマホでは操作できないため）
@@ -294,7 +296,7 @@ export function wkCardPreview(vid, opt) {
   const isGd = card.dataset.plat === 'gd';
   const gdToken = isGd ? window.getDriveTokenIfAvailable?.() : null;
   const gdFile = String(_pvOpt?.vid || vid).replace(/^gd-/, '');
-  const gdVideo = tk => `<video src="/api/drive?fileId=${encodeURIComponent(gdFile)}&token=${encodeURIComponent(tk)}${st >= 1 ? '#t=' + st : ''}" muted autoplay playsinline webkit-playsinline controls></video>`;
+  const gdVideo = tk => `<video src="/api/drive?fileId=${encodeURIComponent(gdFile)}&token=${encodeURIComponent(tk)}${st >= 1 ? '#t=' + st : ''}" autoplay playsinline webkit-playsinline controls></video>`;
   layer.id = 'pv-' + vid;
   layer.onclick = e => e.stopPropagation();   // 重ねた上の操作で動画パネルを開かない
   const player = gdToken ? gdVideo(gdToken)
@@ -319,7 +321,10 @@ export function wkCardPreview(vid, opt) {
   }
   _pvWatchGd();
   // ログインの期限切れ等で <video> が読めなければ、埋め込みに切り替える（黙って黒いままにしない）
-  function _pvWatchGd() { layer.querySelector('video')?.addEventListener('error', () => {
+  function _pvWatchGd() {
+    const gv = layer.querySelector('video');
+    if (gv && !gv._pvPlayTried) { gv._pvPlayTried = true; const pr = gv.play?.(); if (pr && pr.catch) pr.catch(() => { try { if (gv.paused) { gv.muted = true; gv.play().catch(() => {}); } } catch (e) {} }); }
+    gv?.addEventListener('error', () => {
     if (_pvId !== vid || !layer.isConnected) return;
     card.classList.add('pv-gd'); _pvFitGd(card, thumb);
     layer.querySelector('video').replaceWith(Object.assign(document.createElement('iframe'), {

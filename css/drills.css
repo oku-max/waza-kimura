@@ -127,7 +127,7 @@ body.dark .dr-save{color:#111}
 #drl-dock .vp-bm-line{display:flex;align-items:center;gap:8px}
 #drl-dock .vp-bm-ttl{flex:1;min-width:0;color:var(--text)}
 #drl-dock .vp-loop-nm b{color:var(--text)}
-#drl-body.drl-docked-side{padding-right:min(440px,46vw)}
-#drl-body.drl-docked:not(.drl-docked-side){padding-bottom:52dvh}
-#drillsTab tr.org-tr.drl-dk-on>td{background:rgba(200,131,26,.14)}
+#drl-body.drl-docked-side,#libMain.drl-docked-side{padding-right:min(440px,46vw)}
+#drl-body.drl-docked:not(.drl-docked-side),#libMain.drl-docked:not(.drl-docked-side){padding-bottom:52dvh}
+#drillsTab tr.org-tr.drl-dk-on>td,#orgList tr.org-tr.drl-dk-on>td{background:rgba(200,131,26,.14)}
 @media (max-width:899px){#drl-dk-vp span{display:none}}

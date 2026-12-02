@@ -860,7 +860,7 @@
     }, 150);
   }
   // カードの「プレビュー」（v53.169・オーナー「カードビューでは通常リストと同じようにプレビューボタン」）: ライブラリのカードと同じ部品。
-  // その区間の頭から音なしで流し、「開く」で見ていた位置から動画パネル
+  // その区間の頭から流し（v53.170 から音あり）、「開く」で見ていた位置から動画パネル
   window.wkDrillPreview = function (id) {
     const d = item(id); if (!d || !window.wkCardPreview) return;
     window.wkCardPreview('pk-' + id, { vid: d.vid, start: d.a, go: t => { NAV = null; window._vpNavHook = null; (window.vpOpenAt || window.openVPanel)?.(d.vid, t >= 1 ? t : d.a); } });
@@ -948,8 +948,12 @@
     }
     return el;
   }
+  // 段の置き場所: Picks の表は #drl-body、ライブラリの表（v53.170）は #libMain
+  const dockHost = () => document.getElementById(DOCK && DOCK.lib ? 'libMain' : 'drl-body');
+  const libTableOn = () => { const w = document.getElementById('org-table-wrap'); return !!w && w.offsetParent !== null && window._libViewMode === 'org'; };
+  const dockAlive = c => c.lib ? libTableOn() : (tabOn() && prefs.view === 'table');
   function dockPlace() {
-    const el = document.getElementById('drl-dock'), body = document.getElementById('drl-body'); if (!el || !body) return;
+    const el = document.getElementById('drl-dock'), body = dockHost(); if (!el || !body) return;
     const k = window.wkZoomK?.() || 1, side = window.matchMedia('(min-width:900px)').matches;
     el.classList.toggle('side', side);
     const nav = document.getElementById('mnav-drills')?.parentElement, navH = nav && nav.offsetParent ? nav.getBoundingClientRect().height / k : 0;
@@ -978,13 +982,15 @@
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
     if (window.openVPanelId) window.closeVPanel?.();
     window.wkCardPreviewStop?.();
-    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: !isStar(d) || !!prefs.starLoop, title: d.title };
+    if (DOCK && !!DOCK.lib !== !!d.lib) dockClose();
+    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.lib ? false : (!isStar(d) || !!prefs.starLoop), title: d.title, lib: !!d.lib };
     const el = dockEl(); el.classList.add('open');
     document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
     dockPlace(); mountPlayer(d); dockList(true); markRow();
     if (!dockTimer) dockTimer = setInterval(() => {
       const c = DOCK; if (!c) return;
-      if (!tabOn() || prefs.view !== 'table' || window.openVPanelId) return dockClose();
+      if (!dockAlive(c) || window.openVPanelId) return dockClose();
+      if (c.lib) markRow();   // ライブラリの表は描き直しで印が消えるので付け直す
       const t = pnow();
       if (t != null && c.loop && (t >= c.b || t < c.a - 1.5)) pseek(c.a);
       dockList(false);
@@ -994,12 +1000,25 @@
     clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = '';
     destroyPlayer();
     const el = document.getElementById('drl-dock'); if (el) { el.classList.remove('open'); const b = pbox(); if (b) b.innerHTML = ''; }
-    document.getElementById('drl-body')?.classList.remove('drl-docked', 'drl-docked-side');
+    ['drl-body', 'libMain'].forEach(i => document.getElementById(i)?.classList.remove('drl-docked', 'drl-docked-side'));
     markRow();
   }
-  function markRow() { document.querySelectorAll('#drillsTab tr.org-tr[data-id]').forEach(tr => tr.classList.toggle('drl-dk-on', !!DOCK && tr.dataset.id === DOCK.id)); }
+  function markRow() {
+    document.querySelectorAll('#drillsTab tr.org-tr[data-id]').forEach(tr => tr.classList.toggle('drl-dk-on', !!DOCK && tr.dataset.id === DOCK.id));
+    const on = DOCK && DOCK.lib ? 'org-row-' + DOCK.vid : '';
+    document.querySelectorAll('#orgList tr.drl-dk-on').forEach(tr => { if (tr.id !== on) tr.classList.remove('drl-dk-on'); });
+    if (on) document.getElementById(on)?.classList.add('drl-dk-on');
+  }
+  // ライブラリのテーブル表示でも同じ再生の段（v53.170・オーナー「リストビューでのプレビューはとてもいいから、通常のライブラリのリストビューでも採用して」）。
+  // 行（サムネ・タイトル）を押すと右に出る。ここで再生できない動画（Vimeo・X）とまとめて選択中は今までどおり動画パネル。読むだけ（動画に書かない）
+  window.wkRowDock = function (vid) {
+    const v = videoOf(vid);
+    const can = v && (window._wkVYtId?.(v) || v.pt === 'gdrive');
+    if (!can || !libTableOn() || document.body.classList.contains('bulk-mode')) return window.openVPanel?.(vid);
+    dockOpen({ id: 'lib|' + vid, vid, a: 0, b: Infinity, title: v.title || '', lib: true });
+  };
   window.addEventListener('resize', () => { if (DOCK) dockPlace(); });
-  window.wkDrillDockState = () => DOCK ? { id: DOCK.id, vid: DOCK.vid, a: DOCK.a, b: DOCK.b, loop: DOCK.loop, t: pnow() } : null;
+  window.wkDrillDockState = () => DOCK ? { id: DOCK.id, vid: DOCK.vid, a: DOCK.a, b: DOCK.b, loop: DOCK.loop, lib: !!DOCK.lib, t: pnow() } : null;
   window.wkDrillDockClose = dockClose;
   function navHook(dir) {
     if (!NAV) return false;

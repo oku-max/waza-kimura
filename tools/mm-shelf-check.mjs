@@ -296,8 +296,10 @@ let p = await center('#mm-shelf .mm-shr[data-vid="v2"] .uni-vc-info');
 await touch('touchStart', [p]); for (let i = 1; i <= 6; i++) await touch('touchMove', [{ x: p.x, y: p.y - i * 25 }]); await touch('touchEnd', []); await A.waitForTimeout(300);
 ck('スマホ: 長押しせずに指を動かすと一覧のスクロール（ノードを作らない）', Object.keys(await nodes()).length === 3 && await A.evaluate(s => document.querySelector('#mm-shelf .uni-col-body').scrollTop > s, body.st), await A.evaluate(() => document.querySelector('#mm-shelf .uni-col-body').scrollTop));
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v5"]').scrollIntoView({ block: 'center' })); await A.waitForTimeout(150);
-p = await center('#mm-shelf .mm-shr[data-vid="v5"] .uni-vc-info');
-await A.waitForTimeout(400); // 一覧を開いたときの「全体を表示」が落ち着くまで
+await A.waitForTimeout(400); // 一覧を開いたときの「全体を表示」と一覧のスクロールが落ち着くまで
+await A.waitForFunction(() => { const w = document.getElementById('mm-world'), n = document.querySelector('.mm-node[data-id="n3"]'); if (!w || !n) return false;
+  const k = getComputedStyle(w).transform + '|' + JSON.stringify(n.getBoundingClientRect()); const ok = window.__mmStill === k; window.__mmStill = k; return ok; }, null, { polling: 250, timeout: 5000 }).catch(() => {}); // 地図が動き終わるまで
+p = await center('#mm-shelf .mm-shr[data-vid="v5"] .uni-vc-info'); // 落ち着いてから測る（スクロールの途中で測ると別の行をつかむ）
 await touch('touchStart', [p]); await A.waitForTimeout(450);
 const tgt = await center('.mm-node[data-id="n3"]'); // 長押しの後に測る（地図が「全体を表示」で動き終わってから）
 const steps = 10; for (let i = 1; i <= steps; i++) await touch('touchMove', [{ x: p.x + (tgt.x - p.x) * i / steps, y: p.y + (tgt.y - p.y) * i / steps }]);
