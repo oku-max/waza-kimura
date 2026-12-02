@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: 区間だけ／最後まで</title>
+<style>
+:root{--bg:#f3f2ef;--surface:#fff;--surface2:#f1f0ed;--border:#dcdad5;--text:#1b1b1b;--text2:#555;--text3:#8a8780;--accent:#c8831a;--green:#2e8b57}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:13px;line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:6px 0 4px}
+h2{font-size:15px;margin:26px 0 6px;padding-top:12px;border-top:2px solid var(--border)}
+p.lead{color:var(--text2);margin:0 0 10px}
+.opt{margin:14px 0 20px}
+.opt-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.k{background:#111;color:#fff;border-radius:6px;padding:1px 9px;font-weight:700;font-size:14px}
+.t{font-weight:700;font-size:14px}
+.d{color:var(--text2);font-size:12px;margin:4px 0 0}
+.frame{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.row{display:flex;align-items:center;gap:8px;padding:6px 10px;min-width:0}
+.row+.row{border-top:1px solid var(--border)}
+.grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kl{color:var(--green);font-weight:700}.nm{font-weight:700}.vt{color:var(--text3);font-size:11px}
+.meta{flex-shrink:0;font-size:10.5px;color:var(--text3);font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+.b{flex-shrink:0;border:1px solid var(--border);background:var(--surface2);border-radius:7px;padding:2px 8px;font-size:11px;white-space:nowrap;line-height:1.6}
+.b.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.seg{display:inline-flex;flex-shrink:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:11px}
+.seg span{padding:2px 10px;background:var(--surface2);color:var(--text3);white-space:nowrap}
+.seg span.on{background:var(--accent);color:#fff;font-weight:700}
+.back{flex-shrink:0;border:1px solid var(--border);background:var(--surface2);border-radius:8px;padding:5px 12px;font-weight:700;font-size:12px}
+.ic{flex-shrink:0;width:30px;height:30px;border:1px solid var(--border);background:var(--surface2);border-radius:8px;display:inline-flex;align-items:center;justify-content:center}
+.tiles{display:flex;gap:8px;padding:10px}
+.tile{flex:1;text-align:center;border:1.5px solid transparent;border-radius:10px;padding:8px 4px;font-size:11.5px}
+.tile.on{border-color:#111}
+.tile small{display:block;color:var(--text3);font-size:10px}
+table{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:12.5px}
+th,td{border-bottom:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-size:11.5px}
+tr:last-child td{border-bottom:none}
+</style></head><body><div class="wrap">
+<h1>見本: 「区間だけ」か「最後まで」かを選ぶボタン</h1>
+<p class="lead">Picks から開いたとき、区切った区間（ループ・★）だけを流すか、動画の最後まで流すかを選びます。リピートは今までの ⚙ のリピートをそのまま使います。ボタンの置き方を記号で選んでください。</p>
+
+<h2>組み合わせるとこう動く（どの案でも同じ）</h2>
+<table>
+<tr><th style="width:22%">リピート（⚙）</th><th>「区間だけ」のとき</th><th>「最後まで」のとき</th></tr>
+<tr><td>オフ</td><td>区間の終わりで止まる</td><td>動画の最後まで流れて止まる</td></tr>
+<tr><td>1本だけ</td><td>その区間をくり返す</td><td>その動画をくり返す</td></tr>
+<tr><td>リスト全体</td><td>区間が終わったら次の区間へ（＝連続再生）</td><td>動画が終わったら次の区間へ</td></tr>
+</table>
+
+<h2>ボタンの置き方</h2>
+
+<div class="opt"><div class="opt-hd"><span class="k">A</span><span class="t">帯に2択を並べる</span></div>
+<div class="frame">
+<div class="row"><span class="kl">↻</span><span class="grow"><span class="nm">シャローラッソーの入り方</span>　<span class="vt">【初心者必見！絶対にパスされないシャローラッソー】…</span></span><span class="meta">2:41–6:19</span><span class="meta">7/9</span><span class="b">⏮</span><span class="b">⏭</span><span class="seg"><span class="on">区間だけ</span><span>最後まで</span></span><span class="b">✕</span></div>
+<div class="row"><span class="back">←Back</span><span class="grow meta">3:06 / 10:43　チャンネル名</span><span class="ic">⚙</span><span class="ic">☰</span></div>
+</div><p class="d">いまどちらかが一目で分かります。場所は少し取ります（スマホでは区間の時刻を隠して収めます）。</p></div>
+
+<div class="opt"><div class="opt-hd"><span class="k">B</span><span class="t">帯に1つのボタン（押すたびに切り替わる）</span></div>
+<div class="frame">
+<div class="row"><span class="kl">↻</span><span class="grow"><span class="nm">シャローラッソーの入り方</span>　<span class="vt">【初心者必見！絶対にパスされないシャローラッソー】…</span></span><span class="meta">2:41–6:19</span><span class="meta">7/9</span><span class="b">⏮</span><span class="b">⏭</span><span class="b on">✂ 区間だけ</span><span class="b">✕</span></div>
+<div class="row"><span class="kl">↻</span><span class="grow"><span class="nm">シャローラッソーの入り方</span>　<span class="vt">（もう一度押した状態）</span></span><span class="meta">2:41–6:19</span><span class="meta">7/9</span><span class="b">⏮</span><span class="b">⏭</span><span class="b">→ 最後まで</span><span class="b">✕</span></div>
+</div><p class="d">場所を取りません。ボタンの文字が「いまの状態」です。もう片方の選択肢は押すまで見えません。</p></div>
+
+<div class="opt"><div class="opt-hd"><span class="k">C</span><span class="t">⚙ の「再生」に置く（消す「ループ再生」の場所）</span></div>
+<div class="frame">
+<div class="tiles"><div class="tile">🔁<br>リピート</div><div class="tile">🔀<br>シャッフル</div><div class="tile">R|Я<br>リバース</div><div class="tile on">✂<br>区間だけ<small>オン</small></div></div>
+<div class="row"><span class="kl">↻</span><span class="grow"><span class="nm">シャローラッソーの入り方</span>　<span class="vt">【初心者必見！…】</span></span><span class="meta">2:41–6:19</span><span class="meta">7/9</span><span class="b">⏮</span><span class="b">⏭</span><span class="b">✕</span></div>
+</div><p class="d">リピートと同じ場所にまとまり、帯はいちばんすっきりします。切り替えるには ⚙ を開く必要があります（ショートカットに入れれば1回で押せます）。Picks から開いていないときは押せない表示にします。</p></div>
+
+</div></body></html>
