@@ -920,7 +920,8 @@
     _noteScope = opt && Array.isArray(opt.scope) ? opt.scope : null;
     // fresh: いまライブラリで開いているリスト・絞り込み・検索語を持ち込まず、全部の動画から選ぶ（オーナー「何のフィルターも入っていないライブラリーが表示されるべき」）。
     // ライブラリの絞り込みは控えて空にし、閉じたら控えから戻す。開いている間はリストの「前回の絞り込み」として覚えない（_uniCvEditing）
-    if (opt && opt.fresh && !_noteFresh){ _noteFresh = _snapshotFilters(); _restoreFilters({});
+    // 閉じてから 0.9 秒の間（_noteFresh がまだ残っている）に開き直しても、ライブラリの絞り込みを持ち込まない（v53.175。前はそのまま窓に入っていた）。控えは前のもの＝ライブラリの状態
+    if (opt && opt.fresh){ if (!_noteFresh) _noteFresh = _snapshotFilters(); _restoreFilters({});
       if (!_noteScope) _noteScope = (window.videos || []).filter(v => !v.archived); }
     if (opt && opt.fresh && opt.preset) _restoreFilters(opt.preset); // 前に絞った条件から始める（控えは上で取った開く前のライブラリのもの）
     _noteOnClose = opt && typeof opt.onClose === 'function' ? opt.onClose : null;

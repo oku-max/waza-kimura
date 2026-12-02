@@ -115,7 +115,7 @@ const openMap = (layout) => A.evaluate(l => { document.getElementById('ob-start'
   edges: [{ id: 'e1', from: 'n1', to: 'n2', label: '' }, { id: 'e2', from: 'n1', to: 'n3', label: '' }] }, d => { window.__mmSaved = JSON.parse(JSON.stringify(d)); }); }, layout || 'right');
 await openMap(); await A.waitForTimeout(500);
 await A.evaluate(() => localStorage.removeItem('wk_mmShelf'));
-ck('ボタン: オーナーには「🎬 動画の一覧」が出る（試作）', await A.evaluate(() => getComputedStyle(document.getElementById('mm-shelf-btn')).display !== 'none'));
+ck('ボタン: オーナーには「🎬 動画の取込み」が出る（試作）', await A.evaluate(() => getComputedStyle(document.getElementById('mm-shelf-btn')).display !== 'none'));
 await A.click('#mm-shelf-btn'); await A.waitForTimeout(300);
 const rows = () => A.evaluate(() => [...document.querySelectorAll('#mm-shelf .mm-shr')].map(r => r.dataset.vid || r.dataset.drill));
 const allIds = await A.evaluate(() => window.videos.filter(v => !v.archived).map(v => v.id).sort().join());
@@ -137,6 +137,10 @@ const dragTo = async (vid, to, drill) => { await A.evaluate(([v, d]) => document
   const ghost = await A.evaluate(() => !!document.getElementById('mm-shg'));
   await A.mouse.up(); await A.waitForTimeout(300); return { tip, ghost }; };
 const nodes = () => A.evaluate(() => { const m = {}; document.querySelectorAll('.mm-node').forEach(e => { m[e.dataset.id] = e.querySelector('.mm-lbl')?.innerText; }); return m; });
+// Library → リストの窓のマスター → フィルターの窓が開く → 閉じる（v53.175）
+const libMaster = async (keepOpen) => { await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(400);
+  await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('マスター')).click()); await A.waitForTimeout(500);
+  if (!keepOpen){ await A.evaluate(() => window.uniClose?.()); await A.waitForTimeout(300); } };
 const saved = async () => { await A.evaluate(() => window.mmOpenEditor && document.getElementById('mm-back') && 0); return null; };
 const state = () => A.evaluate(() => { const nn = window.__mmPeek?.(); return nn; });
 let r = await dragTo('v3', await center('.mm-node[data-id="n2"]'));
@@ -172,8 +176,11 @@ await A.click('#mm-shelf [data-shsrc="drill"]'); await A.waitForTimeout(200);
 ck('ループ: 今のループが同じ行の形で並ぶ（名前・動画・区間）', await A.evaluate(() => { const r = document.querySelector('#mm-shelf .mm-shr[data-drill="dX"]'); return !!r && r.innerText.includes('ベータのドリル') && r.innerText.includes('0:12–0:34'); }));
 r = await dragTo('dX', wrapEmpty, true);
 // リスト
-await A.click('#mm-shelf [data-shsrc="list"]'); await A.waitForTimeout(400);
-ck('リスト: 押すと今のリストの窓が開く', await A.evaluate(() => !!document.querySelector('#cv-picker-overlay .cv-picker-modal')));
+ck('入口は上のタブと同じ「□ Library」「★ Picks」の2つ（v53.175・オーナー「表記を統一」「デザインもおなじ」）', await A.evaluate(() => { const b = [...document.querySelectorAll('#mm-shelf [data-shsrc]')];
+  return b.map(x => x.textContent.trim()).join('|') === '□ Library|★ Picks' && b.every(x => x.classList.contains('tn-i')) && !document.querySelector('#mm-shelf [data-shsrc="list"]'); }));
+await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(400);
+ck('Library: 押すとリストの窓（先頭にマスター・その下にカスタムビュー）', await A.evaluate(() => { const its = [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')];
+  return !!document.querySelector('#cv-picker-overlay .cv-picker-modal') && its[0]?.innerText.includes('マスター') && its.some(r => r.innerText.includes('手動・表')); }));
 await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('手動・表')).click()); await A.waitForTimeout(400);
 rs = await rows();
 ck('リスト: 選んだリストの動画だけ（アーカイブなし）', rs.slice().sort().join() === ['v1','v2','v3','v4','v6','v9','v12','v15'].sort().join() && await A.evaluate(() => document.getElementById('mm-shelf').innerText.includes('手動・表')), rs.join());
@@ -229,7 +236,7 @@ await A.click('#mm-shelf [data-shsrc="drill"]'); await A.waitForTimeout(200);
 const loopF0 = await A.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(window._drillUni.f).map(([k, v]) => [k, [...v]]))));
 ck('ループ: 絞り込みのボタンがある', await A.evaluate(() => !!document.querySelector('#mm-shelf [data-shact="flt"]')));
 await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
-ck('ループ: Loop タブと同じフィルターの窓が開く（該当ループ）', await A.evaluate(() => document.getElementById('uni-popup').classList.contains('open') && document.getElementById('uni-popup').innerText.includes('該当ループ')));
+ck('ループ: Loop タブと同じフィルターの窓が開く（該当ループ）', await A.evaluate(() => document.getElementById('uni-popup').classList.contains('open') && document.getElementById('uni-popup').innerText.includes('該当')));
 await A.evaluate(() => document.querySelector('#uni-popup .uni-row[data-k="channel"][data-n="C1"]')?.click()); await A.waitForTimeout(300);
 const lr = await rows();
 ck('ループ: 窓でチャンネル C1 を選ぶとその場で一覧も C1 の動画のループだけ', lr.join() === 'dX', lr.join());
@@ -241,8 +248,13 @@ ck('ループ: もう一度開くと前に選んだ C1 から', await A.evaluate
 await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
 await A.click('#mm-shelf [data-shact="unflt"]'); await A.waitForTimeout(200);
 ck('ループ: ✕ で全部のループに戻る', (await rows()).length === 2);
+await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('マスター')).click()); await A.waitForTimeout(500);
+ck('Library: マスターを選ぶとそのままフィルターの窓が開く（3000本から絞る・v53.175）', await A.evaluate(() => document.getElementById('uni-popup')?.classList.contains('open') && document.getElementById('cv-picker-overlay')?.style.display === 'none'));
+await A.evaluate(() => window.uniClose?.()); await A.waitForTimeout(300);
+ck('Library: 一覧に「リスト：マスター」', await A.evaluate(() => document.querySelector('#mm-shelf .mm-sf-chip')?.innerText.includes('マスター')));
 // 一覧から見る（v53.167・オーナー「タイトルだけじゃ中身がわからない。リストは見えたまま、マップ上の再生画面が立ち上がってサクサクプレビュー」）
-await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(200);
+await libMaster();
 const nodes0 = Object.keys(await nodes()).length;
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v7"]').scrollIntoView({ block: 'center' }));
 // プレーヤーが本当にできるか（v53.168・オーナー「真っ黒で再生できない」。見るだけのノードが動画の部品の一覧に無く、プレーヤーを作っていなかった）
@@ -284,7 +296,7 @@ ck('動画・リスト・ループのデータを1文字も変えない', JSON.s
 await A.setViewportSize({ width: 390, height: 800 }); await A.waitForTimeout(300);
 await openMap(); await A.waitForTimeout(500);
 await A.click('#mm-shelf-btn'); await A.waitForTimeout(300);
-await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(200);
+await libMaster();
 if (await A.evaluate(() => !!document.querySelector('#mm-shelf .mm-sf-opt'))) await A.click('#mm-shelf [data-shact="opt"]');
 await A.waitForTimeout(150);
 ck('スマホ: 一覧は画面の下（横にはみ出さない）', await A.evaluate(() => { const r = document.getElementById('mm-shelf').getBoundingClientRect(); return r.top > 300 && r.left === 0 && r.right <= 390 && document.documentElement.scrollWidth <= 390; }));
@@ -330,7 +342,7 @@ await A.click('#mm-shelf-btn'); await A.waitForTimeout(500);
 if (SHOT) await A.screenshot({ path: SHOT + '/shelf-land.png' });
 ck('スマホ横向き: 一覧は右側で画面の上から下まで（v53.167）・幅は半分より狭い、中心のテーマは一覧の外に見える', await A.evaluate(() => { const r = document.getElementById('mm-shelf').getBoundingClientRect(); const n = document.querySelector('.mm-node.root').getBoundingClientRect();
   return r.left > 915 / 2 && r.right <= 915 && r.top === 0 && r.bottom >= 411 && n.right <= r.left && n.top >= 0 && n.bottom <= 412; }));
-await A.click('#mm-shelf [data-shsrc="lib"]'); await A.click('#mm-shelf [data-shact="flt"]'); await A.waitForTimeout(500);
+await libMaster(true);
 if (SHOT) await A.screenshot({ path: SHOT + '/uni-land.png' });
 ck('スマホ横向き: フィルターの窓は画面の高さをほぼ使う（上下の余白 10px 以下・v53.164）', await A.evaluate(() => { const r = document.getElementById('uni-popup').getBoundingClientRect(); return r.top <= 10 && r.bottom >= 412 - 10; }));
 await A.evaluate(() => window.uniClose()); await A.waitForTimeout(300);
@@ -374,7 +386,7 @@ await A.click('#mm-back'); await A.waitForTimeout(300);
 await A.setViewportSize({ width: 884, height: 800 }); await A.waitForTimeout(300);
 await openMap(); await A.waitForTimeout(400);
 await A.click('#mm-shelf-btn'); await A.waitForTimeout(400);
-await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(200);
+await libMaster();
 await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-vid="v7"]').scrollIntoView({ block: 'center' }));
 await A.click('#mm-shelf .mm-shr[data-vid="v7"] .uni-vc-info'); await A.waitForTimeout(700);
 if (SHOT) await A.screenshot({ path: SHOT + '/preview-fold.png' });
@@ -392,6 +404,18 @@ await A.click('#mm-shelf .mm-shr[data-vid="v9"] .uni-vc-info'); await A.waitForT
 ck('YouTube が再生できないと返したら、段の中に理由と「YouTubeで開く」', await A.evaluate(() => { const t = document.getElementById('mm-dock-body').innerText; return t.includes('再生できません') && t.includes('ほかのサイトでの再生が許可されていません') && !!document.querySelector('#mm-dock-body a[href*="youtube.com/watch?v=v9"]'); }),
   await A.evaluate(() => document.getElementById('mm-dock-body').innerText.slice(0, 200)));
 await A.evaluate(() => { window.getDriveTokenIfAvailable = () => 'tok'; window.__ensure = 0; window.ensureDriveToken = async () => { window.__ensure++; return null; }; window.getDriveAuthError = () => ''; });
+// Picks は Picks タブと同じ（ループと ★ のブックマーク・v53.175）
+await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v13'); window.__v13 = JSON.stringify(v); v.bookmarks[0].star = 2; });
+await A.click('#mm-shelf [data-shsrc="drill"]'); await A.waitForTimeout(300);
+ck('Picks: ループと ★ のブックマークが並ぶ（★★ と名前）', await A.evaluate(() => { const r = document.querySelector('#mm-shelf .mm-shr[data-drill^="bm|v13|"]'); return !!r && r.innerText.includes('★★') && document.querySelectorAll('#mm-shelf .mm-shr[data-drill]').length === 3; }));
+const nPk = Object.keys(await nodes()).length;
+await A.evaluate(() => document.querySelector('#mm-shelf .mm-shr[data-drill^="bm|v13|"] .mm-shr-add').click()); await A.waitForTimeout(300);
+ck('Picks: ★ も＋でマップに付けられる', Object.keys(await nodes()).length >= nPk && await A.evaluate(() => [...document.querySelectorAll('.mm-node .mm-vrow')].some(r => r.innerText.includes('vid13'))));
+await A.keyboard.press('Control+z'); await A.waitForTimeout(200);
+await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v13'); const o = JSON.parse(window.__v13); Object.keys(v).forEach(k => delete v[k]); Object.assign(v, o); });
+await A.click('#mm-shelf [data-shsrc="lib"]'); await A.waitForTimeout(400);
+await A.evaluate(() => [...document.querySelectorAll('#cv-picker-overlay .cv-picker-item')].find(r => r.innerText.includes('マスター')).click()); await A.waitForTimeout(500);
+await A.evaluate(() => window.uniClose?.()); await A.waitForTimeout(300);
 await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v11'); window.__v11 = JSON.stringify(v); v.pt = 'gdrive'; });
 await A.click('#mm-shelf .mm-shr[data-vid="v11"] .uni-vc-info'); await A.waitForTimeout(1500);
 ck('Drive の動画が読めなかったら、段の中に「再生に失敗しました」と「再認証して再生」（前は黒いまま）', await A.evaluate(() => { const t = document.getElementById('mm-dock-body').innerText; return t.includes('再生に失敗しました') && !!document.querySelector('#mm-dock-body .fc-vf-retry'); }),
@@ -400,4 +424,17 @@ await A.click('#mm-dock-body .fc-vf-retry'); await A.waitForTimeout(400);
 ck('「再認証して再生」は認証をやり直す（できなければ再試行のボタン）', await A.evaluate(() => window.__ensure === 1 && /再試行/.test(document.querySelector('#mm-dock-body .fc-vf-retry')?.textContent || '')));
 await A.evaluate(() => { const v = window.videos.find(x => x.id === 'v11'); Object.keys(v).forEach(k => delete v[k]); Object.assign(v, JSON.parse(window.__v11)); });
 await A.click('#mm-back'); await A.waitForTimeout(300);
+// 開いた Galaxy Fold（指で触る・幅 884）もスマホと同じすっきりした形（v53.175・オーナー「スマホみたいにスッキリ表示してよ」）
+{ const cf = await b.newContext({ viewport: { width: 884, height: 800 }, hasTouch: true, locale: 'ja-JP' }); await cf.addInitScript(INIT, SEED);
+  await cf.addInitScript(v => { if (!localStorage.getItem('wk_cv_views')) localStorage.setItem('wk_cv_views', v); }, JSON.stringify(VIEWS));
+  const F = await open(cf);
+  await F.evaluate(() => { document.getElementById('ob-start')?.remove(); window.mmOpenEditor({ mode: 'mind', name: 'M', layout: 'right', abState: {}, nodes: [{ id: 'n1', x: 0, y: 0, name: '中心' }], edges: [] }, () => {}); });
+  await F.waitForTimeout(600);
+  if (SHOT) await F.screenshot({ path: SHOT + '/fold.png' });
+  const fl = await F.evaluate(() => { const vis = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' && e.offsetWidth > 0; };
+    const t = document.getElementById('mm-top').getBoundingClientRect(), bar = document.getElementById('mm-bar').getBoundingClientRect();
+    return { top: Math.round(t.height), ly: vis('mm-ly-btn'), more: vis('mm-more'), right: vis('mm-ly-right'), barW: Math.round(bar.width), barB: Math.round(bar.bottom), lbl: document.getElementById('mm-shelf-btn')?.innerText }; });
+  ck('開いた Fold: 上のバーは1行（並べ方は1つのボタン・⋯）・下のボタンは地図の上に浮かぶ列', fl.top <= 52 && fl.ly && fl.more && !fl.right && fl.barW < 884 && fl.barB < 800, JSON.stringify(fl));
+  await cf.close(); }
+ck('ボタンの名前は「動画の取込み」（v53.175・オーナー「動画の一覧というよりは動画の取込み」）', await A.evaluate(() => document.getElementById('mm-shelf-btn').textContent.includes('動画の取込み')));
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部OK'); await b.close(); srv.close(); process.exit(fail ? 1 : 0);

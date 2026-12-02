@@ -1053,7 +1053,14 @@ function _buildPickerHTML() {
 
   if (_cvPickFn || _cvAddIds) {   // 選ぶだけの窓（cvOpenViewPickerFor）・リストに追加の窓（cvPickListFor）
     const pickItems = items.replace(/<button class="cv-picker-edit-btn"[\s\S]*?<\/button>/g, '');
-    const ttl = !_cvAddIds ? T('cv.picker.pickTitle','リストを選ぶ')
+    // マスターも選べる形（v53.175・マインドマップの動画の一覧の Library。オーナー「三枚目が立ち上がって、マスターえらんだらそのままフィルタが立ち上がる」）
+    const pm = !_cvAddIds && _cvPickOpt && _cvPickOpt.master;
+    const pmRow = pm ? `<div class="cv-picker-item${_cvPickOpt.cur == null ? ' active' : ''}" onclick="window._cvPickerSelect('__master__')">
+    <span class="cv-picker-icon">🏠</span>
+    <span class="cv-picker-info"><span class="cv-picker-name">${T('cv.master','マスター')}</span><span class="cv-picker-meta">${T('cv.masterDesc','ライブラリ全体')}</span></span>
+    <span class="cv-picker-check">${_cvPickOpt.cur == null ? '✓' : ''}</span>
+  </div><div class="cv-picker-divider"></div>` : '';
+    const ttl = pm ? T('cv.picker.title','リスト') : !_cvAddIds ? T('cv.picker.pickTitle','リストを選ぶ')
       : _cvAddIds.length > 1 ? `${_cvAddIds.length}本をリストに追加` : 'リストに追加';
     return `<div class="cv-picker-modal${_cvAddIds ? ' cv-picker-addmode' : ''}">
     <div class="cv-picker-header">
@@ -1061,6 +1068,7 @@ function _buildPickerHTML() {
       <button onclick="window._closePicker()" style="border:none;background:var(--surface2);color:var(--text3);border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:14px">✕</button>
     </div>
     <div class="cv-picker-body">
+      ${pmRow}
       <div style="display:flex;align-items:center;gap:6px;padding:8px 16px 4px">
         <span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">${T('cv.section','カスタムビュー')}</span>
         ${_views.length > 1 ? _cvPickerSortHTML() : ''}
@@ -1157,10 +1165,12 @@ window.wkListScope = function () {
 // 同じリストの窓（_buildPickerHTML）を開き、押したリストの id を fn に渡すだけ。開いているリスト・_views・動画には触らない。
 // この間は、マスター・新しく作る・整理・テンプレ・編集の行は出さない（選ぶだけの窓）。
 let _cvPickFn = null;
+let _cvPickOpt = null;  // {master:true, cur: 今選んでいるリストの id（マスターなら null）}。マスターの行を出すときだけ
 let _cvAddIds = null;   // 「リストに追加」の窓で入れる動画（v53.149）。null なら今までの窓
-window.cvOpenViewPickerFor = function(fn) {
+window.cvOpenViewPickerFor = function(fn, opt) {
   _cvAddIds = null;
   _cvPickFn = typeof fn === 'function' ? fn : null;
+  _cvPickOpt = opt && typeof opt === 'object' ? opt : null;
   _cvPickerEditMode = false;
   window.cvOpenViewPicker();
 };
@@ -1215,7 +1225,7 @@ window._cvClearSelection = function() {
 };
 
 window._closePicker = function() {
-  _cvPickFn = null;
+  _cvPickFn = null; _cvPickOpt = null;
   _cvAddIds = null;
   _cvCloseEditMenu();
   _cvPickerEditMode = false;
@@ -3748,7 +3758,7 @@ window.cvPickListFor = function(ids) {
   const known = new Set((window.videos || []).map(v => v.id));   // ライブラリにある動画だけ（数と ✓ を正しく出す）
   ids = [...new Set((ids || []).filter(x => x && known.has(x)))];
   if (!ids.length) { window.toast?.('動画を選択してください'); return; }
-  _cvPickFn = null;
+  _cvPickFn = null; _cvPickOpt = null;
   _cvPickerEditMode = false;
   window.cvOpenViewPicker();          // 今までのリストの窓を開く（中身は _cvAddIds を見て組む）
   _cvAddIds = ids;

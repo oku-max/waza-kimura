@@ -139,6 +139,9 @@
       persist(); refreshAll();
     },
     list: drills,
+    // ループと ★ のブックマーク（Picks と同じ並び。読むだけ・v53.175 マインドマップの動画の一覧）
+    picks: () => [...drills(), ...stars()],
+    item,
   };
   // この動画のこの時刻から始まるドリルがあるか（前の版の呼び方。今はブックマークの区間で数える wkDrillBmCount）
   window.wkDrillHas = (vid, t) => drills().some(d => d.vid === vid && Math.abs(d.a - t) < 2.5);
@@ -422,7 +425,7 @@
   const kindOf = () => ['all', 'star', 'loop'].includes(prefs.kind) ? prefs.kind : 'all';
   const starMinOf = () => [1, 2, 3].includes(prefs.starMin) ? prefs.starMin : 1;
   // ほかの画面がループを1つ選ぶ・絞るために窓を開いている間（マインドマップ）は、今までどおりループだけ
-  const loopsOnly = () => !!(shelfHook || window._drillUni?.pick);
+  const loopsOnly = () => !!((shelfHook && !shelfHook.picks) || window._drillUni?.pick); // マインドマップの一覧の Picks から開いたときは ★ も（v53.175）
   let sel = new Set();
   // テーブル表示の再生の段（下の dockOpen）の状態。画面の中だけ
   const tabOn = () => !!document.getElementById('drillsTab')?.classList.contains('active');
@@ -521,7 +524,7 @@
     const bk = { ..._fSnap(), q: L.q, list: L.list };
     _fPut(opt.preset); L.q = ''; L.list = 'master';
     const on = () => videoFiltersOn() || stateCount() > 0;
-    shelfHook = { change: arr => { try { opt.onChange?.(arr.map(d => d.id), on()); } catch (e) {} } };
+    shelfHook = { picks: !!opt.picks, change: arr => { try { opt.onChange?.(arr.map(d => d.id), on()); } catch (e) {} } };
     window._drillUni.closeHook = () => {
       const ids = shown().map(d => d.id), snap = _fSnap(), act = on();
       shelfHook = null; _fPut(bk); L.q = bk.q; L.list = bk.list;

@@ -194,6 +194,8 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    // マインドマップの動画の取込み（v53.175）
+    '動画の取込み':'Import videos','動画を取り込む（一覧から選んでドラッグでマップへ）':'Import videos (pick from the list and drag onto the map)','ループ・★・動画の名前で探す':'Search loops, ★ and videos','ループ・★ のブックマークがありません':'No loops or ★ bookmarks','マスター':'Master',
     // マップの動画が再生できないとき（v53.173）
     '再生に失敗しました':'Playback failed','認証の期限切れか、ファイルへのアクセス権がない可能性があります':'Your authorization may have expired, or you may not have access to the file','Driveで開く':'Open in Drive','再認証して再生':'Re-authorize and play','認証中…':'Authorizing...','再生できません':'Cannot play','YouTubeで開く':'Open on YouTube','この動画は、ほかのサイトでの再生が許可されていません（投稿者の設定）':'The uploader does not allow this video to be played on other sites','動画が見つかりません（削除・非公開の可能性があります）':'Video not found (it may have been removed or made private)','動画のIDが正しくありません':'The video ID is invalid','この端末のブラウザで再生できませんでした':'This browser could not play the video',
     // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.172）

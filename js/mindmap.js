@@ -154,7 +154,7 @@
   <button id="mm-fit" class="mm-c-hide">全体を表示</button>
   <button id="mm-tbl-btn" class="mm-c-hide" title="ノードを1行ずつの表で見る">☰ 表で見る</button>
   <button id="mm-set-btn" class="mm-c-hide" title="ノードとマップの見た目・操作">⚙ 設定</button>
-  <button id="mm-shelf-btn" title="動画の一覧を横に出す。ドラッグでマップへ" style="display:none">🎬<span class="mm-shb-l"> 動画の一覧</span></button>
+  <button id="mm-shelf-btn" title="動画を取り込む（一覧から選んでドラッグでマップへ）" style="display:none">🎬<span class="mm-shb-l"> 動画の取込み</span></button>
   <button id="mm-more" class="mm-c-only" title="ほかの操作">⋯</button>
 </div>
 <div id="mm-set"></div>
@@ -1332,7 +1332,7 @@
   // 段・一覧を右側に出す横長の画面（CSS の @media と同じ。v53.174 から開いた折りたたみ・横向きのタブレットも＝オーナー「動画サイズ小さいな」）
   const _WIDE = '(min-width:900px), (orientation:landscape) and (min-width:700px) and (min-height:561px)';
   const _dockSide = () => matchMedia(_WIDE).matches;
-  const _compact = () => matchMedia('(orientation:landscape) and (max-height:560px), (max-width:560px)').matches; // スマホ（CSS の @media と同じ・v53.167） // CSS の @media と同じ（表示の大きさでは変わらない）
+  const _compact = () => matchMedia('(orientation:landscape) and (max-height:560px), (max-width:560px), (pointer:coarse) and (max-width:960px)').matches; // スマホ（CSS の @media と同じ・v53.167） // CSS の @media と同じ（表示の大きさでは変わらない）
   function _thumbOf(c){
     const raw = String(c.videoId || '').replace(/^yt-/, '').replace(/^gd-/, ''); const p = c.platform || 'youtube';
     if (p === 'youtube') return `https://img.youtube.com/vi/${encodeURIComponent(c.ytId || raw)}/mqdefault.jpg`;
@@ -1626,7 +1626,7 @@
     return [...vs].sort((a, b) => { const x = val(a), y = val(b); return x < y ? (asc ? -1 : 1) : x > y ? (asc ? 1 : -1) : 0; });
   }
   function _shDrills(){
-    let L = (window.wkDrills?.list?.() || []).filter(d => d && d.vid && _libVid(d.vid));
+    let L = ((window.wkDrills?.picks || window.wkDrills?.list)?.() || []).filter(d => d && d.vid && _libVid(d.vid)); // Picks と同じ（ループと ★ のブックマーク・v53.175）
     if (_sh.dflt) L = L.filter(d => _sh.dflt.ids.has(d.id)); // Loop タブと同じフィルターの窓で絞った分（v53.162）
     const q = _sh.q.trim().toLowerCase();
     return q ? L.filter(d => [d.title, _libVid(d.vid)?.title].join(' ').toLowerCase().includes(q)) : L;
@@ -1635,23 +1635,26 @@
     const box = $('shelf'); if (!box || !_sh.open) return;
     if (_sh.flt && _sh.src !== 'drill') _sh.fltSrc = _sh.src; // この絞り込みがどちら（ライブラリ／リスト）のものか
     const P = _shPref(), MAX = 100;
-    const srcBtn = (k, l) => `<button class="mm-src${_sh.src === k ? ' on' : ''}" data-shsrc="${k}">${l}</button>`;
+    // 入口は上のタブと同じ呼び名・見た目（□ Library ／ ★ Picks・v53.175 オーナー「表記を統一」「デザインもおなじ」）。リストはその中で選ぶ
+    const srcBtn = (k, l) => `<button class="tn-i${(k === 'drill') === (_sh.src === 'drill') ? ' active' : ''}" data-shsrc="${k}">${l}</button>`;
     let head = '', rows = '', total = 0;
     if (_sh.src === 'drill'){
       const L = _shDrills(); total = L.length;
       rows = L.slice(0, MAX).map(d => { const v = _libVid(d.vid);
-        return `<div class="uni-vc-row uni-vc-row-nm mm-shr${_pvKey === 'd:' + d.id ? ' mm-shr-on' : ''}" data-drill="${esc(d.id)}" title="押すと見る・ドラッグでマップへ"><div class="uni-vc-thumb">${_shThumb(v)}</div><div class="uni-vc-info"><div class="uni-vc-title" data-user-text>${esc(d.title || v.title || '')}</div><div class="uni-vc-meta"><span data-user-text>${esc(v.title || '')}</span> · ${_fmtT(d.a)}–${_fmtT(d.b)}</div></div><button class="uni-vc-add-btn mm-shr-add" title="選んでいるノードに付ける">＋</button></div>`; }).join('');
+        const mk = d.kind === 'star' ? `<span style="color:#c8831a;margin-right:4px">${'★'.repeat(d.star || 1)}</span>` : '';
+        return `<div class="uni-vc-row uni-vc-row-nm mm-shr${_pvKey === 'd:' + d.id ? ' mm-shr-on' : ''}" data-drill="${esc(d.id)}" title="押すと見る・ドラッグでマップへ"><div class="uni-vc-thumb">${_shThumb(v)}</div><div class="uni-vc-info"><div class="uni-vc-title">${mk}<span data-user-text>${esc(d.title || v.title || '')}</span></div><div class="uni-vc-meta"><span data-user-text>${esc(v.title || '')}</span> · ${_fmtT(d.a)}–${_fmtT(d.b)}</div></div><button class="uni-vc-add-btn mm-shr-add" title="選んでいるノードに付ける">＋</button></div>`; }).join('');
     } else {
       const vs = _shBase(); total = vs.length;
       rows = vs.slice(0, MAX).map(v => `<div class="uni-vc-row uni-vc-row-nm mm-shr${_pvKey === 'v:' + v.id ? ' mm-shr-on' : ''}" data-vid="${esc(v.id)}" title="押すと見る・ドラッグでマップへ"><div class="uni-vc-thumb">${_shThumb(v)}</div><div class="uni-vc-info"><div class="uni-vc-title" data-user-text>${esc(v.title || '')}</div><div class="uni-vc-meta" data-user-text>${esc(v.channel || v.ch || '')}</div></div><button class="uni-vc-add-btn mm-shr-add" title="選んでいるノードに付ける">＋</button></div>`).join('');
-      if (_sh.src === 'list') head += `<div class="mm-sf-chip"><span>リスト：<b data-user-text>${esc(_sh.list ? _sh.list.name : '')}</b></span><button data-shact="list">${_sh.list ? 'リストを変える' : 'リストを選ぶ'}</button></div>`;
+      head += _sh.src === 'list' && _sh.list ? `<div class="mm-sf-chip"><span>リスト：<b data-user-text>${esc(_sh.list.name)}</b></span><button data-shact="list">リストを変える</button></div>`
+        : `<div class="mm-sf-chip"><span>リスト：<b>マスター</b></span><button data-shact="list">リストを変える</button></div>`;
     }
     const sortSel = _sh.src === 'drill' ? '' : `<span style="display:flex;align-items:center;gap:2px"><select data-shsort="1">` +
       [['addedAt', '追加日'], ['title', '名前'], ['duration', '長さ'], ['playCount', '再生回数'], ['lastPlayed', '最近再生']].map(([k, l]) => `<option value="${k}"${_sh.sort === k ? ' selected' : ''}>${l}</option>`).join('') +
       `</select><button data-shact="dir">${_sh.asc ? '↑' : '↓'}</button></span>`;
     const notice = total > MAX ? `<div class="uni-vc-notice">上位${MAX}件を表示中（全${total}件）。検索・絞り込みで探せます</div>`
       : `<div class="uni-vc-notice uni-vc-notice-sm"><span>${total}件</span></div>`;
-    const empty = _sh.src === 'list' && !_sh.list ? 'リストを選んでください' : _sh.src === 'drill' ? 'ループがありません' : '一致する動画がありません';
+    const empty = _sh.src === 'list' && !_sh.list ? 'リストを選んでください' : _sh.src === 'drill' ? 'ループ・★ のブックマークがありません' : '一致する動画がありません';
     const opt = _sh.opt ? `<div class="mm-sf-opt">
       <div><b>空いた所に落としたとき</b>${_seg('shEmpty', P.empty, [['float', '独立したノード'], ['root', '中心のテーマの子']])}</div>
       <div><b>動画が付いたノードに落としたとき</b>${_seg('shOnVid', P.onVid, [['child', '子として足す'], ['replace', '動画を差し替える']])}</div>
@@ -1659,8 +1662,8 @@
     const curF = _sh.src === 'drill' ? _sh.dflt : _sh.flt;
     const flt = `<button data-shact="flt" class="${curF ? 'on' : ''}" title="プレイリスト・タグなどで絞り込む（フィルターの窓）">🔍 絞り込み${curF ? '中' : ''}</button>` + (curF ? `<button data-shact="unflt" title="絞り込みを外す">✕</button>` : '');
     const st0 = _sh.top ? 0 : (box.querySelector('.uni-col-body')?.scrollTop || 0); _sh.top = false; // 描き直しても一覧のスクロール位置は変えない（見る・設定で描き直すたびに先頭へ戻っていた）
-    box.innerHTML = `<div class="mm-sf-hd">${srcBtn('lib', '🎬 ライブラリ')}${srcBtn('list', '📋 リスト')}${srcBtn('drill', 'LOOP ループ')}<span class="mm-sp"></span><button data-shact="opt" class="${_sh.opt ? 'on' : ''}" title="落としたときの動き">⚙</button><button data-shact="x" title="閉じる">✕</button></div>${opt}
-      <div class="mm-sf-row"><input class="mm-sf-q" type="search" placeholder="${_sh.src === 'drill' ? 'ループ・動画の名前で探す' : 'タイトル・チャンネルで探す'}" value="${esc(_sh.q)}">${flt}</div>
+    box.innerHTML = `<div class="mm-sf-hd">${srcBtn('lib', '□ Library')}${srcBtn('drill', '★ Picks')}<span class="mm-sp"></span><button data-shact="opt" class="${_sh.opt ? 'on' : ''}" title="落としたときの動き">⚙</button><button data-shact="x" title="閉じる">✕</button></div>${opt}
+      <div class="mm-sf-row"><input class="mm-sf-q" type="search" placeholder="${_sh.src === 'drill' ? 'ループ・★・動画の名前で探す' : 'タイトル・チャンネルで探す'}" value="${esc(_sh.q)}">${flt}</div>
       ${head}
       <div class="uni-col-hdr"><span>押すと見る・ドラッグでマップへ</span>${sortSel}</div>
       <div class="uni-col-body">${notice}${rows || `<div style="padding:20px;text-align:center;color:var(--text3);font-size:11px">${empty}</div>`}</div>`;
@@ -1668,7 +1671,7 @@
   }
   // 一覧の1件 → ノードに付ける形
   function _shItem(row){
-    if (row.dataset.drill){ const d = (window.wkDrills?.list?.() || []).find(x => x.id === row.dataset.drill); const v = d && _libVid(d.vid); if (!v) return null;
+    if (row.dataset.drill){ const id = row.dataset.drill, d = window.wkDrills?.item ? window.wkDrills.item(id) : (window.wkDrills?.list?.() || []).find(x => x.id === id); const v = d && _libVid(d.vid); if (!v) return null;
       const r = _vdToContent(_vdOfLib(v)); return r && { ...r, name: d.title || v.title || '', a: d.a, b: d.b }; }
     const v = _libVid(row.dataset.vid); if (!v) return null;
     const r = _vdToContent(_vdOfLib(v)); return r && { ...r, name: v.title || '' };
@@ -1754,7 +1757,8 @@
       if (!b) return;
       if (b.dataset.f === 'shEmpty') return _shSetPref('empty', b.dataset.v);
       if (b.dataset.f === 'shOnVid') return _shSetPref('onVid', b.dataset.v);
-      if (b.dataset.shsrc){ _sh.top = true; _sh.src = b.dataset.shsrc; if (_sh.src !== 'drill' && _sh.fltSrc !== _sh.src) _sh.flt = null; _shRender(); if (_sh.src === 'list' && !_sh.list) _shPickList(); return; }
+      // Library は押すたびにリストの窓（マスター・カスタムリスト）。Picks はそのまま一覧（v53.175）
+      if (b.dataset.shsrc){ _sh.top = true; if (b.dataset.shsrc === 'drill'){ _sh.src = 'drill'; _shRender(); } else _shPickList(); return; }
       const a = b.dataset.shact;
       if (a === 'x') _shClose(); else if (a === 'opt'){ _sh.opt = !_sh.opt; _shRender(); }
       else if (a === 'dir'){ _sh.asc = !_sh.asc; _shRender(); }
@@ -1793,20 +1797,24 @@
     });
   }
   // リストは今のリストの窓で選ぶ（ライブラリと同じ窓・選ぶだけの形）
+  // Library: リストの窓（ライブラリと同じ・マスターの行つき）。マスターを選ぶとそのままフィルターの窓（3000本あるので絞ってから選ぶ・v53.175）
   function _shPickList(){
     if (!window.cvOpenViewPickerFor){ toast('リストの選択画面を開けませんでした'); return; }
-    window.cvOpenViewPickerFor(vid => { const view = (window._cvGetViews?.() || []).find(v => v && v.id === vid); if (!view) return;
+    window.cvOpenViewPickerFor(vid => {
+      if (vid === '__master__'){ _sh.top = true; if (_sh.src !== 'lib'){ _sh.src = 'lib'; _sh.list = null; if (_sh.fltSrc !== 'lib') _sh.flt = null; } _shRender(); _shFilter(); return; }
+      const view = (window._cvGetViews?.() || []).find(v => v && v.id === vid); if (!view) return;
       const vids = (window._cvViewVideos?.(view) || []).filter(v => !v.archived);
       const ds = window._cvDynSnap?.(view); // 条件で作ったリスト＝保存した絞り込み（ライブラリと同じ・v53.162）: 範囲は全部の動画、条件は絞り込みとして掛ける＝窓で変えられる
       _sh.list = { id: vid, name: view.label || view.name || '', dyn: !!ds, vids: ds ? (window.videos || []).filter(v => !v.archived) : vids };
-      _sh.flt = ds ? { snap: ds.snap, q: ds.q, ids: new Set(vids.map(v => v.id)) } : null; _sh.src = 'list'; _shRender(); });
+      _sh.flt = ds ? { snap: ds.snap, q: ds.q, ids: new Set(vids.map(v => v.id)) } : null; _sh.src = 'list'; _sh.top = true; _shRender(); },
+      { master: true, cur: _sh.src === 'list' && _sh.list ? _sh.list.id : null });
   }
   // 絞り込みは今のフィルターの窓。閉じたときの絞り込み（該当動画）を一覧に出す。ライブラリの絞り込みは持ち込まず、閉じたら戻す（fresh）
   function _shFilter(){
     if (_sh.src === 'drill'){ // ループは Loop タブと同じフィルターの窓（v53.162）。Loop タブの絞り込みは閉じたら元のまま
       if (!window.wkDrillFilterFor){ toast('ループのフィルターの窓を開けませんでした'); return; }
       const set = (ids, on, snap) => { _sh.dflt = on ? { snap: snap || _sh.dflt?.snap || null, ids: new Set(ids || []) } : null; _shRender(); };
-      window.wkDrillFilterFor({ preset: _sh.dflt ? _sh.dflt.snap : null, onChange: (ids, on) => set(ids, on), onClose: (ids, snap, on) => set(ids, on, snap) });
+      window.wkDrillFilterFor({ picks: true, preset: _sh.dflt ? _sh.dflt.snap : null, onChange: (ids, on) => set(ids, on), onClose: (ids, snap, on) => set(ids, on, snap) });
       return;
     }
     if (!window.uniOpenForNote){ toast('フィルターの窓を開けませんでした'); return; }
