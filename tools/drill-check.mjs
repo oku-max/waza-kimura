@@ -446,8 +446,15 @@ const FAKE_YT = () => {
   await pg.evaluate(n => window.uniToggle('channel', n), chName); await wait(200);
   await pg.evaluate(() => window.uniClose()); await wait(300);
   cm = Object.values((await store()).menus).find(m => m.name === '条件のリスト');
+  ck('⑥ 条件を触って閉じただけでは保存しない（v53.177・上書き保存を押したときだけ）', cm && !cm.cond.F.channel, cm);
+  await pg.evaluate(id => window.wkDrillListEdit(id), cm.id); await wait(300);
+  ck('⑥ 変える前は「上書き保存」を押せない', await pg.evaluate(() => document.querySelector('#uni-popup .drl-cond-save')?.disabled === true));
+  await pg.evaluate(n => window.uniToggle('channel', n), chName); await wait(200);
+  await pg.click('#uni-popup .drl-cond-save'); await wait(200);
+  await pg.evaluate(() => window.uniClose()); await wait(300);
+  cm = Object.values((await store()).menus).find(m => m.name === '条件のリスト');
   const cmShown = await pg.evaluate(() => ({ n: document.querySelectorAll('#drillsTab .card-list .card').length, all: document.querySelectorAll('#drillsTab .card-list .card').length }));
-  ck('⑥ 閉じると条件がリストに保存され、そのリストには条件に当たるものが並ぶ（Picks の絞り込みは元のまま）', cm && JSON.stringify(cm.cond.F.channel) === JSON.stringify([chName]) && cm.ids.length === 0 && cmShown.n >= 1 && await pg.evaluate(() => window._drillUni.f.channel.size === 0), [cm, cmShown]);
+  ck('⑥ 「上書き保存」で条件がリストに保存され、そのリストには条件に当たるものが並ぶ（Picks の絞り込みは元のまま）', cm && JSON.stringify(cm.cond.F.channel) === JSON.stringify([chName]) && cm.ids.length === 0 && cmShown.n >= 1 && await pg.evaluate(() => window._drillUni.f.channel.size === 0), [cm, cmShown]);
   await pg.evaluate(() => window.wkDrillPick('master')); await wait(150);
   await pg.locator('#drillsTab .card-actions .ca-btn:has-text("⋯")').first().click(); await wait(100);
   await pg.click('#drl-pop button[data-act="menu"]'); await wait(150);
@@ -650,8 +657,20 @@ const FAKE_YT = () => {
   await wait(2600);
   sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), nm: document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent, n: document.querySelector('#drl-vpbar .drl-vb-n')?.textContent }));
   ck('⑧c 区間の終わりに着くと、次の区間へ進む（帯の名前と件数も替わる）', sq.st && sq.st.seq && sq.st.i === 1 && sq.n === `2/${order.length}`, sq);
+  // 回数: ×2 にすると、終わりに着いたら1回は同じ区間の頭へ戻り、2回目の終わりで次へ
+  await pg.click('#drl-vpbar .drl-vb-rep'); await wait(150);
+  ck('⑧d 帯の ×1 を押すと ×2（この端末だけに覚える）', await pg.evaluate(() => /×2/.test(document.querySelector('#drl-vpbar .drl-vb-rep').textContent) && JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep === 2));
+  const r2 = await pg.evaluate(() => { const r = document.querySelector('#drl-vpbar .drl-vb-r').textContent.split('–').map(x => x.split(':').map(Number)).map(r => r.length === 3 ? r[0] * 3600 + r[1] * 60 + r[2] : r[0] * 60 + r[1]); return { a: r[0], b: r[1] }; });
+  await pg.evaluate(a => window._vpDrillKit.seek(a), r2.a); await wait(900);
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
+  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), t: window._vpDrillKit.now() }));
+  ck('⑧d ×2: 1回目の終わりでは次へ行かず、同じ区間の頭へ戻る', sq.st && sq.st.i === 1 && sq.t < r2.b - 3, [sq, r2]);
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
+  sq = await pg.evaluate(() => window.wkDrillNavState());
+  ck('⑧d ×2: 2回目の終わりで次の区間へ', sq && sq.i === 2, sq);
+  await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('wk_drillPrefs')); while (JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep !== 1) window.wkDrillSeqRep(); }); await wait(100);
   await pg.click('#drl-vpbar .drl-vb-seq'); await wait(200);
-  ck('⑧c 帯の「連続再生中」を押すと止まる（区間はそのまま）', await pg.evaluate(() => { const s = window.wkDrillNavState(); return s && !s.seq && s.i === 1; }));
+  ck('⑧c 帯の「連続再生中」を押すと止まる（区間はそのまま）', await pg.evaluate(() => { const s = window.wkDrillNavState(); return s && !s.seq && s.i === 2; }));
   vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length }));
   ck('⑧c 帯・連続再生は動画のデータを書かない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
   await pg.evaluate(() => window.closeVPanel?.()); await wait(300);

@@ -520,7 +520,7 @@
           <div class="uni-vc-thumb">${th ? `<img src="${esc(th)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:3px" onerror="this.remove()">` : ''}</div>
           <div class="uni-vc-info"><div class="uni-vc-title">${isStar(d) ? '★'.repeat(d.star) + ' ' : ''}${esc(d.title)}</div><div class="uni-vc-meta">${v ? esc(v.title) : '元の動画がありません'} · ${fmt(d.a)}–${fmt(d.b)}</div></div></div>`; }).join('');
       const notice = arr.length ? `<div class="uni-vc-notice uni-vc-notice-sm"><span>${arr.length}本</span></div>` : '<div class="uni-vc-notice">条件に一致するループがありません</div>';
-      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${EDIT ? (EDIT.cond ? 'このリストに入るもの（閉じると保存）' : '押して入れる／外す') : window._drillUni.pick ? '押したループを付けます' : loopsOnly() ? '該当ループ' : '該当'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
+      return `<div class="uni-col uni-col-vc"><div class="uni-col-hdr"><span>${EDIT ? (EDIT.cond ? `このリストに入るもの <button class="drl-cond-save${condDirty() ? ' on' : ''}" ${condDirty() ? '' : 'disabled'} onclick="event.stopPropagation();wkDrillCondSave()">上書き保存</button>` : '押して入れる／外す') : window._drillUni.pick ? '押したループを付けます' : loopsOnly() ? '該当ループ' : '該当'}</span></div><div class="uni-col-body">${notice}${rows}</div></div>`;
     },
   };
   // ほかの画面から「ドリルを1つ選ぶ」（v53.114・マインドマップの「ドリル」）: 同じフィルターの窓を開き、押したドリルを fn に渡すだけ。
@@ -557,16 +557,23 @@
     EDIT = { id: mid, cond: isCond(m) };
     _fPut(EDIT.cond ? m.cond : null); L.q = ''; L.list = 'master';
     window._drillUni.closeHook = () => {
-      const snap = _fSnap(), wasCond = EDIT && EDIT.cond, cur = S.menus[mid];
+      const dirty = condDirty(), cur = S.menus[mid];
       EDIT = null; _fPut(bk); L.q = bk.q; L.list = (cur && !cur.del) ? mid : 'master';
-      if (wasCond && cur && !cur.del) {
-        const next = { F: Object.fromEntries(Object.entries(snap.F).filter(([, a]) => a.length)), ST: snap.ST.mir ? { mir: true } : {} };
-        if (JSON.stringify(next) !== JSON.stringify({ F: cur.cond.F || {}, ST: cur.cond.ST || {} })) { put('menus', { ...cur, cond: next }); toast('リストの条件を保存しました'); }
-      }
+      if (dirty) toast('条件は保存していません（保存するには「上書き保存」）');
       try { window.renderDrills(); window.uniSyncBadges?.(); } catch (e) {}
     };
     window._drillUni.pick = null;
     window.uniOpen?.('src', 'drill');
+  };
+  // 条件のリスト: 書くのは「上書き保存」を押したときだけ（v53.177・オーナー決定 B＝ライブラリと同じ）。触っただけ・閉じただけでは書かない
+  const condOf = () => { const snap = _fSnap(); return { F: Object.fromEntries(Object.entries(snap.F).filter(([, a]) => a.length)), ST: snap.ST.mir ? { mir: true } : {} }; };
+  function condDirty() {
+    const cur = EDIT && EDIT.cond && S.menus[EDIT.id]; if (!cur || cur.del || !isCond(cur)) return false;
+    return JSON.stringify(condOf()) !== JSON.stringify({ F: Object.fromEntries(Object.entries(cur.cond.F || {}).filter(([, a]) => Array.isArray(a) && a.length)), ST: cur.cond.ST && cur.cond.ST.mir ? { mir: true } : {} });
+  }
+  window.wkDrillCondSave = function () {
+    const cur = EDIT && EDIT.cond && S.menus[EDIT.id]; if (!cur || cur.del || !condDirty()) return;
+    put('menus', { ...cur, cond: condOf() }); toast('リストの条件を保存しました'); window.uniRerender?.();
   };
   window.wkDrillAddTog = function (id) {
     const m = EDIT && S.menus[EDIT.id]; if (!m || m.del || isCond(m) || !item(id)) return;
@@ -891,7 +898,7 @@
   function openItem(d) {
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
     const loop = !(NAV && NAV.seq) && (!isStar(d) || !!prefs.starLoop);   // 連続再生中は区間を1回だけ流して次へ
-    if (NAV) { NAV.in = false; NAV.pt = null; NAV.at = Date.now(); NAV.seen = window.openVPanelId === d.vid; }
+    if (NAV) { NAV.in = false; NAV.pt = null; NAV.at = Date.now(); NAV.seen = window.openVPanelId === d.vid; NAV.done = 0; }
     const same = window.openVPanelId === d.vid && KIT();
     if (same) KIT().seek(d.a); else (window.vpOpenAt || window.openVPanel)?.(d.vid, d.a);
     let n = 0;
@@ -953,7 +960,11 @@
     const dur = KIT().duration?.(d.vid) || 0, end = dur > 0 && d.b > dur - 0.8 ? dur - 0.8 : d.b - 0.15;
     if (!NAV.in) { if (t >= d.a - 1 && t < end - 0.3) { NAV.in = true; NAV.pt = t; } return; }
     const adv = t - (NAV.pt ?? t); NAV.pt = t;
-    if (t >= end && adv >= 0 && adv < 3) navStep(1, true);
+    if (t >= end && adv >= 0 && adv < 3) {
+      // 各区間を決めた回数だけ流してから次へ（v53.177・オーナー決定 B「回数を選べるように」）
+      if ((NAV.done || 0) + 1 < seqRep()) { NAV.done = (NAV.done || 0) + 1; NAV.in = false; NAV.pt = null; KIT().seek(d.a); navBar(); }
+      else navStep(1, true);
+    }
     else if (t < d.a - 2 || t > d.b + 3) NAV.in = false;   // 手で外へ動かした: 戻ってくるまで待つ
   }
   function navBar() {
@@ -961,17 +972,21 @@
     let el = document.getElementById('drl-vpbar');
     if (!area || !d || window.openVPanelId !== d.vid) { el?.remove(); return; }
     const many = NAV.ids.length > 1;
-    const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, NAV.seq].join('|');
+    const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, NAV.seq, seqRep(), NAV.done || 0].join('|');
     if (el && el.parentElement === area && el.dataset.sig === sig) return;
     if (!el) { el = document.createElement('div'); el.id = 'drl-vpbar'; }
     el.dataset.sig = sig;
     el.innerHTML = `<span class="drl-vb-k ${isStar(d) ? 'star' : 'loop'}">${isStar(d) ? '★'.repeat(d.star) : '↻'}</span>
       <span class="drl-vb-nm" data-user-text="1">${esc(d.title)}</span><span class="drl-vb-r">${fmt(d.a)}–${fmt(d.b)}</span>
       ${many ? `<span class="drl-vb-n">${NAV.i + 1}/${NAV.ids.length}</span><button onclick="wkDrillNavGo(-1)" title="前の区間">⏮</button><button onclick="wkDrillNavGo(1)" title="次の区間">⏭</button>
-      <button class="drl-vb-seq${NAV.seq ? ' on' : ''}" onclick="wkDrillSeqTog()" title="一覧の順に、区間だけを続けて再生">${NAV.seq ? '■ <span>連続再生中</span>' : '▶ <span>連続再生</span>'}</button>` : ''}
+      <button class="drl-vb-seq${NAV.seq ? ' on' : ''}" onclick="wkDrillSeqTog()" title="一覧の順に、区間だけを続けて再生">${NAV.seq ? '■ <span>連続再生中</span>' : '▶ <span>連続再生</span>'}</button>
+      <button class="drl-vb-rep" onclick="wkDrillSeqRep()" title="連続再生で、各区間を何回流してから次へ進むか（押すたびに 1→2→3→5 回）">×${seqRep()}${NAV.seq && seqRep() > 1 ? `<small> ${(NAV.done || 0) + 1}/${seqRep()}</small>` : ''}</button>` : ''}
       <button onclick="wkDrillNavEnd()" title="この帯を消す（ふつうの再生に戻る）">✕</button>`;
     if (el.parentElement !== area || area.firstChild !== el) area.insertBefore(el, area.firstChild);
   }
+  const REPS = [1, 2, 3, 5];
+  const seqRep = () => REPS.includes(prefs.seqRep) ? prefs.seqRep : 1;   // この端末だけ（wk_drillPrefs.seqRep）
+  window.wkDrillSeqRep = () => { prefs.seqRep = REPS[(REPS.indexOf(seqRep()) + 1) % REPS.length]; savePrefs(); navBar(); };
   window.wkDrillNavGo = dir => { navStep(dir, false); };
   window.wkDrillNavEnd = () => navEnd();
   window.wkDrillSeqTog = () => { if (!NAV) return; NAV.seq = !NAV.seq; const d = item(NAV.ids[NAV.i]); if (NAV.seq) { NAV.in = false; KIT()?.loopStop?.(); window.wkLoopsRefresh?.(); const t = KIT()?.now?.(); if (d && (t == null || t < d.a - 1 || t >= d.b - 0.5)) KIT()?.seek?.(d.a); } navBar(); };
