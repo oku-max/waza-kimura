@@ -36,7 +36,7 @@
     drv: svg('<path d="M8.5 4h7l6 10.5-3.5 6h-12l-3.5-6z"/><path d="M8.5 4l6 10.5H21.5M2.5 14.5L9 4"/>'),
   };
   const NAME = { rep: 'リピート', shuf: 'シャッフル', mir: 'リバース', bm: 'ブックマーク', loop: 'ループを作る', ts: 'メモに時刻', shot: '写真をメモに',
-    sub: '字幕生成', chap: 'チャプター', sum: '要約', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
+    sub: '字幕生成', chap: '自動ブックマーク', sum: '要約', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
   const GROUPS = [
     ['play', '再生', ['rep', 'shuf', 'mir']],
     ['rec', '残す', ['bm', 'loop', 'ts', 'shot', 'info']],

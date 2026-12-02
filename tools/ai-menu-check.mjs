@@ -70,7 +70,7 @@ await pg.evaluate(() => {
 const ID = 'AAAAAAAAAAA';
 const openMenu = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu .vpd-g-ai .vpd-tile');
   for (let i = 0; i < 40; i++) { if (!await pg.evaluate(() => /確かめています/.test(document.getElementById('vp-more-menu')?.textContent || ''))) break; await pg.waitForTimeout(100); } };
-const AIK = { '字幕生成': 'sub', 'チャプター': 'chap', '要約': 'sum' };
+const AIK = { '字幕生成': 'sub', '自動ブックマーク': 'chap', '要約': 'sum' };
 const menu = () => pg.evaluate(AIK => { const notes = {};
   document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div').forEach(d => { const k = AIK[d.querySelector('b')?.textContent]; if (k) notes[k] = d.textContent.replace(/^[^:]*:\s*/, ''); });
   return [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-tile')].map(r => ({ k: r.dataset.k,
@@ -81,15 +81,15 @@ await pg.evaluate(id => window.openVPanel(id), ID); await pg.waitForSelector('#v
 console.log('── ① 入口 ──');
 const b1 = await pg.evaluate(id => ({ ai: !!document.getElementById('vp-ai-' + id),
   old: ['vp-chapgen-', 'vp-sumrange-', 'vp-subgen-'].filter(p => document.getElementById(p + id)) }), ID);
-ck('① ブックマークの見出しの「AI」も、前の「📑 自動チャプター」「✨ 要約」「💬 字幕生成」も無い（v53.118 から ⚙ の引き出し）', !b1.ai && !b1.old.length, b1);
+ck('① ブックマークの見出しの「AI」も、前の「📑 自動ブックマーク」「✨ 要約」「💬 字幕生成」も無い（v53.118 から ⚙ の引き出し）', !b1.ai && !b1.old.length, b1);
 
 console.log('── ② 並び・説明・字幕が無いとき ──');
 await openMenu();
 let m = await menu();
-ck('② ⚙ の引き出しの AI に 字幕生成 → チャプター → 要約 の順', m.map(r => r.k).join() === 'sub,chap,sum', m);
+ck('② ⚙ の引き出しの AI に 字幕生成 → ブックマーク → 要約 の順', m.map(r => r.k).join() === 'sub,chap,sum', m);
 const sum0 = m.find(r => r.k === 'sum'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
 ck('② 字幕が無い: 要約は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
-ck('② 字幕が無い: 自動チャプターは押せる・「字幕を作ってからチャプターを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからチャプターを検出します/.test(chap0.st), chap0);
+ck('② 字幕が無い: 自動ブックマークは押せる・「字幕を作ってからブックマークを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからブックマークを検出します/.test(chap0.st), chap0);
 ck('② 字幕が無い: 字幕生成は押せる・上書きの注意は出ない', !sub0.dis && !/上書き/.test(sub0.st), sub0);
 
 console.log('── ③ 字幕があるとき ──');
@@ -98,7 +98,7 @@ await openMenu(); m = await menu();
 const sub1 = m.find(r => r.k === 'sub'), sum1 = m.find(r => r.k === 'sum'), chap1 = m.find(r => r.k === 'chap');
 ck('③ 字幕がある: 字幕生成に「日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。」', !sub1.dis && /日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。/.test(sub1.st), sub1);
 ck('③ 字幕がある: 要約は押せる・注意の行は出さない', !sum1.dis && !sum1.st, sum1);
-ck('③ 字幕がある: 自動チャプターに「字幕を作ってから」は出ない', !/字幕を作ってから/.test(chap1.st), chap1);
+ck('③ 字幕がある: 自動ブックマークに「字幕を作ってから」は出ない', !/字幕を作ってから/.test(chap1.st), chap1);
 
 console.log('── ④ 確かめられないとき・ログインしていないとき・オーナーでないとき ──');
 await pg.evaluate(() => { window.__subsSave = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); });

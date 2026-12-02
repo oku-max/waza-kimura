@@ -57,7 +57,7 @@ raw.length === 0
 // メニューの中（js/vp-ai.js）は v.ytId を直接読まず、字幕の有無も _vYtId() で見る（_vpAiKit.subsOf）
 const gates = [
   // v53.118 から AI は ⚙ の引き出しの「AI」のかたまり。出し入れは _vpActKit.hasAi の1か所
-  ['AI（字幕生成・自動チャプター・要約）', /hasAi\(id\) \{ const v = [^\n]*return v\?\.pt === 'gdrive' \|\| !!_vYtId\(v\); \}/],
+  ['AI（字幕生成・自動ブックマーク・要約）', /hasAi\(id\) \{ const v = [^\n]*return v\?\.pt === 'gdrive' \|\| !!_vYtId\(v\); \}/],
   ['AI の字幕の有無', /const ytId = _vYtId\(v\);\n\s*if \(!ytId\) return \{ ok: false, why: 'none' \};/],
 ];
 {
@@ -69,5 +69,5 @@ for (const [name, re] of gates) {
               : fail(`${name}のボタンが別の判定を使っている`);
 }
 
-console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ すべてのYouTube動画で、字幕・チャプターが使える形になっている');
+console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ すべてのYouTube動画で、字幕・ブックマークが使える形になっている');
 process.exit(ng ? 1 : 0);

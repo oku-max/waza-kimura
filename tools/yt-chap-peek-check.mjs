@@ -75,13 +75,13 @@ const openPanel = async (id) => {
   await pg.evaluate(() => window.wkVpDrawerClose?.());
   await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu [data-k="chap"]');
   const r = await pg.evaluate(id => ({ btn: true,
-    row: [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div')].filter(d => d.querySelector('b')?.textContent === 'チャプター').map(d => d.textContent).join(' ').replace(/\s+/g, ' '),
+    row: [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div')].filter(d => d.querySelector('b')?.textContent === '自動ブックマーク').map(d => d.textContent).join(' ').replace(/\s+/g, ' '),
     badge: /YouTube/.test(document.getElementById('vp-more-btn')?.textContent || '') || /YouTube/.test(document.querySelector('#vp-more-menu [data-k="chap"]')?.textContent || '') }), id);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
   return r;
 };
 const pa = await openPanel('AAAAAAAAAAA');
-ck('⓪ ある動画: 開いた時点で調べ、AI のメニューの自動チャプターの行に「YouTubeのチャプターが3個あります」（ボタンには出さない）', pa?.btn && /YouTubeのチャプターが3個あります/.test(pa.row) && !pa.badge, pa);
+ck('⓪ ある動画: 開いた時点で調べ、AI のメニューの自動ブックマークの行に「YouTubeのチャプターが3個あります」（ボタンには出さない）', pa?.btn && /YouTubeのチャプターが3個あります/.test(pa.row) && !pa.badge, pa);
 const pb = await openPanel('BBBBBBBBBBB');
 ck('⓪ 無い動画: 行に数は出ない', pb?.btn && !/YouTubeのチャプター/.test(pb.row) && !pb.badge, pb);
 const pc = await openPanel('CCCCCCCCCCC');
@@ -89,7 +89,7 @@ ck('⓪ 調べられなかった動画: 行に数は出ない', pc?.btn && !/You
 const callsAfterOpen = apiCalls.filter(x => x === 'AAAAAAAAAAA' || x === 'BBBBBBBBBBB').length;
 await pg.evaluate(() => window.closeVPanel?.());
 const panelDiff = await pg.evaluate(() => { const a = JSON.parse(window.__vsnap); return window.videos.some((v, i) => JSON.stringify(v.ytChapters) !== JSON.stringify(a[i].ytChapters) || JSON.stringify(v.bookmarks) !== JSON.stringify(a[i].bookmarks)); });
-ck('⓪ 開いて調べるだけでは、動画のチャプター・ブックマークを書かない', !panelDiff);
+ck('⓪ 開いて調べるだけでは、動画のブックマーク・ブックマークを書かない', !panelDiff);
 await pg.evaluate(() => { window.__vsnap = JSON.stringify(window.videos); });   // ここからはメニューだけの差分を見る（パネルを開いた記録＝最後に再生・再生回数は別）
 const openMenu = async (id) => {
   // v52.955〜 作り方の選択肢は、自動チャプターの窓（#vp-flow-win）の中に出る
@@ -126,7 +126,7 @@ await pg.click('#vp-flow-win .vp-flow-opt[data-v="yt"]');
 let rv = null;
 for (let i = 0; i < 30 && !rv; i++) { await pg.waitForTimeout(200);
   rv = await pg.evaluate(() => { const bg = document.getElementById('vp-chap-rv-bg'); return bg ? bg.textContent.replace(/\s+/g, ' ') : null; }); }
-ck('⑤ 選ぶと確認ダイアログに調べたチャプター（Intro / Grip / Sweep）が出る・Googleのログインを求めない',
+ck('⑤ 選ぶと確認ダイアログに調べたブックマーク（Intro / Grip / Sweep）が出る・Googleのログインを求めない',
    !!rv && /Intro/.test(rv) && /Grip/.test(rv) && /Sweep/.test(rv) && await pg.evaluate(() => window.__tokAsked) === 0 && googleCalls === 0, rv && rv.slice(0, 200));
 ck('JSエラーなし', errs.length === 0, errs);
 console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ YouTubeのチャプターの有無: 問題なし');

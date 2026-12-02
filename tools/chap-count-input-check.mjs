@@ -61,7 +61,7 @@ await pg.evaluate(() => {
   window.fetch = (u, o) => {
     u = String(u);
     if (u.startsWith('/api/ai-summary')) { const b = JSON.parse(o.body); window.__ai.push(b.chapOpts);
-      const items = Array.from({length: 20}, (_, i) => ({ title: 'チャプター' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
+      const items = Array.from({length: 20}, (_, i) => ({ title: 'ブックマーク' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
       return Promise.resolve(new Response(JSON.stringify({ summary: JSON.stringify({ items }), costUsd: 0 }), { status: 200 })); }
     if (u.includes('googleapis.com/drive')) { window.__gapi = (window.__gapi||[]).concat(u.replace(/.*drive\/v3\//,'').slice(0,60) + ' ' + ((o&&o.method)||'GET'));
       const body = /files\?q=/.test(u) ? { files: [{ id: 'SUB1', name: 'Drive教則.srt' }, { id: 'FILE1', name: 'Drive教則.mp4' }] } : { id: 'FILE1', name: 'Drive教則.mp4', parents: ['P'] };
@@ -142,5 +142,5 @@ await pg.waitForSelector('#vp-chap-ok', { timeout: 8000 });
 ai = await pg.evaluate(() => window.__ai.map(o => o.count));
 ck('⑤ 一覧のボタンは今までどおり押すとすぐ作る（count:10）', JSON.stringify(ai) === '[10]', ai);
 ck('JSエラーなし', errs.length === 0, errs);
-console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ 自動チャプターの件数を自分で入れられる');
+console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ 自動ブックマークの件数を自分で入れられる');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

@@ -101,11 +101,11 @@ else {
 for (const fn of ['vpGenSubtitle', '_vpGenSubtitleBody', '_ytGenSubtitle', '_asrGenerateAndSave', '_translateSrtText', '_askSubtitleLang']) {
   const body = grab(fn);
   if (!body) { fail(`${fn} が見つからない`); continue; }
-  const hits = ['vpGenChapters', 'chapOpts', '_chapGrain', 'チャプター']
+  const hits = ['vpGenChapters', 'chapOpts', '_chapGrain', 'ブックマーク']
     .filter(w => body.includes(w));
   hits.length
-    ? fail(`${fn} にチャプターの都合が入り込んでいる（${hits.join(', ')}）。依存は一方向に保つ`)
-    : ok(`${fn} はチャプターを知らない`);
+    ? fail(`${fn} にブックマークの都合が入り込んでいる（${hits.join(', ')}）。依存は一方向に保つ`)
+    : ok(`${fn} はブックマークを知らない`);
 }
 
 
@@ -126,5 +126,5 @@ for (const fn of ['vpGenSubtitle', '_vpGenSubtitleBody', '_ytGenSubtitle', '_asr
   ? ok('一括処理では preset が明示したときだけ入れ替える')
   : fail('一括処理が勝手に入れ替える');
 
-console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ 自動チャプターは字幕生成を「押したのと同じ」に呼んでいる／AI は押したのと同じに呼ぶ');
+console.log(ng ? `\n✗ 失敗 ${ng}件` : '\n✓ 自動ブックマークは字幕生成を「押したのと同じ」に呼んでいる／AI は押したのと同じに呼ぶ');
 process.exit(ng ? 1 : 0);

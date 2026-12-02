@@ -62,7 +62,7 @@
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
   }
-  const NAME = { sub: '字幕生成', chap: '自動チャプター', sum: '要約' };
+  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', sum: '要約' };
   function set(kind, o) {
     jobs[kind] = Object.assign({ name: NAME[kind], dock: true }, jobs[kind] && jobs[kind].phase === o.phase ? jobs[kind] : {}, o);
     clearTimeout(jobs[kind]._t);
@@ -152,14 +152,14 @@
       else {
         const parts = [];
         if (Array.isArray(yt) && yt.length) parts.push(`この動画にはYouTubeのチャプターが${yt.length}個あります（取り込めます）`);
-        if (has === false) parts.push('字幕が無いときは、字幕を作ってからチャプターを検出します');
+        if (has === false) parts.push('字幕が無いときは、字幕を作ってからブックマークを検出します');
         st = parts.join('。');
       }
       const btn = mine && cj.phase === 'run' ? `<button class="vp-ai-run busy" data-run="chap"><span class="vp-flow-spin"></span>${el(cj.start)}</button>`
         : mine && cj.phase === 'ready' ? `<button class="vp-ai-run" data-run="chap">確認する</button>`
         : mine ? `<button class="vp-ai-run" data-run="chap">開く</button>`
         : `<button class="vp-ai-run" data-run="chap" ${block ? 'disabled' : ''}>実行</button>`;
-      rows.push({ k: 'chap', ic: '📑', nm: '自動チャプター', ds: '話の区切りを見つけて、ブックマークにします。', st, cls: '', btn,
+      rows.push({ k: 'chap', ic: '📑', nm: '自動ブックマーク', ds: '話の区切りを見つけて、ブックマークにします。', st, cls: '', btn,
         dis: !!(block && !mine), busy: !!(mine && cj.phase === 'run'), start: mine ? cj.start : 0, go: mine && cj.phase === 'ready' ? '確認する' : mine ? '開く' : '' });
     }
     {

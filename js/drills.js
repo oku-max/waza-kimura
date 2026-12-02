@@ -700,6 +700,7 @@
   const KSEG = () => [['all', 'すべて'], ['star', '★'], ['loop', 'ループ']].map(([k, l]) => `<button class="wk-seg-btn${kindOf() === k ? ' lvt-active' : ''}" onclick="wkDrillKind('${k}')">${l}</button>`).join('');
   window.wkDrillKind = k => { prefs.kind = k; savePrefs(); window.renderDrills(); };
   window.wkDrillStarMin = n => { prefs.starMin = n; savePrefs(); window.renderDrills(); };
+  window.wkDrillStarLoop = on => { prefs.starLoop = !!on; savePrefs(); window.renderDrills(); };
   window.renderDrills = function () {
     const el = document.getElementById('drillsTab'); if (!el) return;
     scope();   // 消えたカスタムドリルを開いていたらマスターへ
@@ -726,6 +727,8 @@
           <span class="lib-sb-sec-title">表示するもの</span>
           <div class="lib-sb-master-box"><div class="wk-seg wk-seg-full">${KSEG()}</div>
             ${kindOf() !== 'loop' ? `<div class="wk-seg wk-seg-full drl-starmin" style="margin-top:6px">${[1, 2, 3].map(n => `<button class="wk-seg-btn${starMinOf() === n ? ' lvt-active' : ''}" onclick="wkDrillStarMin(${n})">${n === 3 ? '★3' : `★${n}以上`}</button>`).join('')}</div>` : ''}</div>
+          <span class="lib-sb-sec-title">★ を開いたとき</span>
+          <div class="lib-sb-master-box"><div class="wk-seg wk-seg-full"><button class="wk-seg-btn${prefs.starLoop ? '' : ' lvt-active'}" onclick="wkDrillStarLoop(false)">そこから再生</button><button class="wk-seg-btn${prefs.starLoop ? ' lvt-active' : ''}" onclick="wkDrillStarLoop(true)">区間をくり返す</button></div></div>
         </div>
         <div class="fs-scroll" style="flex:1">
           <div style="padding:0 12px 8px">
@@ -893,7 +896,7 @@
   let NAV = null;
   function openItem(d) {
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
-    const loop = false;   // v53.179: くり返すかどうかは区間の性質ではなく再生のしかた（navTick が「区間だけ／最後まで」と ⚙ のリピートで決める）
+    const loop = !(NAV && seqOn()) && (!isStar(d) || !!prefs.starLoop);   // 順に流している間（⚙ のリピートが「リスト全体」）は、くり返さずに次へ進む
     if (NAV) { NAV.in = false; NAV.pt = null; NAV.at = Date.now(); NAV.seen = window.openVPanelId === d.vid; NAV.done = 0; }
     const same = window.openVPanelId === d.vid && KIT();
     if (same) KIT().seek(d.a); else (window.vpOpenAt || window.openVPanel)?.(d.vid, d.a);
@@ -921,13 +924,18 @@
   };
   // ── 動画パネルの上の「Picks の帯」と連続再生（v53.176）──
   // 帯: Picks から開いた間、題名の上に いま見ているループ／★ の名前・区間・何件目か を出す（オーナー「ループ名・★のブックマーク名がどこにも表示されない」）。
-  // 連続再生: 一覧の順に、ループと★の区間だけを続けて流す（オーナー「ループや★の区間だけを連続再生したい」）。
+  // 順に流すしくみは下（seqOn）。v53.176〜178 の Picks 専用の「連続再生」ボタンは v53.179 で無くした。
   //   区間の終わりに自然に着いたら次へ。手で区間の外へ動かした・止めた ときは進めない（帯の ⏭ で進む）。最後まで行ったら止まる。
   // 状態は画面の中だけ（NAV）。動画・ループ・リストには何も書かない。パネルを閉じる・ほかの動画を開くと消える。
+  // 順に流す（v53.179・オーナー決定「専用ボタンは無くして、⚙ のリピートを『リスト全体』にすると順に流れる」）:
+  // Picks 専用の「連続再生」ボタンは無い。⚙ の「再生」のリピートが「リスト全体」の間、区間の終わりで次の区間へ進む。
+  // ループは決めた回数（×1〜×5）くり返してから次へ・★ は区間を1回流して次へ。最後まで行ったら最初へ戻る（リスト全体のリピート）。
+  // リピートがオフ・1本のときは今までどおり（ループはその区間をくり返す・★ はその位置から再生）。
+  const seqOn = () => KIT()?.repeat?.() === 'list';
   let navTimer = null;
   function navStart(ids, i) {
     if (DOCK) dockClose();
-    NAV = { ids, i, in: false, pt: null, at: Date.now() };
+    NAV = { ids, i, in: false, pt: null, at: Date.now(), seq: seqOn() };
     window._vpNavHook = navHook;
     const d = item(ids[i]); if (!d) { navEnd(); return; }
     openItem(d);
@@ -950,21 +958,21 @@
     const d = item(NAV.ids[NAV.i]);
     if (!d || window.openVPanelId !== d.vid) { if (NAV.seen || Date.now() - NAV.at > 4000) navEnd(); return; }   // 開いた後で閉じた・ほかの動画にした → 終わり
     NAV.seen = true; navBar();
-    // 区間の流し方（v53.179・オーナー「最後まで再生か区切った区間だけを再生とするかをボタンで選べれば」）:
-    //   「最後まで」… 区間の頭から始めるだけ。あとは動画パネルのふつうの動き（⚙ のリピートは動画の最後で効く。リスト全体なら次の区間へ＝vpNav → navHook）
-    //   「区間だけ」… 区間の終わりに自然に着いたら、⚙ のリピートで決める: オフ＝止まる／1本＝その区間をくり返す／リスト全体＝次の区間へ（×回数）
-    // 動画パネルの ↻（保存した区間のくり返し）を自分で入れている間は、そちらに任せる。手で区間の外へ動かしたときは何もしない。
-    if (rangeOf() !== 'sec' || KIT()?.loopState?.().on) { NAV.in = false; return; }
-    const mode = KIT()?.repeat?.() || 'off';
+    const on = seqOn();
+    if (on !== NAV.seq) {   // ⚙ のリピートを切り替えた
+      NAV.seq = on; NAV.in = false; NAV.done = 0;
+      if (on) { KIT()?.loopStop?.(); window.wkLoopsRefresh?.(); }   // 順に流すので、いまのくり返しは止める（再生位置は動かさない）
+      navBar();
+    }
+    if (!NAV.seq || KIT()?.loopState?.().on) return;   // 動画パネルの ↻ を自分で入れている間は、そちらに任せる
     const t = KIT()?.now?.(); if (t == null) return;
     const dur = KIT().duration?.(d.vid) || 0, end = dur > 0 && d.b > dur - 0.8 ? dur - 0.8 : d.b - 0.15;
     if (!NAV.in) { if (t >= d.a - 1 && t < end - 0.3) { NAV.in = true; NAV.pt = t; } return; }
     const adv = t - (NAV.pt ?? t); NAV.pt = t;
     if (t >= end && adv >= 0 && adv < 3) {
       // 各区間を決めた回数だけ流してから次へ（v53.177・オーナー決定 B「回数を選べるように」）
-      if (mode === 'one' || (mode === 'list' && ((NAV.done || 0) + 1 < seqRep() || NAV.ids.length < 2))) { NAV.done = mode === 'list' ? (NAV.done || 0) + 1 : 0; NAV.in = false; NAV.pt = null; KIT().seek(d.a); navBar(); }
-      else if (mode === 'list') navStep(1, true);
-      else { NAV.in = false; KIT().pause?.(); }   // オフ: 区間の終わりで止まる
+      if ((NAV.done || 0) + 1 < (isStar(d) ? 1 : seqRep()) || NAV.ids.length < 2) { NAV.done = (NAV.done || 0) + 1; NAV.in = false; NAV.pt = null; KIT().seek(d.a); navBar(); }
+      else navStep(1, true);
     }
     else if (t < d.a - 2 || t > d.b + 3) NAV.in = false;   // 手で外へ動かした: 戻ってくるまで待つ
   }
@@ -974,20 +982,17 @@
     if (!area || !d || window.openVPanelId !== d.vid) { el?.remove(); return; }
     if (NAV.editing && el && el.parentElement === area) return;   // 名前を打っている間は描き直さない
     const many = NAV.ids.length > 1;
-    const mode = KIT()?.repeat?.() || 'off', sec = rangeOf() === 'sec', vt = videoOf(d.vid)?.title || '';
-    const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, mode, sec, seqRep(), NAV.done || 0, vt].join('|');
+    const vt = videoOf(d.vid)?.title || '';
+    const sig = [d.id, d.title, d.a, d.b, d.star || 0, NAV.i, NAV.ids.length, NAV.seq, seqRep(), NAV.done || 0, vt].join('|');
     if (el && el.parentElement === area && el.dataset.sig === sig) return;
     if (!el) { el = document.createElement('div'); el.id = 'drl-vpbar'; }
     el.dataset.sig = sig;
-    const REPL = { off: 'オフ', list: 'リスト全体', one: '1件' };
-    // 並びは見本 mock-picks-bar.html の A（オーナー決定）: ループ名の後ろに動画名を薄く小さく。下の題名は隠す（同じ名前なら1回だけ）
+    // 並びは見本 mock-picks-bar.html の A（オーナー決定）: 名前の後ろに動画名を薄く小さく。下の題名は隠す（同じ名前なら1回だけ）
     el.innerHTML = `<span class="drl-vb-k ${isStar(d) ? 'star' : 'loop'}">${isStar(d) ? '★'.repeat(d.star) : '↻'}</span>
       <span class="drl-vb-names"><span class="drl-vb-nm${isStar(d) ? '' : ' ed'}" data-user-text="1"${isStar(d) ? '' : ' onclick="wkDrillBarRename()" title="押して名前を変える"'}>${esc(d.title)}</span>${vt && vt !== d.title ? `<span class="drl-vb-vt" data-user-text="1">${esc(vt)}</span>` : ''}</span>
       <span class="drl-vb-r">${fmt(d.a)}–${fmt(d.b)}</span>
       ${many ? `<span class="drl-vb-n">${NAV.i + 1}/${NAV.ids.length}</span><button onclick="wkDrillNavGo(-1)" title="前の区間">⏮</button><button onclick="wkDrillNavGo(1)" title="次の区間">⏭</button>` : ''}
-      <span class="drl-vb-seg" title="区間だけ: 区切った区間だけを流す ／ 最後まで: 区間の頭から動画の最後まで流す"><button class="${sec ? 'on' : ''}" onclick="wkDrillRange('sec')">区間だけ</button><button class="${sec ? '' : 'on'}" onclick="wkDrillRange('full')">最後まで</button></span>
-      <button class="drl-vb-rpt${mode !== 'off' ? ' on' : ''}" onclick="wkDrillRepeat()" title="リピート（⚙ の「再生」のリピートと同じ）。オフ → リスト全体 → 1件">🔁 <span>${REPL[mode] || 'オフ'}</span></button>
-      ${many && sec && mode === 'list' ? `<button class="drl-vb-rep" onclick="wkDrillSeqRep()" title="各区間を何回流してから次へ進むか（押すたびに 1→2→3→5 回）">×${seqRep()}${seqRep() > 1 ? `<small> ${(NAV.done || 0) + 1}/${seqRep()}</small>` : ''}</button>` : ''}
+      ${NAV.seq ? `<span class="drl-vb-seqon" title="⚙ のリピートが「リスト全体」なので、区間の終わりで次の区間へ進みます">🔁 順に再生中</span>${isStar(d) ? '' : `<button class="drl-vb-rep" onclick="wkDrillSeqRep()" title="ループを何回くり返してから次へ進むか（押すたびに 1→2→3→5 回）">×${seqRep()}${seqRep() > 1 ? `<small> ${(NAV.done || 0) + 1}/${seqRep()}</small>` : ''}</button>`}` : ''}
       <button onclick="wkDrillNavEnd()" title="この帯を消す（ふつうの再生に戻る）">✕</button>`;
     area.classList.add('drl-has-bar');
     if (el.parentElement !== area || area.firstChild !== el) area.insertBefore(el, area.firstChild);
@@ -1012,12 +1017,7 @@
   window.wkDrillSeqRep = () => { prefs.seqRep = REPS[(REPS.indexOf(seqRep()) + 1) % REPS.length]; savePrefs(); navBar(); };
   window.wkDrillNavGo = dir => { navStep(dir, false); };
   window.wkDrillNavEnd = () => navEnd();
-  // 区間だけ／最後まで。この端末だけ（wk_drillPrefs.playRange）。最初は「区間だけ」
-  const rangeOf = () => prefs.playRange === 'full' ? 'full' : 'sec';
-  window.wkDrillRange = r => { prefs.playRange = r === 'full' ? 'full' : 'sec'; savePrefs(); if (NAV) { NAV.in = false; NAV.done = 0; } navBar(); };
-  // 帯のリピート: ⚙ の「再生」のリピートを押したのと同じ（同じ関数を呼ぶだけ）
-  window.wkDrillRepeat = () => { KIT()?.cycleRepeat?.(); if (NAV) NAV.done = 0; navBar(); };
-  window.wkDrillNavState = () => NAV ? { id: NAV.ids[NAV.i], i: NAV.i, n: NAV.ids.length, range: rangeOf(), repeat: KIT()?.repeat?.() || 'off', seq: rangeOf() === 'sec' && KIT()?.repeat?.() === 'list' } : null;
+  window.wkDrillNavState = () => NAV ? { id: NAV.ids[NAV.i], i: NAV.i, n: NAV.ids.length, seq: seqOn() } : null;
   // ── テーブル表示の「再生の段」（v53.169・オーナー「リストビューではマインドマップでつくったプレビューを右に」）──
   // 行を押すと、一覧は見えたまま右（狭い画面は下）に動画が出る。下にその動画のブックマークとループ（読むだけ・書かない）。
   // ループの行は区間をくり返す・★は設定どおり。別の行で替わる・同じ行でもう一度押すと閉じる。
@@ -1127,7 +1127,7 @@
     if (window.openVPanelId) window.closeVPanel?.();
     window.wkCardPreviewStop?.();
     if (DOCK && !!DOCK.lib !== !!d.lib) dockClose();
-    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.lib ? false : !isStar(d), title: d.title, lib: !!d.lib };
+    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.lib ? false : (!isStar(d) || !!prefs.starLoop), title: d.title, lib: !!d.lib };
     const el = dockEl(); el.classList.add('open');
     document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
     dockPlace(); mountPlayer(d); dockList(true); markRow();

@@ -105,7 +105,7 @@ let di=await page.evaluate(()=>window.videos[0].bmDividers.findIndex(d=>d&&d.lab
 await page.evaluate(i=>window.vpDivRename('dv1',i),di); await page.waitForTimeout(50);
 await page.evaluate(()=>{const el=document.getElementById('vp-div-in-dv1'); el.value='クローズドガード編'; el.blur();});
 v=await data(); let cg=v.bmDividers.find(d=>d&&d.label==='クローズドガード編');
-ck('⑤ 名前を変えると auto が外れる（次の自動チャプターで消えない）', cg && !cg.auto && cg.time===100, v.bmDividers);
+ck('⑤ 名前を変えると auto が外れる（次の自動ブックマークで消えない）', cg && !cg.auto && cg.time===100, v.bmDividers);
 // ↓ で1つ下へ（1:40 の前 → 4:05 の前）
 di=await page.evaluate(()=>window.videos[0].bmDividers.findIndex(d=>d&&d.label==='クローズドガード編'));
 await page.evaluate(i=>window.vpDivMove('dv1',i,1),di);
@@ -152,12 +152,12 @@ const sec=await page.evaluate(()=>{
     bad:T.sections(null,ch),
   };
 });
-ck('⑥ 区切りは一番近いチャプターの頭に合わせ、番号の飾りを落とす・同じチャプターへの2本目・遠いもの・空の名前は落とす',
+ck('⑥ 区切りは一番近いブックマークの頭に合わせ、番号の飾りを落とす・同じブックマークへの2本目・遠いもの・空の名前は落とす',
   JSON.stringify(sec.a)===JSON.stringify([{at:1,label:'クローズドガード'},{at:7,label:'デラヒーバ'}]), sec.a);
-ck('⑥ チャプターが6本未満なら仕切りを入れない・返しが無くても落ちない', sec.few.length===0 && sec.bad.length===0, sec);
+ck('⑥ ブックマークが6本未満なら仕切りを入れない・返しが無くても落ちない', sec.few.length===0 && sec.bad.length===0, sec);
 
 // ⑦ 確認画面
-const chaps=[0,100,245,450,612,828,1040,1205].map((t,i)=>({time:t,label:'チャプター'+i,note:''}));
+const chaps=[0,100,245,450,612,828,1040,1205].map((t,i)=>({time:t,label:'ブックマーク'+i,note:''}));
 await page.evaluate(c=>{window.__rv=window.__vp._chapDivTest.review(c,{note:'字幕から検出',autoCount:0,handCount:0,divs:[{at:1,label:'クローズドガード'},{at:4,label:'スイープ'},{at:7,label:'デラヒーバ'}]});},chaps);
 await page.waitForSelector('#vp-chap-rv-bg');
 const rv0=await page.evaluate(()=>({rows:[...document.querySelectorAll('#vp-chap-rv-bg .vp-chap-divrow .vp-chap-divt')].map(e=>e.textContent),lbl:document.getElementById('vp-chap-divs-lbl')?.firstChild?.textContent}));
@@ -166,11 +166,11 @@ await page.evaluate(()=>{
   const rows=[...document.querySelectorAll('#vp-chap-rv-bg .vp-chap-divrow')];
   rows[0].querySelector('.vp-chap-divt').textContent='クローズドガード編';   // 文字を直す
   rows[2].querySelector('.vp-chap-divx').click();                            // デラヒーバを外す
-  document.querySelector('#vp-chap-rv-bg .vp-chap-ck[data-i="4"]').click();  // スイープの付いたチャプターを外す
+  document.querySelector('#vp-chap-rv-bg .vp-chap-ck[data-i="4"]').click();  // スイープの付いたブックマークを外す
   document.getElementById('vp-chap-ok').click();
 });
 let sel=await page.evaluate(()=>window.__rv);
-ck('⑦ 直した文字で入り、× で外したものは入らず、外したチャプターの仕切りは次の選ばれたチャプターへ移る',
+ck('⑦ 直した文字で入り、× で外したものは入らず、外したブックマークの仕切りは次の選ばれたブックマークへ移る',
   JSON.stringify(sel.divs)===JSON.stringify([{time:100,label:'クローズドガード編'},{time:828,label:'スイープ'}]), sel.divs);
 await page.evaluate(c=>{window.__rv=window.__vp._chapDivTest.review(c,{note:'',autoCount:0,handCount:0,divs:[{at:1,label:'A'}]});},chaps);
 await page.waitForSelector('#vp-chap-rv-bg');
@@ -204,7 +204,7 @@ ck('⑧ 前に自動で入れた仕切りだけを置き換え、手の仕切り
   JSON.stringify(ap.v1.bmDividers)===JSON.stringify(['壊れた値',{time:100,label:'手の仕切り'},{time:300,label:'新しい自動',auto:true}]) && ap.r1.divs===1, ap.v1.bmDividers);
 ck('⑧ 新しい仕切りが無ければ、仕切りの列には何も触らない（空で上書きしない）',
   JSON.stringify(ap.v2.bmDividers)===JSON.stringify([{time:0,label:'前の自動',auto:true},{time:100,label:'手の仕切り'},'壊れた値']) && ap.r2.divs===0, ap.v2.bmDividers);
-ck('⑨ チャプターが全部入っていても、仕切りだけは入れられる（チャプターは二重に足さない）',
+ck('⑨ ブックマークが全部入っていても、仕切りだけは入れられる（ブックマークは二重に足さない）',
   ap.r3.added===0 && ap.r3.divs===1 && JSON.stringify(ap.v3.bookmarks)===ap.bm0, ap);
 
 // ⑩ 後からAIで入れる
@@ -276,7 +276,7 @@ let h1=await hl(2700);
 ck('⑫ 閉じた区切りの中を再生中なら、その仕切りの文字が同じ色になる（「再生中」の文字は出さない。v52.958）', JSON.stringify(h1.div)==='["脆弱性"]' && !h1.tag && h1.rows.length===0, h1);
 await page.evaluate(()=>window.vpDivFold('tm1',1));
 let h2=await hl(2700);
-ck('⑫ 区切りを開くと、再生中のチャプターの行に印が付く（その時刻を過ぎた最後のブックマーク）', JSON.stringify(h2.rows)==='["43:49"]' && JSON.stringify(h2.div)==='["脆弱性"]', h2);
+ck('⑫ 区切りを開くと、再生中のブックマークの行に印が付く（その時刻を過ぎた最後のブックマーク）', JSON.stringify(h2.rows)==='["43:49"]' && JSON.stringify(h2.div)==='["脆弱性"]', h2);
 let h3=await hl(30);
 ck('⑫ 再生位置が動くと印も移る（最初の仕切りより前なら行だけ）', JSON.stringify(h3.rows)==='["0:00"]' && h3.div.length===0, h3);
 const keep=await page.evaluate(()=>JSON.stringify(window.videos[0]));

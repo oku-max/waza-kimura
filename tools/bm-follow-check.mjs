@@ -51,7 +51,7 @@ await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', time
 let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (!ok && d !== undefined ? '  → ' + JSON.stringify(d).slice(0, 500) : '')); if (!ok) fail++; };
 const SHOT = process.env.SHOT; const shot = async n => { if (SHOT) await pg.screenshot({ path: path.join(SHOT, n + '.png') }); };
 const ID = 'AAAAAAAAAAA', L = '#vp-bm-list-' + ID;
-const bms = Array.from({ length: 40 }, (_, i) => ({ time: i * 60, label: 'チャプター' + (i + 1) }));
+const bms = Array.from({ length: 40 }, (_, i) => ({ time: i * 60, label: 'ブックマーク' + (i + 1) }));
 await pg.evaluate(([ID, bms]) => {
   window.videos.length = 0;
   window.videos.push({ id: ID, ytId: ID, pt: 'youtube', title: '教則A', duration: 2500, tb: [], cat: [], pos: [], tags: [],

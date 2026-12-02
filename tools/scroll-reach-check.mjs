@@ -135,17 +135,17 @@ for (const [width, height] of [[800, 340], [390, 640]]) {
   add('⚙ の引き出し（タグ・情報）', async () => { await pg.click('#vp-more-btn'); await wait(150); await pg.click('#vp-more-menu [data-k="info"]'); }, '#vp-more-menu', async () => pg.evaluate(() => window.wkVpDrawerClose?.()));
   add('ブックマークの ⚙', async () => { await pg.evaluate(id => { document.getElementById('vp-bm-gear-' + id)?.scrollIntoView({ block: 'center' }); }, ID); await pg.click('#vp-bm-gear-' + ID); }, '#vp-bm-tools-pop', async () => { if (await pg.evaluate(() => !!document.getElementById('vp-bm-tools-pop'))) await pg.click('#vp-bm-gear-' + ID); });
   add('プレイリストの移動', async () => { await pg.evaluate(id => { window.openVpPlaylistOp?.(id, 'move'); }, ID); }, '#vpPlOv', async () => pg.evaluate(() => window.closeVpPlOv?.() || document.getElementById('vpPlOv')?.classList.remove('open')));
-  add('自動チャプター: 作り方', async () => { await pg.evaluate(id => { window.vpGenChapters(id); }, ID); }, '#vp-flow-win', async () => pg.evaluate(() => { document.querySelector('#vp-flow-win [data-cancel]')?.click(); document.querySelector('#vp-flow-win .vp-flow-x')?.click(); }));
-  add('自動チャプター: 確認（窓の中）', async () => {
+  add('自動ブックマーク: 作り方', async () => { await pg.evaluate(id => { window.vpGenChapters(id); }, ID); }, '#vp-flow-win', async () => pg.evaluate(() => { document.querySelector('#vp-flow-win [data-cancel]')?.click(); document.querySelector('#vp-flow-win .vp-flow-x')?.click(); }));
+  add('自動ブックマーク: 確認（窓の中）', async () => {
     await pg.evaluate(async id => { window.vpGenChapters(id); await new Promise(r => setTimeout(r, 300));
-      const vp = await import('/js/vpanel.js'); const chaps = Array.from({ length: 15 }, (_, i) => ({ time: i * 16, label: 'チャプター ' + (i + 1) + ' 各セクションのシナリオとまとめ', summary: '' }));
+      const vp = await import('/js/vpanel.js'); const chaps = Array.from({ length: 15 }, (_, i) => ({ time: i * 16, label: 'ブックマーク ' + (i + 1) + ' 各セクションのシナリオとまとめ', summary: '' }));
       window.__rv = vp._chapDivTest.review(chaps, { autoCount: 0, handCount: 0, divs: [{ at: 0, label: '前半' }, { at: 5, label: '中盤' }, { at: 10, label: '後半' }], grain: 10, source: 'sub', cost: 0.013 }); }, ID); },
     '#vp-flow-win', async () => { await pg.evaluate(() => document.getElementById('vp-chap-cancel')?.click()); await wait(200); await pg.evaluate(() => { document.querySelector('#vp-flow-win [data-cancel]')?.click(); document.querySelector('#vp-flow-win .vp-flow-x')?.click(); });
       await pg.keyboard.press('Escape').catch(() => {}); await wait(150);
       await pg.evaluate(() => document.getElementById('vp-flow-win')?.remove());   // 確認画面を直接差し込んだので窓の持ち主がいない（検査だけの形）。片付ける
     });
-  add('自動チャプター: 確認（単独）', async () => {
-    await pg.evaluate(async () => { const vp = await import('/js/vpanel.js'); const chaps = Array.from({ length: 15 }, (_, i) => ({ time: i * 16, label: 'チャプター ' + (i + 1), summary: '' }));
+  add('自動ブックマーク: 確認（単独）', async () => {
+    await pg.evaluate(async () => { const vp = await import('/js/vpanel.js'); const chaps = Array.from({ length: 15 }, (_, i) => ({ time: i * 16, label: 'ブックマーク ' + (i + 1), summary: '' }));
       window.__rv = vp._chapDivTest.review(chaps, { divs: [{ at: 0, label: '前半' }, { at: 5, label: '中盤' }], grain: 10, source: 'sub' }); }); },
     '#vp-chap-rv-bg', async () => pg.evaluate(() => document.getElementById('vp-chap-cancel')?.click()));
   add('AIで仕切りを入れる', async () => { await pg.evaluate(async id => { const vp = await import('/js/vpanel.js'); const bms = Array.from({ length: 15 }, (_, i) => ({ time: i * 60, label: 'ブックマーク ' + (i + 1) })); window.__da = vp._chapDivTest.divAuto(id, bms, [{ at: 0, label: '前半' }, { at: 5, label: '中盤' }, { at: 10, label: '後半' }], 0.01); }, ID); }, '#vp-divai-bg', async () => pg.evaluate(() => document.getElementById('vp-divai-cancel')?.click()));

@@ -5932,8 +5932,8 @@ function _chapElapsed() {
 }
 // 長い作業の段（setBtn の文言を、窓・帯で読める言葉に）
 const CHAP_RUN_LABEL = {
-  '確認中…': '字幕やチャプターの有無を確かめています', '字幕を作成中…': '字幕を作っています（長い動画は数分かかります）',
-  '検出中…': 'チャプターと仕切りを検出しています', '取得中…': 'YouTubeのチャプターを取得しています', '位置合わせ中…': '位置を合わせています',
+  '確認中…': '字幕やブックマークの有無を確かめています', '字幕を作成中…': '字幕を作っています（長い動画は数分かかります）',
+  '検出中…': 'ブックマークと仕切りを検出しています', '取得中…': 'YouTubeのチャプターを取得しています', '位置合わせ中…': '位置を合わせています',
 };
 function _chapRun(txt) {
   const j = _chapJob; if (!j || j.cancelled) return;
@@ -5981,7 +5981,7 @@ function _chapWaitShown() {
   if (!j || !_flowWin.el || _flowWin.visible) return Promise.resolve();
   j.phase = 'ready';
   _chapChipSync(); _chapBtnSync(j.id);
-  window.toast?.('✔ チャプターができました。左下の「確認する」から追加できます', 6000);
+  window.toast?.('✔ ブックマークができました。左下の「確認する」から追加できます', 6000);
   return new Promise(r => { j.wake = r; });
 }
 // 作成中・確認待ちを、AI の帯（js/vp-ai.js の wkAiJobs・3つで1本）に知らせる（v53.024。以前は専用の帯 #vp-chap-chip）。
@@ -5992,8 +5992,8 @@ function _chapChipSync() {
   if (!(j && !j.cancelled && (j.phase === 'run' || j.phase === 'ready'))) { J.clear('chap'); return; }
   const dock = !!(_flowWin.el && !_flowWin.visible);
   J.set('chap', j.phase === 'run'
-    ? { phase: 'run', head: 'チャプター作成中', label: j.label || '', title: j.title || '', start: j.start, go: '開く', onGo: _flowWinShow, dock }
-    : { phase: 'done', head: 'チャプターができました', label: '', title: j.title || '', go: '確認する', onGo: _flowWinShow, dock });
+    ? { phase: 'run', head: 'ブックマーク作成中', label: j.label || '', title: j.title || '', start: j.start, go: '開く', onGo: _flowWinShow, dock }
+    : { phase: 'done', head: 'ブックマークができました', label: '', title: j.title || '', go: '確認する', onGo: _flowWinShow, dock });
 }
 function _chapBtnSync() { _chapChipSync(); }
 // 作業中に再読み込み・タブを閉じようとしたら、ブラウザの確認を出す（止まってしまうため）
@@ -6025,7 +6025,7 @@ function _chapGrainDialog(via, duration) {
       <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
-          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">チャプターの数</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">ブックマークの数</div>
           <div id="vp-chap-grain-sub" style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">${
             via === 'sub' ? `この動画の字幕から検出します${durLabel ? `（${durLabel}）` : ""}` : `AIが動画を視聴して検出します${durLabel ? `（${durLabel}）` : ""}`}</div>
         </div>
@@ -6092,7 +6092,7 @@ function _chapListDialog() {
                   width:100%;max-width:460px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
           <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">📋 自分で一括入力</div>
-          <div style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">チャプター名と時間をまとめて入れてください。貼り付けでも手入力でも、スクショでも構いません</div>
+          <div style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">ブックマーク名と時間をまとめて入れてください。貼り付けでも手入力でも、スクショでも構いません</div>
         </div>
         <div style="flex:1;overflow-y:auto;padding:10px 14px">
           <textarea id="vp-chap-in-text" placeholder="例:\n0:00 イントロ\n2:30 クローズドガード\n15:42 ヒップバンプスイープ"
@@ -6252,12 +6252,12 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
     if (hasYt) items.push(Array.isArray(ytPeek) && !ytPeek.length
       ? { v: 'yt', label: 'YouTubeのチャプターを取得', sub: 'この動画にはYouTubeのチャプターがありません', disabled: true }
       : { v: 'yt', label: Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
-          sub: '動画に付いているチャプターをそのまま取り込む（無料・最も正確）' });
+          sub: '動画に付いているブックマークをそのまま取り込む（無料・最も正確）' });
     // 字幕が無ければ、先に字幕を作ってから検出する（v53.086 で戻した。v53.024 で押せなくしていた＝オーナー「前はそれできてたはず」）
     items.push({ v: 'sub', label: '字幕から検出', sub: hasSubs
-      ? 'AIが字幕から内容を判断してチャプターを作る'
+      ? 'AIが字幕から内容を判断してブックマークを作る'
       : 'この動画には字幕がまだ無いので、先に字幕を作ってから検出します（数分）' });
-    items.push({ v: 'list', label: '自分で一括入力', sub: 'チャプター名と時間をまとめて貼り付け・手入力する' });
+    items.push({ v: 'list', label: '自分で一括入力', sub: 'ブックマーク名と時間をまとめて貼り付け・手入力する' });
     return _flowWinChoose(items, false);
   }
   return new Promise(resolve => {
@@ -6279,10 +6279,10 @@ function _askChapterSource(anchorEl, hasYt, ytPeek, hasSubs) {
       (hasYt ? (Array.isArray(ytPeek) && !ytPeek.length
                 ? item('yt', 'YouTubeのチャプターを取得', 'この動画にはYouTubeのチャプターがありません', true)
                 : item('yt', Array.isArray(ytPeek) ? `YouTubeのチャプターを取得（${ytPeek.length}個）` : 'YouTubeのチャプターを取得',
-                       '動画に付いているチャプターをそのまま取り込む（無料・最も正確）', false)) : '')
+                       '動画に付いているブックマークをそのまま取り込む（無料・最も正確）', false)) : '')
       + item('sub', '字幕から検出',
-             'AI が字幕から内容を判断してチャプターを作成。字幕がない場合は先に「字幕生成」を実行。', false)
-      + item('list', '自分で一括入力', 'チャプター名と時間をまとめて貼り付け・手入力する', false);
+             'AI が字幕から内容を判断してブックマークを作成。字幕がない場合は先に「字幕生成」を実行。', false)
+      + item('list', '自分で一括入力', 'ブックマーク名と時間をまとめて貼り付け・手入力する', false);
     document.body.appendChild(menu);
     _fitPopup(menu, anchorEl);
     menu.style.visibility = '';
@@ -6366,7 +6366,7 @@ function _chapReviewDialog(chaps, info) {
       <div class="vp-chap-rv-card" style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
-          <div class="vp-flow-dup" style="font-size:13px;font-weight:700;color:var(--text,#eee)">📑 自動チャプター</div>
+          <div class="vp-flow-dup" style="font-size:13px;font-weight:700;color:var(--text,#eee)">📑 自動ブックマーク</div>
           <div style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">${_escAttr(info?.note || '')}</div>
           ${info?.warn ? `<div style="font-size:10.5px;color:var(--accent);margin-top:2px">⚠ ${_escAttr(info.warn)}</div>` : ''}
         </div>
@@ -6404,7 +6404,7 @@ function _chapReviewDialog(chaps, info) {
           </label>` : ''}
           <label style="display:flex;align-items:flex-start;gap:7px;font-size:11px;color:var(--text2,#bbb);cursor:pointer">
             <input type="checkbox" id="vp-chap-end" style="accent-color:var(--accent);margin-top:1px;flex-shrink:0">
-            <span>終了時間を入れる（次の開始まで）<div style="font-size:10px;color:var(--text3,#999)">1チャプターが区間になり、そのままループ再生できます</div></span>
+            <span>終了時間を入れる（次の開始まで）<div style="font-size:10px;color:var(--text3,#999)">ブックマーク1つが区間になり、そのままループ再生できます</div></span>
           </label>
           ${bmCount ? `
           <div style="font-size:11px;color:var(--text2,#bbb)">
@@ -6708,7 +6708,7 @@ window.vpGenChapters = async function(id, preset) {
   // 作業中・確認待ちなら、新しく始めずにその窓を開く（同時に1つだけ）
   if (!preset && _chapJob) {
     _flowWinShow();
-    if (_chapJob.id !== id) window.toast?.('ほかの動画でチャプターを作成中です。終わってから始めてください');
+    if (_chapJob.id !== id) window.toast?.('ほかの動画でブックマークを作成中です。終わってから始めてください');
     return { ok: false, skipped: true };
   }
 
@@ -6729,8 +6729,8 @@ window.vpGenChapters = async function(id, preset) {
   };
   if (!preset) {
     job = _chapJob = { id, title: v.title || '', phase: 'ask', label: '', start: 0, cancelled: false, wake: null };
-    _flowWinOpen('📑 自動チャプター');
-    head('字幕やチャプターの有無を確かめています…', '作り方');
+    _flowWinOpen('📑 自動ブックマーク');
+    head('字幕やブックマークの有無を確かめています…', '作り方');
     _flowWin.onX = _chapStop;
     _flowWin.body.innerHTML = `<div class="vp-flow-run" style="padding:22px 16px"><span class="vp-flow-spin"></span><b>確かめています…</b></div>`;
   }
@@ -6768,7 +6768,7 @@ window.vpGenChapters = async function(id, preset) {
         if (!via || job.cancelled) return { ok: false, skipped: true };
         curVia = via;
         if (via === 'list') {
-          head('チャプター名と時間を入れてください', '貼り付け');
+          head('ブックマーク名と時間を入れてください', '貼り付け');
           input = await _chapListDialog();
           if (input === 'back') continue;
           if (!input) return { ok: false, skipped: true };
@@ -6809,7 +6809,7 @@ window.vpGenChapters = async function(id, preset) {
     if (via === 'sub' && !subs.length && !preset) {
       // 窓では、字幕生成が聞く「何語で作るか」も同じ窓の中に出る（_askSubtitleLang）。答えたら作成中の表示へ
       head('字幕を何語で作りますか？', '字幕の言語');
-      _flowWinNote('この動画には字幕がまだありません。先に字幕を作ってから、チャプターを検出します。');
+      _flowWinNote('この動画には字幕がまだありません。先に字幕を作ってから、ブックマークを検出します。');
       _flowWin.onAsked = () => setBtn('⏳ 字幕を作成中…');
       const g = await window.vpGenSubtitle(id);
       _flowWin.onAsked = null;
@@ -6821,7 +6821,7 @@ window.vpGenChapters = async function(id, preset) {
       // それでも出なければ「失敗」ではない。字幕は保存できているので、そう伝える。
       subs = await findSubs();
       if (!subs.length) { await new Promise(r => setTimeout(r, 1500)); subs = await findSubs(); }
-      if (!subs.length) return fail('字幕は作成できました。一覧にまだ出てこないので、もう一度「自動チャプター」を押してください');
+      if (!subs.length) return fail('字幕は作成できました。一覧にまだ出てこないので、もう一度「自動ブックマーク」を押してください');
     }
 
     // 2. 検出
@@ -6892,7 +6892,7 @@ window.vpGenChapters = async function(id, preset) {
                                 listText: input.text, listImages: input.images });
         cost += Number(r1.d.costUsd) || 0;
         const conv = _chapListToChapters(r1.parsed?.items);
-        if (!conv.titles.length) return fail('貼り付けた内容からチャプターを読み取れませんでした');
+        if (!conv.titles.length) return fail('貼り付けた内容からブックマークを読み取れませんでした');
 
         if (conv.needAlign) {
           // 2b. 表に時刻が無い → 章立てを正解として、位置だけを字幕（無ければ動画）から探す
@@ -6938,11 +6938,11 @@ window.vpGenChapters = async function(id, preset) {
       }
 
       totalCost += cost;
-      if (!chaps.length) return fail('チャプターを検出できませんでした');
+      if (!chaps.length) return fail('ブックマークを検出できませんでした');
       // 検出したチャプターが動画の終わりよりずっと手前で止まっていたら、黙って出さずにそう書く（v52.965）
       if (via !== 'list' && via !== 'yt' && duration >= 600) {
         const lastT = chaps[chaps.length - 1].time;
-        if (lastT < duration * 0.8 && !warn) warn = `最後のチャプターが ${_formatTime(lastT)} です（動画は ${_formatTime(duration)}）。後半が検出できていない可能性があります`;
+        if (lastT < duration * 0.8 && !warn) warn = `最後のブックマークが ${_formatTime(lastT)} です（動画は ${_formatTime(duration)}）。後半が検出できていない可能性があります`;
       }
       endBtn();
 
@@ -6957,7 +6957,7 @@ window.vpGenChapters = async function(id, preset) {
         await _chapWaitShown();
         if (job.cancelled) return { ok: false, skipped: true };
         job.phase = 'ready';
-        head('追加するチャプターを確かめてください', '確認');
+        head('追加するブックマークを確かめてください', '確認');
         _chapBtnSync(id);
       }
       const sel = preset
@@ -6973,15 +6973,15 @@ window.vpGenChapters = async function(id, preset) {
 
       const res = _applyChapters(id, sel, duration);
       const added = res.added;
-      if (!added && !res.divs) return fail('追加できるチャプターがありませんでした');
+      if (!added && !res.divs) return fail('追加できるブックマークがありませんでした');
       if (!silent) window.toast?.(added
-        ? `📑 ${added}件のチャプターをブックマークに追加しました` + (res.divs ? `（仕切り${res.divs}本）` : '')
+        ? `📑 ${added}件のブックマークを追加しました` + (res.divs ? `（仕切り${res.divs}本）` : '')
         : `📑 仕切りを${res.divs}本入れました`);
       return { ok: true, added, divs: res.divs, cost: totalCost };
     }
   } catch (e) {
     console.warn('[chapters] 検出失敗:', e);
-    if (!silent && !job?.cancelled) window.toast?.('⚠️ チャプターの検出に失敗: ' + (e?.message || e), job ? 9000 : undefined);
+    if (!silent && !job?.cancelled) window.toast?.('⚠️ ブックマークの検出に失敗: ' + (e?.message || e), job ? 9000 : undefined);
     return { ok: false, error: (e?.message || String(e)) };
   } finally {
     endBtn();

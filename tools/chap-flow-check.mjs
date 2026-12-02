@@ -109,20 +109,20 @@ let s0 = await until(r => r.opts.length >= 3);
 ck('④ 字幕が無い動画でも「字幕から検出」は押せる・説明に「先に字幕を作ってから」', s0.opts.some(t => /^字幕から検出/.test(t) && /先に字幕を作ってから/.test(t)), s0);
 await pg.evaluate(() => { window.__ai.hang = true; });
 await pg.click('#vp-flow-win .vp-flow-opt[data-v="sub"]');
-let s0b = await until(r => /チャプターの数/.test(r.body));
-ck('④ 次は同じ窓でチャプターの数・目印に「字幕の言語」', /件数/.test(s0b.crumbs) && /字幕の言語/.test(s0b.crumbs) && JSON.stringify(s0b.rect) === JSON.stringify(s0.rect), s0b);
+let s0b = await until(r => /ブックマークの数/.test(r.body));
+ck('④ 次は同じ窓でブックマークの数・目印に「字幕の言語」', /件数/.test(s0b.crumbs) && /字幕の言語/.test(s0b.crumbs) && JSON.stringify(s0b.rect) === JSON.stringify(s0.rect), s0b);
 await pg.click('#vp-flow-win .vp-chap-grain-opt[data-g="20"]');
 let s0c = await until(r => r.opts.some(t => /原語のまま/.test(t)));
 ck('④ 字幕の言語が同じ窓に出る（AI ボタンの下の小さなメニューには出ない）・「字幕がまだありません」', s0c.opts.some(t => /日本語/.test(t)) && !s0c.outside.length && await pg.evaluate(() => /字幕がまだありません/.test(document.querySelector('#vp-flow-win .vp-flow-note')?.textContent || '')), s0c);
 await pg.click('#vp-flow-win .vp-flow-opt[data-v="ja"]');
 let s0d = await until(r => /字幕を作っています/.test(r.body), 8000);
-ck('④ 答えると同じ窓が「字幕を作っています」（字幕を作ってからチャプターを検出する）', /字幕を作っています/.test(s0d.body) && /閉じて続ける/.test(s0d.body) && /作成中/.test(s0d.crumbs), s0d);
+ck('④ 答えると同じ窓が「字幕を作っています」（字幕を作ってからブックマークを検出する）', /字幕を作っています/.test(s0d.body) && /閉じて続ける/.test(s0d.body) && /作成中/.test(s0d.crumbs), s0d);
 // 作成中に、AI のメニューから別に字幕生成を押しても、言語の選択はチャプターの窓を乗っ取らない（AI ボタンの下に出る）
 await pg.click('#vp-flow-win [data-hide]'); await until(r => !r.visible);
 await pg.evaluate(() => { window.vpGenSubtitle('AAAAAAAAAAA'); });   // AI のメニューの「字幕生成」と同じ呼び方
 await pg.waitForTimeout(400);
 const hj = await st();
-ck('④ チャプター作成中に字幕生成を押しても、言語の選択はチャプターの窓に入らない（小さなメニューに出る）', hj.outside.includes('vp-subgen-menu') && !hj.visible, hj);
+ck('④ ブックマーク作成中に字幕生成を押しても、言語の選択はブックマークの窓に入らない（小さなメニューに出る）', hj.outside.includes('vp-subgen-menu') && !hj.visible, hj);
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
 await pg.evaluate(() => window.vpGenChapters('AAAAAAAAAAA')); await until(r => r.visible);
 await pg.click('#vp-flow-win [data-stop]'); await until(r => !r.win);
@@ -137,8 +137,8 @@ let s1 = await until(r => r.opts.length >= 3);
 ck('① AI のメニューの「実行」で真ん中に窓が1つ出て、作り方の選択肢がその中に並ぶ（ボタンの下のメニューは出ない）', s1.win && s1.visible && s1.opts.length === 3 && !s1.outside.length && /作り方/.test(s1.crumbs) && !s1.opts.some(t => t.startsWith('-字幕から')), s1);
 ck('② 「おすすめ」を付けない', !s1.opts.some(t => /おすすめ/.test(t)), s1.opts);
 await pg.click('#vp-flow-win .vp-flow-opt[data-v="sub"]');
-let s2 = await until(r => /チャプターの数/.test(r.body));
-ck('① チャプターの数が同じ窓・同じ位置・同じ大きさで出る（別の窓を出さない）', s2.visible && JSON.stringify(s2.rect) === JSON.stringify(s1.rect) && !s2.outside.length && /件数/.test(s2.crumbs) && !/字幕の言語/.test(s2.crumbs), { s1: s1.rect, s2: s2.rect, out: s2.outside, c: s2.crumbs });
+let s2 = await until(r => /ブックマークの数/.test(r.body));
+ck('① ブックマークの数が同じ窓・同じ位置・同じ大きさで出る（別の窓を出さない）', s2.visible && JSON.stringify(s2.rect) === JSON.stringify(s1.rect) && !s2.outside.length && /件数/.test(s2.crumbs) && !/字幕の言語/.test(s2.crumbs), { s1: s1.rect, s2: s2.rect, out: s2.outside, c: s2.crumbs });
 // ③
 await pg.click('#vp-chap-grain-back');
 let s3 = await until(r => r.opts.length >= 3);
@@ -146,7 +146,7 @@ ck('③ 「← 戻る」で作り方に戻る', s3.opts.length === 3 && JSON.str
 // 作成中（AI の返事を止めておく）
 await pg.evaluate(() => { window.__ai.hang = true; });
 await pg.click('#vp-flow-win .vp-flow-opt[data-v="sub"]');
-await until(r => /チャプターの数/.test(r.body));
+await until(r => /ブックマークの数/.test(r.body));
 await pg.click('#vp-flow-win .vp-chap-grain-opt[data-g="20"]');
 let s5 = await until(r => /閉じて続ける/.test(r.body), 8000);
 ck('④ 件数を選ぶと、同じ窓が作成中の表示（経過・閉じて続ける・作成をやめる）になる', /閉じて続ける/.test(s5.body) && /作成をやめる/.test(s5.body) && /経過/.test(s5.body) && /作成中/.test(s5.crumbs) && /「AI」ボタン/.test(s5.body), s5);
@@ -154,16 +154,16 @@ ck('⑤ 窓が開いている間は帯を出さない・AI ボタンに作成中
 // ⑤ 閉じて続ける
 await pg.click('#vp-flow-win [data-hide]');
 let s6 = await until(r => r.chip);
-ck('⑤ 閉じると窓は隠れ、左下の AI の帯に「チャプター作成中・経過・動画名」が出る', !s6.visible && /チャプター作成中/.test(s6.chip) && /教則A/.test(s6.chip) && /\d:\d\d/.test(s6.chip), s6);
+ck('⑤ 閉じると窓は隠れ、左下の AI の帯に「ブックマーク作成中・経過・動画名」が出る', !s6.visible && /ブックマーク作成中/.test(s6.chip) && /教則A/.test(s6.chip) && /\d:\d\d/.test(s6.chip), s6);
 ck('⑤ AI ボタンに作成中の件数', /AI\s*1/.test(s6.btn), s6.btn);
 await pg.evaluate(() => window.closeVPanel?.()); await pg.waitForTimeout(200);
 await pg.evaluate(() => window.openVPanel('AAAAAAAAAAA')); await pg.waitForTimeout(500);
 let s7 = await st();
-ck('⑤ パネルを閉じて開き直しても、帯も AI ボタンの件数も消えない', /チャプター作成中/.test(s7.chip) && /AI\s*1/.test(s7.btn), s7);
+ck('⑤ パネルを閉じて開き直しても、帯も AI ボタンの件数も消えない', /ブックマーク作成中/.test(s7.chip) && /AI\s*1/.test(s7.btn), s7);
 // ⑩ もう一度押しても新しく始めない
 await openAi();
 const rowTxt = await pg.evaluate(() => document.querySelector('#vp-more-menu [data-k="chap"]')?.textContent.replace(/\s+/g, ' '));
-ck('⑩ 作業中は ⚙ の引き出しのチャプターに経過が出る', /\d:\d\d/.test(rowTxt) && !/実行/.test(rowTxt), rowTxt);
+ck('⑩ 作業中は ⚙ の引き出しのブックマークに経過が出る', /\d:\d\d/.test(rowTxt) && !/実行/.test(rowTxt), rowTxt);
 await pg.click('#vp-more-menu [data-k="chap"]');
 let s8 = await until(r => r.visible);
 ck('⑩ 作業中にメニューから押すと、新しく始めずに今の窓（作成中）が開く・帯は消える', s8.visible && /閉じて続ける/.test(s8.body) && !s8.chip, s8);
@@ -184,7 +184,7 @@ await pg.click('#vp-chap-in-ok');
 await until(r => /閉じて続ける/.test(r.body));
 await pg.click('#vp-flow-win [data-hide]');
 let r1 = await until(r => /できました/.test(r.chip), 8000);
-ck('⑦ 隠している間に終わると、帯が「チャプターができました・確認する」に変わる', /確認する/.test(r1.chip) && /できました/.test(r1.chip) && !r1.visible, r1);
+ck('⑦ 隠している間に終わると、帯が「ブックマークができました・確認する」に変わる', /確認する/.test(r1.chip) && /できました/.test(r1.chip) && !r1.visible, r1);
 ck('⑦ 確認するまでブックマークには入れない', r1.bms === 0, r1.bms);
 await pg.click('#vp-ai-dock [data-ai-kind="chap"]');
 let r2 = await until(r => /イントロ/.test(r.body) && /グリップ/.test(r.body));
@@ -210,5 +210,5 @@ const pr = await pg.evaluate(async () => {
 });
 ck('⑨ 一括処理（preset）は窓も帯も出さずに今までどおり書く', pr.ok && !pr.sawWin && !pr.chip && pr.bms === 3, pr);
 ck('JSエラーなし', errs.length === 0, errs);
-console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ 自動チャプターの窓: 問題なし');
+console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ 自動ブックマークの窓: 問題なし');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

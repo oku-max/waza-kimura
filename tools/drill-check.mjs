@@ -629,7 +629,7 @@ const FAKE_YT = () => {
   ck('⑦ ★ を外すと一覧から消える（リストの ids は書き換えない）', (await cards()).length === 0 && Object.values((await store()).menus).find(m => m.id === em.id).ids.join() === sid);
   await pg.evaluate(() => { window.videos[0].bookmarks[1].star = 2; window.wkDrillPick('master'); }); await wait(150);
   ck('⑦ ★ を付け直すと戻る', (await cards()).some(k => k.id === sid));
-  // ── 動画パネルの Picks の帯・連続再生（v53.176）──
+  // ── 動画パネルの Picks の帯・順に流す（v53.176〜179）──
   await pg.setViewportSize({ width: 1300, height: 850 });
   await pg.evaluate(() => { window.closeVPanel?.(); window.switchTab('drills'); window.wkDrillPick('master'); window.wkDrillKind('all'); window.wkDrillView('card'); }); await wait(300);
   const order = await pg.evaluate(() => [...document.querySelectorAll('#drillsTab .card-list .card')].map(c => c.dataset.id));
@@ -655,37 +655,45 @@ const FAKE_YT = () => {
   ck('⑧b 帯の ⏭ で次の区間へ・名前も替わる', vb.st.id === order[1] && !!vb.nm, vb);
   await pg.evaluate(() => window.closeVPanel?.()); await wait(700);
   ck('⑧b パネルを閉じると帯の状態は消える', await pg.evaluate(() => !window.wkDrillNavState() && !document.getElementById('drl-vpbar')));
-  ck('⑧b 一覧に「連続再生」のボタン', await pg.evaluate(() => /連続再生/.test(document.querySelector('#drillsTab .drl-seq-btn')?.textContent || '')));
-  await pg.click('#drillsTab .drl-seq-btn'); await wait(1800);
-  const it0 = await pg.evaluate(id => { const S = JSON.parse(localStorage.getItem('wk_drills')); if (S.items[id]) return { a: S.items[id].a, b: S.items[id].b }; const p = id.split('|'); return { a: Number(p[2]), b: null }; }, order[0]);
-  let sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), loop: window._vpDrillKit.loopState().on, t: window._vpDrillKit.now(), on: !!document.querySelector('#drl-vpbar .drl-vb-seq.on') }));
+  ck('⑧b Picks 専用の「連続再生」ボタンは無い（一覧・カードの ⋯）', await pg.evaluate(() => !document.querySelector('#drillsTab .drl-seq-btn') && !window.wkDrillSeq));
+  // 順に流す: ⚙ のリピートを「リスト全体」にする（v53.179・オーナー決定）
+  const setRep = want => pg.evaluate(w => { for (let i = 0; i < 4 && window._vpDrillKit.repeat() !== w; i++) window.vpCycleRepeat(); return window._vpDrillKit.repeat(); }, want);
+  await setRep('off');
+  await pg.evaluate(id => window.wkDrillOpen(id), order[0]); await wait(1800);
+  const kind0 = order[0].startsWith('bm|') ? 'star' : 'loop';
+  let sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), loop: window._vpDrillKit.loopState().on, bar: document.getElementById('drl-vpbar')?.textContent || '', vt: document.querySelector('#drl-vpbar .drl-vb-vt')?.textContent || '', ttlShown: !!document.querySelector('#vpanel-title-area [id^="vp-title-text-"]')?.offsetParent }));
+  ck('⑧c リピートがオフ: 今までどおり（ループはその区間をくり返す）・帯に「順に再生中」は出ない', sq.st && !sq.st.seq && (kind0 === 'star' || sq.loop) && !/順に再生中/.test(sq.bar), sq);
+  ck('⑧c 帯の並び A: 名前の後ろに動画名を薄く・下の題名は隠す', sq.vt === '教則A' && !sq.ttlShown, sq);
+  await setRep('list'); await wait(600);
+  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), loop: window._vpDrillKit.loopState().on, bar: document.getElementById('drl-vpbar')?.textContent || '' }));
   await shot(pg, '9-vpbar');
-  ck('⑧c 連続再生: 最初の区間の頭から始まる（ループにはしない・帯に「連続再生中」）', sq.st && sq.st.seq && sq.st.i === 0 && !sq.loop && sq.on && sq.t >= it0.a - 1 && sq.t < it0.a + 8, [sq, it0]);
-  const endOf = await pg.evaluate(id => { const c = window.wkDrillNavState(); return null; }, order[0]);
-  // 区間の終わりの少し手前へ進めて、ふつうの再生で終わりに着かせる
-  const bEnd = await pg.evaluate(() => { const r = document.querySelector('#drl-vpbar .drl-vb-r').textContent.split('–')[1].split(':').map(Number); return r.length === 3 ? r[0] * 3600 + r[1] * 60 + r[2] : r[0] * 60 + r[1]; });
-  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, bEnd); await wait(600);
-  sq = await pg.evaluate(() => window.wkDrillNavState());
-  ck('⑧c 手で終わりの近くへ動かしただけでは次へ行かない', sq && sq.i === 0, sq);
+  ck('⑧c ⚙ のリピートを「リスト全体」にすると、くり返しを止めて順に流す（帯に「順に再生中」）', sq.st.seq && !sq.loop && /順に再生中/.test(sq.bar), sq);
+  const rng = () => pg.evaluate(() => { const r = document.querySelector('#drl-vpbar .drl-vb-r').textContent.split('–').map(x => x.split(':').map(Number)).map(r => r.length === 3 ? r[0] * 3600 + r[1] * 60 + r[2] : r[0] * 60 + r[1]); return { a: r[0], b: r[1] }; });
+  let r1 = await rng();
+  await pg.evaluate(a => window._vpDrillKit.seek(a), r1.a); await wait(900);
+  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r1.b); await wait(600);
+  ck('⑧c 手で終わりの近くへ動かしただけでは次へ行かない', (await pg.evaluate(() => window.wkDrillNavState())).i === 0);
   await wait(2600);
-  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), nm: document.querySelector('#drl-vpbar .drl-vb-nm')?.textContent, n: document.querySelector('#drl-vpbar .drl-vb-n')?.textContent }));
-  ck('⑧c 区間の終わりに着くと、次の区間へ進む（帯の名前と件数も替わる）', sq.st && sq.st.seq && sq.st.i === 1 && sq.n === `2/${order.length}`, sq);
-  // 回数: ×2 にすると、終わりに着いたら1回は同じ区間の頭へ戻り、2回目の終わりで次へ
-  await pg.click('#drl-vpbar .drl-vb-rep'); await wait(150);
-  ck('⑧d 帯の ×1 を押すと ×2（この端末だけに覚える）', await pg.evaluate(() => /×2/.test(document.querySelector('#drl-vpbar .drl-vb-rep').textContent) && JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep === 2));
-  const r2 = await pg.evaluate(() => { const r = document.querySelector('#drl-vpbar .drl-vb-r').textContent.split('–').map(x => x.split(':').map(Number)).map(r => r.length === 3 ? r[0] * 3600 + r[1] * 60 + r[2] : r[0] * 60 + r[1]); return { a: r[0], b: r[1] }; });
-  await pg.evaluate(a => window._vpDrillKit.seek(a), r2.a); await wait(900);
-  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
-  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), t: window._vpDrillKit.now() }));
-  ck('⑧d ×2: 1回目の終わりでは次へ行かず、同じ区間の頭へ戻る', sq.st && sq.st.i === 1 && sq.t < r2.b - 3, [sq, r2]);
-  await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
-  sq = await pg.evaluate(() => window.wkDrillNavState());
-  ck('⑧d ×2: 2回目の終わりで次の区間へ', sq && sq.i === 2, sq);
-  await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('wk_drillPrefs')); while (JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep !== 1) window.wkDrillSeqRep(); }); await wait(100);
-  await pg.click('#drl-vpbar .drl-vb-seq'); await wait(200);
-  ck('⑧c 帯の「連続再生中」を押すと止まる（区間はそのまま）', await pg.evaluate(() => { const s = window.wkDrillNavState(); return s && !s.seq && s.i === 2; }));
+  sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), n: document.querySelector('#drl-vpbar .drl-vb-n')?.textContent }));
+  ck('⑧c 区間の終わりに着くと、次の区間へ進む（帯の件数も替わる）', sq.st && sq.st.seq && sq.st.i === 1 && sq.n === `2/${order.length}`, sq);
+  // 回数: ループは ×2 にすると、1回は同じ区間の頭へ戻り、2回目の終わりで次へ（★ は1回で次へ）
+  const isLoop1 = !order[1].startsWith('bm|');
+  if (isLoop1) {
+    await pg.click('#drl-vpbar .drl-vb-rep'); await wait(150);
+    ck('⑧d 帯の ×1 を押すと ×2（この端末だけに覚える）', await pg.evaluate(() => /×2/.test(document.querySelector('#drl-vpbar .drl-vb-rep').textContent) && JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep === 2));
+    const r2 = await rng();
+    await pg.evaluate(a => window._vpDrillKit.seek(a), r2.a); await wait(900);
+    await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
+    sq = await pg.evaluate(() => ({ st: window.wkDrillNavState(), t: window._vpDrillKit.now() }));
+    ck('⑧d ×2: 1回目の終わりでは次へ行かず、同じ区間の頭へ戻る', sq.st && sq.st.i === 1 && sq.t < r2.b - 3, [sq, r2]);
+    await pg.evaluate(b => { window.__yt.filter(p => !p.__st.dead).forEach(p => { p.__st.t = b - 1.2; }); }, r2.b); await wait(3200);
+    ck('⑧d ×2: 2回目の終わりで次の区間へ', (await pg.evaluate(() => window.wkDrillNavState())).i === 2);
+    await pg.evaluate(() => { while (JSON.parse(localStorage.getItem('wk_drillPrefs')).seqRep !== 1) window.wkDrillSeqRep(); }); await wait(100);
+  } else ck('⑧d ★ の区間には ×回数 を出さない（1回で次へ）', await pg.evaluate(() => !document.querySelector('#drl-vpbar .drl-vb-rep')));
+  await setRep('off'); await wait(600);
+  ck('⑧c リピートをオフに戻すと、順に流すのをやめる（区間はそのまま・再生位置を動かさない）', await pg.evaluate(() => { const s = window.wkDrillNavState(); return s && !s.seq && !/順に再生中/.test(document.getElementById('drl-vpbar').textContent); }));
   vv = await pg.evaluate(() => ({ bms: window.videos[0].bookmarks, saves: window.__saveStacks.filter(x => !/openVPanel|closeVPanel/.test(x)).length }));
-  ck('⑧c 帯・連続再生は動画のデータを書かない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
+  ck('⑧c 帯・順に流すは動画のデータを書かない', JSON.stringify(vv.bms) === JSON.stringify(BMS) && vv.saves === 0, vv);
   await pg.evaluate(() => window.closeVPanel?.()); await wait(300);
   await pg.setViewportSize({ width: 390, height: 844 });
   ck('ページのエラーなし', errs.length === 0, errs);

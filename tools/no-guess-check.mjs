@@ -111,7 +111,7 @@ const GONE = [
   ['ai-settings-section',    'AI取込設定の画面の器'],
   ['_renderAiImportSettings','AI取込設定の画面'],
   ['_renderFilterColSettings','フィルター設定の画面'],
-  ['fetchChaptersOnImport !== false', 'チャプター取得の切り替え（常に取る）'],
+  ['fetchChaptersOnImport !== false', 'ブックマーク取得の切り替え（常に取る）'],
   // v52.884: 設定のタグの画面の「直前の操作: … 元に戻す」の帯はやめた（オーナー「いらない」）。取り消しはトーストで
   ['直前の操作:',            '設定のタグの画面の「直前の操作」の帯'],
   // v52.890: 古い練習回数のカウンター（v.practice）は廃止（オーナー「古い、使ってない」「データも不要」）。

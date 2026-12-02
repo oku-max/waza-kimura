@@ -154,7 +154,7 @@ ck('④ 同じブックマークの星・auto を引き継ぐ・書き直した�
 const src = await pg.evaluate(async () => [await (await fetch('/js/notes.js')).text(), await (await fetch('/js/flowchart.js')).text()]);
 ck('④ ノート（_nBviSyncBmsToLib）とフローチャート（_syncBmsToLib）が wkBmKeepExtra を通して書く', src.every(t => /wkBmKeepExtra\(v\.bookmarks, fresh\)/.test(t)));
 
-console.log('── ⑤ 自動チャプターの入れ替え ──');
+console.log('── ⑤ 自動ブックマークの入れ替え ──');
 const r5 = await pg.evaluate(async () => {
   const v = window.videos[0];
   v.bookmarks = [{time:0,label:'手',note:''},{time:60,label:'自動・星',note:'',auto:'chapter',star:true},{time:300,label:'自動',note:'',auto:'chapter'}];
@@ -169,7 +169,7 @@ const r5 = await pg.evaluate(async () => {
   window.fetch = of;
   return { auto: a, all: v.bookmarks.map(b => b.label).join(',') };
 });
-ck('⑤ 「自動だけ入れ替える」で★の自動チャプターは残り、★の無い自動は消える', r5.auto === '手,新A,自動・星,新B', r5);
+ck('⑤ 「自動だけ入れ替える」で★の自動ブックマークは残り、★の無い自動は消える', r5.auto === '手,新A,自動・星,新B', r5);
 ck('⑤ 「全部入れ替える」は今までどおり★も含めて全部消す', !/手|自動・星/.test(r5.all) && /新A/.test(r5.all), r5);
 console.log('── ⑥ 押したときの動き（v52.986・オーナー「時間を押すとジャンプ／タイトルとアコーディオンボタンで開閉」）──');
 await pg.evaluate(() => {
