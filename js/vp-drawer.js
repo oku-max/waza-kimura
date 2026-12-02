@@ -35,10 +35,10 @@
     info: svg('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>'),
     drv: svg('<path d="M8.5 4h7l6 10.5-3.5 6h-12l-3.5-6z"/><path d="M8.5 4l6 10.5H21.5M2.5 14.5L9 4"/>'),
   };
-  const NAME = { rep: 'リピート', shuf: 'シャッフル', mir: 'リバース', ab: 'ループ再生', bm: 'ブックマーク', loop: 'ループを作る', ts: 'メモに時刻', shot: '写真をメモに',
+  const NAME = { rep: 'リピート', shuf: 'シャッフル', mir: 'リバース', bm: 'ブックマーク', loop: 'ループを作る', ts: 'メモに時刻', shot: '写真をメモに',
     sub: '字幕生成', chap: 'チャプター', sum: '要約', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
   const GROUPS = [
-    ['play', '再生', ['rep', 'shuf', 'mir', 'ab']],
+    ['play', '再生', ['rep', 'shuf', 'mir']],
     ['rec', '残す', ['bm', 'loop', 'ts', 'shot', 'info']],
     ['ai', 'AI', ['sub', 'chap', 'sum']],
     ['etc', 'その他', ['srch', 'list', 'drv']],   // タイトル編集は「タグ・情報」の中へ（v53.138。前にショートカットに選んだ ttl はそのまま使える）

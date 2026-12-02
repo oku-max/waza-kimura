@@ -151,3 +151,13 @@ body.dark .dr-save{color:#111}
 #drl-vpbar .drl-vb-nm.ed{cursor:text;border-bottom:1px dashed transparent}
 #drl-vpbar .drl-vb-nm.ed:hover{border-bottom-color:var(--text3)}
 #drl-vpbar .drl-vb-inp{flex:1;min-width:0;font:inherit;font-weight:700;color:var(--text);background:var(--surface2);border:1.5px solid var(--accent);border-radius:6px;padding:1px 6px;outline:none}
+/* v53.179: 帯の並び A（ループ名の後ろに動画名を薄く・下の題名は隠す）と「区間だけ｜最後まで」 */
+#drl-vpbar .drl-vb-names{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px;overflow:hidden}
+#drl-vpbar .drl-vb-names .drl-vb-nm{flex:0 1 auto}
+#drl-vpbar .drl-vb-vt{flex:1 1 0;min-width:0;font-size:11px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vpanel-title-area.drl-has-bar [id^="vp-title-text-"]{display:none !important}
+#drl-vpbar .drl-vb-seg{flex-shrink:0;display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+#drl-vpbar .drl-vb-seg button{border:none;border-radius:0;background:var(--surface2);color:var(--text3);padding:2px 9px}
+#drl-vpbar .drl-vb-seg button.on{background:var(--accent);color:var(--on-accent,#fff);font-weight:700}
+#drl-vpbar .drl-vb-rpt.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+@media (max-width:560px){#drl-vpbar{flex-wrap:wrap}#drl-vpbar .drl-vb-names{flex-basis:calc(100% - 30px)}#drl-vpbar .drl-vb-vt{display:none}}

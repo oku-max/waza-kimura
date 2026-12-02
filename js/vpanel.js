@@ -474,8 +474,10 @@ function _abSetDisp(sec) {
 function _loopSectionHTML() {
   // 既定では非表示。三点リーダーメニューの「ループ再生」を押した時だけ表示する。
   // ループ動作中（_ab.loop）は OFF 操作を残すため常に表示。
-  if (!window._vpLoopVisible && !_ab.loop) return '';
-  const isExpanded = _ab.setMode === 'loop';
+  // v53.179（オーナー「ループ再生って死んでる機能じゃん。青枠もいらない。消してくれボタンも青枠も」）:
+  // 開始・終了をその場で決める設定パネルは出さない。保存した区間（↻）をくり返している間だけ、止めるための1行を出す。
+  if (!_ab.loop) return '';
+  const isExpanded = false;
   const aLabel = _ab.a != null ? _formatTime(Math.floor(_ab.a)) : '--:--';
   const bLabel = _ab.b != null ? _formatTime(Math.floor(_ab.b)) : '--:--';
   const hasA = _ab.a != null;
@@ -500,8 +502,6 @@ function _loopSectionHTML() {
   const collapsedRow = `<div class="ab-collapse-row">
     <span class="vp-lbl" style="display:flex;align-items:center;gap:5px;margin-bottom:0;">${loopIconSVG}ループ再生</span>
     ${statusText}
-    ${toggleBtn}
-    <button onclick="vpAbToggleExpand()" class="ab-expand-btn">${expandLabel}</button>
   </div>`;
 
   if (!isExpanded) {
@@ -9878,6 +9878,8 @@ window._vpDrillKit = {
   seek: (sec) => _seekTo(sec),
   duration: (id) => _getDurationSec(id),
   // 再生を止める（v53.178・Picks の連続再生が最後まで行ったとき。前は Drive の <video> しか止めておらず、YouTube はそのまま流れ続けた）
+  repeat: () => _vpRepeat,   // 'off' | 'list' | 'one'（⚙ のリピート。Picks の区間の流し方が読む・v53.179）
+  cycleRepeat: () => vpCycleRepeat(),
   pause() { try { if (_gdVideoEl) _gdVideoEl.pause(); else if (_vmPlayer) _vmPlayer.pause?.(); else if (_ytPlayer && _ytPlayerReady) _ytPlayer.pauseVideo(); } catch (e) {} },
   // 保存したループ（ドリル）を動画パネルでくり返す（v53.115）。ループ再生のバー（_ab）と同じ仕組み・同じ止め方（バーの ✕）。
   // 反転・速度は変えない（区間だけ）。動画のデータには書かない
@@ -10302,7 +10304,6 @@ window._vpActKit = {
       case 'rep':  return { on: _vpRepeat !== 'off', st: _vpRepeat === 'list' ? 'リスト全体' : _vpRepeat === 'one' ? 'この動画のみ' : '' };
       case 'shuf': return { on: !!_vpShuffle, st: _vpShuffle ? 'オン' : '' };
       case 'mir':  return { on: !!window._vpMirrored, st: window._vpMirrored ? 'オン' : '' };
-      case 'ab':   return { on: !!(_ab.loop || window._vpLoopVisible), st: _ab.loop ? '区間ループ中' : (window._vpLoopVisible ? '表示中' : '') };
       case 'bm':   return { on: false, st: hasAB ? 'ループ区間' : '' };
       case 'loop': { const arm = !!window.wkDrillTapArmed?.(id); return { on: arm, st: arm ? '終わりで押す' : '' }; }
       case 'ts':   return { on: false, st: '' };
@@ -10319,11 +10320,6 @@ window._vpActKit = {
       case 'rep':  vpCycleRepeat(); return true;
       case 'shuf': vpToggleShuffle(); return true;
       case 'mir':  window.vpToggleMirror?.(); return true;
-      case 'ab':
-        // 押した時だけ既存の場所にループ再生バーを表示。ループ動作中は OFF 操作を残すため隠さない
-        window._vpLoopVisible = !window._vpLoopVisible;
-        if (!window._vpLoopVisible && _ab.loop) window._vpLoopVisible = true;
-        _abRefresh(id); return true;
       case 'bm':   { const hasAB = _ab.a != null && _ab.b != null && _ab.loop; hasAB ? vpAddAbBm(id) : vpAddBm(id); return false; }
       case 'loop': window.wkDrillTap?.(id); return false;
       case 'ts':   window.vpMemoInsertTs?.(id); return false;
