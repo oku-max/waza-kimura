@@ -373,6 +373,9 @@ await page.waitForTimeout(250);
 const layout = await page.evaluate(() => {
   const btn = document.getElementById('gdu-start').getBoundingClientRect();
   const sc  = document.querySelector('.gdu-scroll');
+  // 前の手順（欄にフォーカス）で既に一番下まで動いていることがある。上へ戻してから下へ動かして見る
+  // （v53.190 まで「今より下へ動いたか」で見ていたので、既に一番下だと動いていても赤くなった）
+  if (sc) sc.scrollTop = 0;
   const before = sc ? sc.scrollTop : -1;
   if (sc) sc.scrollTop = 9999;
   return {
@@ -380,7 +383,7 @@ const layout = await page.evaluate(() => {
     btnBottom: Math.round(btn.bottom), vh: innerHeight,
     hasScroller: !!sc, overflowY: sc ? getComputedStyle(sc).overflowY : null,
     overflows: sc ? sc.scrollHeight > sc.clientHeight + 1 : false,
-    scrolled: sc ? sc.scrollTop > before : false,
+    scrolled: sc ? (before === 0 && sc.scrollTop > 0 && sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 1) : false,
   };
 });
 check(layout.hasScroller && layout.overflowY === 'auto', 'スクロール領域がある', String(layout.overflowY));
