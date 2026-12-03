@@ -5593,6 +5593,9 @@ const CHAP_GRAIN_KEYS = ['5', '10', '20', '30', '40', '50', '60'];   // 60まで
 const CHAP_GRAIN_OLD = { fine: '30', normal: '20', coarse: '10' };
 // 自分で入れる件数（v52.979・オーナー決定 mock-chap-count.html の A「一覧の下に入力欄」・1〜最大100）
 const CHAP_COUNT_MIN = 1, CHAP_COUNT_MAX = 100;
+// 時間で決めるときの間隔（秒）。件数が 2〜100 になるものだけ画面に出す
+const CHAP_EVERY_SECS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600];
+function _chapSecLabel(s) { s = Math.round(Number(s) || 0); const m = Math.floor(s / 60), r = s % 60; return m ? (r ? `${m}分${r}秒` : `${m}分`) : `${r}秒`; }
 // 打った文字を件数に読む（全角数字も可）。1〜100 の整数でなければ null
 function _chapCountOf(v) {
   const t = String(v == null ? '' : v).trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
@@ -6030,6 +6033,14 @@ function _chapGrainDialog(via, duration) {
     // 平均の長さ。切り捨てて分で書く（1分未満は秒）
     const avgLabel = g => { const a = Math.floor(dur / g.count); return a >= 60 ? `約${Math.floor(a / 60)}分` : `約${a}秒`; };
     const desc = k => dur > 0 ? `動画全体にまんべんなく（平均 ${avgLabel(CHAP_GRAINS[k])}ごと）` : '動画全体にまんべんなく';
+    // 時間で決める（v53.185・オーナー「本数ベースで決める場合と、時間単位で決めれるようにと両方」）。
+    // 間隔を選ぶと 長さ÷間隔 の件数に直して、今までと同じ件数として返す（AI への頼み方は件数のまま）。
+    // どちらで決めるかはこの端末だけに覚える（localStorage wk_chapBy・表示の好み）
+    let by = 'count';
+    try { if (localStorage.getItem('wk_chapBy') === 'time' && dur > 0) by = 'time'; } catch (e) {}
+    const byStyle = on => `flex:1;padding:7px 8px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
+    const evN = s => Math.round(dur / s);
+    const evOpts = dur > 0 ? CHAP_EVERY_SECS.map(s => ({ s, n: evN(s) })).filter(o => o.n >= 2 && o.n <= CHAP_COUNT_MAX) : [];
     bg.innerHTML = `
       <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
@@ -6038,7 +6049,33 @@ function _chapGrainDialog(via, duration) {
           <div id="vp-chap-grain-sub" style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">${
             via === 'sub' ? `この動画の字幕から検出します${durLabel ? `（${durLabel}）` : ""}` : `AIが動画を視聴して検出します${durLabel ? `（${durLabel}）` : ""}`}</div>
         </div>
+        <div id="vp-chap-grain-by" style="padding:10px 14px 0;display:flex;gap:6px">
+          <button class="vp-chap-by" data-by="count" style="${byStyle(by === 'count')}">件数で決める</button>
+          <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
+        </div>
         <div id="vp-chap-grain-list" style="padding:10px 14px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
+          <div id="vp-chap-pane-time" style="display:${by === 'time' ? 'flex' : 'none'};flex-direction:column;gap:7px">
+          ${!dur ? `<div style="font-size:11.5px;color:var(--text3,#999);padding:8px 2px">この動画の長さが分からないので、時間では決められません。件数で決めてください。</div>` : `
+          ${evOpts.map(o => `
+            <button class="vp-chap-every-opt" data-n="${o.n}"
+              style="display:block;width:100%;text-align:left;padding:10px 12px;border-radius:9px;cursor:pointer;font-family:inherit;border:1.5px solid var(--border);background:transparent;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--text,#eee)">約${_chapSecLabel(o.s)}ごと</div>
+              <div style="font-size:10.5px;color:var(--text3,#999);margin-top:2px">この動画（${durLabel || _chapSecLabel(dur)}）では ${o.n}件</div>
+            </button>`).join('')}
+          <div style="border:1.5px dashed var(--border,#444);border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px">
+            <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">自分で決める</div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input id="vp-chap-every-num" inputmode="numeric" placeholder="例 45" autocomplete="off"
+                style="width:76px;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1.5px solid var(--border,#444);background:var(--surface,#222);
+                       color:var(--text,#eee);font-size:16px;text-align:right;font-family:inherit;outline:none">
+              <select id="vp-chap-every-unit" style="padding:6px 6px;border-radius:7px;border:1.5px solid var(--border,#444);background:var(--surface,#222);color:var(--text,#eee);font-size:13px;font-family:inherit">
+                <option value="1">秒ごと</option><option value="60">分ごと</option></select>
+              <button id="vp-chap-every-go" disabled style="${_adjBtnStyle('var(--accent)','var(--on-accent)')};padding:6px 12px;font-size:11.5px;opacity:.45">この間隔で作る</button>
+            </div>
+            <div id="vp-chap-every-hint" style="font-size:10.5px;color:var(--text3,#999)">間隔を入れると、件数を出します</div>
+          </div>`}
+          </div>
+          <div id="vp-chap-pane-count" style="display:${by === 'count' ? 'flex' : 'none'};flex-direction:column;gap:7px">
           ${CHAP_GRAIN_KEYS.map(k => `
             <button class="vp-chap-grain-opt" data-g="${k}"
               style="display:block;width:100%;text-align:left;padding:10px 12px;border-radius:9px;cursor:pointer;font-family:inherit;
@@ -6057,6 +6094,7 @@ function _chapGrainDialog(via, duration) {
               <button id="vp-chap-grain-go" disabled style="${_adjBtnStyle('var(--accent)','var(--on-accent)')};padding:6px 12px;font-size:11.5px;opacity:.45">この件数で作る</button>
             </div>
             <div id="vp-chap-grain-hint" style="font-size:10.5px;color:var(--text3,#999)">${CHAP_COUNT_MIN}〜${CHAP_COUNT_MAX}件で入れられます</div>
+          </div>
           </div>
         </div>
         <div style="padding:2px 14px 12px;display:flex;justify-content:flex-end;align-items:center;gap:7px">
@@ -6082,6 +6120,34 @@ function _chapGrainDialog(via, duration) {
     num.addEventListener('input', syncNum);
     num.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goNum(); } });
     go.addEventListener('click', goNum);
+    // 件数で決める ⇄ 時間で決める
+    bg.querySelectorAll('.vp-chap-by').forEach(b => b.addEventListener('click', () => {
+      by = b.dataset.by;
+      try { localStorage.setItem('wk_chapBy', by); } catch (e) {}
+      bg.querySelectorAll('.vp-chap-by').forEach(x => { x.style.cssText = byStyle(x.dataset.by === by); });
+      bg.querySelector('#vp-chap-pane-count').style.display = by === 'count' ? 'flex' : 'none';
+      bg.querySelector('#vp-chap-pane-time').style.display = by === 'time' ? 'flex' : 'none';
+      bg.querySelector('#vp-chap-grain-list').scrollTop = 0;
+    }));
+    bg.querySelectorAll('.vp-chap-every-opt').forEach(b => b.addEventListener('click', () => done(String(b.dataset.n))));
+    const eNum = bg.querySelector('#vp-chap-every-num'), eUnit = bg.querySelector('#vp-chap-every-unit'), eGo = bg.querySelector('#vp-chap-every-go'), eHint = bg.querySelector('#vp-chap-every-hint');
+    if (eNum) {
+      // 打った間隔から件数を出す。1〜100件に収まらない間隔は押せない（黙って丸めない）
+      const evRead = () => {
+        const t = String(eNum.value || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+        if (!t) return { text: '間隔を入れると、件数を出します' };
+        if (!/^\d+$/.test(t) || Number(t) < 1) return { text: '1以上の数字で入れてください', bad: true };
+        const n = evN(Number(t) * Number(eUnit.value));
+        if (n < CHAP_COUNT_MIN) return { text: 'この動画より長い間隔です。短くしてください', bad: true };
+        if (n > CHAP_COUNT_MAX) return { text: `${n}件になります。${CHAP_COUNT_MAX}件までなので、間隔を長くしてください`, bad: true };
+        return { text: `この動画では ${n}件`, n };
+      };
+      const evSync = () => { const r = evRead(); eHint.textContent = r.text; eHint.style.color = r.bad ? 'var(--red,#e05a4a)' : 'var(--text3,#999)'; eGo.disabled = !r.n; eGo.style.opacity = r.n ? '1' : '.45'; };
+      const evGo = () => { const r = evRead(); if (r.n) done(String(r.n)); };
+      eNum.addEventListener('input', evSync); eUnit.addEventListener('change', evSync);
+      eNum.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); evGo(); } });
+      eGo.addEventListener('click', evGo);
+    }
     bg.querySelector('#vp-chap-grain-cancel').addEventListener('click', () => done(null));
     bg.querySelector('#vp-chap-grain-back')?.addEventListener('click', () => done('back'));
     function onX() { done(null); }
