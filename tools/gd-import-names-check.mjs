@@ -27,7 +27,8 @@ await new Promise(r => srv.listen(PORT, r));
 const FOLDER = 'application/vnd.google-apps.folder';
 const vid = (id, name) => ({ id, name, mimeType: 'video/mp4', videoMediaMetadata: { durationMillis: '300000' }, thumbnailLink: '' });
 const DRIVE = {
-  root: [{ id: 'fA', name: 'Triforce', mimeType: FOLDER }, { id: 'fB', name: '教則DL', mimeType: FOLDER }],
+  root: [{ id: 'fA', name: 'Triforce', mimeType: FOLDER }, { id: 'fB', name: '教則DL', mimeType: FOLDER }, { id: 'fC', name: '番号つき', mimeType: FOLDER }],
+  fC:   [vid('c1', '1.00 Intro.mp4'), vid('c2', '1.01_Grips.mp4'), vid('c3', '2.04.5　Finish.mp4')],
   fA:   [{ id: 'fA1', name: 'ガード基礎', mimeType: FOLDER }, { id: 'fA2', name: 'パス', mimeType: FOLDER }],
   fA1:  [vid('a1', '01_クローズドガードの姿勢.mp4'), vid('a2', '02_ヒップバンプ.mp4')],
   fA2:  [vid('a3', '01_トレアンドパス.mp4'), vid('a4', '02_ニースライス.mp4')],

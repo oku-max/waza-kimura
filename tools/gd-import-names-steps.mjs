@@ -14,7 +14,7 @@ export default async function ({ open, hub, enter, pickFolder, got, shot, ck }) 
       /2つのプレイリスト/.test(r) && /ガード基礎.*既存に追加.*2本/.test(r) && /パス.*新規.*2本/.test(r), r);
     const ch = await sug(pg, '#gd-ch-sugg');
     ck('① 道のりのフォルダ名が既存チャンネルと同じなら候補に出る（押すまで欄は空）',
-      ch.some(c => c.t === 'Triforce' && /フォルダ名から/.test(c.sub) && /既存 2本/.test(c.sub)) && (await pg.inputValue('#gd-channel')) === '', ch);
+      ch.length === 1 && ch.some(c => c.t === 'Triforce' && /フォルダ名と同じ/.test(c.sub) && /既存 2本/.test(c.sub)) && (await pg.inputValue('#gd-channel')) === '', ch);
     await shot(pg, '1-folder-mode');
     await pg.locator('#gd-ch-sugg .gdp-sg', { hasText: 'Triforce' }).click(); await pg.waitForTimeout(200);
     ck('① 候補を押すとチャンネル名に入り、印が付く', (await pg.inputValue('#gd-channel')) === 'Triforce' && (await sug(pg, '#gd-ch-sugg')).find(c => c.t === 'Triforce')?.on);
@@ -66,38 +66,26 @@ export default async function ({ open, hub, enter, pickFolder, got, shot, ck }) 
     await pg.locator('#gd-allhere').click(); await pg.waitForTimeout(300);
     await pg.locator('#gd-pl-seg [data-pl="none"]').click(); await pg.waitForTimeout(200);
     ck('③ 「入れない」で名前の欄は隠れ、結果にそう書く', !(await pg.isVisible('#gd-playlist')) && /プレイリストには入れません/.test(await result(pg)));
-    // ファイル名からの候補
+    // ファイル名からは推測しない（v53.189）
     const ch = await sug(pg, '#gd-ch-sugg');
-    ck('③ ファイル名の先頭の名前が候補に出る（既存は本数つき・先に並ぶ）',
-      ch.some(c => c.t === 'マイケ大浦' && /ファイル名から/.test(c.sub) && /既存 1本/.test(c.sub)) && ch.some(c => c.t === '宇原浩一'), ch);
-    ck('③ 名前を取れないファイルがあれば「ファイルごとに別々」は出さない', !(await pg.locator('#gd-ch-sugg [data-chmulti]').count()));
+    ck('③ ファイル名から名前を推測した候補は出さない・「ファイルごとに別々」も無い', ch.length === 0 && !(await pg.locator('#gd-ch-sugg [data-chmulti]').count()), ch);
     await doImport(pg);
     const v = await got(pg);
     ck('③ 取り込んだ3本ともプレイリストなし', v.length === 3 && v.every(x => x.pl === ''), v);
     await ctx.close(); }
 
-  // ── ④ ファイルごとに別々 ──
+  // ── ④ 番号つきのファイル名（オーナーの画面: 1.00 / 1.01 … が人名として並んだ）──
   { const { ctx, pg } = await open({ width: 1300, height: 900 });
     await hub(pg);
-    await enter(pg, '教則DL');
-    for (const n of ['マイケ大浦', '宇原浩一']) { await pg.locator('#gd-browser-list .gdp-row[data-kind="video"]', { hasText: n }).click(); await pg.waitForTimeout(150); }
+    await pickFolder(pg, '番号つき');
+    const ch = await sug(pg, '#gd-ch-sugg');
+    ck('④ 番号つきのファイルを選んでも、チャンネル名の候補に番号が出ない', ch.length === 0 && (await pg.inputValue('#gd-channel')) === '', ch);
     await pg.fill('#gd-channel', '手で打った名前'); await pg.waitForTimeout(150);
-    const m = pg.locator('#gd-ch-sugg [data-chmulti]');
-    ck('④ 全部のファイルから名前が取れて2人以上なら「ファイルごとに別々（2人）」が出る', (await m.count()) === 1 && /2人/.test(await m.textContent()));
-    await m.click(); await pg.waitForTimeout(200);
-    ck('④ 押すと欄は打てなくなり、見出しは「変更あり」', await pg.evaluate(() => document.getElementById('gd-channel').disabled) && (await pg.textContent('#gd-optsum')) === '変更あり');
-    await shot(pg, '4-per-file');
-    await m.click(); await pg.waitForTimeout(200);
-    ck('④ もう一度押すと解除され、打ってあった名前が戻る', (await pg.inputValue('#gd-channel')) === '手で打った名前' && !(await pg.evaluate(() => document.getElementById('gd-channel').disabled)));
-    await m.click(); await pg.waitForTimeout(200);
     await doImport(pg);
     const v = await got(pg);
-    ck('④ 1本ずつ違うチャンネル名が入る・プレイリストはフォルダ名',
-      v.length === 2 && v.find(x => x.id === 'gd-b1')?.ch === 'マイケ大浦' && v.find(x => x.id === 'gd-b2')?.ch === '宇原浩一' && v.every(x => x.pl === '教則DL' && x.channel === x.ch), v);
-    // 開き直すと決め方は既定に戻る
+    ck('④ 打ったチャンネル名が全部に入る・プレイリストはフォルダ名', v.length === 3 && v.every(x => x.ch === '手で打った名前' && x.channel === x.ch && x.pl === '番号つき'), v);
     await pg.evaluate(() => { openImportHub(); switchImportTab('gd'); }); await pg.waitForTimeout(600);
-    ck('④ 開き直すと「ファイルごとに別々」は解除・プレイリストは「フォルダ名」',
-      await pg.evaluate(() => !document.getElementById('gd-channel').disabled && document.querySelector('#gd-pl-seg [data-pl="folder"]').getAttribute('aria-pressed') === 'true'));
+    ck('④ 開き直すとプレイリストは「フォルダ名」', await pg.evaluate(() => document.querySelector('#gd-pl-seg [data-pl="folder"]').getAttribute('aria-pressed') === 'true'));
     ck('④ エラーなし', pg.errs.length === 0, pg.errs);
     await ctx.close(); }
 
@@ -108,7 +96,7 @@ export default async function ({ open, hub, enter, pickFolder, got, shot, ck }) 
     await pickFolder(pg, '教則DL');
     await pg.locator('#gd-pl-seg [data-pl="name"]').click();
     await pg.fill('#gd-playlist', 'X'); await pg.waitForTimeout(150);
-    await pg.locator('#gd-ch-sugg .gdp-sg').first().click(); await pg.waitForTimeout(150);
+    await pg.fill('#gd-channel', 'Y'); await pg.waitForTimeout(150);
     ck('⑤ 選ぶ・打つ・候補を押すだけでは動画を変えず、保存も呼ばない', before === await pg.evaluate(() => JSON.stringify(window.videos)) && !(await pg.evaluate(() => window.__saved)));
     await doImport(pg);
     ck('⑤ 取り込みは足すだけ（前からある動画はそのまま）', before === await pg.evaluate(() => JSON.stringify(window.videos.filter(v => v.pt !== 'gdrive'))));
