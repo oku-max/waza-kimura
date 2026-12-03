@@ -76,6 +76,9 @@ await pg.evaluate((SRT) => {
   const of = window.fetch.bind(window);
   window.fetch = (u, o) => {
     u = String(u);
+    if (u.startsWith('/api/ai-summary') && JSON.parse(o.body).source === 'bmlist') { const b = JSON.parse(o.body); (window.__div = window.__div || []).push({ title: b.title, n: b.items.length });
+      if (window.__divFail) return Promise.resolve(new Response(JSON.stringify({ error: 'x' }), { status: 500 }));
+      return Promise.resolve(new Response(JSON.stringify({ summary: JSON.stringify({ sections: [{ at: 1, title: '前半' }, { at: 4, title: '後半' }] }), costUsd: 0.002 }), { status: 200 })); }
     if (u.startsWith('/api/ai-summary')) { const b = JSON.parse(o.body); window.__ai.push({ src: b.source, count: b.chapOpts && b.chapOpts.count, title: b.title });
       const n = (b.chapOpts && b.chapOpts.count) || 20;
       const items = Array.from({length: n}, (_, i) => ({ title: 'ブックマーク' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
@@ -218,6 +221,30 @@ ck('⑧ その動画には AI を呼ばない・字幕を作らない・Google �
 ck('⑧ 調べられなかった動画は今までどおり字幕からの検出へ回る（字幕を作ってから検出）', r8.subs.join() === 'CCCCCCCCCCC' && r8.ai.join() === 'YT調べられない' && r8.cbm >= 5, r8);
 ck('⑧ 結果: 追加した動画 2本・うち YouTube のチャプターから 1本', /追加した動画: 2本/.test(r8.txt) && /うち YouTube のチャプターから: 1本/.test(r8.txt), r8.txt);
 
+console.log('── ⑩ 仕切り ──');
+ck('⑩ YouTube のチャプター3個の動画（6本未満）: 仕切りを探さない・入れない', !r8.txt.includes('NaN') && (await pg.evaluate(() => !(window.videos.find(x => x.id === 'DDDDDDDDDDD').bmDividers || []).length && !(window.__div || []).some(d => d.title === 'YTチャプターあり'))));
+const c10 = await pg.evaluate(() => { const c = window.videos.find(x => x.id === 'CCCCCCCCCCC'); const bm = c.bookmarks.slice().sort((a, b) => a.time - b.time);
+  return { dv: c.bmDividers || [], t0: bm[0].time, t3: bm[3].time, calls: (window.__div || []).filter(d => d.title === 'YT調べられない') }; });
+ck('⑩ 検出で仕切りが付かなかった動画: ブックマークの名前の一覧から探して入れる（1回だけ・実在するブックマークの頭）', c10.calls.length === 1 && c10.dv.length === 2 && c10.dv[0].time === c10.t0 && c10.dv[1].time === c10.t3 && c10.dv[0].label === '前半' && c10.dv.every(d => d.auto), c10);
+ck('⑩ 結果に「仕切りを入れた動画: 1本（仕切り 2本）」', /仕切りを入れた動画: 1本（仕切り 2本）/.test(r8.txt), r8.txt);
+// 前から仕切りがある動画は触らない／チェックを外すと探さない／探せなくてもブックマークは入り失敗にしない
+await pg.evaluate(() => { window.__div.length = 0; window.__ai.length = 0; const base = { tb:[], cat:[], pos:[], tags:[] };
+  window.videos.push({ ...base, id:'gd-FILE31', pt:'gdrive', title:'仕切りあり', duration:1800, bookmarks:[], bmDividers:[{ time: 0, label:'手の仕切り' }] },
+                     { ...base, id:'gd-FILE32', pt:'gdrive', title:'仕切り失敗', duration:1800, bookmarks:[] }); window.__divFail = true; });
+await openDlg(['gd-FILE31', 'gd-FILE32']); await pg.click('#bulk-vpanel-body button[onclick="bulkChapRun()"]'); await pg.waitForSelector('#bulk-chap-go');
+ck('⑩ 最初の画面に「大きな区切りに仕切りを入れる」（最初からチェック）', await pg.evaluate(() => document.getElementById('bulk-chap-div')?.checked === true));
+await pg.click('#bulk-chap-go');
+await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
+const r10 = await pg.evaluate(() => { const a = window.videos.find(x => x.id === 'gd-FILE31'), b = window.videos.find(x => x.id === 'gd-FILE32');
+  return { a: JSON.stringify(a.bmDividers), abm: a.bookmarks.length, bbm: b.bookmarks.length, bdv: (b.bmDividers || []).length, calls: window.__div.map(d => d.title), txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' ') }; });
+ck('⑩ 前から仕切りがある動画: ブックマークは入る・仕切りは1文字も変えない・探しに行かない', r10.abm > 0 && r10.a === JSON.stringify([{ time: 0, label:'手の仕切り' }]) && !r10.calls.includes('仕切りあり'), r10);
+ck('⑩ 仕切りを探せなかった動画: ブックマークは入り、失敗に数えない', r10.bbm > 0 && r10.bdv === 0 && /追加した動画: 2本/.test(r10.txt) && !/失敗: [1-9]/.test(r10.txt), r10.txt);
+await pg.evaluate(() => { window.__div.length = 0; window.__divFail = false; const base = { tb:[], cat:[], pos:[], tags:[] };
+  window.videos.push({ ...base, id:'gd-FILE33', pt:'gdrive', title:'仕切りいらない', duration:1800, bookmarks:[] }); });
+await openDlg(['gd-FILE33']); await pg.click('#bulk-vpanel-body button[onclick="bulkChapRun()"]'); await pg.waitForSelector('#bulk-chap-go');
+await pg.uncheck('#bulk-chap-div'); await pg.click('#bulk-chap-go');
+await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
+ck('⑩ チェックを外すと仕切りを探さない・入れない', await pg.evaluate(() => { const v = window.videos.find(x => x.id === 'gd-FILE33'); return v.bookmarks.length > 0 && !(v.bmDividers || []).length && window.__div.length === 0; }));
 console.log('── ⑨ オーナーでない人 ──');
 const rowOf = (id) => pg.evaluate(async (id) => { const yt = !!window.videos.find(v => v.id === id).ytId; if (yt) await window._vpYtChapPrecheck(id);
   const r = window.wkAiRows(id, () => {}).find(x => x.k === 'chap'); return { dis: r.dis, st: r.st, ds: r.ds, btnDis: /disabled/.test(r.btn) }; }, id);

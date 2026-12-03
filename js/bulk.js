@@ -1075,6 +1075,11 @@ export function bulkChapRun() {
       <div style="${ttl}">動画ごとの件数</div>
       <div id="bulk-chap-rows" style="background:var(--surface2);border-radius:9px;padding:4px 12px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
     </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;cursor:pointer">
+      <input type="checkbox" id="bulk-chap-div" checked style="margin-top:2px">
+      <span><span style="font-size:11.5px;font-weight:700">大きな区切りに仕切りを入れる</span><br>
+        <span style="font-size:10.5px;color:var(--text3);line-height:1.5">ブックマークが6本以上できた動画だけ。今ある仕切りがある動画は触りません。検出で仕切りが付かなかった動画と YouTube のチャプターを取り込んだ動画は、ブックマークの名前の一覧だけを AI に送って探します（少額）。</span></span>
+    </label>
     <div style="margin-top:12px">
       <div style="${ttl}">字幕が無い動画</div>
       <select id="bulk-chap-nosub" style="${sel}" onchange="document.getElementById('bulk-chap-langrow').style.display = this.value === 'make' ? '' : 'none'">
@@ -1106,13 +1111,14 @@ window._bulkChapStart = async function() {
   const count   = String(_bulkChapSt?.n || document.getElementById('bulk-chap-count')?.value || '20');
   const noSub   = document.getElementById('bulk-chap-nosub')?.value === 'make' ? 'make' : 'skip';
   const subLang = document.getElementById('bulk-chap-lang')?.value || 'ja';
+  const wantDiv = document.getElementById('bulk-chap-div')?.checked !== false;
   const cands   = _bulkChapEligible(_bulkSelVids());
   const targets = cands.filter(v => !_bulkChapHas(v));
   if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
 
   _bulkAiAbort = false;
   window.wkAiBusyBegin?.();
-  let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0, ytN = 0;
+  let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0, ytN = 0, divN = 0, divV = 0;
   const errors = [];
   const paint = (cur) => {
     _bulkAiOverlay(`
@@ -1167,7 +1173,16 @@ window._bulkChapStart = async function() {
         r = { ok: false, error: e?.message || String(e) };
       }
       done++;
-      if (r?.ok)         { ok++; added += Number(r.added) || 0; cost += Number(r.cost) || 0; }
+      if (r?.ok)         { ok++; added += Number(r.added) || 0; cost += Number(r.cost) || 0;
+        // 仕切り（v53.184・オーナー「仕切りが作られてないじゃん」）。検出と一緒に付いていればそれを数える。
+        // 付かなかった動画（YouTube のチャプターの取り込みは AI を通らないので付かない）は、名前の一覧から探して入れる。
+        // 前から仕切りがある動画は触らない。仕切りを探せなくても、ブックマークは入っているので失敗にはしない
+        let dn = Number(r.divs) || 0;
+        if (wantDiv && !dn && !(v.bmDividers || []).length) {
+          try { const dv = await window.vpDivAuto?.(v.id, { silent: true }); cost += Number(dv?.cost) || 0; dn = Number(dv?.n) || 0; } catch (e) {}
+        }
+        if (dn) { divN += dn; divV++; }
+      }
       else if (r?.noSub) { noSubN++; }
       else               { ng++; errors.push(`${name}: ${r?.error || '不明なエラー'}`); }
       paint(name);
@@ -1182,6 +1197,7 @@ window._bulkChapStart = async function() {
     <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
       <div>追加した動画: <b>${ok}本</b>（ブックマーク ${added}件）</div>
       ${ytN ? `<div style="color:var(--text3)">うち YouTube のチャプターから: ${ytN}本</div>` : ''}
+      <div>仕切りを入れた動画: ${divV}本（仕切り ${divN}本）</div>
       <div>字幕が無いので飛ばした: ${noSubN}本</div>
       <div>失敗: ${ng}本</div>
       ${stopped ? `<div>未処理: ${targets.length - done}本</div>` : ''}

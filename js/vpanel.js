@@ -1525,12 +1525,16 @@ function _divFromIndexed(raw, n) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
-window.vpDivAuto = async function(id) {
+// preset（まとめて作る bulk.js 用・v53.184）: { silent:true } なら確かめる画面も知らせも出さず、見つかった仕切りをそのまま入れて
+// { ok, n, cost, error } を返す。ボタンから（引数なし）の動きは今までと同じ。
+window.vpDivAuto = async function(id, preset) {
+  const silent = !!(preset && preset.silent);
+  const toast = (m) => { if (!silent) window.toast?.(m); };
   const v = (window.videos || []).find(x => x.id === id);
   const bms = _getBookmarks(id).slice();
-  if (!v || bms.length < CHAP_DIV_MIN_CHAPS) { window.toast?.(`ブックマークが${CHAP_DIV_MIN_CHAPS}本以上あるときに使えます`); return; }
+  if (!v || bms.length < CHAP_DIV_MIN_CHAPS) { toast(`ブックマークが${CHAP_DIV_MIN_CHAPS}本以上あるときに使えます`); return { ok: false, few: true }; }
   const user = window._firebaseCurrentUser?.();
-  if (!user) { window.toast?.('ログインが必要です'); return; }
+  if (!user) { toast('ログインが必要です'); return { ok: false }; }
   const btn = document.getElementById('vp-divai-' + id);
   const orig = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '⏳ 探しています…'; }
@@ -1552,17 +1556,22 @@ window.vpDivAuto = async function(id) {
     if (d.usage) console.log('[dividers] tokens:', d.usage, '/ 概算 $', d.costUsd);
     const divs = _divFromIndexed(parsed?.sections, bms.length);
     if (btn) { btn.disabled = false; btn.textContent = orig; }
-    if (!divs.length) { window.toast?.('大きな区切りは見つかりませんでした（仕切りは変えていません）'); return; }
-    const sel = await _divAutoDialog(id, bms, divs, Number(d.costUsd) || 0);
-    if (!sel) return;
+    const cost = Number(d.costUsd) || 0;
+    if (!divs.length) { toast('大きな区切りは見つかりませんでした（仕切りは変えていません）'); return { ok: true, n: 0, cost }; }
+    const sel = silent
+      ? divs.map(x => ({ time: Number(bms[x.at]?.time) || 0, label: x.label }))
+      : await _divAutoDialog(id, bms, divs, cost);
+    if (!sel) return { ok: false, cost };
     const n = _applyChapterDividers(v, sel);
-    if (!n) { window.toast?.('入れられる仕切りがありませんでした（同じ位置に手で入れた仕切りがあります）'); return; }
+    if (!n) { toast('入れられる仕切りがありませんでした（同じ位置に手で入れた仕切りがあります）'); return { ok: true, n: 0, cost }; }
     window.debounceSave?.();
     _refreshBmList(id);
-    window.toast?.(`📑 仕切りを${n}本入れました`);
+    toast(`📑 仕切りを${n}本入れました`);
+    return { ok: true, n, cost };
   } catch (e) {
     console.warn('[dividers] 失敗:', e);
-    window.toast?.('⚠️ 仕切りを探せませんでした: ' + (e?.message || e));
+    toast('⚠️ 仕切りを探せませんでした: ' + (e?.message || e));
+    return { ok: false, error: e?.message || String(e) };
   } finally {
     const b2 = document.getElementById('vp-divai-' + id);
     if (b2 && b2.textContent.startsWith('⏳')) { b2.disabled = false; b2.textContent = orig; }
