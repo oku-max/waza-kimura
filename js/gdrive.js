@@ -930,10 +930,11 @@ function _renderNames() {
   if (plS && _plMode === 'name') {
     const cur = _gdVal('gd-playlist');
     const folders = [...new Set([...byFolder.keys(), _browserCurrentName])].filter(n => n && n !== _GD_ROOT_NAME);
-    const words = folders.join(' ').split(/[\s　_＿]+/).filter(w => w.length >= 2);
-    const more = [...plCounts.keys()].filter(p => !folders.includes(p) && words.some(w => p.includes(w) || w.includes(p)));
-    plS.innerHTML = [...folders.map(n => [n, 'フォルダ名']), ...more.map(n => [n, '既存プレイリスト'])].slice(0, 6)
-      .map(([n, src]) => _sgHtml('data-plname', n, cur === n, plCounts.has(n) && src === 'フォルダ名' ? [src, '既存に追加'] : [src])).join('');
+    // 候補はフォルダ名だけ。既存プレイリストを「似ている」で混ぜない（v53.188・オーナー「マジで意味不明で意味なし」。
+    // フォルダ名の語（2文字以上）を含むかで拾っていたので、The・guard のような語で無関係のリストが並んだ）。
+    // 既存のプレイリストは「▼ 既存」と、欄に打ったときの一覧から選ぶ。
+    plS.innerHTML = folders.slice(0, 6)
+      .map(n => _sgHtml('data-plname', n, cur === n, plCounts.has(n) ? ['フォルダ名', '既存に追加'] : ['フォルダ名'])).join('');
     if (!plS.dataset.bound) {
       plS.dataset.bound = '1';
       plS.addEventListener('click', e => {

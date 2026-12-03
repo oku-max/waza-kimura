@@ -203,7 +203,7 @@
     '再生に失敗しました':'Playback failed','認証の期限切れか、ファイルへのアクセス権がない可能性があります':'Your authorization may have expired, or you may not have access to the file','Driveで開く':'Open in Drive','再認証して再生':'Re-authorize and play','認証中…':'Authorizing...','再生できません':'Cannot play','YouTubeで開く':'Open on YouTube','この動画は、ほかのサイトでの再生が許可されていません（投稿者の設定）':'The uploader does not allow this video to be played on other sites','動画が見つかりません（削除・非公開の可能性があります）':'Video not found (it may have been removed or made private)','動画のIDが正しくありません':'The video ID is invalid','この端末のブラウザで再生できませんでした':'This browser could not play the video',
     // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.172）
     '📁 フォルダ名':'📁 Folder name','✏️ 名前を指定':'✏️ Set a name','入れない':'None','ファイル名から':'From file name','フォルダ名から':'From folder name',
-    '新規':'New','既存に追加':'Add to existing','フォルダ名':'Folder name','既存プレイリスト':'Existing playlist','ファイルごとに別々':'Different per file',
+    '新規':'New','既存に追加':'Add to existing','フォルダ名':'Folder name','ファイルごとに別々':'Different per file',
     '1本ずつ違うチャンネル名が入ります。「内訳」で確認できます。もう一度押すと解除。':'Each video gets its own channel name. Check it under "Details". Tap again to turn off.',
     '候補を押すと入ります。空欄のままでも登録できます。':'Tap a suggestion to fill it in. You can also leave it blank.',
     'プレイリストには入れません（あとから追加できます）':'Not added to any playlist (you can add it later)',

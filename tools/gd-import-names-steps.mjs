@@ -34,8 +34,8 @@ export default async function ({ open, hub, enter, pickFolder, got, shot, ck }) 
     await pg.locator('#gd-pl-seg [data-pl="name"]').click(); await pg.waitForTimeout(200);
     ck('② 「名前を指定」で名前の欄が出る', await pg.isVisible('#gd-playlist'));
     const ps = await sug(pg, '#gd-pl-sugg');
-    ck('② フォルダ名と、似た名前の既存プレイリストが候補に出る',
-      ps.some(c => c.t === 'ガード基礎' && /フォルダ名/.test(c.sub)) && ps.some(c => c.t === 'パスガード' && /既存プレイリスト/.test(c.sub)), ps);
+    ck('② 候補はフォルダ名だけ（「似ている」既存プレイリストを混ぜない）',
+      ps.some(c => c.t === 'ガード基礎' && /フォルダ名/.test(c.sub)) && ps.every(c => /フォルダ名/.test(c.sub)) && !ps.some(c => c.t === 'パスガード' || c.t === 'Triforce 2024'), ps);
     // 名前が空のまま取り込もうとしたら止める
     await doImport(pg);
     ck('② 名前が空のままでは取り込まない（黙ってプレイリストなしにしない）', (await got(pg)).length === 0 && await pg.evaluate(() => document.getElementById('yt-import-ov').classList.contains('open')));
