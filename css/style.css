@@ -1745,7 +1745,6 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .gdp-sg b{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gdp-sg small{font-size:9.5px;color:var(--text3)}
 .gdp-sg[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.gdp-sg.multi{border-style:dashed}
 .gdp-hint{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.5}
 .gdp-hint:empty{display:none}
 .gdp-seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface3,var(--border));border-radius:9px;padding:3px;gap:3px}

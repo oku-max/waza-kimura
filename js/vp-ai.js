@@ -13,7 +13,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const ORDER = ['sub', 'chap', 'sum', 'bulk'];   // bulk＝まとめて作る（bulk.js・v53.188。窓を閉じて続けるとき）
+  const ORDER = ['sub', 'chap', 'sum', 'bulk'];   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
 
   // ── 作成中の帯（1本） ──
   // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock }

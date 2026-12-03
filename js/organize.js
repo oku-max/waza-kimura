@@ -67,7 +67,7 @@ function _syncOrgTblSortUI() {
   if (sel && orgSortCol && sel.querySelector(`option[value="${orgSortCol}"]`)) sel.value = orgSortCol;
   if (btn) btn.textContent = orgSortAsc ? '↑' : '↓';
 }
-// 行（サムネ・タイトル）を押したとき。まとめて選択中はその行のチェックを入れる／外す（v53.188・
+// 行（サムネ・タイトル）を押したとき。まとめて選択中はその行のチェックを入れる／外す（v53.190・
 // オーナー「一括編集状態でトラックをクリックすると動画パネルに移行してしまう」）。ふだんは再生の段（無ければ動画パネル）。
 window.orgRowTap = function (id) {
   if (window.bulkMode) {

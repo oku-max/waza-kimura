@@ -202,9 +202,8 @@
     // マップの動画が再生できないとき（v53.173）
     '再生に失敗しました':'Playback failed','認証の期限切れか、ファイルへのアクセス権がない可能性があります':'Your authorization may have expired, or you may not have access to the file','Driveで開く':'Open in Drive','再認証して再生':'Re-authorize and play','認証中…':'Authorizing...','再生できません':'Cannot play','YouTubeで開く':'Open on YouTube','この動画は、ほかのサイトでの再生が許可されていません（投稿者の設定）':'The uploader does not allow this video to be played on other sites','動画が見つかりません（削除・非公開の可能性があります）':'Video not found (it may have been removed or made private)','動画のIDが正しくありません':'The video ID is invalid','この端末のブラウザで再生できませんでした':'This browser could not play the video',
     // Drive 取り込み: 名前の候補・プレイリストの決め方（v53.172）
-    '📁 フォルダ名':'📁 Folder name','✏️ 名前を指定':'✏️ Set a name','入れない':'None','ファイル名から':'From file name','フォルダ名から':'From folder name',
-    '新規':'New','既存に追加':'Add to existing','フォルダ名':'Folder name','既存プレイリスト':'Existing playlist','ファイルごとに別々':'Different per file',
-    '1本ずつ違うチャンネル名が入ります。「内訳」で確認できます。もう一度押すと解除。':'Each video gets its own channel name. Check it under "Details". Tap again to turn off.',
+    '📁 フォルダ名':'📁 Folder name','✏️ 名前を指定':'✏️ Set a name','入れない':'None',
+    '新規':'New','フォルダ名と同じ':'Same as folder name','既存に追加':'Add to existing','フォルダ名':'Folder name',
     '候補を押すと入ります。空欄のままでも登録できます。':'Tap a suggestion to fill it in. You can also leave it blank.',
     'プレイリストには入れません（あとから追加できます）':'Not added to any playlist (you can add it later)',
     '名前を入れるか、候補を選んでください':'Type a name or pick a suggestion','選んだ動画をすべてこの1つにまとめます':'All selected videos go into this one playlist',
@@ -2253,7 +2252,7 @@
     '完了 # ／ 失敗 #': 'Done # / Failed #',
     '#本あたりの件数':'Bookmarks per video','#本あたり#〜#件に収めます':'Kept within #–# per video','#以上の数字で入れてください':'Enter a number of # or more','#件になります。#件までなので、間隔を長くしてください':'That makes # bookmarks. The limit is #, so use a longer interval.','この動画では #件':'# in this video','ブックマークが#本以上できた動画だけ。今ある仕切りがある動画は触りません。検出で仕切りが付かなかった動画と YouTube のチャプターを取り込んだ動画は、ブックマークの名前の一覧だけを AI に送って探します（少額）。':'Only for videos that end up with # or more bookmarks. Videos that already have dividers are left alone. For videos where detection added no dividers, and for imported YouTube chapters, only the list of bookmark names is sent to the AI (small cost).','仕切りを入れた動画: #本（仕切り #本）':'Videos with dividers added: # (# dividers)','#件減らす':'One fewer','#件増やす':'One more','ブックマークの数（字幕から検出するとき・#本あたり）':'Number of bookmarks (per video, when detecting from subtitles)','#本ずつ順番に、ブックマークを作って追加します。確認画面は出しません。':'Videos are processed one at a time and bookmarks are added. No review screen is shown.','#〜#の数字で入れてください':'Enter a number from # to #','うち YouTube のチャプターから: #本':'From YouTube chapters: #','#本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。':'Videos are processed one at a time: bookmarks are detected from the subtitles and added. No review screen is shown.','字幕を作る動画は、#本ごとに字幕生成の時間と料金がかかります。':'Each video that needs subtitles takes the time and cost of subtitle generation.','すでに自動ブックマークがある #本は飛ばします':'# video(s) that already have auto bookmarks will be skipped','（ブックマーク #件）':' (# bookmarks)','字幕が無いので飛ばした: #本':'Skipped (no subtitles): #','未処理: #本':'Not processed: #','失敗: #本':'Failed: #','スキップ: #本':'Skipped: #',
     'YouTube から再生できないと返ってきました（コード #）':'YouTube reported that it cannot play this video (code #)',
-    'ファイルごとに別々（#人）':'Different per file (#)','既存 #本':'# existing','#つのプレイリストに分かれます':'Split into # playlists','ほか #件':'# more',
+    '既存 #本':'# existing','#つのプレイリストに分かれます':'Split into # playlists','ほか #件':'# more',
     '上位#件を表示中（全#件）。検索・絞り込みで探せます':'Showing the top # (# total). Search or filter to find more',
     '⚙ の横に出すショートカットを#つまで選べます（いま #/#）。押すと入れる／外す。':'Choose up to # shortcuts to show next to ⚙ (now #/#). Tap to add or remove.',
     'ショートカットは#つまでです。先にどれかを外してください':'Up to # shortcuts. Remove one first',
