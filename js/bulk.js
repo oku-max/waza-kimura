@@ -933,10 +933,12 @@ function _bulkChapRowsHTML() {
     const yn = _bulkChapYtN(v), mine = !!st.per[v.id];
     const body = yn
       ? `<div class="bulk-chap-row-d" style="font-size:11px;color:var(--accent);margin-top:1px">YouTubeのチャプター ${yn}個を取り込みます（件数の設定は使いません）</div>`
-      : `<div style="display:flex;align-items:center;gap:6px;margin-top:3px">
+      : `<div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
+           <button class="bulk-chap-row-m" onclick="_bulkChapStep(this,-1)" title="1件減らす" style="${_bulkStepBtn}">−</button>
            <input class="bulk-chap-row-n" inputmode="numeric" autocomplete="off" value="${_bulkChapCountFor(v)}" oninput="_bulkChapRow(this)"
              style="width:54px;box-sizing:border-box;padding:4px 6px;border-radius:7px;border:1.5px solid ${mine ? 'var(--accent)' : 'var(--border)'};background:var(--surface);
                     color:var(--text);font-size:16px;text-align:right;font-family:inherit;outline:none">
+           <button class="bulk-chap-row-p" onclick="_bulkChapStep(this,1)" title="1件増やす" style="${_bulkStepBtn}">＋</button>
            <span style="font-size:11px;color:var(--text2)">件</span>
            <span class="bulk-chap-row-d" style="font-size:11px;color:var(--text2);flex:1;min-width:0">${_bulkChapRowDesc(v)}</span>
          </div>`;
@@ -945,6 +947,17 @@ function _bulkChapRowsHTML() {
       ${body}</div>`;
   }).join('');
 }
+// 動画ごとの − ／ ＋（1件ずつ。欄に打ったのと同じ道を通す）
+const _bulkStepBtn = 'width:32px;height:32px;border-radius:8px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;line-height:1;padding:0';
+window._bulkChapStep = function(btn, d) {
+  const st = _bulkChapSt; if (!st) return;
+  const row = btn.closest('.bulk-chap-row'), inp = row?.querySelector('.bulk-chap-row-n'), v = st.targets.find(x => x.id === row?.dataset.id);
+  if (!inp || !v) return;
+  const K = window._vpChapKit || {};
+  const cur = K.countOf?.(inp.value) || _bulkChapCountFor(v);
+  inp.value = String(Math.max(K.min || 1, Math.min(K.max || 100, cur + d)));
+  window._bulkChapRow(inp);
+};
 // 動画ごとの件数を打ったとき（その行の説明だけ書き換える＝打っている欄を作り直さない）
 window._bulkChapRow = function(inp) {
   const st = _bulkChapSt; if (!st) return;
