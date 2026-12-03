@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    '📑 自動ブックマークを作成中':'📑 Creating auto bookmarks','YouTubeの動画だけで使えます':'Available for YouTube videos only','YouTubeのチャプターを取り込んで、ブックマークにします。':'Imports the YouTube chapters as bookmarks.','自動ブックマークは YouTube の動画だけで使えます':'Auto bookmarks are available for YouTube videos only','動画ごとの区切り':'Per video','YouTube のチャプターがある動画はそれを取り込みます（無料・時刻が正確）。無い動画と Drive の動画は、字幕から検出します。':'Videos that have YouTube chapters import those (free, exact times). Other videos and Drive videos are detected from the subtitles.','追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。':'Bookmarks are only added; existing ones are never removed. You can stop at any time.','字幕が無い動画':'Videos without subtitles','飛ばす':'Skip','先に字幕を作ってから検出する':'Create subtitles first, then detect','作る字幕の言語':'Subtitle language','追加した動画:':'Videos updated:',
+    '📑 自動ブックマークを作成中':'📑 Creating auto bookmarks','動画ごとの件数':'Count per video','ブックマークの数（字幕から検出するとき）':'Number of bookmarks (when detecting from subtitles)','ここで選ぶと全部の動画に入ります。下の「動画ごとの件数」で1本ずつ直せます。':'Choosing here applies to every video. You can change each one under “Count per video” below.','長さに合わせる':'Match the length','動画の長さから件数を割り出します（長い動画ほど多く）':'Works out the count from each video’s length (more for longer videos)','長さが分かりません':'Length unknown','YouTubeの動画だけで使えます':'Available for YouTube videos only','YouTubeのチャプターを取り込んで、ブックマークにします。':'Imports the YouTube chapters as bookmarks.','自動ブックマークは YouTube の動画だけで使えます':'Auto bookmarks are available for YouTube videos only','動画ごとの区切り':'Per video','YouTube のチャプターがある動画はそれを取り込みます（無料・時刻が正確）。無い動画と Drive の動画は、字幕から検出します。':'Videos that have YouTube chapters import those (free, exact times). Other videos and Drive videos are detected from the subtitles.','追加するだけで、今あるブックマークは消しません。途中でいつでも中止できます。':'Bookmarks are only added; existing ones are never removed. You can stop at any time.','字幕が無い動画':'Videos without subtitles','飛ばす':'Skip','先に字幕を作ってから検出する':'Create subtitles first, then detect','作る字幕の言語':'Subtitle language','追加した動画:':'Videos updated:',
     // マインドマップの動画の取込み（v53.175）
     '動画の取込み':'Import videos','動画を取り込む（一覧から選んでドラッグでマップへ）':'Import videos (pick from the list and drag onto the map)','ループ・★・動画の名前で探す':'Search loops, ★ and videos','ループ・★ のブックマークがありません':'No loops or ★ bookmarks','マスター':'Master',
     // マップの動画が再生できないとき（v53.173）
@@ -2661,6 +2661,11 @@
     [/^動画全体にまんべんなく（平均 約(\d+)(分|秒)ごと）$/,
       (m, n, u) => `Spread evenly over the whole video (about every ${n} ${u === '分' ? 'min' : 'sec'})`],
     // ── まとめて作る画面（v53.181）: 平均の幅・動画ごとの行 ──
+    [/^約(\d+)(分|秒)ごと$/, (m, n, u) => `About every ${n} ${u === '分' ? 'min' : 'sec'}`],
+    [/^どの動画も(\d+)件(?:（(動画によって )?平均 約(\d+)(分|秒)(?:〜約(\d+)(分|秒))?ごと）)?$/,
+      (m, n, _v, a, au, b, bu) => `${n} for every video${a ? ` (about every ${a} ${au === '分' ? 'min' : 'sec'}${b ? ` – ${b} ${bu === '分' ? 'min' : 'sec'}` : ''})` : ''}`],
+    [/^長さ (?:(\d+)時間)?(?:(\d+)分)?(?:(\d+)秒)? → 約(?:(\d+)分)?(?:(\d+)秒)?ごと$/,
+      (m, h, mi, se, am, as) => `Length ${[h && h + ' h', mi && mi + ' min', se && se + ' s'].filter(Boolean).join(' ')} → about every ${[am && am + ' min', as && as + ' s'].filter(Boolean).join(' ')}`],
     [/^動画全体にまんべんなく（平均 約(\d+)(分|秒)〜約(\d+)(分|秒)ごと）$/,
       (m, a, au, b, bu) => `Spread evenly over the whole video (about every ${a} ${au === '分' ? 'min' : 'sec'} – ${b} ${bu === '分' ? 'min' : 'sec'})`],
     [/^(?:長さ (?:(\d+)時間)?(?:(\d+)分)?(?:(\d+)秒)?|長さが分かりません) ・ (\d+)件(?: → 約(?:(\d+)分)?(?:(\d+)秒)?ごと)?$/,

@@ -113,19 +113,32 @@ console.log('── ③ 飛ばすで開始 ──');
 const before2 = await pg.evaluate(() => JSON.stringify(window.videos[1]));
 // 件数は1本のときと同じ見せ方（押す形・「平均 約◯分ごと」）。動画ごとに 長さ・件数 → 何秒ごと（v53.181）
 const p0 = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('.bulk-chap-opt')].map(b => [b.dataset.g, b.classList.contains('on'), b.querySelector('.bulk-chap-opt-d').textContent]),
-  rows: [...document.querySelectorAll('.bulk-chap-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), sel: !!document.querySelector('select#bulk-chap-count') }));
+  rows: [...document.querySelectorAll('.bulk-chap-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim() + ' #' + (r.querySelector('.bulk-chap-row-n')?.value || '')), sel: !!document.querySelector('select#bulk-chap-count') }));
 ck('②b 件数は押す形で 5〜60件・20件が選ばれている・プルダウンではない', p0.opts.map(o => o[0]).join() === '5,10,20,30,40,50,60' && p0.opts.filter(o => o[1]).map(o => o[0]).join() === '20' && !p0.sel, p0.opts);
-ck('②b 選択肢に1本のときと同じ「動画全体にまんべんなく（平均 約1分ごと）」（30分の動画・20件）', p0.opts.find(o => o[0] === '20')[2] === '動画全体にまんべんなく（平均 約1分ごと）' && p0.opts.find(o => o[0] === '5')[2] === '動画全体にまんべんなく（平均 約6分ごと）', p0.opts);
-ck('②b 動画ごとに「長さ 30分 ・ 20件 → 約1分30秒ごと」', p0.rows.length === 2 && /1\. Drive教則1 長さ 30分 ・ 20件 → 約1分30秒ごと/.test(p0.rows[0]) && /2\. YT字幕なし 長さ 30分 ・ 20件 → 約1分30秒ごと/.test(p0.rows[1]), p0.rows);
+ck('②b 選択肢に1本のときと同じ「動画全体にまんべんなく（平均 約1分ごと）」（30分の動画・20件）', p0.opts.find(o => o[0] === '20')[2] === 'どの動画も20件（平均 約1分ごと）' && p0.opts.find(o => o[0] === '5')[2] === 'どの動画も5件（平均 約6分ごと）', p0.opts);
+ck('②b 動画ごとに「長さ 30分 ・ 20件 → 約1分30秒ごと」', p0.rows.length === 2 && /1\. Drive教則1 件 長さ 30分 → 約1分30秒ごと #20/.test(p0.rows[0]) && /2\. YT字幕なし 件 長さ 30分 → 約1分30秒ごと #20/.test(p0.rows[1]), p0.rows);
 await pg.fill('#bulk-chap-num', '１５');
-const p1 = await pg.evaluate(() => ({ row: document.querySelector('.bulk-chap-row').textContent.replace(/\s+/g, ' ').trim(), on: document.querySelectorAll('.bulk-chap-opt.on').length, v: document.getElementById('bulk-chap-count').value }));
-ck('②b 自分で決める（全角の 15）: 行が「15件 → 約2分ごと」に変わり、選択肢の印は外れる', /15件 → 約2分ごと/.test(p1.row) && p1.on === 0 && p1.v === '15', p1);
+const p1 = await pg.evaluate(() => ({ row: document.querySelector('.bulk-chap-row-n').value + '件 ' + document.querySelector('.bulk-chap-row').textContent.replace(/\s+/g, ' ').trim(), on: document.querySelectorAll('.bulk-chap-opt.on').length, v: document.getElementById('bulk-chap-count').value }));
+ck('②b 自分で決める（全角の 15）: 行が「15件 → 約2分ごと」に変わり、選択肢の印は外れる', /^15件 .*→ 約2分ごと/.test(p1.row) && p1.on === 0 && p1.v === '15', p1);
 await pg.fill('#bulk-chap-num', '500');
 const p2 = await pg.evaluate(() => ({ hint: document.getElementById('bulk-chap-numhint').textContent, v: document.getElementById('bulk-chap-count').value }));
 ck('②b 範囲の外（500）は知らせて、件数は前のまま', /1〜100の数字で入れてください/.test(p2.hint) && p2.v === '15', p2);
+// 動画ごとの件数（v53.182・オーナー「各動画ごとに任意の件数を選ばせてくれないと一律じゃおかしくなる」）
+await pg.evaluate(() => { window.videos.find(v => v.id === 'AAAAAAAAAAA').duration = 600; });
+await pg.click('.bulk-chap-ev[data-s="180"]');
+const e1 = await pg.evaluate(() => ({ n: [...document.querySelectorAll('.bulk-chap-row-n')].map(i => i.value), d: [...document.querySelectorAll('.bulk-chap-row-d')].map(x => x.textContent), on: document.querySelectorAll('.bulk-chap-opt.on').length }));
+ck('②c 「約3分ごと」: 30分の動画は10件・10分の動画は3件（長さから割り出す）・件数の選択肢の印は外れる', e1.n.join() === '10,3' && /約3分ごと/.test(e1.d[0]) && /約3分20秒ごと/.test(e1.d[1]) && e1.on === 0, e1);
+await pg.fill('.bulk-chap-row[data-id="AAAAAAAAAAA"] .bulk-chap-row-n', '6');
+const e2 = await pg.evaluate(() => ({ n: [...document.querySelectorAll('.bulk-chap-row-n')].map(i => i.value), d: document.querySelector('.bulk-chap-row[data-id="AAAAAAAAAAA"] .bulk-chap-row-d').textContent, foc: document.activeElement?.className }));
+ck('②c 1本だけ 6件に直す: その行だけ「約1分40秒ごと」・ほかの行は変わらない・打っている欄は作り直さない', e2.n.join() === '10,6' && /約1分40秒ごと/.test(e2.d) && e2.foc === 'bulk-chap-row-n', e2);
+await pg.fill('.bulk-chap-row[data-id="AAAAAAAAAAA"] .bulk-chap-row-n', '0');
+const e3 = await pg.evaluate(() => document.querySelector('.bulk-chap-row[data-id="AAAAAAAAAAA"] .bulk-chap-row-d').textContent);
+ck('②c 範囲の外（0）はその行に知らせる', /1〜100の数字で入れてください/.test(e3), e3);
+if (process.argv[2]) { await pg.evaluate(() => document.getElementById('bulk-chap-rows').scrollIntoView({ block: 'center' })); await pg.screenshot({ path: process.argv[2] + '/bulk-chap-rows.png' }).catch(() => {}); }
+await pg.evaluate(() => { window.videos.find(v => v.id === 'AAAAAAAAAAA').duration = 1800; });
 await pg.click('.bulk-chap-opt[data-g="10"]');
-const p3 = await pg.evaluate(() => ({ row: document.querySelector('.bulk-chap-row').textContent.replace(/\s+/g, ' ').trim(), num: document.getElementById('bulk-chap-num').value, on: [...document.querySelectorAll('.bulk-chap-opt.on')].map(b => b.dataset.g).join() }));
-ck('②b 10件を押すと行が「10件 → 約3分ごと」・入力欄は空に戻る', /10件 → 約3分ごと/.test(p3.row) && p3.num === '' && p3.on === '10', p3);
+const p3 = await pg.evaluate(() => ({ row: document.querySelector('.bulk-chap-row-n').value + '件 ' + document.querySelector('.bulk-chap-row').textContent.replace(/\s+/g, ' ').trim(), num: document.getElementById('bulk-chap-num').value, on: [...document.querySelectorAll('.bulk-chap-opt.on')].map(b => b.dataset.g).join() }));
+ck('②b 10件を押すと行が「10件 → 約3分ごと」・入力欄は空に戻る', /^10件 .*→ 約3分ごと/.test(p3.row) && p3.num === '' && p3.on === '10', p3);
 await pg.click('#bulk-chap-go');
 await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
 const r3 = await pg.evaluate(() => ({ ai: window.__ai, v1: window.videos[0].bookmarks, v2: JSON.stringify(window.videos[1]), v3: window.videos[2].bookmarks.length, saves: window.__saves,
@@ -149,6 +162,7 @@ await pg.evaluate(() => { window.__ai.length = 0;
     if (id === 'BBBBBBBBBBB') return { ok: false, error: '枠切れ' };
     window.__docs[id] = { tracks: { ja: { srt: window.__SRT } } };   // 字幕の文書（名前の後ろが動画ID）
     return { ok: true, cost: 0.05 }; }; });
+await pg.fill('.bulk-chap-row[data-id="AAAAAAAAAAA"] .bulk-chap-row-n', '7');
 await pg.selectOption('#bulk-chap-nosub', 'make');
 const langShown = await pg.evaluate(() => getComputedStyle(document.getElementById('bulk-chap-langrow')).display !== 'none');
 ck('⑤ 「先に字幕を作ってから検出する」を選ぶと字幕の言語を聞く（最初に全部聞く）', langShown);
@@ -156,7 +170,7 @@ await pg.click('#bulk-chap-go');
 await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
 const r5 = await pg.evaluate(() => ({ subs: window.__subCalls, ai: window.__ai, bm: window.videos[2].bookmarks.filter(b => b.auto === 'chapter').length, txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' ') }));
 ck('⑤ 字幕が無い動画にだけ、字幕の一括生成と同じ呼び方（言語・対話なし・既存は飛ばす）で字幕を作る', r5.subs.length === 1 && r5.subs[0].id === 'AAAAAAAAAAA' && JSON.stringify(r5.subs[0].preset) === '{"subLang":"ja","silent":true,"existing":"skip"}', r5.subs);
-ck('⑤ そのあと字幕から検出してブックマークが入る', r5.ai.length === 1 && r5.ai[0].src === 'transcript' && r5.bm >= 8, { ai: r5.ai, bm: r5.bm });
+ck('⑤ そのあと字幕から検出してブックマークが入る（その動画に入れた 7件で頼む）', r5.ai.length === 1 && r5.ai[0].src === 'transcript' && r5.ai[0].count === 7 && r5.bm >= 5, { ai: r5.ai, bm: r5.bm });
 ck('⑤ 結果: 追加した動画 1本・失敗 0本・字幕の料金も足す（$0.06）', /追加した動画: 1本/.test(r5.txt) && /失敗: 0本/.test(r5.txt) && /\$0\.06/.test(r5.txt), r5.txt);
 
 console.log('── ⑥ 字幕を作れなかった ──');
@@ -188,7 +202,7 @@ const d8 = await pg.evaluate(() => document.getElementById('bulk-ai-ov').textCon
 ck('⑧ 最初の画面に「YouTube のチャプターがある動画はそれを取り込みます」と書く', /YouTube のチャプターがある動画はそれを取り込みます/.test(d8), d8);
 await pg.waitForFunction(() => /YouTubeのチャプター 3個を取り込みます/.test(document.getElementById('bulk-chap-rows')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
 const w8 = await pg.evaluate(() => [...document.querySelectorAll('.bulk-chap-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-ck('⑧ 動画ごとの行: チャプターのある動画は「YouTubeのチャプター 3個を取り込みます」・調べられない動画は 長さ・件数 → 何秒ごと', /YTチャプターあり YouTubeのチャプター 3個を取り込みます/.test(w8[0]) && /YT調べられない 長さ 10分 ・ 20件 → 約30秒ごと/.test(w8[1]), w8);
+ck('⑧ 動画ごとの行: チャプターのある動画は「YouTubeのチャプター 3個を取り込みます」・調べられない動画は 長さ・件数 → 何秒ごと', /YTチャプターあり YouTubeのチャプター 3個を取り込みます/.test(w8[0]) && /YT調べられない 件 長さ 10分 → 約30秒ごと/.test(w8[1]), w8);
 await pg.selectOption('#bulk-chap-nosub', 'make');
 await pg.click('#bulk-chap-go');
 await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
