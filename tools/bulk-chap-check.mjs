@@ -82,7 +82,7 @@ await pg.evaluate((SRT) => {
     if (u.startsWith('/api/ai-summary')) { const b = JSON.parse(o.body); window.__ai.push({ src: b.source, count: b.chapOpts && b.chapOpts.count, title: b.title });
       const n = (b.chapOpts && b.chapOpts.count) || 20;
       const items = Array.from({length: n}, (_, i) => ({ title: 'ブックマーク' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
-      return new Promise(res => setTimeout(() => res(new Response(JSON.stringify({ summary: JSON.stringify({ items }), costUsd: 0.01 }), { status: 200 })), window.__slow || 0)); }
+      return new Promise(res => setTimeout(() => res(new Response(JSON.stringify({ summary: JSON.stringify(window.__aiOut ? window.__aiOut(items) : { items }), costUsd: 0.01 }), { status: 200 })), window.__slow || 0)); }
     if (u.includes('googleapis.com/drive')) {
       const n = /FILE2/.test(u) ? 2 : 1;
       const body = /files\?q=/.test(u) ? { files: [{ id: 'SUB1', name: 'Drive教則1.srt' }, { id: 'FILE1', name: 'Drive教則1.mp4' }] } : { id: 'FILE' + n, name: 'Drive教則' + n + '.mp4', parents: ['P'] };
@@ -279,6 +279,21 @@ ck('⑨ ほかの人の作り方の画面: 「YouTubeのチャプターを取得
 await pg.evaluate(() => { window._chapStop?.(); document.getElementById('vp-flow-win')?.remove(); });
 await pg.evaluate(() => { window._firebaseCurrentUser = () => ({ uid:'u1', email:'okujournal' + '@gmail.com', getIdToken: async () => 'tok' }); });
 ck('⑨ AI は呼ばれていない', (await pg.evaluate(() => window.__ai.length)) === 0);
+console.log('── ⑪ 0件のとき、どこで0件になったかを言う ──');
+const run11 = (out, dur) => pg.evaluate(async ([out, dur]) => { const v = window.videos[0]; const keep = JSON.stringify(v.bookmarks), kd = v.duration; v.bookmarks = []; if (dur) v.duration = dur;
+  window.__aiOut = new Function('items', out);
+  const r = await window.vpGenChapters(v.id, { silent: true, via: 'sub', grain: '20' });
+  const res = { ok: !!r.ok, err: r.error || '', n: v.bookmarks.length, id: v.id }; window.__aiOut = null; v.bookmarks = JSON.parse(keep); v.duration = kd; return res; }, [out, dur || 0]);
+const z1 = await run11('return { items: [] }');
+ck('⑪ AI が1件も返さない: 「字幕は◯行読めて AI に渡しましたが、AI が1件も返しませんでした」・何も書かない', !z1.ok && z1.n === 0 && /字幕は\d+行読めて AI に渡しましたが、AI が1件も返しませんでした/.test(z1.err), z1);
+const z2 = await run11('return { items: items.map(x => ({ title: x.title, start: "不明" })) }');
+ck('⑪ 時刻が読めない: 「AI は20件返しましたが、時刻を読み取れませんでした」', !z2.ok && /AI は20件返しましたが、時刻を読み取れませんでした/.test(z2.err), z2);
+const z3 = await run11('return { items: items.map((x, i) => ({ title: x.title, start: (100 + i) + ":00" })) }', 1800);
+ck('⑪ 時刻が全部動画の長さより後ろ: 件数と動画の長さを言う', !z3.ok && /20件の時刻が動画の長さ 30:00 より後ろでした/.test(z3.err), z3);
+const z4 = await run11('return items');
+ck('⑪ 配列そのままで返ってきても読んで作る', z4.ok && z4.n > 0, z4);
+const z5 = await run11('return { chapters: items.map(x => ({ title: x.title, start: "[" + x.start + "]" })) }');
+ck('⑪ chapters の名前・[0:15] の形の時刻でも読んで作る', z5.ok && z5.n > 1, z5);
 ck('JSエラーなし', errs.length === 0, errs);
 console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ 自動ブックマークをまとめて作れる（足すだけ・字幕が無い動画は選んだとおり）');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

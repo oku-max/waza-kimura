@@ -5661,7 +5661,8 @@ function _chapFmt(sec) {
 // "1:02:03" / "12:34" / "754"（秒だけ）を秒に。読めなければ null
 function _chapSec(v) {
   if (typeof v === 'number' && isFinite(v)) return Math.max(0, v);
-  const s = String(v == null ? '' : v).trim();
+  // 字幕の行の頭と同じ形（[0:15]）のまま返ってくることがあるので、囲みは外して読む
+  const s = String(v == null ? '' : v).trim().replace(/^[\[(（【]\s*/, '').replace(/\s*[\])）】]$/, '');
   const m = s.match(/^(?:(\d{1,3}):)?(\d{1,3}):(\d{1,2})(?:[.,](\d{1,3}))?$/);
   if (m) {
     const ms = m[4] ? Number((m[4] + '00').slice(0, 3)) / 1000 : 0;
@@ -5696,6 +5697,25 @@ function _vttToTranscript(vtt, maxChars) {
   return { text, cues, clipped };
 }
 
+// AIの返しからブックマークの並びを取り出す。決まりの形は {items:[…]} だが、
+// 配列そのまま・chapters / bookmarks の名前で返ってきても読む（読めずに0件にしない）。
+function _chapItemsOf(parsed) {
+  if (Array.isArray(parsed)) return parsed;
+  const p = parsed || {};
+  for (const k of ['items', 'chapters', 'bookmarks']) if (Array.isArray(p[k])) return p[k];
+  return [];
+}
+// ブックマークが0件だったときの知らせ。どこで0件になったかを言う（推測は書かない・数えた事実だけ）。
+function _chapEmptyWhy(why, duration) {
+  const base = 'ブックマークを検出できませんでした';
+  if (!why) return base;
+  const fed = why.lines ? `字幕は${why.lines}行読めて AI に渡しましたが、` : '';
+  if (!why.got) return `${base}（${fed}AI が1件も返しませんでした。もう一度試すと作れることがあります）`;
+  if (why.badTime >= why.got) return `${base}（AI は${why.got}件返しましたが、時刻を読み取れませんでした）`;
+  if (why.overDur) return `${base}（AI は${why.got}件返しましたが、${why.overDur}件の時刻が動画の長さ ${_formatTime(duration)} より後ろでした。字幕の時刻か、記録されている動画の長さが合っていません）`;
+  return `${base}（AI は${why.got}件返しましたが、使えるものが残りませんでした）`;
+}
+
 // AIの返しを掃除する。時刻順に並べ、近すぎる区切り・動画の終わり際は落とす。
 function _normalizeChapters(items, opts) {
   const o = opts || {};
@@ -5704,11 +5724,16 @@ function _normalizeChapters(items, opts) {
   const minSec   = o.minSec   != null ? Number(o.minSec)   : CHAP_MIN_SEC;
   const maxCount = o.maxCount != null ? Number(o.maxCount) : CHAP_MAX_COUNT;
   const out = [];
+  // 何件受け取り、なぜ落としたか（0件になったとき、理由を画面に出すため。o.stats を渡した呼び出しだけ）
+  const st = o.stats || {};
+  st.got = 0; st.badTime = 0; st.overDur = 0; st.badEx = '';
   for (const it of (Array.isArray(items) ? items : [])) {
-    const t = _chapSec(it?.start ?? it?.time ?? it?.t);
-    if (t == null) continue;
+    st.got++;
+    const rawT = it?.start ?? it?.time ?? it?.t;
+    const t = _chapSec(rawT);
+    if (t == null) { st.badTime++; if (!st.badEx) st.badEx = String(rawT).slice(0, 40); continue; }
     // 終わり際の区切りは使いどころが無い（数秒しか中身が無いものはAIの取り違え）
-    if (dur && t > dur - 5) continue;
+    if (dur && t > dur - 5) { st.overDur++; continue; }
     // AIの生の返し（title/summary）と、変換済みチャプター（label/note）のどちらも受ける
     const rawTitle = it?.title != null ? it.title : it?.label;
     const rawNote  = it?.summary != null ? it.summary : it?.note;
@@ -6964,7 +6989,7 @@ window.vpGenChapters = async function(id, preset) {
       const grain    = _chapGrain(grainKey);
       // count＝選んだ件数（全体にまんべんなく）。maxCount は前の版のサーバー向けの写し
       const freeOpts = { count: grain.count, minSec: _chapMinSec(grain, duration), maxCount: grain.count, titleLen: grain.titleLen };
-      let chaps = [], cost = 0, noteSrc = '', warn = '', divs = [];
+      let chaps = [], cost = 0, noteSrc = '', warn = '', divs = [], why = null;
 
       if (via === 'yt') {
         // 2a-0. YouTubeに埋め込まれたチャプターをそのまま取り込む。AIも課金も通らない。
@@ -7019,7 +7044,8 @@ window.vpGenChapters = async function(id, preset) {
         const r = await post({ idToken, mode: 'chapters', source: 'transcript', transcript,
                                chapOpts: freeOpts, ...ctxFields });
         cost += Number(r.d.costUsd) || 0;
-        chaps   = _snapChapters(_normalizeChapters(r.parsed?.items, { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count }), cues);
+        why = { lines: transcript ? transcript.split('\n').length : 0 };
+        chaps   = _snapChapters(_normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why }), cues);
         divs    = _chapSections(r.parsed?.sections, chaps);
         noteSrc = '字幕から検出';
         if (clipped || r.d.clipped) warn = '字幕が長いため後半は読み取れていません';
@@ -7027,13 +7053,18 @@ window.vpGenChapters = async function(id, preset) {
       } else {
         const r = await post({ idToken, mode: 'chapters', ...videoSrc, chapOpts: freeOpts, ...ctxFields });
         cost += Number(r.d.costUsd) || 0;
-        chaps   = _normalizeChapters(r.parsed?.items, { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count });
+        why = {};
+        chaps   = _normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why });
         divs    = _chapSections(r.parsed?.sections, chaps);
         noteSrc = '動画から検出';
       }
 
       totalCost += cost;
-      if (!chaps.length) return fail('ブックマークを検出できませんでした');
+      // 0件のときは、どこで0件になったかを書く（「字幕あるのに」と言われても画面から理由が分からなかった v53.187）
+      if (!chaps.length) {
+        if (why) console.warn('[chapters] 0件:', JSON.stringify(why), '/ 動画の長さ', duration);
+        return fail(_chapEmptyWhy(why, duration));
+      }
       // 検出したチャプターが動画の終わりよりずっと手前で止まっていたら、黙って出さずにそう書く（v52.965）
       if (via !== 'list' && via !== 'yt' && duration >= 600) {
         const lastT = chaps[chaps.length - 1].time;
