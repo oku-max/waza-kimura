@@ -221,6 +221,22 @@ ck('⑧ その動画には AI を呼ばない・字幕を作らない・Google �
 ck('⑧ 調べられなかった動画は今までどおり字幕からの検出へ回る（字幕を作ってから検出）', r8.subs.join() === 'CCCCCCCCCCC' && r8.ai.join() === 'YT調べられない' && r8.cbm >= 5, r8);
 ck('⑧ 結果: 追加した動画 2本・うち YouTube のチャプターから 1本', /追加した動画: 2本/.test(r8.txt) && /うち YouTube のチャプターから: 1本/.test(r8.txt), r8.txt);
 
+console.log('── ②d 長さに合わせる: 自分で間隔を入れる（v53.186）──');
+await pg.evaluate(() => { const base = { tb:[], cat:[], pos:[], tags:[] };
+  window.videos.push({ ...base, id:'gd-FILE41', pt:'gdrive', title:'間隔A', duration:900, bookmarks:[] }, { ...base, id:'gd-FILE42', pt:'gdrive', title:'間隔B', duration:90, bookmarks:[] }); });
+await openDlg(['gd-FILE41', 'gd-FILE42']); await pg.click('#bulk-vpanel-body button[onclick="bulkChapRun()"]'); await pg.waitForSelector('#bulk-chap-go');
+const evN = () => pg.evaluate(() => [...document.querySelectorAll('.bulk-chap-row-n')].map(i => i.value).join());
+await pg.fill('#bulk-chap-evnum', '45');
+ck('②d 45秒ごと → 15分の動画 20件・1分30秒の動画 2件', (await evN()) === '20,2', await evN());
+await pg.selectOption('#bulk-chap-evunit', '60'); await pg.fill('#bulk-chap-evnum', '5');
+ck('②d 5分ごと → 3件・短い動画は1件（1件より少なくしない）', (await evN()) === '3,1', await evN());
+await pg.selectOption('#bulk-chap-evunit', '1'); await pg.fill('#bulk-chap-evnum', '2');
+ck('②d 2秒ごと → 100件で頭打ち・短い動画は45件', (await evN()) === '100,45', await evN());
+await pg.fill('#bulk-chap-evnum', '0');
+ck('②d 0 は読まない（前のまま）・赤で知らせる', (await evN()) === '100,45' && /1以上の数字/.test(await pg.evaluate(() => document.getElementById('bulk-chap-evhint').textContent)));
+await pg.click('#bulk-chap-opts .bulk-chap-opt[data-g="10"]');
+ck('②d 件数を選ぶと間隔の欄は空になり全部10件', (await evN()) === '10,10' && (await pg.inputValue('#bulk-chap-evnum')) === '', await evN());
+await pg.evaluate(() => { document.getElementById('bulk-ai-ov')?.remove(); window.videos = window.videos.filter(v => !/^gd-FILE4[12]$/.test(v.id)); });
 console.log('── ⑩ 仕切り ──');
 ck('⑩ YouTube のチャプター3個の動画（6本未満）: 仕切りを探さない・入れない', !r8.txt.includes('NaN') && (await pg.evaluate(() => !(window.videos.find(x => x.id === 'DDDDDDDDDDD').bmDividers || []).length && !(window.__div || []).some(d => d.title === 'YTチャプターあり'))));
 const c10 = await pg.evaluate(() => { const c = window.videos.find(x => x.id === 'CCCCCCCCCCC'); const bm = c.bookmarks.slice().sort((a, b) => a.time - b.time);

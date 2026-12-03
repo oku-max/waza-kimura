@@ -998,18 +998,39 @@ window._bulkChapEvery = function(sec) {
   if (!_bulkChapSt) return;
   _bulkChapSt.every = Number(sec) || 0; _bulkChapSt.per = {};
   const num = document.getElementById('bulk-chap-num'); if (num) num.value = '';
+  const ev = document.getElementById('bulk-chap-evnum'); if (ev) ev.value = '';
+  _bulkChapEvHint();
+  _bulkChapPaint();
+};
+// 自分で入れた間隔（v53.186・オーナー「一括にも自分で間隔を入れる欄がいる」）。数字＋秒ごと／分ごと。
+// 読めない間は前の選び方のまま。件数は今までと同じ _bulkChapCountFor（1本あたり1〜100件に収める）
+function _bulkChapEvHint(bad) {
+  const h = document.getElementById('bulk-chap-evhint'); if (!h) return;
+  h.textContent = bad ? '1以上の数字で入れてください' : '1本あたり1〜100件に収めます';
+  h.style.color = bad ? 'var(--red,#e05a4a)' : 'var(--text3)';
+}
+window._bulkChapEveryNum = function() {
+  if (!_bulkChapSt) return;
+  const inp = document.getElementById('bulk-chap-evnum'), unit = document.getElementById('bulk-chap-evunit');
+  const t = String(inp?.value || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  if (!t) { _bulkChapEvHint(false); return; }
+  if (!/^\d+$/.test(t) || Number(t) < 1) { _bulkChapEvHint(true); return; }
+  _bulkChapEvHint(false);
+  _bulkChapSt.every = Number(t) * (Number(unit?.value) || 1); _bulkChapSt.per = {};
+  const num = document.getElementById('bulk-chap-num'); if (num) num.value = '';
   _bulkChapPaint();
 };
 window._bulkChapPick = function(k) {
   if (!_bulkChapSt) return;
   _bulkChapSt.n = Number(k) || 20; _bulkChapSt.every = 0; _bulkChapSt.per = {};
   const num = document.getElementById('bulk-chap-num'); if (num) num.value = '';
+  const ev = document.getElementById('bulk-chap-evnum'); if (ev) ev.value = '';
   _bulkChapPaint();
 };
 window._bulkChapNum = function(val) {
   if (!_bulkChapSt) return;
   const n = window._vpChapKit?.countOf?.(val);
-  if (n) { _bulkChapSt.n = n; _bulkChapSt.every = 0; _bulkChapSt.per = {}; }   // 読めない間は、前に選んだ件数のまま
+  if (n) { _bulkChapSt.n = n; _bulkChapSt.every = 0; _bulkChapSt.per = {}; const ev = document.getElementById('bulk-chap-evnum'); if (ev) ev.value = ''; }   // 読めない間は、前に選んだ件数のまま
   _bulkChapPaint();
 };
 
@@ -1051,6 +1072,14 @@ export function bulkChapRun() {
             <button class="bulk-chap-ev" data-s="${sec}" onclick="_bulkChapEvery(${sec})"
               style="padding:6px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--text);border:1.5px solid var(--border);background:transparent">${lb}</button>`).join('')}
         </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
+          <span style="font-size:11.5px;color:var(--text2)">自分で決める</span>
+          <input id="bulk-chap-evnum" inputmode="numeric" placeholder="例 45" autocomplete="off" oninput="_bulkChapEveryNum()"
+            style="width:70px;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;text-align:right;font-family:inherit;outline:none">
+          <select id="bulk-chap-evunit" onchange="_bulkChapEveryNum()" style="padding:6px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit">
+            <option value="1">秒ごと</option><option value="60">分ごと</option></select>
+        </div>
+        <div id="bulk-chap-evhint" style="font-size:10.5px;color:var(--text3);margin-top:4px">1本あたり1〜100件に収めます</div>
       </div>
       <div id="bulk-chap-opts" style="display:flex;flex-direction:column;gap:7px">
         ${(K.keys || ['5', '10', '20', '30', '40', '50', '60']).map(k => `
