@@ -2200,6 +2200,14 @@
     "前に自動で作ったチャプターを消して入れ替える": "Replace the chapters created automatically last time",
     "✔ ブックマークに追加": "✔ Add to bookmarks",
     "チャプターを検出できませんでした": "No chapters were detected",
+    '自動ブックマークを一括作成中': 'Creating auto bookmarks in bulk',
+    '字幕を一括作成中': 'Creating subtitles in bulk',
+    '自動ブックマークの一括作成が終わりました': 'Bulk auto bookmarks finished',
+    '自動ブックマークの一括作成を中止しました': 'Bulk auto bookmarks stopped',
+    '字幕の一括作成が終わりました': 'Bulk subtitles finished',
+    '字幕の一括作成を中止しました': 'Bulk subtitles stopped',
+    '結果を見る': 'See results',
+    '一括作成': 'Bulk',
     "チャプターを取得できませんでした": "Could not get the chapters",   // サーバー側の生成失敗メッセージ
     "チャプター一覧を取得できませんでした": "Could not read the chapter list",
     "追加できるチャプターがありませんでした": "No new chapters to add",
@@ -2241,6 +2249,8 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '# / # 本': '# / #',
+    '完了 # ／ 失敗 #': 'Done # / Failed #',
     '#本あたりの件数':'Bookmarks per video','#本あたり#〜#件に収めます':'Kept within #–# per video','#以上の数字で入れてください':'Enter a number of # or more','#件になります。#件までなので、間隔を長くしてください':'That makes # bookmarks. The limit is #, so use a longer interval.','この動画では #件':'# in this video','ブックマークが#本以上できた動画だけ。今ある仕切りがある動画は触りません。検出で仕切りが付かなかった動画と YouTube のチャプターを取り込んだ動画は、ブックマークの名前の一覧だけを AI に送って探します（少額）。':'Only for videos that end up with # or more bookmarks. Videos that already have dividers are left alone. For videos where detection added no dividers, and for imported YouTube chapters, only the list of bookmark names is sent to the AI (small cost).','仕切りを入れた動画: #本（仕切り #本）':'Videos with dividers added: # (# dividers)','#件減らす':'One fewer','#件増やす':'One more','ブックマークの数（字幕から検出するとき・#本あたり）':'Number of bookmarks (per video, when detecting from subtitles)','#本ずつ順番に、ブックマークを作って追加します。確認画面は出しません。':'Videos are processed one at a time and bookmarks are added. No review screen is shown.','#〜#の数字で入れてください':'Enter a number from # to #','うち YouTube のチャプターから: #本':'From YouTube chapters: #','#本ずつ順番に、字幕からブックマークを検出して追加します。確認画面は出しません。':'Videos are processed one at a time: bookmarks are detected from the subtitles and added. No review screen is shown.','字幕を作る動画は、#本ごとに字幕生成の時間と料金がかかります。':'Each video that needs subtitles takes the time and cost of subtitle generation.','すでに自動ブックマークがある #本は飛ばします':'# video(s) that already have auto bookmarks will be skipped','（ブックマーク #件）':' (# bookmarks)','字幕が無いので飛ばした: #本':'Skipped (no subtitles): #','未処理: #本':'Not processed: #','失敗: #本':'Failed: #','スキップ: #本':'Skipped: #',
     'YouTube から再生できないと返ってきました（コード #）':'YouTube reported that it cannot play this video (code #)',
     'ファイルごとに別々（#人）':'Different per file (#)','既存 #本':'# existing','#つのプレイリストに分かれます':'Split into # playlists','ほか #件':'# more',

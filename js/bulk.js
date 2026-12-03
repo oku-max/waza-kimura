@@ -731,11 +731,39 @@ function _bulkAiOverlay(html) {
   ov.innerHTML = `<div onclick="event.stopPropagation()" style="background:var(--surface);border:1.5px solid var(--border);
       border-radius:14px;padding:18px 20px;width:min(430px,100%);max-height:82vh;overflow-y:auto;
       box-shadow:0 12px 40px rgba(0,0,0,.35)">${html}</div>`;
+  if (_bulkAiMin && !window.wkAiJobs?.get('bulk')) _bulkAiMin = false;   // 帯を ✕ で消した後は、ふつうに出す
+  ov.style.display = _bulkAiMin ? 'none' : 'flex';   // 「閉じて続ける」の間は出さない（中身は作っておく）
   return ov;
 }
-function _bulkAiClose() { document.getElementById('bulk-ai-ov')?.remove(); }
+function _bulkAiClose() { document.getElementById('bulk-ai-ov')?.remove(); _bulkAiMin = false; window.wkAiJobs?.clear('bulk'); }
+
+// ── 閉じて続ける（v53.188・オーナー「この画面から他の画面に遷移できないから、これやってるときはなんもできない」）──
+// 進み具合の窓を隠して、左下の AI の帯（ほかの AI の作業と同じ1本）に出す。帯を押すと窓に戻る。
+// 作業そのものは同じ（1本ずつ）。隠している間に終わったら、帯が「結果を見る」になる（勝手に窓を出さない）。
+// 状態は画面の中だけ。
+let _bulkAiMin = false, _bulkAiChipLast = null, _bulkAiRunning = false;
+// 作業中にもう一度「一括作成」を押したら、新しく始めずに今の窓へ戻る（同時に2つ走らせない）
+function _bulkAiBusy() { if (!_bulkAiRunning) return false; _bulkAiRestore(); return true; }
+function _bulkAiChip(o) {
+  _bulkAiChipLast = o;
+  if (!_bulkAiMin) return;
+  window.wkAiJobs?.set('bulk', Object.assign({ onGo: _bulkAiRestore }, o));
+}
+function _bulkAiRestore() {
+  _bulkAiMin = false;
+  window.wkAiJobs?.clear('bulk');
+  const ov = document.getElementById('bulk-ai-ov'); if (ov) ov.style.display = 'flex';
+}
+window._bulkAiMinimize = function () {
+  _bulkAiMin = true;
+  const ov = document.getElementById('bulk-ai-ov'); if (ov) ov.style.display = 'none';
+  if (_bulkAiChipLast) _bulkAiChip(_bulkAiChipLast);
+};
+const _BULK_MIN_BTN = `<button onclick="_bulkAiMinimize()" id="bulk-ai-min" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+          background:var(--surface2);color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じて続ける</button>`;
 
 export async function bulkAiRun() {
+  if (_bulkAiBusy()) return;
   const label = '字幕生成';
   const all   = [...(window.selIds || new Set())]
     .map(id => (window.videos || []).find(v => v.id === id)).filter(Boolean);
@@ -809,7 +837,7 @@ window._bulkAiStart = async function() {
 
   if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
 
-  _bulkAiAbort = false;
+  _bulkAiAbort = false; _bulkAiRunning = true;
   window.wkAiBusyBegin?.();   // 実行中はページ離脱を警告する（動画と動画の間も含めて）
   let done = 0, ok = 0, skip = 0, ng = 0, cost = 0;
   const errors = [];
@@ -828,11 +856,15 @@ window._bulkAiStart = async function() {
         完了 ${ok} ／ スキップ ${skip} ／ 失敗 ${ng}<br>
         実測コスト: <b>${_bulkAiFmtUsd(cost)}</b>
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        ${_BULK_MIN_BTN}
         <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
           background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
       </div>`);
+    _bulkAiChip({ phase: 'run', head: '字幕を一括作成中', label: `${done} / ${targets.length} 本`, title: curTitle || '', start: t0, go: '開く' });
   };
+  _bulkAiMin = false; _bulkAiChipLast = null;
+  const t0 = Date.now();
   paint('');
 
   try {
@@ -852,6 +884,7 @@ window._bulkAiStart = async function() {
     paint(v.title || v.id);
   }
   } finally {
+    _bulkAiRunning = false;
     window.wkAiBusyEnd?.();   // 途中で例外が出ても離脱警告を残さない
   }
 
@@ -873,6 +906,7 @@ window._bulkAiStart = async function() {
       <button onclick="_bulkAiCloseBtn()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
         background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じる</button>
     </div>`);
+  _bulkAiChip({ phase: ng ? 'fail' : 'done', head: stopped ? '字幕の一括作成を中止しました' : '字幕の一括作成が終わりました', label: `完了 ${ok} ／ 失敗 ${ng}`, title: '', start: 0, go: '結果を見る' });
 };
 
 window._bulkAiCancel = function() {
@@ -1035,6 +1069,7 @@ window._bulkChapNum = function(val) {
 };
 
 export function bulkChapRun() {
+  if (_bulkAiBusy()) return;
   const all   = _bulkSelVids();
   const cands = _bulkChapEligible(all);
   if (!cands.length) { window.toast?.('YouTube または Google Drive の動画が選択されていません'); return; }
@@ -1145,7 +1180,7 @@ window._bulkChapStart = async function() {
   const targets = cands.filter(v => !_bulkChapHas(v));
   if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
 
-  _bulkAiAbort = false;
+  _bulkAiAbort = false; _bulkAiRunning = true;
   window.wkAiBusyBegin?.();
   let done = 0, ok = 0, added = 0, noSubN = 0, ng = 0, cost = 0, ytN = 0, divN = 0, divV = 0;
   const errors = [];
@@ -1161,11 +1196,15 @@ window._bulkChapStart = async function() {
         <span>完了 ${ok} ／ スキップ ${noSubN} ／ 失敗 ${ng}</span><br>
         実測コスト: <b>${_bulkAiFmtUsd(cost)}</b>
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        ${_BULK_MIN_BTN}
         <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
           background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
       </div>`);
+    _bulkAiChip({ phase: 'run', head: '自動ブックマークを一括作成中', label: `${done} / ${targets.length} 本`, title: cur || '', start: t0, go: '開く' });
   };
+  _bulkAiMin = false; _bulkAiChipLast = null;
+  const t0 = Date.now();
   paint('');
 
   try {
@@ -1217,6 +1256,7 @@ window._bulkChapStart = async function() {
       paint(name);
     }
   } finally {
+    _bulkAiRunning = false;
     window.wkAiBusyEnd?.();
   }
 
@@ -1241,6 +1281,7 @@ window._bulkChapStart = async function() {
       <button onclick="_bulkAiCloseBtn()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
         background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じる</button>
     </div>`);
+  _bulkAiChip({ phase: ng ? 'fail' : 'done', head: stopped ? '自動ブックマークの一括作成を中止しました' : '自動ブックマークの一括作成が終わりました', label: `完了 ${ok} ／ 失敗 ${ng}`, title: '', start: 0, go: '結果を見る' });
   window.AF?.();   // 表のブックマークの本数などを出し直す
 };
 

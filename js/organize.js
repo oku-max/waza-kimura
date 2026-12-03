@@ -67,6 +67,17 @@ function _syncOrgTblSortUI() {
   if (sel && orgSortCol && sel.querySelector(`option[value="${orgSortCol}"]`)) sel.value = orgSortCol;
   if (btn) btn.textContent = orgSortAsc ? '↑' : '↓';
 }
+// 行（サムネ・タイトル）を押したとき。まとめて選択中はその行のチェックを入れる／外す（v53.188・
+// オーナー「一括編集状態でトラックをクリックすると動画パネルに移行してしまう」）。ふだんは再生の段（無ければ動画パネル）。
+window.orgRowTap = function (id) {
+  if (window.bulkMode) {
+    const cb = document.getElementById('org-cb-' + id);
+    if (cb) { cb.click(); return; }   // チェックを押したのと同じ道（orgTogSel）
+    return;
+  }
+  (window.wkRowDock || window.openVPanel)?.(id);
+};
+
 export function buildOrgTblSortOptions() {
   const sel = document.getElementById('org-tbl-sort-key');
   if (!sel) return;
@@ -886,9 +897,9 @@ export function renderOrg() {
         ${bulkOrg ? `<input type="checkbox" id="org-cb-${v.id}" ${selIds.has(v.id)?'checked':''} onchange="orgTogSel('${v.id}',this)" onclick="event.stopPropagation()" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer">` : ''}
       </td>
       <td class="org-td org-td-fixed org-td-fixed-thumb" style="left:${_chkW}px;width:${_thumbW}px;min-width:${_thumbW}px;${_orgThumbVisible?'padding:6px 8px':'display:none'}">
-        ${_orgThumbVisible ? `<img class="org-thumb" src="${thumb}" onerror="this.style.background='var(--surface3)'" onclick="(window.wkRowDock||openVPanel)('${v.id}')">` : ''}
+        ${_orgThumbVisible ? `<img class="org-thumb" src="${thumb}" onerror="this.style.background='var(--surface3)'" onclick="orgRowTap('${v.id}')">` : ''}
       </td>
-      <td class="org-td org-td-fixed org-td-fixed-title org-col-sep" style="left:${_titleL}px;width:${_titleW}px;min-width:${_titleW}px;max-width:${_titleW}px" onclick="(window.wkRowDock||openVPanel)('${v.id}')">
+      <td class="org-td org-td-fixed org-td-fixed-title org-col-sep" style="left:${_titleL}px;width:${_titleW}px;min-width:${_titleW}px;max-width:${_titleW}px" onclick="orgRowTap('${v.id}')">
         <div class="org-title-text">${v.title}</div>
       </td>
       ${scrollCells}
