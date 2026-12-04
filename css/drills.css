@@ -108,9 +108,9 @@ body.dark .dr-save{color:#111}
 @media (max-width:560px){.drl-kseg{display:none}}
 
 /* テーブル表示の再生の段（v53.169）: 一覧は見えたまま、PC は右・狭い画面は下。見た目はマインドマップの再生の段に合わせる */
-#drl-dock{position:fixed;z-index:60;display:none;flex-direction:column;background:#111;color:#ddd;left:0;right:0;height:52dvh;box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+#drl-dock{position:fixed;z-index:60;display:none;flex-direction:column;background:#111;color:#ddd;left:0;right:0;height:var(--drl-dk-h,52dvh);box-shadow:0 -8px 24px rgba(0,0,0,.25)}
 #drl-dock.open{display:flex}
-#drl-dock.side{left:auto;right:0;width:440px;max-width:46vw;height:auto;box-shadow:-8px 0 24px rgba(0,0,0,.25)}
+#drl-dock.side{left:auto;right:0;width:var(--drl-dk-w,440px);max-width:80vw;height:auto;box-shadow:-8px 0 24px rgba(0,0,0,.25)}
 .drl-dk-hd{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:#1a1a1a;flex-shrink:0}
 .drl-dk-ttl{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #drl-dk-vp,#drl-dk-x{background:#2a2a2a;color:#ddd;border:1px solid #3a3a3a;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
@@ -127,8 +127,8 @@ body.dark .dr-save{color:#111}
 #drl-dock .vp-bm-line{display:flex;align-items:center;gap:8px}
 #drl-dock .vp-bm-ttl{flex:1;min-width:0;color:var(--text)}
 #drl-dock .vp-loop-nm b{color:var(--text)}
-#drl-body.drl-docked-side,#libMain.drl-docked-side{padding-right:min(440px,46vw)}
-#drl-body.drl-docked:not(.drl-docked-side),#libMain.drl-docked:not(.drl-docked-side){padding-bottom:52dvh}
+#drl-body.drl-docked-side,#libMain.drl-docked-side{padding-right:min(var(--drl-dk-w,440px),80vw)}
+#drl-body.drl-docked:not(.drl-docked-side),#libMain.drl-docked:not(.drl-docked-side){padding-bottom:var(--drl-dk-h,52dvh)}
 #drillsTab tr.org-tr.drl-dk-on>td,#orgList tr.org-tr.drl-dk-on>td{background:rgba(200,131,26,.14)}
 @media (max-width:899px){#drl-dk-vp span{display:none}}
 
@@ -158,3 +158,23 @@ body.dark .dr-save{color:#111}
 #vpanel-title-area.drl-has-bar [id^="vp-title-text-"]{display:none !important}
 #drl-vpbar .drl-vb-seqon{flex-shrink:0;font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap}
 @media (max-width:560px){#drl-vpbar .drl-vb-vt{display:none}}
+
+/* 再生の段の大きさを端のつまみで変える（v53.191・1A）・動画の下の操作（v53.191・2B）。つまみはマインドマップの再生の段と同じ形 */
+.drl-dk-grip{flex-shrink:0;height:14px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;background:#1a1a1a}
+.drl-dk-grip::before{content:"";width:42px;height:4px;border-radius:2px;background:#666}
+#drl-dock.side .drl-dk-grip{position:absolute;left:-6px;top:0;bottom:0;width:12px;height:auto;cursor:ew-resize;background:transparent;z-index:2}
+#drl-dock.side .drl-dk-grip::before{width:4px;height:42px}
+#drl-dock.drl-resizing,#drl-dock.drl-resizing *{user-select:none}
+#drl-dock.drl-resizing iframe,#drl-dock.drl-resizing video{pointer-events:none}   /* ドラッグ中に動画の枠が指を取らない */
+.drl-dk-tools{flex-shrink:0;padding:6px 10px;border-bottom:1px solid #2a2a2a;background:#151515}
+.drl-dk-trow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.drl-dk-trow .vp-sc-btn{width:auto;min-width:30px;height:28px;padding:0 6px}
+.drl-dk-trow .vp-sc-btn .drl-pill{font-size:8px}
+.drl-dk-tapmsg{font-size:11px;color:var(--accent)}
+.drl-dk-rates{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.drl-dk-rates .vp-rate-chip{flex:1 1 auto}
+/* 段はいつも暗い地なので、ボタンも見出しの「動画パネルで開く」と同じ暗い色にそろえる（明るいテーマでも白く浮かない） */
+#drl-dock .drl-dk-trow .vp-sc-btn{background:#2a2a2a;border-color:#3a3a3a;color:#ddd}
+#drl-dock .drl-dk-trow .vp-sc-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(229,196,122,.12)}
+#drl-dock .drl-dk-rates .vp-rate-chip{border-color:#3a3a3a;color:#ddd;background:transparent}
+#drl-dock .drl-dk-rates .vp-rate-chip.on{border-color:var(--accent);color:#fff}

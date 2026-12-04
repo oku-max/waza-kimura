@@ -44,9 +44,9 @@ const FAKE_YT = () => {
     const iv = setInterval(() => { const n = performance.now(); if (st.playing && !st.dead) st.t += (n - last) / 1000 * st.rate; last = n; }, 50);
     const api = {
       __st: st,
-      getCurrentTime: () => st.t, seekTo: (t) => { st.t = t; }, playVideo: () => { st.playing = true; opts?.events?.onStateChange?.({ data: 1 }); },
+      getCurrentTime: () => st.t, seekTo: (t) => { st.t = t; st.ended = false; }, playVideo: () => { st.playing = true; opts?.events?.onStateChange?.({ data: 1 }); },
       pauseVideo: () => { st.playing = false; opts?.events?.onStateChange?.({ data: 2 }); },
-      getPlayerState: () => st.playing ? 1 : 2, setPlaybackRate: r => { st.rate = r; }, getPlaybackRate: () => st.rate,
+      getPlayerState: () => st.ended ? 0 : st.playing ? 1 : 2, setPlaybackRate: r => { st.rate = r; }, getPlaybackRate: () => st.rate,
       getAvailablePlaybackRates: () => [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2], getDuration: () => Number((window.videos || []).find(v => v.id === st.vid)?.duration) || 1800,
       getVideoData: () => ({ video_id: st.vid }), destroy: () => { st.dead = true; clearInterval(iv); },
       loadVideoById: o => { st.vid = o.videoId || o; st.t = o.startSeconds || 0; },
@@ -604,6 +604,52 @@ const FAKE_YT = () => {
     return { st: window.wkDrillDockState(), open: el?.classList.contains('open'), right: r && Math.round(window.innerWidth - r.right), left: r && r.left, tbRight: tb && tb.right, panel: window.openVPanelId || null,
       bm: document.querySelectorAll('#drl-dk-list .mm-dbm').length, on: document.querySelector('#orgList tr.drl-dk-on')?.id, hit: (() => { const b = document.getElementById('drl-dk-x').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.id; })() }; });
   ck('⑦ ライブラリのテーブルの行を押すと、右に同じ再生の段（表は見えたまま・動画パネルは開かない・頭から）', ld.open && ld.st?.lib && ld.st.vid === 'AAAAAAAAAAA' && !ld.st.loop && ld.right === 0 && ld.left > 600 && ld.tbRight <= ld.left + 1 && !ld.panel && ld.bm === 4 && ld.on === 'org-row-AAAAAAAAAAA' && ld.hit === 'drl-dk-x', ld);
+  // ── 再生の段: 端のつまみで大きさ・速度・リピート・ブックマーク・ループを作る（v53.191・オーナー決定 1A・2B）──
+  {
+    const dkYt = () => pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); return p ? { t: p.__st.t, rate: p.__st.rate, playing: p.__st.playing } : null; });
+    const g0 = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), g = el.querySelector('.drl-dk-grip').getBoundingClientRect(); return { w: el.offsetWidth, gx: g.left + g.width / 2, gy: g.top + g.height / 2 }; });
+    await pg.mouse.move(g0.gx, g0.gy); await pg.mouse.down(); await pg.mouse.move(g0.gx - 60, g0.gy, { steps: 4 }); await pg.mouse.move(g0.gx - 120, g0.gy, { steps: 4 }); await pg.mouse.up(); await wait(200);
+    const g1 = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), r = el.getBoundingClientRect(), tb = document.getElementById('org-table-wrap')?.getBoundingClientRect();
+      return { w: el.offsetWidth, saved: JSON.parse(localStorage.getItem('wk_drlDock') || '{}').w, pad: parseFloat(getComputedStyle(document.getElementById('libMain')).paddingRight), left: r.left, tbRight: tb && tb.right }; });
+    ck('⑦b PC: 段の左の縁をドラッグすると幅が変わり、この端末に覚え、表の空ける幅もついてくる（1A）', Math.abs(g1.w - g0.w - 120) <= 2 && g1.saved === g1.w && Math.abs(g1.pad - g1.w) <= 2 && g1.tbRight <= g1.left + 1, [g0, g1]);
+    const tl = await pg.evaluate(() => [...document.querySelectorAll('#drl-dk-tools .drl-dk-trow > button')].map(b => b.dataset.dk));
+    ck('⑦b 動画の下に 速度・リピート・ブックマーク・ループを作る の4つ（2B）', tl.join() === 'spd,rep,bm,loop', tl);
+    await pg.click('#drl-dk-tools [data-dk="spd"]'); await wait(100);
+    await pg.click('#drl-dk-tools [data-dk="rate"][data-rate="1.5"]'); await wait(150);
+    ck('⑦b 速度: 押すと速度の選択が出て、1.5× を選ぶと段の動画が 1.5 倍になる', (await dkYt())?.rate === 1.5 && /1\.5×/.test(await pg.textContent('#drl-dk-tools [data-dk="spd"]')), await dkYt());
+    const v0 = await pg.evaluate(() => JSON.stringify(window.videos.find(v => v.id === 'AAAAAAAAAAA')));
+    const dr0 = await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wk_drills') || '{}').items || {}).length);
+    await pg.click('#drl-dk-tools [data-dk="rep"]'); await wait(100);
+    await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 1800; p.__st.playing = false; p.__st.ended = true; }); await wait(600);
+    const rp = await dkYt();
+    ck('⑦b リピート: オンで最後まで行くと頭から（動画・ループのデータは変わらない）', rp.t < 5 && rp.playing && await pg.evaluate(() => document.querySelector('#drl-dk-tools [data-dk="rep"]').classList.contains('on'))
+      && await pg.evaluate(() => JSON.stringify(window.videos.find(v => v.id === 'AAAAAAAAAAA'))) === v0, rp);
+    const sv0 = await pg.evaluate(() => window.__saves), stk0 = await pg.evaluate(() => window.__saveStacks.length);
+    await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 77.4; }); await wait(100);
+    await pg.click('#drl-dk-tools [data-dk="bm"]'); await wait(200);
+    const bmAfter = await pg.evaluate(() => window.videos.find(v => v.id === 'AAAAAAAAAAA').bookmarks.map(b => b.time));
+    ck('⑦b ブックマーク: 今の位置で1件足すだけ（前のブックマークは残る・保存が呼ばれる）', bmAfter.length === JSON.parse(v0).bookmarks.length + 1 && bmAfter.some(t => t >= 77.4 && t <= 79)
+      && JSON.parse(v0).bookmarks.every(b => bmAfter.includes(b.time)) && await pg.evaluate(() => window.__saves) > sv0, bmAfter);
+    await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 300; }); await wait(100);
+    await pg.click('#drl-dk-tools [data-dk="loop"]'); await wait(150);
+    const armed = await pg.evaluate(() => ({ on: document.querySelector('#drl-dk-tools [data-dk="loop"]').classList.contains('on'), msg: document.querySelector('.drl-dk-tapmsg')?.textContent || '' }));
+    await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 330; }); await wait(100);
+    await pg.click('#drl-dk-tools [data-dk="loop"]'); await wait(250);
+    const made = await pg.evaluate(() => Object.values(JSON.parse(localStorage.getItem('wk_drills') || '{}').items || {}).filter(d => !d.del && d.vid === 'AAAAAAAAAAA' && Math.abs(d.a - 298) < 0.6 && Math.abs(d.b - 330) < 0.6));
+    ck('⑦b ループを作る: 1回目で始まり・2回目で終わり（始まりは押した2秒前）でループに1件足す・動画には書かない', armed.on && /5:00/.test(armed.msg) && made.length === 1
+      && await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wk_drills') || '{}').items || {}).length) === dr0 + 1
+      && await pg.evaluate(() => window.videos.find(v => v.id === 'AAAAAAAAAAA').bookmarks.length) === bmAfter.length, [armed, made]);
+    if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lib-dock-tools.png' });
+    // 狭い画面（下に出る）は上の縁で高さ
+    await pg.setViewportSize({ width: 700, height: 900 }); await wait(400);
+    const h0 = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), g = el.querySelector('.drl-dk-grip').getBoundingClientRect(); return { side: el.classList.contains('side'), h: el.offsetHeight, gx: g.left + g.width / 2, gy: g.top + g.height / 2 }; });
+    await pg.mouse.move(h0.gx, h0.gy); await pg.mouse.down(); await pg.mouse.move(h0.gx, h0.gy - 50, { steps: 4 }); await pg.mouse.move(h0.gx, h0.gy - 100, { steps: 4 }); await pg.mouse.up(); await wait(200);
+    const h1 = await pg.evaluate(() => ({ h: document.getElementById('drl-dock').offsetHeight, saved: JSON.parse(localStorage.getItem('wk_drlDock') || '{}').h }));
+    ck('⑦b 狭い画面（下に出る）は上の縁をドラッグすると高さが変わり、この端末に覚える', !h0.side && Math.abs(h1.h - h0.h - 100) <= 2 && h1.saved === h1.h, [h0, h1]);
+    await pg.setViewportSize({ width: 1300, height: 850 }); await wait(400);
+    // この後の検査は「ここまで動画のデータは変わらない」を見るので、足したブックマークを元に戻す（検査の側の後片付け）
+    await pg.evaluate(([v0, sv0, stk0]) => { const v = window.videos.find(x => x.id === 'AAAAAAAAAAA'); v.bookmarks = JSON.parse(v0).bookmarks; window.__saves = sv0; window.__saveStacks.length = stk0; }, [v0, sv0, stk0]);
+  }
   await pg.evaluate(() => window.renderOrg?.()); await wait(500);
   ck('⑦ 表を描き直しても、再生中の行の印は付いたまま', await pg.evaluate(() => document.querySelector('#orgList tr.drl-dk-on')?.id === 'org-row-AAAAAAAAAAA'));
   await pg.click('#drl-dk-vp'); await wait(1500);
