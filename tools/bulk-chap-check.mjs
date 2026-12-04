@@ -287,13 +287,17 @@ const run11 = (out, dur) => pg.evaluate(async ([out, dur]) => { const v = window
 const z1 = await run11('return { items: [] }');
 ck('⑪ AI が1件も返さない: 「字幕は◯行読めて AI に渡しましたが、AI が1件も返しませんでした」・何も書かない', !z1.ok && z1.n === 0 && /字幕は\d+行読めて AI に渡しましたが、AI が1件も返しませんでした/.test(z1.err), z1);
 const z2 = await run11('return { items: items.map(x => ({ title: x.title, start: "不明" })) }');
-ck('⑪ 時刻が読めない: 「AI は20件返しましたが、時刻を読み取れませんでした」', !z2.ok && /AI は20件返しましたが、時刻を読み取れませんでした/.test(z2.err), z2);
+ck('⑪ 時刻が読めない: 「AI は20件返しましたが、時刻を読み取れませんでした」', !z2.ok && /AI は20件返しましたが、時刻を読み取れませんでした。返ってきたもの: 不明/.test(z2.err), z2);
 const z3 = await run11('return { items: items.map((x, i) => ({ title: x.title, start: (100 + i) + ":00" })) }', 1800);
 ck('⑪ 時刻が全部動画の長さより後ろ: 件数と動画の長さを言う', !z3.ok && /20件の時刻が動画の長さ 30:00 より後ろでした/.test(z3.err), z3);
 const z4 = await run11('return items');
 ck('⑪ 配列そのままで返ってきても読んで作る', z4.ok && z4.n > 0, z4);
 const z5 = await run11('return { chapters: items.map(x => ({ title: x.title, start: "[" + x.start + "]" })) }');
 ck('⑪ chapters の名前・[0:15] の形の時刻でも読んで作る', z5.ok && z5.n > 1, z5);
+const z6 = await run11('return [{ items: items, sections: [] }]');
+ck('⑪ 全体を配列で包んで返ってきても（[ {items:[…]} ]）中身を読んで作る', z6.ok && z6.n > 1, z6);
+const z7 = await run11('return { items: [{ title: "x", begin: "0:10" }] }');
+ck('⑪ 時刻が読めないときは、返ってきたものを文に出す（欄の名前）', !z7.ok && /AI は1件返しましたが、時刻を読み取れませんでした。返ってきたもの: 欄: title, begin/.test(z7.err), z7);
 console.log('── ⑫ 閉じて続ける ──');
 await pg.evaluate(() => { document.getElementById('bulk-ai-ov')?.remove(); window.__ai.length = 0; window.__slow = 900;
   for (const id of ['gd-FILE16', 'gd-FILE17']) { const v = window.videos.find(x => x.id === id); v.bookmarks = []; v.bmDividers = []; } });
