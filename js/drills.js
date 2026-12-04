@@ -1077,8 +1077,11 @@
       el = document.createElement('div'); el.id = 'drl-dock';
       el.innerHTML = `<div class="drl-dk-hd"><span class="drl-dk-ttl" id="drl-dk-ttl" data-user-text="1"></span>
         <button id="drl-dk-vp" title="いつもの動画パネルで開く（見ていた位置から）">⛶ <span>動画パネルで開く</span></button><button id="drl-dk-x" title="閉じる">✕</button></div>
-        <div class="drl-dk-video"><div id="drl-dk-player"></div></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
+        <div class="drl-dk-video"><div id="drl-dk-player"></div></div><div class="drl-dk-tools" id="drl-dk-tools"></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
+      el.insertAdjacentHTML('afterbegin', '<div class="drl-dk-grip" title="ドラッグで大きさを変える"></div>');
       document.body.appendChild(el);
+      dockGrip(el);
+      el.querySelector('#drl-dk-tools').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) dockTool(b.dataset.dk, b.dataset.rate); });
       el.querySelector('#drl-dk-x').onclick = () => dockClose();
       el.querySelector('#drl-dk-vp').onclick = () => { const c = DOCK; if (!c) return; const t = pnow(); dockClose(); navEnd(); (window.vpOpenAt || window.openVPanel)?.(c.vid, t != null && t >= 1 ? t : c.a); };
       el.querySelector('#drl-dk-list').addEventListener('click', e => {
@@ -1121,6 +1124,85 @@
       <div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本${c.loop ? ` <span class="mm-dcur">↻ ${fmt(c.a)}–${fmt(c.b)}</span>` : ''}</span></div>${lp || '<div class="mm-dempty">この動画のループはまだありません。</div>'}</div>`;
     box.scrollTop = top;
   }
+  // ── 再生の段の操作（v53.192・オーナー決定 2B「速度・リピート・ブックマーク・ループを作る」）──
+  // 見た目は動画パネルのショートカット（.vp-sc-btn）・速度は ⚙ の速度（.vp-rate-chip）と同じ部品。
+  // 速度・リピートは画面の中だけ（動画・ループには書かない）。ブックマークは v.bookmarks に1件足すだけ（マインドマップの段の「＋ 今の位置」と同じ）。
+  // ループを作るは2回押し（1回目＝始まり・2回目＝終わり。動画パネルの2回押しと同じく始まりは押した2秒前・名前はトラック名）で、ループの保存に1件足すだけ。
+  const DK_IC = {
+    rep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    bm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  };
+  const DK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const dkRateLbl = r => (r === 1 ? '1' : String(r)) + '×';
+  const DK = { rate: 1, rep: false, tap: null, spd: false };   // 画面の中だけ
+  function dockTools() {
+    const box = document.getElementById('drl-dk-tools'); if (!box) return;
+    const c = DOCK;
+    const tapOn = !!(DK.tap && c && DK.tap.vid === c.vid);
+    box.innerHTML = `<div class="drl-dk-trow">
+        <button type="button" data-dk="spd" class="vp-sc-btn drl-dk-spd${DK.spd || DK.rate !== 1 ? ' on' : ''}" title="速度">${dkRateLbl(DK.rate)}</button>
+        <button type="button" data-dk="rep" class="vp-sc-btn${DK.rep ? ' on' : ''}" title="リピート（最後まで行ったら頭から）">${DK_IC.rep}</button>
+        <button type="button" data-dk="bm" class="vp-sc-btn" title="今の位置でブックマーク">${DK_IC.bm}</button>
+        <button type="button" data-dk="loop" class="vp-sc-btn drl-dk-loopbtn${tapOn ? ' on' : ''}" title="${tapOn ? '終わりで押すとループに保存' : 'ループを作る（始まりで1回・終わりでもう1回）'}"><span class="drl-pill">LOOP</span></button>
+        ${tapOn ? `<span class="drl-dk-tapmsg">${fmt(DK.tap.t)} から · 終わりでもう一度 LOOP</span>` : ''}
+      </div>${DK.spd ? `<div class="vpd-speed drl-dk-rates">${DK_RATES.map(r => `<button type="button" class="vp-rate-chip${Math.abs(r - DK.rate) < 0.001 ? ' on' : ''}" data-dk="rate" data-rate="${r}">${dkRateLbl(r)}</button>`).join('')}</div>` : ''}`;
+  }
+  function dockRate() { try { if (P.kind === 'yt' && P.ytReady) P.yt.setPlaybackRate(DK.rate); if (P.kind === 'gd' && P.video) P.video.playbackRate = DK.rate; } catch (e) {} }
+  function dockTool(k, rate) {
+    const c = DOCK; if (!c) return;
+    if (k === 'spd') DK.spd = !DK.spd;
+    else if (k === 'rate') { DK.rate = Number(rate) || 1; DK.spd = false; dockRate(); }
+    else if (k === 'rep') DK.rep = !DK.rep;
+    else if (k === 'bm') {
+      const v = videoOf(c.vid), t = pnow();
+      if (!v) return; if (t == null) { toast('動画を再生してから押してください'); return; }
+      if (!Array.isArray(v.bookmarks)) v.bookmarks = [];
+      const tt = Math.max(0, Math.floor(t * 10) / 10);
+      v.bookmarks.push({ time: tt, endTime: null, label: '', note: '' }); v.bookmarks.sort((x, y) => toSec(x.time) - toSec(y.time));
+      window.debounceSave?.();
+      toast(`🔖 ${fmt(tt)} にブックマークを追加しました`); dockList(true);
+    } else if (k === 'loop') {
+      const t = pnow();
+      if (t == null) { toast('動画を再生してから押してください'); return; }
+      if (!(DK.tap && DK.tap.vid === c.vid)) DK.tap = { vid: c.vid, t };
+      else {
+        const a = Math.max(0, DK.tap.t - 2), b = Math.max(t, a + 3), vid = c.vid; DK.tap = null;
+        const d = { id: newId('dr'), created: Date.now(), log: [], n: 0, vid, title: trackName(vid, a).slice(0, 120), a: Math.round(a * 10) / 10, b: Math.round(b * 10) / 10, mir: false, sp: 1 };
+        put('items', d);
+        toast(`ループに保存しました（${fmt(d.a)}–${fmt(d.b)}）`); dockList(true);
+      }
+    }
+    dockTools();
+  }
+  // 端のつまみで大きさを変える（v53.192・オーナー決定 1A）。PC（右に出る）は左の縁で幅・狭い画面（下に出る）は上の縁で高さ。
+  // マインドマップの再生の段のつまみと同じ作り。決めた大きさはこの端末だけ（localStorage wk_drlDock）
+  const DKSZ = 'wk_drlDock';
+  const dkSize = () => { try { return JSON.parse(localStorage.getItem(DKSZ) || '{}') || {}; } catch (e) { return {}; } };
+  const dkLim = () => { const k = window.wkZoomK?.() || 1, vw = innerWidth / k, vh = innerHeight / k;
+    return { wMin: 300, wMax: Math.max(300, Math.min(1100, vw * 0.8)), hMin: 180, hMax: Math.max(180, vh * 0.85) }; };
+  function dockSizeApply() {
+    const z = dkSize(), L = dkLim(), r = document.documentElement.style;
+    if (z.w) r.setProperty('--drl-dk-w', Math.min(L.wMax, Math.max(L.wMin, z.w)) + 'px'); else r.removeProperty('--drl-dk-w');
+    if (z.h) r.setProperty('--drl-dk-h', Math.min(L.hMax, Math.max(L.hMin, z.h)) + 'px'); else r.removeProperty('--drl-dk-h');
+  }
+  function dockGrip(el) {
+    const g = el.querySelector('.drl-dk-grip');
+    g.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const k = window.wkZoomK?.() || 1, side = el.classList.contains('side'), L = dkLim();
+      const s0 = side ? e.clientX : e.clientY, v0 = (side ? el.offsetWidth : el.offsetHeight); let v = v0;
+      el.classList.add('drl-resizing');
+      const mv = ev => { const dlt = ((side ? ev.clientX : ev.clientY) - s0) / k;   // 左（下に出るときは上）へ動かすと大きくなる
+        v = Math.round(side ? Math.min(L.wMax, Math.max(L.wMin, v0 - dlt)) : Math.min(L.hMax, Math.max(L.hMin, v0 - dlt)));
+        document.documentElement.style.setProperty(side ? '--drl-dk-w' : '--drl-dk-h', v + 'px'); };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        el.classList.remove('drl-resizing');
+        if (v !== v0) { const z = dkSize(); z[side ? 'w' : 'h'] = v; try { localStorage.setItem(DKSZ, JSON.stringify(z)); } catch (er) {} } };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  }
+  dockSizeApply();
+  window.addEventListener('resize', dockSizeApply);
   function dockOpen(d) {
     if (DOCK && DOCK.id === d.id) return dockClose();
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
@@ -1130,18 +1212,23 @@
     DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.lib ? false : (!isStar(d) || !!prefs.starLoop), title: d.title, lib: !!d.lib };
     const el = dockEl(); el.classList.add('open');
     document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
-    dockPlace(); mountPlayer(d); dockList(true); markRow();
+    if (DK.tap && DK.tap.vid !== d.vid) DK.tap = null;
+    dockPlace(); mountPlayer(d); dockList(true); dockTools(); markRow();
     if (!dockTimer) dockTimer = setInterval(() => {
       const c = DOCK; if (!c) return;
       if (!dockAlive(c) || window.openVPanelId) return dockClose();
       if (c.lib) markRow();   // ライブラリの表は描き直しで印が消えるので付け直す
       const t = pnow();
       if (t != null && c.loop && (t >= c.b || t < c.a - 1.5)) pseek(c.a);
+      else if (DK.rep && !c.loop && dockEnded()) pseek(Number.isFinite(c.a) ? c.a : 0);   // リピート: 最後まで行ったら頭から
+      if (t != null && DK.rate !== 1 && dockRateNow() !== DK.rate) dockRate();          // 新しく作ったプレーヤーにも速度を当てる
       dockList(false);
     }, 250);
   }
+  function dockEnded() { try { if (P.kind === 'yt' && P.ytReady) return P.yt.getPlayerState() === 0; if (P.kind === 'gd' && P.video) return P.video.ended; } catch (e) {} return false; }
+  function dockRateNow() { try { if (P.kind === 'yt' && P.ytReady) return P.yt.getPlaybackRate(); if (P.kind === 'gd' && P.video) return P.video.playbackRate; } catch (e) {} return DK.rate; }
   function dockClose() {
-    clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = '';
+    clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = ''; DK.tap = null; DK.spd = false;
     destroyPlayer();
     const el = document.getElementById('drl-dock'); if (el) { el.classList.remove('open'); const b = pbox(); if (b) b.innerHTML = ''; }
     ['drl-body', 'libMain'].forEach(i => document.getElementById(i)?.classList.remove('drl-docked', 'drl-docked-side'));

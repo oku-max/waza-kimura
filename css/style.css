@@ -2137,8 +2137,8 @@ body.dark .vsr-pick .st{color:#f2c94c}
 .vp-drawer.edit .vpd-tile.pinned .vpd-ic{color:var(--vpd-rec)}
 .vpd-mir{font-family:Georgia,serif;font-size:12px;font-weight:800;letter-spacing:-1px}
 .vpd-speed{display:flex;gap:4px;margin-top:6px}
-.vp-drawer .vpd-speed .vp-rate-chip{flex:1;padding:5px 0;border:1.5px solid var(--border);border-radius:8px;background:transparent;color:var(--text)}
-.vp-drawer .vpd-speed .vp-rate-chip.on{border-color:var(--accent);background:var(--sel-bg);color:var(--text)}
+:is(.vp-drawer,#drl-dock) .vpd-speed .vp-rate-chip{flex:1;padding:5px 0;border:1.5px solid var(--border);border-radius:8px;background:transparent;color:var(--text)}
+:is(.vp-drawer,#drl-dock) .vpd-speed .vp-rate-chip.on{border-color:var(--accent);background:var(--sel-bg);color:var(--text)}
 .vpd-notes{margin-top:6px;font-size:10.5px;line-height:1.55;color:var(--text3)}
 .vpd-notes b{color:var(--text2);font-weight:700}
 .vpd-notes .warn{color:#d9a23a}
