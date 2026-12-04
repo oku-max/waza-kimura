@@ -2594,7 +2594,7 @@
   const AUTO_PATTERNS = [
     [/^(.*)ブックマークを検出できませんでした（字幕は(\d+)行読めて AI に渡しましたが、AI が1件も返しませんでした。もう一度試すと作れることがあります）$/, (m, p, n) => `${p}No bookmarks were detected (${n} subtitle lines were read and sent to the AI, but it returned none. Trying again may work)`],
     [/^(.*)ブックマークを検出できませんでした（AI が1件も返しませんでした。もう一度試すと作れることがあります）$/, (m, p) => `${p}No bookmarks were detected (the AI returned none. Trying again may work)`],
-    [/^(.*)ブックマークを検出できませんでした（AI は(\d+)件返しましたが、時刻を読み取れませんでした）$/, (m, p, n) => `${p}No bookmarks were detected (the AI returned ${n}, but their times could not be read)`],
+    [/^(.*)ブックマークを検出できませんでした（AI は(\d+)件返しましたが、時刻を読み取れませんでした(?:。返ってきたもの: (.*))?）$/, (m, p, n, x) => `${p}No bookmarks were detected (the AI returned ${n}, but their times could not be read${x ? '. Returned: ' + x.replace(/^欄: /, 'fields: ') : ''})`],
     [/^(.*)ブックマークを検出できませんでした（AI は(\d+)件返しましたが、(\d+)件の時刻が動画の長さ ([\d:]+) より後ろでした。字幕の時刻か、記録されている動画の長さが合っていません）$/, (m, p, n, k, d) => `${p}No bookmarks were detected (the AI returned ${n}, but ${k} were after the video length ${d}. The subtitle times or the recorded video length are off)`],
     [/^(.*)ブックマークを検出できませんでした（AI は(\d+)件返しましたが、使えるものが残りませんでした）$/, (m, p, n) => `${p}No bookmarks were detected (the AI returned ${n}, but none were usable)`],
     [/^行「(.+)」を消すと、中の(\d+)個のノードも消えます（↶ で戻せます）。消しますか？$/, (m, a, n) => `Deleting row “${a}” also deletes ${n} node(s) inside (↶ to undo). Delete?`],

@@ -5699,7 +5699,18 @@ function _vttToTranscript(vtt, maxChars) {
 
 // AIの返しからブックマークの並びを取り出す。決まりの形は {items:[…]} だが、
 // 配列そのまま・chapters / bookmarks の名前で返ってきても読む（読めずに0件にしない）。
-function _chapItemsOf(parsed) {
+// AI が全体を [ { items:[…], sections:[…] } ] と配列で包んで返すことがある。包みは外して中身を読む
+// （外さないと、包み1個を「時刻の無いブックマーク1件」と数えて0件になる）。
+function _chapRoot(parsed) {
+  const has = o => o && typeof o === 'object' && !Array.isArray(o) && ['items', 'chapters', 'bookmarks'].some(k => Array.isArray(o[k]));
+  if (Array.isArray(parsed)) { const w = parsed.filter(has); if (w.length === 1 && parsed.length === 1) return w[0]; }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && !has(parsed)) {
+    for (const k of ['result', 'data', 'output', 'response']) if (has(parsed[k])) return parsed[k];
+  }
+  return parsed;
+}
+function _chapItemsOf(parsed0) {
+  const parsed = _chapRoot(parsed0);
   if (Array.isArray(parsed)) return parsed;
   const p = parsed || {};
   for (const k of ['items', 'chapters', 'bookmarks']) if (Array.isArray(p[k])) return p[k];
@@ -5711,7 +5722,7 @@ function _chapEmptyWhy(why, duration) {
   if (!why) return base;
   const fed = why.lines ? `字幕は${why.lines}行読めて AI に渡しましたが、` : '';
   if (!why.got) return `${base}（${fed}AI が1件も返しませんでした。もう一度試すと作れることがあります）`;
-  if (why.badTime >= why.got) return `${base}（AI は${why.got}件返しましたが、時刻を読み取れませんでした）`;
+  if (why.badTime >= why.got) return `${base}（AI は${why.got}件返しましたが、時刻を読み取れませんでした${why.badEx ? `。返ってきたもの: ${why.badEx}` : ''}）`;
   if (why.overDur) return `${base}（AI は${why.got}件返しましたが、${why.overDur}件の時刻が動画の長さ ${_formatTime(duration)} より後ろでした。字幕の時刻か、記録されている動画の長さが合っていません）`;
   return `${base}（AI は${why.got}件返しましたが、使えるものが残りませんでした）`;
 }
@@ -5731,7 +5742,10 @@ function _normalizeChapters(items, opts) {
     st.got++;
     const rawT = it?.start ?? it?.time ?? it?.t;
     const t = _chapSec(rawT);
-    if (t == null) { st.badTime++; if (!st.badEx) st.badEx = String(rawT).slice(0, 40); continue; }
+    if (t == null) { st.badTime++;
+      // 何が返ってきたかを画面に出すための見本（時刻の欄が無ければ、あった欄の名前）
+      if (!st.badEx) st.badEx = (rawT == null ? '欄: ' + (it && typeof it === 'object' ? Object.keys(it).join(', ') : String(it)) : String(rawT)).slice(0, 60);
+      continue; }
     // 終わり際の区切りは使いどころが無い（数秒しか中身が無いものはAIの取り違え）
     if (dur && t > dur - 5) { st.overDur++; continue; }
     // AIの生の返し（title/summary）と、変換済みチャプター（label/note）のどちらも受ける
@@ -7046,7 +7060,7 @@ window.vpGenChapters = async function(id, preset) {
         cost += Number(r.d.costUsd) || 0;
         why = { lines: transcript ? transcript.split('\n').length : 0 };
         chaps   = _snapChapters(_normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why }), cues);
-        divs    = _chapSections(r.parsed?.sections, chaps);
+        divs    = _chapSections(_chapRoot(r.parsed)?.sections, chaps);
         noteSrc = '字幕から検出';
         if (clipped || r.d.clipped) warn = '字幕が長いため後半は読み取れていません';
 
@@ -7055,7 +7069,7 @@ window.vpGenChapters = async function(id, preset) {
         cost += Number(r.d.costUsd) || 0;
         why = {};
         chaps   = _normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why });
-        divs    = _chapSections(r.parsed?.sections, chaps);
+        divs    = _chapSections(_chapRoot(r.parsed)?.sections, chaps);
         noteSrc = '動画から検出';
       }
 
