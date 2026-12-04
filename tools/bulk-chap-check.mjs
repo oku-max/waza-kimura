@@ -81,7 +81,7 @@ await pg.evaluate((SRT) => {
       return Promise.resolve(new Response(JSON.stringify({ summary: JSON.stringify({ sections: [{ at: 1, title: '前半' }, { at: 4, title: '後半' }] }), costUsd: 0.002 }), { status: 200 })); }
     if (u.startsWith('/api/ai-summary')) { const b = JSON.parse(o.body); window.__ai.push({ src: b.source, count: b.chapOpts && b.chapOpts.count, title: b.title });
       const n = (b.chapOpts && b.chapOpts.count) || 20;
-      const items = Array.from({length: n}, (_, i) => ({ title: 'ブックマーク' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
+      const items = Array.from({length: n}, (_, i) => ({ title: 'ブックマーク' + (i+1), summary: '説明' + (i+1), start: `${Math.floor(i*90/60)}:${String(i*90%60).padStart(2,'0')}` }));
       return new Promise(res => setTimeout(() => res(new Response(JSON.stringify({ summary: JSON.stringify(window.__aiOut ? window.__aiOut(items) : { items }), costUsd: 0.01 }), { status: 200 })), window.__slow || 0)); }
     if (u.includes('googleapis.com/drive')) {
       const n = /FILE2/.test(u) ? 2 : 1;
@@ -196,8 +196,9 @@ await pg.click('#bulk-chap-go');
 await pg.waitForFunction(() => window.__ai.length === 1, null, { timeout: 8000 });
 await pg.click('#bulk-ai-ov button[onclick="_bulkAiCancel()"]');
 await pg.waitForFunction(() => /中止しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
-const r7 = await pg.evaluate(() => ({ ai: window.__ai.length, txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' '), bm: ['gd-FILE15','gd-FILE16','gd-FILE17'].map(id => window.videos.find(v => v.id === id).bookmarks.length) }));
+const r7 = await pg.evaluate(() => ({ notes: window.videos.find(v => v.id === 'gd-FILE15').bookmarks.filter(b => b.auto === 'chapter').map(b => b.note), ai: window.__ai.length, txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' '), bm: ['gd-FILE15','gd-FILE16','gd-FILE17'].map(id => window.videos.find(v => v.id === id).bookmarks.length) }));
 ck('⑦ 中止すると今の1本で止まり、残りは AI を呼ばない・未処理 2本と出す', r7.ai === 1 && r7.bm[0] > 0 && r7.bm[1] === 0 && r7.bm[2] === 0 && /未処理: 2本/.test(r7.txt), r7);
+ck('⑦b 一括でも、AI が返した説明がブックマークに入る（1本のときと同じ）', r7.notes.length > 0 && r7.notes.every((n, i) => n === '説明' + (i + 1)), r7.notes.slice(0, 3));
 console.log('── ⑧ YouTube のチャプターがある動画 ──');
 await pg.evaluate(() => { window.__ai.length = 0; window.__subCalls.length = 0; window.__slow = 0; window.__gtok = 0;
   const base = { tb:[], cat:[], pos:[], tags:[] };
