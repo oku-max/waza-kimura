@@ -128,6 +128,16 @@ const p2 = await pg.evaluate(() => ({ hint: document.getElementById('bulk-chap-n
 ck('②b 範囲の外（500）は知らせて、件数は前のまま', /1〜100の数字で入れてください/.test(p2.hint) && p2.v === '15', p2);
 // 動画ごとの件数（v53.182・オーナー「各動画ごとに任意の件数を選ばせてくれないと一律じゃおかしくなる」）
 await pg.evaluate(() => { window.videos.find(v => v.id === 'AAAAAAAAAAA').duration = 600; });
+// 選び方は1本のときと同じ「件数で決める／時間で決める」（v53.193・オーナー「一括と単独で違うのはおかしい。単独の方に合わせろ」）
+const by0 = await pg.evaluate(() => { const vis = id => getComputedStyle(document.getElementById(id)).display !== 'none';
+  return { tabs: [...document.querySelectorAll('#bulk-chap-by .bulk-chap-by')].map(b => b.textContent.trim()).join('|'), count: vis('bulk-chap-pane-count'), time: vis('bulk-chap-pane-time'), old: /長さに合わせる/.test(document.getElementById('bulk-ai-ov').textContent) }; });
+ck('②e 「件数で決める｜時間で決める」の2つ・最初は件数の欄だけ・前の「長さに合わせる」の枠は無い', by0.tabs === '件数で決める|時間で決める' && by0.count && !by0.time && !by0.old, by0);
+await pg.click('.bulk-chap-by[data-by="time"]');
+const by1 = await pg.evaluate(() => { const vis = id => getComputedStyle(document.getElementById(id)).display !== 'none';
+  return { count: vis('bulk-chap-pane-count'), time: vis('bulk-chap-pane-time'), secs: [...document.querySelectorAll('.bulk-chap-ev')].map(b => b.dataset.s).join(), kit: window._vpChapKit.everySecs.join(),
+    tabOn: [...document.querySelectorAll('.bulk-chap-by')].filter(b => /gold-soft/.test(b.getAttribute('style'))).map(b => b.dataset.by).join(), first: document.querySelector('.bulk-chap-ev').textContent.replace(/\s+/g, ' ').trim(), d180: document.querySelector('.bulk-chap-ev[data-s="180"] .bulk-chap-ev-d').textContent, rows: document.querySelectorAll('.bulk-chap-row').length, pref: localStorage.getItem('wk_chapBy') }; });
+ck('②e 時間で決める: 間隔の一覧は1本のときと同じ（約10秒〜10分ごと）・その下に動画によって何件になるか・動画ごとの行は出たまま', !by1.count && by1.time && by1.secs === by1.kit && /^約10秒ごと/.test(by1.first) && /動画によって 3〜10件/.test(by1.d180) && by1.rows === 2 && by1.pref === 'time' && by1.tabOn === 'time', by1);
+if (process.argv[2]) await pg.screenshot({ path: process.argv[2] + '/bulk-chap-time.png' }).catch(() => {});
 await pg.click('.bulk-chap-ev[data-s="180"]');
 const e1 = await pg.evaluate(() => ({ n: [...document.querySelectorAll('.bulk-chap-row-n')].map(i => i.value), d: [...document.querySelectorAll('.bulk-chap-row-d')].map(x => x.textContent), on: document.querySelectorAll('.bulk-chap-opt.on').length }));
 ck('②c 「約3分ごと」: 30分の動画は10件・10分の動画は3件（長さから割り出す）・件数の選択肢の印は外れる', e1.n.join() === '10,3' && /約3分ごと/.test(e1.d[0]) && /約3分20秒ごと/.test(e1.d[1]) && e1.on === 0, e1);
@@ -142,7 +152,7 @@ const e3 = await pg.evaluate(() => document.querySelector('.bulk-chap-row[data-i
 ck('②c 範囲の外（0）はその行に知らせる', /1〜100の数字で入れてください/.test(e3), e3);
 if (process.argv[2]) { await pg.evaluate(() => document.getElementById('bulk-chap-rows').scrollIntoView({ block: 'center' })); await pg.screenshot({ path: process.argv[2] + '/bulk-chap-rows.png' }).catch(() => {}); }
 await pg.evaluate(() => { window.videos.find(v => v.id === 'AAAAAAAAAAA').duration = 1800; });
-await pg.click('.bulk-chap-opt[data-g="10"]');
+await pg.click('.bulk-chap-by[data-by="count"]'); await pg.click('.bulk-chap-opt[data-g="10"]');
 const p3 = await pg.evaluate(() => ({ row: document.querySelector('.bulk-chap-row-n').value + '件 ' + document.querySelector('.bulk-chap-row').textContent.replace(/\s+/g, ' ').trim(), num: document.getElementById('bulk-chap-num').value, on: [...document.querySelectorAll('.bulk-chap-opt.on')].map(b => b.dataset.g).join() }));
 ck('②b 10件を押すと行が「10件 → 約3分ごと」・入力欄は空に戻る', /^10件 .*→ 約3分ごと/.test(p3.row) && p3.num === '' && p3.on === '10', p3);
 await pg.click('#bulk-chap-go');
@@ -227,7 +237,7 @@ await pg.evaluate(() => { const base = { tb:[], cat:[], pos:[], tags:[] };
   window.videos.push({ ...base, id:'gd-FILE41', pt:'gdrive', title:'間隔A', duration:900, bookmarks:[] }, { ...base, id:'gd-FILE42', pt:'gdrive', title:'間隔B', duration:90, bookmarks:[] }); });
 await openDlg(['gd-FILE41', 'gd-FILE42']); await pg.click('#bulk-vpanel-body button[onclick="bulkChapRun()"]'); await pg.waitForSelector('#bulk-chap-go');
 const evN = () => pg.evaluate(() => [...document.querySelectorAll('.bulk-chap-row-n')].map(i => i.value).join());
-await pg.fill('#bulk-chap-evnum', '45');
+await pg.click('.bulk-chap-by[data-by="time"]'); await pg.fill('#bulk-chap-evnum', '45');
 ck('②d 45秒ごと → 15分の動画 20件・1分30秒の動画 2件', (await evN()) === '20,2', await evN());
 await pg.selectOption('#bulk-chap-evunit', '60'); await pg.fill('#bulk-chap-evnum', '5');
 ck('②d 5分ごと → 3件・短い動画は1件（1件より少なくしない）', (await evN()) === '3,1', await evN());
@@ -235,7 +245,7 @@ await pg.selectOption('#bulk-chap-evunit', '1'); await pg.fill('#bulk-chap-evnum
 ck('②d 2秒ごと → 100件で頭打ち・短い動画は45件', (await evN()) === '100,45', await evN());
 await pg.fill('#bulk-chap-evnum', '0');
 ck('②d 0 は読まない（前のまま）・赤で知らせる', (await evN()) === '100,45' && /1以上の数字/.test(await pg.evaluate(() => document.getElementById('bulk-chap-evhint').textContent)));
-await pg.click('#bulk-chap-opts .bulk-chap-opt[data-g="10"]');
+await pg.click('.bulk-chap-by[data-by="count"]'); await pg.click('#bulk-chap-opts .bulk-chap-opt[data-g="10"]');
 ck('②d 件数を選ぶと間隔の欄は空になり全部10件', (await evN()) === '10,10' && (await pg.inputValue('#bulk-chap-evnum')) === '', await evN());
 await pg.evaluate(() => { document.getElementById('bulk-ai-ov')?.remove(); window.videos = window.videos.filter(v => !/^gd-FILE4[12]$/.test(v.id)); });
 console.log('── ⑩ 仕切り ──');

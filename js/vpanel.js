@@ -6802,6 +6802,7 @@ window._vpYtChapPrecheck = _ytChapPrecheck;
 window._vpChapKit = {
   keys: CHAP_GRAIN_KEYS.slice(), min: CHAP_COUNT_MIN, max: CHAP_COUNT_MAX,
   countOf: _chapCountOf,
+  everySecs: CHAP_EVERY_SECS.slice(), secLabel: _chapSecLabel,   // 「時間で決める」の間隔の一覧（1本のときと同じ）
   // YouTube のチャプター（自前のサーバー・Google のログインなし）。配列／null（調べられない・YouTube でない）
   ytChaps(id) { const v = (window.videos || []).find(x => x.id === id); const yt = v && v.pt !== 'gdrive' ? _vYtId(v) : ''; return yt ? _ytChapLookup(yt) : Promise.resolve(null); },
 };

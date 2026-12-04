@@ -1017,6 +1017,7 @@ function _bulkChapPaint() {
     b.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
     b.style.background  = on ? 'var(--gold-soft)' : 'transparent';
     b.classList.toggle('on', on);
+    const d = b.querySelector('.bulk-chap-ev-d'); if (d) d.textContent = _bulkChapEvDesc(Number(b.dataset.s));
   });
   const hid = document.getElementById('bulk-chap-count'); if (hid) hid.value = String(st.n);
   const rows = document.getElementById('bulk-chap-rows'); if (rows) rows.innerHTML = _bulkChapRowsHTML();
@@ -1026,6 +1027,25 @@ function _bulkChapPaint() {
     hint.textContent = bad ? `${K.min || 1}〜${K.max || 100}の数字で入れてください` : `${K.min || 1}〜${K.max || 100}件で入れられます`;
     hint.style.color = bad ? 'var(--red,#e05a4a)' : 'var(--text3)';
   }
+}
+// 1本のときの「件数で決める／時間で決める」と同じ見た目・同じ好み。切り替えは出す欄を変えるだけ（選んだ件数は変えない）
+const _bulkByStyle = on => `flex:1;padding:7px 8px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text)`;
+window._bulkChapBy = function(by) {
+  by = by === 'time' ? 'time' : 'count';
+  try { localStorage.setItem('wk_chapBy', by); } catch (e) {}
+  document.querySelectorAll('#bulk-chap-by .bulk-chap-by').forEach(x => { x.style.cssText = _bulkByStyle(x.dataset.by === by); });
+  const c = document.getElementById('bulk-chap-pane-count'), t = document.getElementById('bulk-chap-pane-time');
+  if (c) c.style.display = by === 'count' ? 'block' : 'none';
+  if (t) t.style.display = by === 'time' ? 'flex' : 'none';
+  _bulkChapPaint();
+};
+// 「約◯ごと」の下の一言: 動画ごとに長さが違うので、できる件数をいちばん少ない〜多いで出す
+function _bulkChapEvDesc(sec) {
+  const ds = (_bulkChapSt?.targets || []).filter(v => !_bulkChapYtN(v)).map(v => Number(v.duration) || 0).filter(Boolean);
+  if (!ds.length) return '動画の長さから件数を割り出します';
+  const ns = ds.map(d => Math.max(1, Math.min(100, Math.round(d / sec))));
+  const lo = Math.min(...ns), hi = Math.max(...ns);
+  return lo === hi ? `どの動画も ${lo}件` : `動画によって ${lo}〜${hi}件`;
 }
 // 上の3つ（約◯分ごと・◯件・自分で決める）は「全部の動画に入れ直す」。動画ごとに直した値もここで入れ直す
 window._bulkChapEvery = function(sec) {
@@ -1083,6 +1103,10 @@ export function bulkChapRun() {
   const targets = cands.filter(v => !_bulkChapHas(v));
   const K = window._vpChapKit || {};
   const st = _bulkChapSt = { targets, n: 20, every: 0, per: {}, yt: {} };
+  // 選び方は1本のときと同じ「件数で決める／時間で決める」（v53.193）。どちらを出すかも同じ好み（wk_chapBy・この端末だけ）
+  let by = 'count';
+  try { if (localStorage.getItem('wk_chapBy') === 'time') by = 'time'; } catch (e) {}
+  const evSecs = K.everySecs || [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600];
   const sel = 'width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:12px';
   const ttl = 'font-size:11.5px;font-weight:700;margin-bottom:5px';
   _bulkAiOverlay(`
@@ -1099,23 +1123,31 @@ export function bulkChapRun() {
       <div style="${ttl}">ブックマークの数（字幕から検出するとき）</div>
       <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-bottom:7px">ここで選ぶと全部の動画に入ります。下の「動画ごとの件数」で1本ずつ直せます。</div>
       <input type="hidden" id="bulk-chap-count" value="20">
-      <div style="border:1.5px solid var(--border);border-radius:9px;padding:9px 12px;margin-bottom:7px">
-        <div style="font-size:12px;font-weight:700;color:var(--text)">長さに合わせる</div>
-        <div style="font-size:10.5px;color:var(--text3);margin:2px 0 6px">動画の長さから件数を割り出します（長い動画ほど多く）</div>
-        <div id="bulk-chap-every" style="display:flex;flex-wrap:wrap;gap:6px">
-          ${[[30, '約30秒ごと'], [60, '約1分ごと'], [120, '約2分ごと'], [180, '約3分ごと'], [300, '約5分ごと']].map(([sec, lb]) => `
-            <button class="bulk-chap-ev" data-s="${sec}" onclick="_bulkChapEvery(${sec})"
-              style="padding:6px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--text);border:1.5px solid var(--border);background:transparent">${lb}</button>`).join('')}
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
-          <span style="font-size:11.5px;color:var(--text2)">自分で決める</span>
-          <input id="bulk-chap-evnum" inputmode="numeric" placeholder="例 45" autocomplete="off" oninput="_bulkChapEveryNum()"
-            style="width:70px;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;text-align:right;font-family:inherit;outline:none">
-          <select id="bulk-chap-evunit" onchange="_bulkChapEveryNum()" style="padding:6px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit">
-            <option value="1">秒ごと</option><option value="60">分ごと</option></select>
-        </div>
-        <div id="bulk-chap-evhint" style="font-size:10.5px;color:var(--text3);margin-top:4px">1本あたり1〜100件に収めます</div>
+      <div id="bulk-chap-by" style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="bulk-chap-by" data-by="count" onclick="_bulkChapBy('count')" style="${_bulkByStyle(by === 'count')}">件数で決める</button>
+        <button class="bulk-chap-by" data-by="time" onclick="_bulkChapBy('time')" style="${_bulkByStyle(by === 'time')}">時間で決める</button>
       </div>
+      <div id="bulk-chap-pane-time" style="display:${by === 'time' ? 'flex' : 'none'};flex-direction:column;gap:7px">
+        <div id="bulk-chap-every" style="display:flex;flex-direction:column;gap:7px">
+          ${evSecs.map(sec => `
+            <button class="bulk-chap-ev" data-s="${sec}" onclick="_bulkChapEvery(${sec})"
+              style="display:block;width:100%;text-align:left;padding:9px 12px;border-radius:9px;cursor:pointer;font-family:inherit;border:1.5px solid var(--border);background:transparent">
+              <div style="font-size:12.5px;font-weight:700;color:var(--text)">約${(K.secLabel || (x => x + '秒'))(sec)}ごと</div>
+              <div class="bulk-chap-ev-d" style="font-size:10.5px;color:var(--text3);margin-top:2px"></div>
+            </button>`).join('')}
+        </div>
+        <div style="border:1.5px dashed var(--border);border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:12px;font-weight:700;color:var(--text)">自分で決める</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input id="bulk-chap-evnum" inputmode="numeric" placeholder="例 45" autocomplete="off" oninput="_bulkChapEveryNum()"
+              style="width:76px;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;text-align:right;font-family:inherit;outline:none">
+            <select id="bulk-chap-evunit" onchange="_bulkChapEveryNum()" style="padding:6px;border-radius:7px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit">
+              <option value="1">秒ごと</option><option value="60">分ごと</option></select>
+          </div>
+          <div id="bulk-chap-evhint" style="font-size:10.5px;color:var(--text3)">1本あたり1〜100件に収めます</div>
+        </div>
+      </div>
+      <div id="bulk-chap-pane-count" style="display:${by === 'count' ? 'block' : 'none'}">
       <div id="bulk-chap-opts" style="display:flex;flex-direction:column;gap:7px">
         ${(K.keys || ['5', '10', '20', '30', '40', '50', '60']).map(k => `
           <button class="bulk-chap-opt" data-g="${k}" onclick="_bulkChapPick('${k}')"
@@ -1133,6 +1165,7 @@ export function bulkChapRun() {
           </div>
           <div id="bulk-chap-numhint" style="font-size:10.5px;color:var(--text3)"></div>
         </div>
+      </div>
       </div>
     </div>
     <div style="margin-top:12px">
