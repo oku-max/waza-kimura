@@ -159,7 +159,7 @@ body.dark .dr-save{color:#111}
 #drl-vpbar .drl-vb-seqon{flex-shrink:0;font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap}
 @media (max-width:560px){#drl-vpbar .drl-vb-vt{display:none}}
 
-/* 再生の段の大きさを端のつまみで変える（v53.191・1A）・動画の下の操作（v53.191・2B）。つまみはマインドマップの再生の段と同じ形 */
+/* 再生の段の大きさを端のつまみで変える（v53.192・1A）・動画の下の操作（v53.192・2B）。つまみはマインドマップの再生の段と同じ形 */
 .drl-dk-grip{flex-shrink:0;height:14px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;background:#1a1a1a}
 .drl-dk-grip::before{content:"";width:42px;height:4px;border-radius:2px;background:#666}
 #drl-dock.side .drl-dk-grip{position:absolute;left:-6px;top:0;bottom:0;width:12px;height:auto;cursor:ew-resize;background:transparent;z-index:2}

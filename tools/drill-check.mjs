@@ -604,7 +604,7 @@ const FAKE_YT = () => {
     return { st: window.wkDrillDockState(), open: el?.classList.contains('open'), right: r && Math.round(window.innerWidth - r.right), left: r && r.left, tbRight: tb && tb.right, panel: window.openVPanelId || null,
       bm: document.querySelectorAll('#drl-dk-list .mm-dbm').length, on: document.querySelector('#orgList tr.drl-dk-on')?.id, hit: (() => { const b = document.getElementById('drl-dk-x').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.id; })() }; });
   ck('⑦ ライブラリのテーブルの行を押すと、右に同じ再生の段（表は見えたまま・動画パネルは開かない・頭から）', ld.open && ld.st?.lib && ld.st.vid === 'AAAAAAAAAAA' && !ld.st.loop && ld.right === 0 && ld.left > 600 && ld.tbRight <= ld.left + 1 && !ld.panel && ld.bm === 4 && ld.on === 'org-row-AAAAAAAAAAA' && ld.hit === 'drl-dk-x', ld);
-  // ── 再生の段: 端のつまみで大きさ・速度・リピート・ブックマーク・ループを作る（v53.191・オーナー決定 1A・2B）──
+  // ── 再生の段: 端のつまみで大きさ・速度・リピート・ブックマーク・ループを作る（v53.192・オーナー決定 1A・2B）──
   {
     const dkYt = () => pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); return p ? { t: p.__st.t, rate: p.__st.rate, playing: p.__st.playing } : null; });
     const g0 = await pg.evaluate(() => { const el = document.getElementById('drl-dock'), g = el.querySelector('.drl-dk-grip').getBoundingClientRect(); return { w: el.offsetWidth, gx: g.left + g.width / 2, gy: g.top + g.height / 2 }; });

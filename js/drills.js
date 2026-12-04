@@ -1124,7 +1124,7 @@
       <div class="mm-dsec"><div class="mm-dhd"><span class="mm-dlbl mm-dlbl-lp">↻ ループ</span><span class="mm-dn">${loops.length}本${c.loop ? ` <span class="mm-dcur">↻ ${fmt(c.a)}–${fmt(c.b)}</span>` : ''}</span></div>${lp || '<div class="mm-dempty">この動画のループはまだありません。</div>'}</div>`;
     box.scrollTop = top;
   }
-  // ── 再生の段の操作（v53.191・オーナー決定 2B「速度・リピート・ブックマーク・ループを作る」）──
+  // ── 再生の段の操作（v53.192・オーナー決定 2B「速度・リピート・ブックマーク・ループを作る」）──
   // 見た目は動画パネルのショートカット（.vp-sc-btn）・速度は ⚙ の速度（.vp-rate-chip）と同じ部品。
   // 速度・リピートは画面の中だけ（動画・ループには書かない）。ブックマークは v.bookmarks に1件足すだけ（マインドマップの段の「＋ 今の位置」と同じ）。
   // ループを作るは2回押し（1回目＝始まり・2回目＝終わり。動画パネルの2回押しと同じく始まりは押した2秒前・名前はトラック名）で、ループの保存に1件足すだけ。
@@ -1174,7 +1174,7 @@
     }
     dockTools();
   }
-  // 端のつまみで大きさを変える（v53.191・オーナー決定 1A）。PC（右に出る）は左の縁で幅・狭い画面（下に出る）は上の縁で高さ。
+  // 端のつまみで大きさを変える（v53.192・オーナー決定 1A）。PC（右に出る）は左の縁で幅・狭い画面（下に出る）は上の縁で高さ。
   // マインドマップの再生の段のつまみと同じ作り。決めた大きさはこの端末だけ（localStorage wk_drlDock）
   const DKSZ = 'wk_drlDock';
   const dkSize = () => { try { return JSON.parse(localStorage.getItem(DKSZ) || '{}') || {}; } catch (e) { return {}; } };
