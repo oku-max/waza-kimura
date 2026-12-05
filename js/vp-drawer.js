@@ -41,7 +41,7 @@
     ['play', '再生', ['rep', 'shuf', 'mir']],
     ['rec', '残す', ['bm', 'loop', 'ts', 'shot', 'info']],
     ['ai', 'AI', ['sub', 'chap', 'sum']],
-    ['etc', 'その他', ['srch', 'list', 'drv']],   // タイトル編集は「タグ・情報」の中へ（v53.138。前にショートカットに選んだ ttl はそのまま使える）
+    ['etc', 'その他', ['srch', 'ttl', 'list', 'drv']],   // タイトル編集は v53.138 で「タグ・情報」の中へ移したが見つからない（オーナー「タイトルを編集する、が消えてるよ」）ので v53.195 でここにも戻した
   ];
   const AI = new Set(['sub', 'chap', 'sum']);
   const REC = new Set(['bm', 'loop', 'ts', 'shot', 'info']);

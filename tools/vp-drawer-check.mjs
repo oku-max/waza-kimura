@@ -121,7 +121,7 @@ for (const width of W ? [W] : [1300, 390]) {
       sumOff: m.querySelector('[data-k="sum"]')?.classList.contains('off'), notes: m.querySelector('.vpd-notes')?.textContent || '' };
   });
   ck('② 見出しが 再生・残す・AI・その他 の順・字幕のかたまりが一番上', JSON.stringify(d0.heads) === '["再生","残す","AI","その他"]' && d0.sub, d0.heads);
-  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','要約','YouTube検索','リストに追加']), d0.tiles);
+  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','要約','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
   ck('② かたまりの間は線で区切る', d0.lines.every(s => s === 'solid'), d0.lines);
   ck('② 速度は1行', d0.speed === '0.5× 0.75× 1× 1.25× 1.5× 2×', d0.speed);
   ck('② 画面の中に収まる・横にはみ出さない', d0.inView && d0.sw <= d0.iw, d0);
@@ -270,13 +270,18 @@ for (const width of W ? [W] : [1300, 390]) {
   await pg.click('#vp-more-menu [data-k="info"]'); await wait(150);
   await pg.click('#vp-more-menu [data-x]'); await wait(150);
   ck('⑩ 閉じても欄は元の場所へ戻る', await pg.evaluate(id => !document.getElementById('vp-more-menu') && !!document.getElementById('vpanel')?.contains(document.getElementById('vp-info-' + id)), ID));
-  // 「その他」にタイトル編集は無い・中の「✎ 編集」が今までのタイトル編集
+  // 「その他」のタイトル編集（v53.195 で戻した）と、中の「✎ 編集」の両方が今までのタイトル編集
   await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await wait(150);
-  const noTtl = await pg.evaluate(() => !document.querySelector('#vp-more-menu [data-k="ttl"]'));
+  const hasTtl = await pg.evaluate(() => { const b = document.querySelector('#vp-more-menu [data-k="ttl"]'); return !!b && b.closest('[data-g="etc"], .vpd-g, section, div') && b.textContent.includes('タイトル編集'); });
+  await pg.click('#vp-more-menu [data-k="ttl"]'); await wait(250);
+  const iT = await pg.evaluate(id => ({ closed: !document.getElementById("vp-more-menu"), inp: !!document.querySelector("#vp-title-inp-" + id + ", #vpanel-title-area input") }), ID);
+  ck('⑩b 「その他」にタイトル編集があり、押すと今までのタイトル編集が開く（v53.195）', !!hasTtl && iT.closed && iT.inp, { hasTtl, ...iT });
+  await pg.evaluate(() => document.activeElement?.blur?.()); await wait(300);
+  await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu'); await wait(150);
   await pg.click('#vp-more-menu [data-k="info"]'); await wait(150);
   await pg.click('#vp-more-menu [data-ttl-ed]'); await wait(250);
   const i3 = await pg.evaluate(id => ({ closed: !document.getElementById('vp-more-menu'), inp: !!document.querySelector('#vp-title-inp-' + id + ', #vpanel-title-area input'), back: !!document.getElementById('vpanel')?.contains(document.getElementById('vp-info-' + id)) }), ID);
-  ck('⑩ 「その他」にタイトル編集は無く、「✎ 編集」で今までのタイトル編集が開く', noTtl && i3.closed && i3.inp && i3.back, { noTtl, ...i3 });
+  ck('⑩ 「タグ・情報」の「✎ 編集」でも今までのタイトル編集が開く', i3.closed && i3.inp && i3.back, i3);
   await pg.evaluate(() => document.activeElement?.blur?.()); await wait(250);
 
   console.log('── ⑪ ブックマーク・メモを畳む（v53.138）──');
