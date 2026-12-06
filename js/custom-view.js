@@ -847,8 +847,6 @@ function _renderViewBar() {
   const iconEl = document.getElementById('cv-list-icon');
   const nameEl = document.getElementById('cv-list-name');
   const editBtn = document.getElementById('cv-list-edit');
-  const addBtn = document.getElementById('cv-list-add');
-  if (addBtn) addBtn.style.display = 'none';
   if (!iconEl || !nameEl) return;
   if (_curId) {
     const view = _views.find(v => v.id === _curId);
@@ -856,7 +854,6 @@ function _renderViewBar() {
       iconEl.textContent = view.saveMode === 'dynamic' ? '🔄' : '📌';
       nameEl.textContent = view.label;
       if (editBtn) editBtn.style.display = '';  // カスタムビュー選択中＝編集ボタン表示
-      if (addBtn) addBtn.style.display = view.saveMode === 'dynamic' ? 'none' : '';  // 手で選んだリストだけ「＋ 動画」（v53.098）
       return;
     }
   }
@@ -3666,7 +3663,6 @@ window.cvOpenQuickAdd = function(viewId) {
   modal.style.display = 'flex';
   setTimeout(() => q?.focus(), 80);
 };
-window._cvQuickAddCurrent = function() { if (_curId) window.cvOpenQuickAdd(_curId); };
 
 function _renderQuickAddList(query) {
   const list = document.getElementById('cv-quick-add-list');

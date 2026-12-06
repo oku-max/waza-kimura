@@ -111,10 +111,9 @@ const otherBefore = JSON.stringify((await views(A)).filter(v => !['ST','SC'].inc
 
 // ── A: 開いているリストの「＋ 動画」──
 await A.evaluate(() => window._cvPickerSelect('DT')); await A.waitForTimeout(1200);
-ck('A: 条件で作ったリストでは「＋ 動画」を出さない', !(await A.evaluate(() => { const b = document.getElementById('cv-list-add'); return b && b.style.display !== 'none'; })));
+ck('A: サイドパネルの「＋ 動画」は無い（v53.197 オーナー「いらない」）', await A.evaluate(() => !document.getElementById('cv-list-add')));
 await A.evaluate(() => window._cvPickerSelect('ST')); await A.waitForTimeout(1500);
-ck('A: 手で選んだリストを開くと「＋ 動画」が出る', await A.evaluate(() => { const b = document.getElementById('cv-list-add'); return !!b && b.style.display !== 'none'; }));
-await A.evaluate(() => document.getElementById('cv-list-add').click()); await A.waitForTimeout(400);
+await A.evaluate(() => window.cvOpenQuickAdd('ST')); await A.waitForTimeout(400);   // 入口はリストの窓の「編集」の「動画を追加」
 ck('A: 押すとクイック追加の窓が開き、題にリストの名前', await A.evaluate(() => document.getElementById('cv-quick-add-modal').style.display === 'flex' && document.getElementById('cv-quick-add-title').textContent.includes('手動・表')));
 const typeQ = async q => { await A.fill('#cv-quick-add-q', q); await A.waitForTimeout(300); };
 const qaRows = () => A.evaluate(() => [...document.querySelectorAll('#cv-quick-add-list .cv-qa-row')].map(r => ({ id: r.dataset.vid, on: r.querySelector('.cv-qa-btn').textContent === '✓' })));
