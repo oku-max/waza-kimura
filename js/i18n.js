@@ -635,6 +635,11 @@
     'その日にもう書いていれば出ません。「今はいい」を押すとその日は出ません。':'It stays away if you already wrote today, or once you press Not now.',
     '書くボタンの置き場所':'Where the write button goes','ヘッダー右端':'Header, far right','出さない':'Hidden','完了':'Done','Journal に書く':'Write in Journal','テンプレート':'Templates',
     '気になることをメモ':'Note anything on your mind',
+    // ── つぶやきの種類（v53.196）──
+    'よかったこと':'Went well','コツ・発見':'Tips & finds','やること':'To do',
+    'この種類を外す':'Remove this type','新しい種類':'New type','同じ名前の種類があります':'A type with this name already exists',
+    'つぶやきを後で見返すための仕分けです。1件にいくつでも付けられます。':'Sort your entries so you can look back later. You can give one entry any number of types.',
+    '名前を変えたり外したりしても、書いたつぶやきは変わりません（外した種類は表示されなくなるだけです）。全部の端末で同じです。':'Renaming or removing a type does not change what you wrote (a removed type just stops showing). It is the same on all your devices.',
     // ── ランダムに1本 ──
     'ランダムに1本':'One at random','ランダムの範囲':'What to pick from','どこから選ぶか':'Where to pick from',
     '範囲':'Range','引き直す':'Draw again','見る':'Watch','この範囲にする':'Use this range',
@@ -2592,6 +2597,9 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    // つぶやきの種類（v53.196）。種類の名前はユーザーが付けたもの（訳さない）
+    [/^「(.+)」を外しました（付けていた(\d+)件はそのまま）$/, (m, a, n) => `Removed “${a}” (the ${n} entries that had it are unchanged)`],
+    [/^「(.+)」を外しました$/, (m, a) => `Removed “${a}”`],
     [/^(.*)ブックマークを検出できませんでした（字幕は(\d+)行読めて AI に渡しましたが、AI が1件も返しませんでした。もう一度試すと作れることがあります）$/, (m, p, n) => `${p}No bookmarks were detected (${n} subtitle lines were read and sent to the AI, but it returned none. Trying again may work)`],
     [/^(.*)ブックマークを検出できませんでした（AI が1件も返しませんでした。もう一度試すと作れることがあります）$/, (m, p) => `${p}No bookmarks were detected (the AI returned none. Trying again may work)`],
     [/^(.*)ブックマークを検出できませんでした（AI は(\d+)件返しましたが、時刻を読み取れませんでした(?:。返ってきたもの: (.*))?）$/, (m, p, n, x) => `${p}No bookmarks were detected (the AI returned ${n}, but their times could not be read${x ? '. Returned: ' + x.replace(/^欄: /, 'fields: ') : ''})`],

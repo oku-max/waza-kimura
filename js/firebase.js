@@ -135,6 +135,7 @@ auth.onAuthStateChanged(async (user) => {
     _vcShow(user.uid);
     _cvFiltStart(user.uid);           // リストごとの絞り込み（小さい文書）。待たない＝動画の読み込みと並んで走る
     _drillStart(user.uid);            // ドリル（data/drills・小さい文書）。待たない
+    _mkStart(user.uid);               // つぶやきの種類の一覧（data/murmurKinds・小さい文書）。待たない
     _vpPrefStart(user.uid);           // 動画パネルのショートカット（data/vpPrefs・小さい文書）。待たない
     _grpStart(user.uid);              // グルーピング（data/groupings・小さい文書）。待たない
     loadNotes(user.uid);              // ノート（v53.092）。待たない＝動画（10MB 超）の読み込みを待たずに届く。届くまでノートは保存しない（_notesReady）
@@ -159,6 +160,8 @@ auth.onAuthStateChanged(async (user) => {
     _drillReady = false; _drillUid = null;
     if (_vpPrefUnsub) { _vpPrefUnsub(); _vpPrefUnsub = null; }
     _vpPrefReady = false; _vpPrefUid = null;
+    if (_mkUnsub) { _mkUnsub(); _mkUnsub = null; }
+    _mkReady = false; _mkUid = null;
     if (_grpUnsub) { _grpUnsub(); _grpUnsub = null; }
     _grpReady = false; _grpUid = null;
   }
@@ -1014,6 +1017,54 @@ async function _vpPrefStart(uid) {
       window.wkVpSc?.applyRemote(d.shortcuts || null, uid, false);
     } catch (e) { console.warn('[vpPrefs] 受け取りに失敗（現状維持）', e); }
   }, e => console.warn('[vpPrefs] onSnapshot:', e));
+}
+
+// ── つぶやきの種類の一覧（v53.196・オーナー決定「課題・よかったこと・コツ・発見・やること」・足せる・複数選べる）──
+// 文書 users/{uid}/data/murmurKinds = { kinds: { list: [{id, name, del?}], at }, savedBy, updatedAt }。
+// data/murmurs とは別の文書にする（murmurs は丸ごと .set なので、前の版のアプリが書くと知らない欄が消える）。
+// 中身の判断（新しい方を採る・形が正しいか）は js/murmurs.js（_murmursKindsApplyRemote）。
+// 【安全側の決まり】vpPrefs と同じ: 読み終えるまで書かない・kinds の1欄だけ・既定を書きに行かない・自分の書き込みは受け取らない
+let _mkReady = false, _mkUid = null, _mkUnsub = null;
+const _mkRef = uid => _dataDoc(uid, 'murmurKinds');
+async function _mkWrite(uid, entry) {
+  if (!entry || !Array.isArray(entry.list) || !(Number(entry.at) > 0)) return;
+  const payload = { list: JSON.parse(JSON.stringify(entry.list)), at: Number(entry.at) };
+  const meta = { savedBy: _sessionId, updatedAt: new Date().toISOString() };
+  try {
+    await _mkRef(uid).update({ kinds: payload, ...meta });
+  } catch (e) {
+    if (e && (e.code === 'not-found' || /No document to update/i.test(String(e.message)))) {
+      try { await _mkRef(uid).set({ kinds: payload, ...meta }, { merge: true }); }
+      catch (e2) { console.warn('[murmurKinds] 保存に失敗', e2); }
+    } else console.warn('[murmurKinds] 保存に失敗', e);
+  }
+}
+window._murmurKindsPush = function(entry) {
+  if (!_mkReady || !currentUser || currentUser.uid !== _mkUid) return;   // 読み終えるまでは書かない（読んだ後に送る）
+  _mkWrite(currentUser.uid, entry);
+};
+async function _mkStart(uid) {
+  _mkReady = false; _mkUid = uid;
+  if (_mkUnsub) { _mkUnsub(); _mkUnsub = null; }
+  let cloud = null;
+  try {
+    const snap = await _mkRef(uid).get();
+    if (currentUser?.uid !== uid) return;
+    const d = snap.exists ? (snap.data() || {}) : {};
+    cloud = (d.kinds && typeof d.kinds === 'object') ? d.kinds : null;
+  } catch (e) { console.warn('[murmurKinds] 読み込みに失敗（この端末の分だけ使う・クラウドへは書かない）', e); return; }
+  const push = window._murmursKindsApplyRemote?.(cloud, uid, true);
+  _mkReady = true;
+  if (push) _mkWrite(uid, push);
+  _mkUnsub = _mkRef(uid).onSnapshot(s => {
+    try {
+      if (currentUser?.uid !== uid || !s.exists) return;
+      if (s.metadata?.hasPendingWrites) return;
+      const d = s.data() || {};
+      if (d.savedBy === _sessionId) return;
+      window._murmursKindsApplyRemote?.(d.kinds || null, uid, false);
+    } catch (e) { console.warn('[murmurKinds] 受け取りに失敗（現状維持）', e); }
+  }, e => console.warn('[murmurKinds] onSnapshot:', e));
 }
 
 // ── ドリル（v52.989・オーナー決定 mock-drill.html）──────────────

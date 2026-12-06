@@ -8,6 +8,8 @@
 //  読み取り: window.videos（サジェスト用・読むだけ）
 //            window.POSITIONS / CATEGORIES / TECHNIQUE_BUILTIN（語彙・読むだけ）
 //  既存の videos / notes / settings / カスタムビュー / タグマスターには一切書き込まない。
+//  種類（v53.196）: 記録に kinds: [種類のid…]（付けたときだけ）。種類の一覧は Firestore users/{uid}/data/murmurKinds
+//            と localStorage 'wk_murmur_kinds'。一覧を変えても記録は書き換えない（外した種類の id も記録に残る）。
 //  動画パネルから書いた記録には ref: { vid, t, title }（どの動画の何秒を見ながら書いたか・v53.025）を足す。読むだけで動画には書かない。
 
 // ─────────────────────────────── state
@@ -22,6 +24,9 @@ let _deriveFrom = null;
 let _rmTags = new Set();   // 検出されたが手で外したタグ
 let _addTags = new Set();  // 手で足したタグ
 let _resurfId = null;
+let _cKinds = new Set();     // 書く窓で選んだ種類
+let _iKinds = new Set();     // 上の書く欄で選んだ種類
+let _editKinds = new Set();  // 編集中の種類
 let _vref = null;     // 動画パネルから書くとき、その動画と押した瞬間の再生位置 { vid, t, title }（v53.025）
 
 const LS_DATA = 'wk_murmurs';
@@ -40,11 +45,11 @@ try {
 function _saveView() { try { localStorage.setItem(LS_VIEW, JSON.stringify(_view)); } catch (e) {} }
 
 // 絞り込み。画面だけの状態で、保存もクラウド同期もしない（開くたびに全件から始まる）。
-const _flt = { q: '', tag: '', from: '', to: '', star: false };
+const _flt = { q: '', tag: '', from: '', to: '', star: false, kind: '' };
 let _fltOpen = false;
 const _fltNarrow = () => !!(_flt.q || _flt.tag || _flt.from || _flt.to);   // ★のみ を除いた絞り込み数
 const _fltCount = () => [_flt.q, _flt.tag, _flt.from, _flt.to].filter(Boolean).length;
-const _fltActive = () => _fltNarrow() || _flt.star;
+const _fltActive = () => _fltNarrow() || _flt.star || !!_flt.kind;
 
 // 上の入力欄（つぶやく）の状態
 let _draft = '';
@@ -72,6 +77,102 @@ const _uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,
 const _t   = (k, fb) => (window.t ? window.t(k, fb) : fb);
 const $m   = s => document.querySelector(s);
 const $$m  = s => [...document.querySelectorAll(s)];
+
+// ─────────────────────────────── 種類（v53.196・オーナー決定）
+// つぶやきを後で見返すための仕分け。タグ（技の名前）とは別。1件にいくつでも付けられ、付けなくてもよい。
+// 一覧はユーザーが足す・名前を変える・外すことができる。何も変えていなければ既定の4つ（クラウドにも書かない）。
+// 記録には id を入れる（名前を変えても記録は書き換えない）。外した種類は del:true で一覧に残す（同じ名前を足すと戻る）。
+const LS_KINDS = 'wk_murmur_kinds';
+const DEFAULT_KINDS = [
+  { id: 'k_problem', name: '課題' },
+  { id: 'k_good',    name: 'よかったこと' },
+  { id: 'k_tip',     name: 'コツ・発見' },
+  { id: 'k_todo',    name: 'やること' }
+];
+const _KIND_ID_OK = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+let _kinds = null;        // { list, at, uid } … null なら既定
+let _kindsUid = null;     // いまログインしているアカウント（クラウドを読んだとき分かる）
+function _kindsClean(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  const out = [];
+  list.forEach(k => {
+    if (!k || !_KIND_ID_OK(k.id) || seen.has(k.id)) return;
+    const name = String(k.name || '').trim().slice(0, 30);
+    if (!name) return;
+    seen.add(k.id);
+    out.push(k.del ? { id: k.id, name, del: true } : { id: k.id, name });
+  });
+  return out;
+}
+try {
+  const o = JSON.parse(localStorage.getItem(LS_KINDS) || 'null');
+  const list = o && _kindsClean(o.list);
+  if (list) _kinds = { list, at: Number(o.at) || 0, uid: o.uid || null };
+} catch (e) {}
+const _kindList  = () => (_kinds ? _kinds.list : DEFAULT_KINDS);
+const _liveKinds = () => _kindList().filter(k => !k.del);
+const _kindOf    = id => _liveKinds().find(k => k.id === id) || null;
+// 既定の名前のままのものだけ英語表示で訳す。ユーザーが付けた名前は訳さない
+const _kindTxt = k => {
+  const d = DEFAULT_KINDS.find(x => x.id === k.id);
+  return (d && d.name === k.name) ? _esc(k.name) : `<span data-user-text>${_esc(k.name)}</span>`;
+};
+function _kindsSaveLocal() { try { localStorage.setItem(LS_KINDS, JSON.stringify(_kinds)); } catch (e) {} }
+function _kindsSet(list) {
+  _kinds = { list: _kindsClean(list) || [], at: Date.now(), uid: _kindsUid || (_kinds && _kinds.uid) || null };
+  _kindsSaveLocal();
+  window._murmurKindsPush?.({ list: _kinds.list, at: _kinds.at });
+}
+// firebase.js から。新しい方（at）を採る。手元の方が新しければ（同じアカウントの分だけ）送る分を返す
+window._murmursKindsApplyRemote = function (cloud, uid, initial) {
+  _kindsUid = uid;
+  const cl = cloud && _kindsClean(cloud.list);
+  const cAt = cl ? (Number(cloud.at) || 0) : 0;
+  const mine = (_kinds && (!_kinds.uid || _kinds.uid === uid)) ? _kinds : null;   // ほかのアカウントの控えは使わない
+  let push = null;
+  if (cl && (!mine || cAt >= (mine.at || 0))) {
+    _kinds = { list: cl, at: cAt, uid };
+  } else if (mine) {
+    _kinds = { ...mine, uid };
+    if (initial && mine.at > cAt) push = { list: mine.list, at: mine.at };
+  } else {
+    _kinds = null;
+  }
+  if (_kinds) _kindsSaveLocal(); else { try { localStorage.removeItem(LS_KINDS); } catch (e) {} }
+  if (!_liveKinds().some(k => k.id === _flt.kind)) _flt.kind = '';
+  if (document.getElementById('murmursTab')) renderMurmurs();
+  return push;
+};
+window._murmursGetKinds = () => (_kinds ? { list: _kinds.list, at: _kinds.at } : null);   // バックアップ用
+// 復元: 足し合わせるだけ（今の一覧に無い id だけ足す・今ある種類の名前や外した印は変えない）
+window._murmursKindsRestore = function (entry) {
+  const add = entry && _kindsClean(entry.list);
+  if (!add || !add.length) return;
+  const have = new Set(_kindList().map(k => k.id));
+  const more = add.filter(k => !have.has(k.id));
+  if (more.length) _kindsSet([..._kindList(), ...more]);
+};
+
+// 種類を選ぶ行（書く欄・書く窓・編集で同じ部品）
+function _kindRowHTML(set, key) {
+  const ks = _liveKinds();
+  if (!ks.length) return '';
+  return `<div class="mm-kinds" data-mm-kset="${key}"><span class="mm-kinds-lbl">種類</span>${ks.map(k =>
+    `<button type="button" class="mm-kchip" data-mm-kind="${_esc(k.id)}" aria-pressed="${set.has(k.id)}">${_kindTxt(k)}</button>`).join('')}</div>`;
+}
+function _bindKindRow(set, key) {
+  $$m(`[data-mm-kset="${key}"] [data-mm-kind]`).forEach(b => b.onclick = () => {
+    const id = b.dataset.mmKind;
+    if (set.has(id)) set.delete(id); else set.add(id);
+    b.setAttribute('aria-pressed', String(set.has(id)));
+  });
+}
+// 記録に付いている種類（一覧から外したものは出さない＝記録には残っている）
+const _kindsOfRec = m => (Array.isArray(m.kinds) ? m.kinds : []).map(_kindOf).filter(Boolean);
+const _kindBadgesHTML = m => _kindsOfRec(m).map(k => `<span class="mm-kind-b">${_kindTxt(k)}</span>`).join('');
+// 選んだ種類を記録の形にする（一覧の順・知らない id は入れない）
+const _kindsArr = set => _liveKinds().filter(k => set.has(k.id)).map(k => k.id);
 
 // ─────────────────────────────── 保存
 let _saveTimer = null;
@@ -123,6 +224,7 @@ window._murmursInitForUser = function () {
 // ログアウト時。ここで保存を起こしてはいけない（v52.541 の教訓）
 window._murmursClear = function () {
   clearTimeout(_saveTimer); _saveTimer = null;   // 残留タイマーを先に殺す
+  _kindsUid = null;
   _ready = false; _allowEmptySave = false;
   _data = []; _tpls = [];
   _editingId = null;
@@ -462,6 +564,7 @@ function _ensureComposer() {
       <div id="mm-cp-quote"><span class="mm-q-h">ここから育てる</span><span id="mm-cp-quote-body"></span></div>
       <div id="mm-cp-vref"></div>
       <textarea id="mm-cp-text" placeholder="気になることをメモ"></textarea>
+      <div id="mm-cp-kinds"></div>
       <div class="mm-cp-tpl" id="mm-cp-tpl"></div>
       <div class="mm-cp-det" id="mm-cp-det"></div>
       <div class="mm-cp-ft">
@@ -505,6 +608,8 @@ export function openComposer(fromId, opts) {
   }
   _renderQuickTpl();
   _renderDetect();
+  const ck = $m('#mm-cp-kinds');
+  if (ck) { ck.innerHTML = _kindRowHTML(_cKinds, 'cp'); _bindKindRow(_cKinds, 'cp'); }
   $m('#mm-composer').classList.add('open');
   $m('#mm-scrim').classList.add('open');
   setTimeout(() => $m('#mm-cp-text')?.focus(), 30);
@@ -522,7 +627,7 @@ export function closeComposer() {
 function _resetComposer() {
   const txt = $m('#mm-cp-text');
   if (txt) txt.value = '';
-  _rmTags.clear(); _addTags.clear(); _deriveFrom = null; _vref = null;
+  _rmTags.clear(); _addTags.clear(); _cKinds.clear(); _deriveFrom = null; _vref = null;
   const p = $m('#mm-cp-post'); if (p) p.disabled = true;
   _renderVref();
 }
@@ -603,7 +708,7 @@ function _renderDetect() {
 }
 
 // 追加はここ1本に集約する。_data の先頭に足すだけで、既存の要素は書き換えない。
-function _commit(body, tags, from, ref) {
+function _commit(body, tags, from, ref, kinds) {
   const rec = {
     id: _uid(),
     ts: new Date().toISOString(),
@@ -611,6 +716,7 @@ function _commit(body, tags, from, ref) {
     updatedAt: Date.now()
   };
   if (from) rec.from = from;
+  if (kinds && kinds.length) rec.kinds = kinds.slice();   // 種類（v53.196・付けたときだけ）
   if (ref) rec.ref = { vid: ref.vid, t: ref.t, title: ref.title };   // どの動画を見ながら書いたか（v53.025・新しい記録に足すだけ）
   _data.unshift(rec);
   _save();
@@ -623,7 +729,7 @@ function _post() {
   if (!body) return;
   const tags = _liveTags();
   const wasDerive = !!_deriveFrom;
-  _commit(body, tags, _deriveFrom, _vref);
+  _commit(body, tags, _deriveFrom, _vref, _kindsArr(_cKinds));
   _resetComposer();
   closeComposer();
   renderMurmurs();
@@ -681,6 +787,7 @@ function _tagOptions() {
 function _filtered() {
   let list = _data.slice();
   if (_flt.star) list = list.filter(m => m.star);
+  if (_flt.kind) list = list.filter(m => Array.isArray(m.kinds) && m.kinds.includes(_flt.kind));
   if (_flt.tag)  list = list.filter(m => (m.tags || []).includes(_flt.tag));
   if (_flt.q) {
     const q = _flt.q.trim().toLowerCase();
@@ -736,6 +843,7 @@ function _inlineHTML() {
   return `
     <div class="mm-in">
       <textarea id="mm-in-text" rows="3" placeholder="ふわっと思ったことを書く…"></textarea>
+      ${_kindRowHTML(_iKinds, 'in')}
       <div class="mm-in-ft">
         <button class="mm-in-tag" id="mm-in-tag" title="タグを付ける">＋ タグ</button>
         <span class="mm-in-det" id="mm-in-det"></span>
@@ -757,6 +865,7 @@ function _bindInline() {
   });
   $m('#mm-in-post').onclick = _postInline;
   $m('#mm-in-tag').onclick = () => window._murmursOpenTagPicker('inline');
+  _bindKindRow(_iKinds, 'in');
   _renderInlineDet();
 }
 
@@ -779,8 +888,8 @@ function _postInline() {
   const body = (ta ? ta.value : _draft).trim();
   if (!body) return;
   const tags = _iLiveTags();
-  _commit(body, tags, null);
-  _draft = ''; _iAdd.clear(); _iRm.clear();
+  _commit(body, tags, null, null, _kindsArr(_iKinds));
+  _draft = ''; _iAdd.clear(); _iRm.clear(); _iKinds.clear();
   renderMurmurs();
   const n = matchVideos(tags).length;
   window.toast?.(n ? `つぶやきました — 関連動画 ${n}本` : 'つぶやきました');
@@ -830,6 +939,7 @@ function _toolbarHTML() {
     <button class="mm-ghost mm-fbtn" id="mm-f-toggle" aria-pressed="${_fltOpen}"
             title="本文・タグ・期間で絞り込む">⌕ 絞り込み<span class="mm-fbadge" id="mm-fbadge"${n ? '' : ' hidden'}>${n}</span></button>
   </div>
+  ${_kindBarHTML()}
   <div class="mm-fbar${_fltOpen ? ' on' : ''}" id="mm-fbar">
     <input type="search" class="mm-f-in mm-f-q" id="mm-f-q" autocomplete="off"
            placeholder="本文・タグで絞り込み…" value="${_esc(_flt.q)}">
@@ -846,7 +956,23 @@ function _toolbarHTML() {
   </div>`;
 }
 
+// 種類で見る（すべて／各種類）。画面だけの状態で保存しない
+function _kindBarHTML() {
+  const ks = _liveKinds();
+  if (!ks.length) return '';
+  const n = id => _data.filter(m => Array.isArray(m.kinds) && m.kinds.includes(id)).length;
+  return `<div class="mm-kbar" id="mm-kbar">
+    <button type="button" class="mm-kf" data-mm-kf="" aria-pressed="${!_flt.kind}">すべて</button>
+    ${ks.map(k => `<button type="button" class="mm-kf" data-mm-kf="${_esc(k.id)}" aria-pressed="${_flt.kind === k.id}">${_kindTxt(k)}<span class="mm-chip-n">${n(k.id)}</span></button>`).join('')}
+  </div>`;
+}
+
 function _bindToolbar() {
+  $$m('#mm-kbar [data-mm-kf]').forEach(b => b.onclick = () => {
+    _flt.kind = b.dataset.mmKf;
+    $$m('#mm-kbar [data-mm-kf]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mmKf === _flt.kind)));
+    _paintList();
+  });
   $$m('.mm-bar [data-mm-view]').forEach(b => b.onclick = () => {
     if (_view.mode === b.dataset.mmView) return;
     _view.mode = b.dataset.mmView; _saveView();
@@ -887,7 +1013,8 @@ function _bindToolbar() {
 }
 
 function _clearFilters() {
-  _flt.q = ''; _flt.tag = ''; _flt.from = ''; _flt.to = ''; _flt.star = false;
+  _flt.q = ''; _flt.tag = ''; _flt.from = ''; _flt.to = ''; _flt.star = false; _flt.kind = '';
+  $$m('#mm-kbar [data-mm-kf]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mmKf === '')));
   ['#mm-f-q', '#mm-f-tag', '#mm-f-from', '#mm-f-to'].forEach(s => { const el = $m(s); if (el) el.value = ''; });
   $m('#mm-f-star')?.setAttribute('aria-pressed', 'false');
   _syncFltUI(); _paintList();
@@ -950,6 +1077,7 @@ function _paintList() {
 function _editHTML(m) {
   return `
     <textarea class="mm-edit" data-mm-ed="${_esc(m.id)}" rows="4">${_esc(m.body)}</textarea>
+    ${_kindRowHTML(_editKinds, 'ed')}
     <div class="mm-edit-tags" id="mm-edit-tags">${_editTagsHTML()}</div>
     <div class="mm-edit-ft">
       <span class="mm-hint">⌘ + Enter で保存 / Esc で取消</span>
@@ -994,7 +1122,7 @@ function _linksHTML(m) {
 function _rowHTML(m) {
   const parent = m.from ? _data.find(x => x.id === m.from) : null;
   const isEd = _editingId === m.id;
-  const meta = _tagChipsHTML(m, isEd, false) + _linksHTML(m);
+  const meta = (isEd ? '' : _kindBadgesHTML(m)) + _tagChipsHTML(m, isEd, false) + _linksHTML(m);
   return `
   <div class="mm-row${m.star ? ' starred' : ''}" data-mm-row="${_esc(m.id)}">
     ${_starHTML(m)}
@@ -1026,6 +1154,7 @@ function _sheetHTML(list) {
             <button class="mm-th-sort" id="mm-th-sort" title="${asc ? '新しい順にする' : '古い順にする'}"
               >つぶやいた日時 <span class="mm-th-ar">${asc ? '▲' : '▼'}</span></button>
           </th>
+          <th class="mm-th-k">種類</th>
           <th class="mm-th-t">タグ</th>
           <th class="mm-th-a">操作</th>
         </tr>
@@ -1045,6 +1174,7 @@ function _cellsHTML(m) {
       ${links ? `<div class="mm-td-sub">${links}</div>` : ''}
     </td>
     <td class="mm-td-d">${_esc(_fmtDateTime(m.ts))}</td>
+    <td class="mm-td-k"><div class="mm-td-tags">${_kindBadgesHTML(m)}</div></td>
     <td class="mm-td-t"><div class="mm-td-tags">${_tagChipsHTML(m, isEd, true)}</div></td>
     <td class="mm-td-a"><div class="mm-acts mm-acts-sh">${_actsHTML(m, true)}</div></td>
   </tr>`;
@@ -1064,6 +1194,7 @@ function _bindRows() {
   $$m('#mm-list [data-mm-save]').forEach(b => b.onclick = () => _saveEdit(b.dataset.mmSave));
   $$m('#mm-list [data-mm-cancel]').forEach(b => b.onclick = () => { _editingId = null; _paintList(); });
   _bindEditTags();
+  _bindKindRow(_editKinds, 'ed');
   $$m('#mm-list [data-mm-ed]').forEach(ta => {
     ta.onkeydown = e => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); _saveEdit(ta.dataset.mmEd); }
@@ -1098,6 +1229,8 @@ function _startEdit(id, focusTags) {
   const m = _data.find(x => x.id === id); if (!m) return;
   _editingId = id;
   _editTags = new Set(m.tags || []);
+  // 一覧から外した種類の id も持ったまま（保存で消さない）
+  _editKinds = new Set(Array.isArray(m.kinds) ? m.kinds : []);
   _editDropped = new Set();
   _paintList();
   if (focusTags) { $m('#mm-edit-tags')?.scrollIntoView({ block:'center' }); return; }
@@ -1131,6 +1264,11 @@ function _saveEdit(id) {
   const m = _data.find(x => x.id === id); if (!m) return;
   m.body = v;
   m.tags = [..._editTags];   // 画面に出ているタグがそのまま保存される
+  // 種類: 画面で選んだもの＋一覧から外した種類（画面に出ないので触れない＝そのまま残す）
+  const live = new Set(_liveKinds().map(k => k.id));
+  const keptHidden = (Array.isArray(m.kinds) ? m.kinds : []).filter(id => !live.has(id));
+  const kinds = [..._kindsArr(_editKinds), ...keptHidden];
+  if (kinds.length) m.kinds = kinds; else delete m.kinds;
   m.updatedAt = Date.now();
   _editingId = null;
   _save(); renderMurmurs();
@@ -1450,13 +1588,76 @@ function _openTplEditor(src) {
   setTimeout(() => $m('#mm-t-nm')?.focus(), 40);
 }
 
+// ── 種類の一覧の編集（設定の中）。一覧だけを変え、記録は書き換えない ──
+function _kindSetHTML() {
+  return `<p class="mm-sec2">種類</p>
+    <div class="mm-kset-list">${_liveKinds().map(k => `
+      <div class="mm-kset-row">
+        <input class="mm-fld mm-kset-nm" type="text" maxlength="30" data-mm-kname="${_esc(k.id)}" value="${_esc(k.name)}" data-user-text>
+        <button type="button" class="mm-kset-x" data-mm-kdel="${_esc(k.id)}" title="この種類を外す" aria-label="外す">×</button>
+      </div>`).join('')}
+      <div class="mm-kset-row">
+        <input class="mm-fld mm-kset-nm" type="text" maxlength="30" id="mm-kset-new" placeholder="新しい種類">
+        <button type="button" class="mm-ghost" id="mm-kset-add">＋ 追加</button>
+      </div>
+    </div>
+    <p class="mm-note-s" style="margin-bottom:20px">つぶやきを後で見返すための仕分けです。1件にいくつでも付けられます。<br>
+       名前を変えたり外したりしても、書いたつぶやきは変わりません（外した種類は表示されなくなるだけです）。全部の端末で同じです。</p>`;
+}
+function _kindSetRepaint() {
+  const box = $m('#mm-kset'); if (!box) return;
+  box.innerHTML = _kindSetHTML();
+  _bindKindSet();
+  if ($m('#murmursTab')) renderMurmurs();
+}
+function _kindRename(id, name) {
+  name = String(name || '').trim().slice(0, 30);
+  const k = _liveKinds().find(x => x.id === id);
+  if (!k || !name || name === k.name) return false;
+  if (_liveKinds().some(x => x.id !== id && x.name === name)) { window.toast?.('同じ名前の種類があります'); return false; }
+  _kindsSet(_kindList().map(x => x.id === id ? { ...x, name } : x));
+  return true;
+}
+function _kindAdd(name) {
+  name = String(name || '').trim().slice(0, 30);
+  if (!name) return false;
+  if (_liveKinds().some(x => x.name === name)) { window.toast?.('同じ名前の種類があります'); return false; }
+  const gone = _kindList().find(x => x.del && x.name === name);   // 前に外した同じ名前は、その種類を戻す（付けていたつぶやきにまた出る）
+  if (gone) _kindsSet(_kindList().map(x => x.id === gone.id ? { id: x.id, name: x.name } : x));
+  else _kindsSet([..._kindList(), { id: 'k' + _uid(), name }]);
+  return true;
+}
+function _bindKindSet() {
+  $$m('#mm-kset [data-mm-kname]').forEach(inp => {
+    const done = () => { if (!_kindRename(inp.dataset.mmKname, inp.value)) { const k = _kindOf(inp.dataset.mmKname); if (k) inp.value = k.name; } else _kindSetRepaint(); };
+    inp.onchange = done;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } };
+  });
+  $$m('#mm-kset [data-mm-kdel]').forEach(b => b.onclick = () => {
+    const id = b.dataset.mmKdel;
+    const k = _kindOf(id); if (!k) return;
+    const n = _data.filter(m => Array.isArray(m.kinds) && m.kinds.includes(id)).length;
+    _kindsSet(_kindList().map(x => x.id === id ? { ...x, del: true } : x));
+    if (_flt.kind === id) _flt.kind = '';
+    _kindSetRepaint();
+    const msg = `「${k.name}」を外しました` + (n ? `（付けていた${n}件はそのまま）` : '');
+    const undo = () => { _kindsSet(_kindList().map(x => x.id === id ? { id: x.id, name: x.name } : x)); _kindSetRepaint(); };
+    if (window.toastUndo) window.toastUndo(msg, undo); else window.toast?.(msg);
+  });
+  const inp = $m('#mm-kset-new'), add = $m('#mm-kset-add');
+  const go = () => { if (_kindAdd(inp.value)) { _kindSetRepaint(); setTimeout(() => $m('#mm-kset-new')?.focus(), 20); } };
+  if (add) add.onclick = go;
+  if (inp) inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+}
+
 // ── 表示設定（この端末だけ）──
 window._murmursOpenPosSetting = function () {
   const cur = window._murmursGetPos();
   const hours = [7, 12, 17, 19, 21, 23];
   const spans = [[1, '毎日'], [2, '2日おき'], [3, '3日おき'], [7, '週に1回']];
   _openModal('Journal の設定',
-    `<p class="mm-sec2">書くボタンの置き場所</p>
+    `<div id="mm-kset">${_kindSetHTML()}</div>
+     <p class="mm-sec2">書くボタンの置き場所</p>
      <div class="mm-tagwrap">${POS_OPTS.map(([v, nm]) =>
        `<button class="mm-chip" data-mm-pos-btn="${v}" aria-pressed="${cur === v}">${nm}</button>`).join('')}</div>
      <p class="mm-note-s" style="margin-bottom:20px">「出さない」にしても、N キーでいつでも開けます。<br>
@@ -1478,6 +1679,7 @@ window._murmursOpenPosSetting = function () {
      <p class="mm-note-s">アプリを開いたときに画面の上へ1本出るだけです。通知は使いません。<br>
         その日にもう書いていれば出ません。「今はいい」を押すとその日は出ません。</p>`);
 
+  _bindKindSet();
   $$m('#mm-mbd [data-mm-rem-on]').forEach(b => b.onclick = () => {
     _rem.on = b.dataset.mmRemOn === '1'; _saveRem();
     $$m('#mm-mbd [data-mm-rem-on]').forEach(x =>

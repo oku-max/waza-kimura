@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.195</title>
+<title>WAZA KIMURA v53.196</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -3442,6 +3442,8 @@ async function _wazaCollectLightData() {
     murmurs: window._murmursGetData
       ? { data: window._murmursGetData(), tpls: window._murmursGetTpls?.() || [] }
       : null,
+    // つぶやきの種類の一覧（data/murmurKinds 相当・何も変えていなければ null）
+    murmurKinds: window._murmursGetKinds ? window._murmursGetKinds() : null,
     // 起動時に開くリストの設定（data/cvStartup 相当）
     cvStartup: window._startupCfg
       ? { list: window._startupCfg.list, scope: window._startupCfg.scope,
@@ -3587,6 +3589,9 @@ window.wazaImport = async function(input) {
         });
       }
     }
+
+    // つぶやきの種類の一覧。足し合わせるだけ（今ある種類は変えない）
+    if (data.murmurKinds && Array.isArray(data.murmurKinds.list)) window._murmursKindsRestore?.(data.murmurKinds);
 
     // 起動時に開くリストの設定
     if (data.cvStartup && typeof data.cvStartup === 'object') {
