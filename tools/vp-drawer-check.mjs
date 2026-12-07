@@ -1,7 +1,7 @@
 // ═══ ⚙ の引き出しとショートカット（v53.118・オーナー決定 mock-vp-drawer.html） ═══
 // 使い方: node tools/vp-drawer-check.mjs（SHOT=ディレクトリ で画面を撮る・W=390 で幅を1つに）。本物の index.html で:
 //   ① 最初はショートカットなし・上の列の LOOP とブックマークの見出しの「LOOP ここから」「AI」「＋ 現在位置でブックマーク」は無い・メモの ⏱ 🖼 は残る
-//   ② ⚙ で引き出し: 字幕／再生／残す／AI／その他・線で区切る・画面に収まる・字幕が無ければ要約は押せない
+//   ② ⚙ で引き出し: 字幕／再生／残す／AI／その他・線で区切る・画面に収まる・字幕が無ければブックマークの説明は押せない
 //   ③ 再生の切り替えは開いたまま・速度　④ ブックマーク・ループを作る（2回押し）は今までのボタンと同じ
 //   ⑤ この端末で撮れないなら写真は押せない　⑥ ショートカットは4つまで・⚙ と ☰ の間・押すと同じ動き・アカウントに送る
 //   ⑩ 残すの「タグ・情報」で下の欄を引き出しの中へ　⑪ ブックマーク・メモを畳む　⑫ スナップショット・タグも畳む・狭い列でも見出しの名前が折れない
@@ -118,14 +118,14 @@ for (const width of W ? [W] : [1300, 390]) {
       lines: [...m.querySelectorAll('[data-groups] > .vpd-g')].map(e => getComputedStyle(e).borderTopStyle),
       inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight + 1, sw: document.documentElement.scrollWidth, iw: innerWidth,
       speed: [...m.querySelectorAll('.vpd-speed .vp-rate-chip')].map(e => e.textContent).join(' '),
-      sumOff: m.querySelector('[data-k="sum"]')?.classList.contains('off'), notes: m.querySelector('.vpd-notes')?.textContent || '' };
+      sumOff: m.querySelector('[data-k="desc"]')?.classList.contains('off'), notes: m.querySelector('.vpd-notes')?.textContent || '' };
   });
   ck('② 見出しが 再生・残す・AI・その他 の順・字幕のかたまりが一番上', JSON.stringify(d0.heads) === '["再生","残す","AI","その他"]' && d0.sub, d0.heads);
-  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','要約','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
+  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','ブックマークの説明','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
   ck('② かたまりの間は線で区切る', d0.lines.every(s => s === 'solid'), d0.lines);
   ck('② 速度は1行', d0.speed === '0.5× 0.75× 1× 1.25× 1.5× 2×', d0.speed);
   ck('② 画面の中に収まる・横にはみ出さない', d0.inView && d0.sw <= d0.iw, d0);
-  ck('② 字幕が無い動画では要約は押せず「先に字幕生成が必要です」', d0.sumOff && /要約: 先に字幕生成が必要です/.test(d0.notes), d0);
+  ck('② 字幕が無い動画ではブックマークの説明は押せず「先に字幕生成が必要です」', d0.sumOff && /ブックマークの説明: 先に字幕生成が必要です/.test(d0.notes), d0);
 
   console.log('── ③ 再生の切り替えは開いたまま・速度 ──');
   await pg.click('#vp-more-menu [data-k="shuf"]'); await wait(200);
@@ -161,14 +161,14 @@ for (const width of W ? [W] : [1300, 390]) {
 
   console.log('── ⑥ ショートカット: 4つまで・⚙ の右・押すと同じ動き ──');
   await pg.click('#vp-more-menu [data-ed]'); await wait(100);
-  for (const k of ['bm', 'loop', 'mir', 'sum', 'ts']) await pg.click(`#vp-more-menu [data-k="${k}"]`);
+  for (const k of ['bm', 'loop', 'mir', 'desc', 'ts']) await pg.click(`#vp-more-menu [data-k="${k}"]`);
   await wait(200);
   const s1 = await pg.evaluate(id => ({ list: window.wkVpSc.list(), ls: JSON.parse(localStorage.getItem('wk_vpShortcuts') || 'null'), push: window.__push.slice(-1)[0],
     hd: [...document.querySelectorAll('#vp-sc-' + id + ' [data-sc]')].map(e => e.dataset.sc), open: !!document.getElementById('vp-more-menu'),
     hint: document.querySelector('#vp-more-menu [data-hint]')?.textContent || '' }), ID);
-  ck('⑥ 5つ目は入らない（4つまで）', JSON.stringify(s1.list) === '["bm","loop","mir","sum"]', s1);
-  ck('⑥ ⚙ の右にその順で出る', JSON.stringify(s1.hd) === '["bm","loop","mir","sum"]', s1.hd);
-  ck('⑥ アカウントに送る（list と時刻）・この端末の控えも同じ', JSON.stringify(s1.push?.list) === '["bm","loop","mir","sum"]' && s1.push.at > 0 && JSON.stringify(s1.ls?.list) === '["bm","loop","mir","sum"]' && s1.ls.uid === 'u1', s1);
+  ck('⑥ 5つ目は入らない（4つまで）', JSON.stringify(s1.list) === '["bm","loop","mir","desc"]', s1);
+  ck('⑥ ⚙ の右にその順で出る', JSON.stringify(s1.hd) === '["bm","loop","mir","desc"]', s1.hd);
+  ck('⑥ アカウントに送る（list と時刻）・この端末の控えも同じ', JSON.stringify(s1.push?.list) === '["bm","loop","mir","desc"]' && s1.push.at > 0 && JSON.stringify(s1.ls?.list) === '["bm","loop","mir","desc"]' && s1.ls.uid === 'u1', s1);
   ck('⑥ 選んでいる間は「いま 4/4」', /いま 4\/4/.test(s1.hint) && s1.open, s1.hint);
   await pg.click('#vp-more-menu [data-ed]'); await pg.click('#vp-more-menu [data-x]'); await wait(100);
   const order = await pg.evaluate(id => { const g = document.getElementById('vp-more-btn'); const r = g.getBoundingClientRect();
@@ -188,16 +188,16 @@ for (const width of W ? [W] : [1300, 390]) {
   await pg.click(`#vp-sc-${ID} [data-sc="mir"]`); await wait(200);
   ck('⑥ ショートカットのリバース: 切り替わり印が付く', await pg.evaluate(id => !!window._vpMirrored && document.querySelector('#vp-sc-' + id + ' [data-sc="mir"]').classList.contains('on'), ID));
   await pg.click(`#vp-sc-${ID} [data-sc="mir"]`); await wait(100);
-  await pg.evaluate(() => { window.__sumOpen = 0; window.vpSumRangeOpen = () => { window.__sumOpen++; }; });
-  await pg.click(`#vp-sc-${ID} [data-sc="sum"]`); await wait(200);
-  ck('⑥ ショートカットの要約: 字幕が無ければ押しても開かない', await pg.evaluate(id => window.__sumOpen === 0 && document.querySelector('#vp-sc-' + id + ' [data-sc="sum"]').classList.contains('off'), ID));
+  await pg.evaluate(() => { window.__sumOpen = 0; window.vpBmDescAuto = () => { window.__sumOpen++; }; });
+  await pg.click(`#vp-sc-${ID} [data-sc="desc"]`); await wait(200);
+  ck('⑥ ショートカットのブックマークの説明: 字幕が無ければ押しても始めない', await pg.evaluate(id => window.__sumOpen === 0 && document.querySelector('#vp-sc-' + id + ' [data-sc="desc"]').classList.contains('off'), ID));
 
   console.log('── ⑦ 設定の画面でも同じものを選べる ──');
   const st0 = await pg.evaluate(() => [...document.querySelectorAll('#vp-sc-settings .vpd-set-chip.on')].map(e => e.dataset.k));
-  ck('⑦ 設定の画面に今の4つが選ばれて出る', JSON.stringify(st0.sort()) === JSON.stringify(['bm', 'loop', 'mir', 'sum'].sort()), st0);
+  ck('⑦ 設定の画面に今の4つが選ばれて出る', JSON.stringify(st0.sort()) === JSON.stringify(['bm', 'loop', 'mir', 'desc'].sort()), st0);
   await pg.evaluate(() => document.querySelector('#vp-sc-settings [data-k="mir"]').click());
   await pg.evaluate(() => document.querySelector('#vp-sc-settings [data-k="ts"]').click());
-  ck('⑦ 設定で外す・足すと ⚙ の右も変わる', await pg.evaluate(id => [...document.querySelectorAll('#vp-sc-' + id + ' [data-sc]')].map(e => e.dataset.sc).join(',') === 'bm,loop,sum,ts', ID));
+  ck('⑦ 設定で外す・足すと ⚙ の右も変わる', await pg.evaluate(id => [...document.querySelectorAll('#vp-sc-' + id + ' [data-sc]')].map(e => e.dataset.sc).join(',') === 'bm,loop,desc,ts', ID));
 
   console.log('── ⑧ アカウントの分との突き合わせ（新しい方を採る・ほかのアカウントの分は使わない）──');
   const r8 = await pg.evaluate(() => {

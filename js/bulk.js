@@ -1102,7 +1102,7 @@ export function bulkChapRun() {
   const skipped = all.length - cands.length;
   const targets = cands.filter(v => !_bulkChapHas(v));
   const K = window._vpChapKit || {};
-  const st = _bulkChapSt = { targets, n: 20, every: 0, per: {}, yt: {} };
+  const st = _bulkChapSt = { targets, n: 20, every: 0, per: {}, yt: {}, desc: K.descKey ? K.descKey() : 'short' };   // desc＝説明の分量（1本のときと同じ部品・同じ好み。v53.199）
   // 選び方は1本のときと同じ「件数で決める／時間で決める」（v53.193）。どちらを出すかも同じ好み（wk_chapBy・この端末だけ）
   let by = 'count';
   try { if (localStorage.getItem('wk_chapBy') === 'time') by = 'time'; } catch (e) {}
@@ -1168,6 +1168,9 @@ export function bulkChapRun() {
       </div>
       </div>
     </div>
+    <div id="bulk-chap-desc" style="margin-top:12px">${K.descPickHTML ? K.descPickHTML(st.desc) : ''}
+      <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-top:4px">字幕から検出する動画に入ります（YouTube のチャプターを取り込む動画には説明は入りません）。</div>
+    </div>
     <div style="margin-top:12px">
       <div style="${ttl}">動画ごとの件数</div>
       <div id="bulk-chap-rows" style="background:var(--surface2);border-radius:9px;padding:4px 12px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
@@ -1198,6 +1201,7 @@ export function bulkChapRun() {
         background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${targets.length ? '' : 'opacity:.4;cursor:default'}">開始する</button>
     </div>`);
   _bulkChapPaint();
+  { const box = document.getElementById('bulk-chap-desc'); if (box) K.descPickWire?.(box, k => { st.desc = k; K.descSet?.(k); }); }
   // YouTube のチャプターの有無を調べて、ある動画の行を書き換える（読むだけ。調べられなければ今の行のまま）
   targets.filter(v => v.pt === 'youtube').forEach(v => {
     Promise.resolve(K.ytChaps?.(v.id)).then(r => { if (_bulkChapSt !== st) return; st.yt[v.id] = r; _bulkChapPaint(); }).catch(() => {});
@@ -1209,6 +1213,7 @@ window._bulkChapStart = async function() {
   const noSub   = document.getElementById('bulk-chap-nosub')?.value === 'make' ? 'make' : 'skip';
   const subLang = document.getElementById('bulk-chap-lang')?.value || 'ja';
   const wantDiv = document.getElementById('bulk-chap-div')?.checked !== false;
+  const desc    = _bulkChapSt?.desc || 'short';   // 説明の分量
   const cands   = _bulkChapEligible(_bulkSelVids());
   const targets = cands.filter(v => !_bulkChapHas(v));
   if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
@@ -1244,7 +1249,7 @@ window._bulkChapStart = async function() {
     for (const v of targets) {
       if (_bulkAiAbort) break;
       const name = v.title || v.id;
-      const preset = { silent: true, via: 'sub', grain: String(_bulkChapSt ? _bulkChapCountFor(v) : count) };   // 件数は動画ごと
+      const preset = { silent: true, via: 'sub', desc, grain: String(_bulkChapSt ? _bulkChapCountFor(v) : count) };   // 件数は動画ごと
       paint(name);
       let r = null;
       try {

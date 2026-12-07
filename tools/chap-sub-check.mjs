@@ -89,7 +89,7 @@ else {
 // 実行は、今までのボタンを押したのと同じ関数を、動画の id だけで呼ぶ（preset を渡さない）
 {
   const ai = fs.readFileSync(path.join(ROOT, 'js/vp-ai.js'), 'utf8');
-  [['vpGenSubtitle', /window\.vpGenSubtitle\?\.\(vid\)/], ['vpGenChapters', /window\.vpGenChapters\?\.\(vid\)/], ['vpSumRangeOpen', /window\.vpSumRangeOpen\?\.\(vid\)/]]
+  [['vpGenSubtitle', /window\.vpGenSubtitle\?\.\(vid\)/], ['vpGenChapters', /window\.vpGenChapters\?\.\(vid\)/], ['vpBmDescAuto', /window\.vpBmDescAuto\?\.\(vid\)/]]
     .forEach(([fn, re]) => re.test(ai) ? ok(`AI → ${fn}(id)（ボタンを押したのと同じ処理）`) : fail(`AI から ${fn} を id だけで呼んでいない`));
 }
 

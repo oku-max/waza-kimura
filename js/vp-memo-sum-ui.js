@@ -1,8 +1,9 @@
 // ═══ メモの要約: 開閉・⋯（さらにくわしく／ドリルにする）（v53.001・オーナー決定 mock-memo-actions.html） ═══
 // 決定: ① 呼び出しは行の右の「⋯」（A） ② くわしくはその行のすぐ下（X） ③ 見出しは最初は閉じている
 //   ・✨要約 がメモに入れた見出し（.memo-sum-ch＝ブックマーク／.memo-sum-dh＝くわしく）と一番上の題（.memo-sum-t）の左の ▾ で開閉
-//   ・見出し・行（.memo-sum-it）の右の ⋯ で「▶ ここから再生／🔍 さらにくわしく／DRILL ドリルにする」
-//       さらにくわしく … 今の「✨ 要約」の窓を、範囲を入れた「時間を指定」で開く（vpSumRangeOpen の opts）。できたものはその行のすぐ下
+//   ・見出し・行（.memo-sum-it）の右の ⋯ で「▶ ここから再生／LOOP ループにする」
+//       「🔍 さらにくわしく」（AI がメモに書き足す）と要約の窓は v53.199 で無くした（オーナー決定「AI にはメモには一切触らせない」）。
+//       すでにメモに入っている要約・くわしくは消さない（開閉・再生中の印・追いかけは今までどおり）
 //       ドリルにする   … 見出しはブックマークの行の DRILL と同じ（wkDrillFromBm）。行は 行の時刻〜次の行の時刻 で今のドリルのカード
 //
 // 【データ】このファイルはメモの中身（v.memo・メモ欄の DOM）を1文字も変えない。
@@ -156,10 +157,8 @@
       paint(); return;
     }
     const v = videoOf(), dur = durOf(v), a = bar.a, z = bar.b ?? (dur > a + 1 ? dur : a + 60);
-    const kids = [...cur.el.children], last = kids[bar.end];
     popMenu({ a, b: z }, b.getBoundingClientRect(), {
       play: () => window._vpDrillKit?.seek?.(a),
-      more: () => window.vpSumRangeOpen?.(cur.id, { a, b: z, anchor: last, lv: 0, label: bar.label }),   // 仕切りの区間の最後に一段下げて入れる
       drill: () => window.wkDrillFromRange?.(cur.id, a, z, bar.label),
     });
   }
@@ -386,7 +385,6 @@
     const id = cur.id;
     popMenu(r, z.e.getBoundingClientRect(), {
       play: () => z.e.querySelector('a.ts-link')?.click(),   // 行の ▶時刻 を押したのと同じ
-      more: () => window.vpSumRangeOpen?.(id, { a: r.a, b: r.b, anchor: z.e, lv: r.lv, label: r.label }),
       drill: btn => {
         if (z.k === 'C' && r.bmIdx != null) window.wkDrillFromBm?.(id, r.bmIdx, btn && btn.isConnected ? btn : z.e);   // ブックマークの行の DRILL と同じ
         else window.wkDrillFromRange?.(id, r.a, r.b);
@@ -398,7 +396,6 @@
     const fmt = fmtT, pop = document.createElement('div');
     pop.id = 'memo-act-pop'; pop.className = 'memo-act-pop';
     pop.innerHTML = `<button data-a="play">▶ ここから再生<small>${fmt(r.a)}</small></button>
-      <button data-a="more">🔍 さらにくわしく<small>${fmt(r.a)}–${fmt(r.b)}</small></button>
       <button data-a="drill"><span class="drl-pill">LOOP</span> ループにする<small>${fmt(r.a)}–${fmt(r.b)}</small></button>`;
     document.body.appendChild(pop);
     const w = pop.offsetWidth, h = pop.offsetHeight, k = window.wkZoomK?.() || 1;   // 表示の大きさで割り戻す（v53.034）

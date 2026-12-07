@@ -383,9 +383,9 @@ async function handleAiSummary(request, env) {
     return _aiChaptersFromTranscript(env, body.transcript, title, channel, playlist, chapOpts);
   }
 
-  // 部分だけの要約（v52.987・js/vp-sum-range.js。見本 mock-sum-real.html でも使う）。範囲の字幕だけを受け取り、
-  // 項目（時刻・要点・写真を付けるか）を JSON で返す。サーバーは何も保存しない（メモに入れるのは画面の側）。オーナーのみ。
-  if (source === 'rangesum') return _aiRangeSummary(env, body, title, channel, playlist);
+  // 「部分だけの要約」（source:rangesum・メモに入れる）は v53.199 で無くした（オーナー決定「AI にはメモには一切触らせない」）。
+  // いまあるブックマークに、字幕から説明だけを入れる（v53.199・js/vpanel.js の vpBmDescAuto）。番号と文だけを返す。サーバーは何も保存しない。
+  if (source === 'bmdesc') return _streamJson(() => _aiBookmarkDescs(env, body, title, channel, playlist));
 
   // すでにあるブックマークの一覧（名前と時刻）だけを読んで、大きな区切り（仕切り）を探す経路（v52.953）。
   // 動画も字幕も送らない。ブックマークを作り直さず、仕切りだけを後から入れるためのもの。
@@ -544,6 +544,45 @@ const CHAP_MIN_SEC   = 45;      // これより短い区切りは作らせない
 const CHAP_MAX_COUNT = 40;      // 件数の上限（既定）
 const CHAP_TRANSCRIPT_MAX = 400000;  // 送られてくる字幕テキストの上限（文字）
 
+// 説明の分量（v53.199・オーナー決定「分量は3段階」＝短く・ふつう・くわしく。それと「なし」）。
+// 画面（js/vpanel.js の CHAP_DESCS）と同じ4つの名前。来ていなければ short＝今までの頼み方と同じ。
+// 自動ブックマークの summary と、あとから説明だけ入れる（source:'bmdesc'）が同じ決まりを使う。
+function _descKey(k) { return (k === 'none' || k === 'mid' || k === 'long') ? k : 'short'; }
+const _DESC_COMMON = `  - title の言い直しにしない。何を話すかの予告・あらすじ（「〜について説明します」「〜を解説しています」「〜を紹介」「〜の方法」）で書かない
+  - 中身そのものを言い切りで書く。具体的な体の使い方・持つ場所・順番・狙い・失敗しやすい点など、そこでしか分からないことを優先する`;
+function _descRule(k, name) {
+  k = _descKey(k);
+  if (k === 'none') return `【${name}】書かない。すべて空（""）にする。`;
+  if (k === 'mid') return `【${name}】そのチャプターで実際に語られている中身（要点・コツ・注意点）を、話の内容から2〜3文・120文字程度で書く。
+${_DESC_COMMON}
+  - 良い例: 「遠い側の襟を取ると相手の体の片側を固定でき、亀になって逃げられなくなる。肘を固定して頭を相手の腰の向こうへ入れ、自分が回り込むのではなく相手を引き寄せてサイドに入る。」
+  - 講師が言っていないことを足さない。話の内容から中身が読み取れなければ、推測で書かずに空（""）にする`;
+  if (k === 'long') return `【${name}】そのチャプターで実際に語られている中身を、次の形で書く。全体で250〜350文字程度。
+  - 1行目: いちばんの要点を1〜2文
+  - 2行目から: 改行して「・」で始まる箇条書きを3〜5個。手順・コツ・注意点・失敗しやすい点を、1個につき1文で
+  - 行の区切りは改行（JSON の文字列の中では \\n）。見出し・番号・マークダウン記号は使わない
+${_DESC_COMMON}
+  - チャプターが短く、語られていることが少なければ、箇条書きを減らしてよい（水増ししない）
+  - 良い例: 「遠い側の襟で相手の片側を固定し、引き寄せてサイドに入る。\\n・先にパンツかベルトで腰を押さえる\\n・襟を取ったら肘を固定し、頭を相手の腰の向こう側へ入れる\\n・自分が回り込まず、相手を自分の方へ引き寄せる\\n・襟を取っただけで肩を回すと、下の脚が戻ってきて正対される」
+  - 講師が言っていないことを足さない。話の内容から中身が読み取れなければ、推測で書かずに空（""）にする`;
+  return `【${name}】そのチャプターで実際に語られている中身（要点・コツ・注意点）を、話の内容から1〜2文・60文字程度までで書く。
+${_DESC_COMMON}
+  - 悪い例: 「クローズドガードの基礎について説明します」「ニーカットパスのやり方を解説」
+  - 良い例: 「腰を切って相手の姿勢を崩し、右手で襟を深く持つのが基本」「膝を相手の太ももの上に乗せ、頭を低く保ったまま斜めに抜ける」
+  - 話の内容から中身が読み取れなければ、推測で書かずに空（""）にする`;
+}
+function _descJson(k) {
+  k = _descKey(k);
+  return k === 'none' ? '' : k === 'mid' ? 'そこで語られている要点（2〜3文・120文字程度・無ければ空）'
+    : k === 'long' ? '要点1〜2文\\n・箇条書き3〜5個（全体で250〜350文字程度・無ければ空）'
+    : 'そこで語られている要点（題名の言い直しにしない・60文字程度まで・無ければ空）';
+}
+// くわしい説明は返しが長い（100件×約300文字）。件数が多いときに途中で切れないよう枠を広げる（課金は実際に出た分だけ）
+function _chapGen(chapOpts) {
+  const g = _genOptsFor('chapters'), k = _descKey(chapOpts && chapOpts.desc);
+  return (k === 'mid' || k === 'long') ? { ...g, maxOutputTokens: 65536 } : g;
+}
+
 function _aiChaptersPrompt(ctx, chapOpts, transcript) {
   const o = chapOpts || {};
   const minSec = Math.max(10, Math.min(600, Number(o.minSec) || CHAP_MIN_SEC));
@@ -551,6 +590,7 @@ function _aiChaptersPrompt(ctx, chapOpts, transcript) {
   const titleLen = Math.max(6, Math.min(40, Number(o.titleLen) || 18));
   // 画面で選んだ件数（10・20・30。v52.966）。来ていなければ前の版の「最大◯件」で頼む
   const count = Number(o.count) > 0 ? Math.max(1, Math.min(100, Math.round(Number(o.count)))) : 0;
+  const sumRule = _descRule(o.desc, 'summary'), sumJson = _descJson(o.desc);
 
   // チャプター一覧が渡された時は「位置合わせ」に切り替える。
   // 何が何件あるかは確定しているので、探すのは各章の開始時刻だけ。
@@ -580,12 +620,7 @@ ${source}
   - 柔術用語（ガード, スイープ, パスガード, マウント, バックテイク, ラペラ 等）はカタカナで表記する
   - 「〜について」「〜の解説」のような中身の無い語尾は付けない
   - 良い例: 「デラヒーバから足関節」「ニーカットの膝の入れ方」「クローズドガードのグリップ作り」
-【summary】そのチャプターで実際に語られている中身（要点・コツ・注意点）を、話の内容から1〜2文・60文字程度までで書く。
-  - title の言い直しにしない。何を話すかの予告・あらすじ（「〜について説明します」「〜を解説しています」「〜を紹介」「〜の方法」）で書かない
-  - 中身そのものを言い切りで書く。具体的な体の使い方・持つ場所・順番・狙い・失敗しやすい点など、そこでしか分からないことを優先する
-  - 悪い例: 「クローズドガードの基礎について説明します」「ニーカットパスのやり方を解説」
-  - 良い例: 「腰を切って相手の姿勢を崩し、右手で襟を深く持つのが基本」「膝を相手の太ももの上に乗せ、頭を低く保ったまま斜めに抜ける」
-  - 話の内容から中身が読み取れなければ、推測で書かずに空（""）にする
+${sumRule}
 【sections（仕切り）】items をいくつかの大きなまとまりに分け、各まとまりの最初のチャプターの start と、そのまとまりの短い見出しを返す。ブックマーク一覧に、文字だけの仕切りとして挟むためのもの。
   - 字幕（話の内容）から判断して、扱うテクニック・ポジション・テーマが大きく変わる所だけに入れる。1時間あたり3〜8か所程度が目安
   - start は items のどれか1つの start と同じ値にする
@@ -604,7 +639,7 @@ ${count
 - 動画（字幕）の最後まで区切る。途中で打ち切らない
 - 実際に動画（字幕）に無い内容を推測で足さない
 
-{"items":[{"start":"M:SS または H:MM:SS","title":"短い日本語のタイトル","summary":"そこで語られている要点（題名の言い直しにしない・60文字程度まで・無ければ空）"}],"sections":[{"start":"items のどれかの start と同じ値","title":"まとまりの短い見出し"}]}`;
+{"items":[{"start":"M:SS または H:MM:SS","title":"短い日本語のタイトル","summary":"${sumJson}"}],"sections":[{"start":"items のどれかの start と同じ値","title":"まとまりの短い見出し"}]}`;
 }
 
 // 位置合わせ: チャプターの顔ぶれと順序は公式の表で確定済み。開始時刻だけを探させる。
@@ -727,7 +762,7 @@ async function _generateChapters(env, filePart, ctx, chapOpts, durationSec) {
       detail: '先に字幕を作成し、「字幕から検出」をお使いください',
     };
   }
-  const gen    = _genOptsFor('chapters');
+  const gen    = _chapGen(chapOpts);
   const prompt = { text: _aiChaptersPrompt(ctx, chapOpts, null) };
   const thinned = _chapThinVideo(filePart, durationSec);
   if (thinned !== filePart) {
@@ -748,7 +783,7 @@ async function _aiChaptersFromTranscript(env, transcript, title, channel, playli
   const body = clipped ? text.slice(0, CHAP_TRANSCRIPT_MAX) : text;
 
   const prompt = _aiChaptersPrompt(_ctxStr(title, channel, playlist), chapOpts, body);
-  const result = await _geminiGenerate(env, [{ text: prompt }], _genOptsFor('chapters'));
+  const result = await _geminiGenerate(env, [{ text: prompt }], _chapGen(chapOpts));
   if (result.error) return jsonRes(result, 502);
   return jsonRes({
     summary: result.summary, usage: result.usage, costUsd: result.costUsd,
@@ -756,56 +791,45 @@ async function _aiChaptersFromTranscript(env, transcript, title, channel, playli
   });
 }
 
-// ── 部分だけの要約（v52.987・js/vp-sum-range.js）─────────────────
-// 受け取るのは範囲の字幕の行（[M:SS] 本文）だけ。動画は送らない。
-// 返すのは {items:[{t:"M:SS", text, shot}]}。t は字幕に書かれた時刻から選ばせる（推測させない）。
-// chapters（ブックマーク＝章の一覧 [{t:"M:SS", label}]）を受け取ったら、章ごとの要点も返す（v53.005）:
-//   {points:[{i:章の番号, text:"1〜3文"}], items:[…]}。章は番号で返させる（時刻を推測させない）。
-const RANGESUM_MAX = 60000;
-async function _aiRangeSummary(env, body, title, channel, playlist) {
-  const lines = (Array.isArray(body.cues) ? body.cues : []).map(c => {
-    const t = Math.max(0, Math.round(Number(c?.t) || 0));
-    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60, z = n => String(n).padStart(2, '0');
-    return `[${h ? `${h}:${z(m)}:${z(sec)}` : `${m}:${z(sec)}`}] ${String(c?.text || '').replace(/\s+/g, ' ').trim()}`;
-  }).filter(l => !/\]\s*$/.test(l));
-  let text = lines.join('\n');
+// ── いまあるブックマークに、説明だけを入れる（v53.199・オーナー決定「後から説明だけ入れる機能は要る」）──
+// 受け取るのは字幕（[M:SS] 本文 の行）と、ブックマークの一覧 items:[{t:秒, label, want:説明がほしいか}]。動画は送らない。
+// 返すのは {points:[{i:番号, text}]}。番号で返させる（時刻も名前も作らせない＝必ず実在するブックマークに入る）。
+// 分量は自動ブックマークと同じ決まり（_descRule）。
+async function _aiBookmarkDescs(env, body, title, channel, playlist) {
+  let text = String(body.transcript || '').trim();
   if (!text) return jsonRes({ error: '字幕テキストが空です' }, 400);
-  const clipped = text.length > RANGESUM_MAX; if (clipped) text = text.slice(0, RANGESUM_MAX);
-  const items = Math.max(1, Math.min(30, Math.round(Number(body.items) || 0))) || 0;
-  const shots = Math.max(0, Math.min(items || 30, Math.round(Number(body.shots) || 0)));
-  const nItems = Number(body.items) > 0 ? items : 0;
+  const clipped = text.length > CHAP_TRANSCRIPT_MAX; if (clipped) text = text.slice(0, CHAP_TRANSCRIPT_MAX);
+  const desc = _descKey(body.desc);
+  if (desc === 'none') return jsonRes({ error: '説明の分量を選んでください' }, 400);
+  const tm = t => { t = Math.max(0, Math.round(Number(t) || 0)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60, z = n => String(n).padStart(2, '0'); return h ? `${h}:${z(m)}:${z(s)}` : `${m}:${z(s)}`; };
+  const src = (Array.isArray(body.items) ? body.items : []).slice(0, BMLIST_MAX);
+  const want = src.map((it, i) => it && it.want ? i + 1 : 0).filter(Boolean);
+  if (!want.length) return jsonRes({ error: '説明を入れるブックマークがありません' }, 400);
+  const list = src.map((it, i) => `${i + 1}. [${tm(it?.t)}〜${src[i + 1] ? tm(src[i + 1].t) : '最後'}] ${String(it?.label || '').replace(/\s+/g, ' ').trim().slice(0, 200) || '（名前なし）'}${it && it.want ? '' : ' （書かない）'}`);
   const ctx = _ctxStr(title, channel, playlist);
-  const label = String(body.label || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const chs = (Array.isArray(body.chapters) ? body.chapters : []).slice(0, 60)
-    .map((c, i) => `${i + 1}. [${String(c?.t || '').replace(/[^\d:]/g, '').slice(0, 9)}〜] ${String(c?.label || '').replace(/\s+/g, ' ').trim().slice(0, 80) || '（名前なし）'}`);
-  // overview（v53.022）: 「✂️ 要約」の題の下に入れる、この部分全体のまとめ（1〜2文）。さらにくわしくでは頼まない（client が overview:false）
-  const ov = body.overview === true;
   const prompt = `あなたはブラジリアン柔術(BJJ)に精通したアシスタントです。
-以下は教則動画の一部分（${label ? `「${label}」` : '指定された範囲'}）の字幕です。各行は「[開始時刻] 話している内容」です。
-この部分を、あとで読み返して練習に使えるメモとして要約してください。
+以下は教則動画の字幕と、その動画に付けられたブックマーク（チャプター）の一覧です。
+各ブックマークの区間（その時刻から次のブックマークの時刻まで）で語られていることを、字幕だけを根拠に、ブックマークの説明として書いてください。
 ${ctx ? `\n【動画情報】\n${ctx}\n` : ''}
-【字幕】
+【字幕】（各行の先頭 [M:SS] はその発話が始まる時刻）
 ${text}
-${chs.length ? `
-【章】（それぞれ、その時刻から次の章の始まりまで）
-${chs.join('\n')}
-` : ''}
-【決まり】${ov ? `
-- overview はこの部分全体で語られていることのまとめを1〜2文で言い切る（何をどうするための部分か・いちばんの要点）。「〜について説明しています」のような予告・言い直しにしない` : ''}${chs.length ? `
-- points は【章】の各章について1つずつ。i は章の番号。text はその章で語られている最も大事な点（考え方・コツ・注意点）を言い切りで1〜3文。章の名前の言い直し・予告（〜について説明します）にしない。章の中で字幕がほとんど無ければ書かない（その章を入れない）
-- items の項目は、その章の要点を細かく補う具体的な点にする（points と同じ文を繰り返さない）` : ''}
-- 項目は${nItems ? `ちょうど${nItems}個` : `この部分の長さに合わせて、おおよそ1分に1個`}。部分の最初から最後までまんべんなく拾い、後半を省かない
-- 各項目の t は、その内容を話し始めた字幕行の時刻を、字幕に書かれているとおりに書く（自分で計算しない）。早い順に並べ、同じ時刻を2回使わない
-- text は語られている中身（要点・コツ・注意点・体の使い方）を言い切りで1〜2文。60文字程度まで
-- 「〜について説明します」「〜を紹介」のような予告・言い直しにしない。字幕をそのまま写さず、話し言葉の繰り返し・相づち・「もう一度やりましょう」の類は落とす
+
+【ブックマーク一覧（全${list.length}件）】（番号. [区間] 名前）
+${list.join('\n')}
+
+${_descRule(desc, 'text')}
+
+【決まり】
+- 書くのは「（書かない）」が付いていないブックマークだけ。i はそのブックマークの番号（1〜${list.length}）。番号の早い順に並べ、同じ番号を2回出さない
+- その区間の字幕に書かれていることだけを書く。前後の区間の内容を混ぜない
+- 区間に字幕がほとんど無い・中身が読み取れないブックマークは、points に入れない
 - 柔術用語はカタカナ（ハーフガード、アンダーフック 等）
-- shot は、その項目に動画の画面の写真を付けるなら true。${shots ? `ちょうど${shots}個を true にする。形や位置関係が写真で分かると役に立つ項目（姿勢・グリップ・足の位置など）を選ぶ` : 'すべて false にする'}
 - 出力は次のJSONのみ。前置き・解説・コードフェンスは書かない
 
-{${ov ? '"overview":"この部分全体の要約",' : ''}${chs.length ? '"points":[{"i":1,"text":"章の要点"}],' : ''}"items":[{"t":"M:SS","text":"要点","shot":false}]}`;
-  const result = await _geminiGenerate(env, [{ text: prompt }], { json: true, maxOutputTokens: 16384, thinkingBudget: 2048, temperature: 0.3, what: '要約' });
+{"points":[{"i":番号,"text":"${_descJson(desc)}"}]}`;
+  const result = await _geminiGenerate(env, [{ text: prompt }], { ..._genOptsFor('chapters'), maxOutputTokens: 65536, what: '説明' });
   if (result.error) return jsonRes(result, 502);
-  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'rangesum', clipped });
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'bmdesc', clipped });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。

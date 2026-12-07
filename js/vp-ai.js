@@ -1,9 +1,10 @@
 // ═══ AI ボタンと、作成中の帯を1本にまとめる（v53.024・オーナー決定 mock-ai-menu.html） ═══
-// 動画パネルのブックマークの見出しの「AI」を押すと、字幕生成・自動チャプター・要約が一言の説明つきで並び、
+// ⚙ の「AI」に、字幕生成・自動ブックマーク・ブックマークの説明が一言の説明つきで並び、
 // 「実行」で始まる。実行は、今までのボタンを押したのと同じ関数を引数なしで呼ぶだけ
-// （vpGenSubtitle(id) / vpGenChapters(id) / vpSumRangeOpen(id)）。中の流れは変えない。
+// （vpGenSubtitle(id) / vpGenChapters(id) / vpBmDescAuto(id)）。中の流れは変えない。
+// 「要約」（メモに入れる）は v53.199 で無くした（オーナー決定「AI にはメモには一切触らせない」）。
 //
-// 字幕が無いと進めないもの（要約）は、字幕が無いと分かった時点で押せない（オーナー指示）。
+// 字幕が無いと進めないもの（ブックマークの説明）は、字幕が無いと分かった時点で押せない（オーナー指示）。
 // 字幕の有無は _vpAiKit.subsOf（vpanel.js）で、確かめられなかったときは「無い」と言わない。
 //
 // 作成中の帯（左下）は3つで1本（wkAiJobs）。1件なら今までの帯と同じ見た目、2件以上なら
@@ -13,7 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const ORDER = ['sub', 'chap', 'sum', 'bulk'];   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
+  const ORDER = ['sub', 'chap', 'desc', 'bulk'];   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
 
   // ── 作成中の帯（1本） ──
   // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock }
@@ -46,7 +47,9 @@
       dock.onclick = e => {
         const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); clear(x.dataset.x); return; }
         if (e.target.closest('[data-toggle]')) { listOpen = !listOpen; render(); return; }
-        const r = e.target.closest('[data-ai-kind]'); if (r) open(r.dataset.aiKind);
+        const r = e.target.closest('[data-ai-kind]');
+        // goOnly（元に戻す 等・取り返しに関わる操作）は、その文字を押したときだけ動かす（行のどこを押しても動く、にしない）
+        if (r && (!jobs[r.dataset.aiKind]?.goOnly || e.target.closest('[data-go]'))) open(r.dataset.aiKind);
       };
     }
     // AI ボタンの件数（窓が開いていても数える）
@@ -62,7 +65,7 @@
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
   }
-  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', sum: '要約', bulk: '一括作成' };
+  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', bulk: '一括作成' };
   function set(kind, o) {
     jobs[kind] = Object.assign({ name: NAME[kind], dock: true }, jobs[kind] && jobs[kind].phase === o.phase ? jobs[kind] : {}, o);
     clearTimeout(jobs[kind]._t);
@@ -170,16 +173,22 @@
         ds: own ? '話の区切りを見つけて、ブックマークにします。' : 'YouTubeのチャプターを取り込んで、ブックマークにします。', st, cls: '', btn,
         dis: !!((block || off) && !mine), busy: !!(mine && cj.phase === 'run'), start: mine ? cj.start : 0, go: mine && cj.phase === 'ready' ? '確認する' : mine ? '開く' : '' });
     }
-    {
-      const sj = window.vpSumRangeBusy?.();
+    if (K.isOwner?.()) {
+      // ブックマークの説明（v53.199）: いまあるブックマークに、字幕から説明だけを入れる。字幕が無ければ押せない
+      const bj = window.vpBmDescBusy?.();
+      const mine = bj && bj.id === id;
+      const c = window.vpBmDescCount?.(id) || { empty: 0, filled: 0 };
       let st = '', cls = '', dis = false;
       if (block) { st = block; dis = true; }
+      else if (!(c.empty + c.filled)) { st = '先にブックマークが必要です'; dis = true; }
       else if (subs?.loading) { st = '字幕を確かめています…'; dis = true; }
       else if (has === false) { st = '先に字幕生成が必要です'; cls = 'warn'; dis = true; }
-      const btn = sj ? `<button class="vp-ai-run busy" data-run="sum"><span class="vp-flow-spin"></span>${el(sj.at)}</button>`
-        : `<button class="vp-ai-run" data-run="sum" ${dis ? 'disabled' : ''}>実行</button>`;
-      rows.push({ k: 'sum', ic: '✨', nm: '要約', ds: '選んだ部分の字幕を要約して、メモに入れます。', st, cls, btn,
-        dis: !!(dis && !sj), busy: !!sj, start: sj?.at });
+      else st = c.empty ? `説明が空のブックマークが${c.empty}件あります` : 'どのブックマークにも説明があります（作り直せます）';
+      if (bj && !mine) dis = true;
+      const btn = mine ? `<button class="vp-ai-run busy" disabled><span class="vp-flow-spin"></span>${el(bj.start)}</button>`
+        : `<button class="vp-ai-run" data-run="desc" ${dis ? 'disabled' : ''}>実行</button>`;
+      rows.push({ k: 'desc', ic: '📝', nm: 'ブックマークの説明', ds: '各ブックマークで語られていることを、説明に入れます。', st, cls, btn,
+        dis: !!(dis || mine), busy: !!mine, start: mine ? bj.start : 0 });
     }
     return rows;
   }
@@ -199,7 +208,7 @@
   function runAi(k, vid) {
     if (k === 'sub') window.vpGenSubtitle?.(vid);
     else if (k === 'chap') window.vpGenChapters?.(vid);
-    else if (k === 'sum') { if (window.vpSumRangeBusy?.()) window.vpSumRangeShow?.(); else window.vpSumRangeOpen?.(vid); }
+    else if (k === 'desc') window.vpBmDescAuto?.(vid);
   }
   // ⚙ の引き出し（js/vp-drawer.js）から: 字幕の有無を確かめ（同じ動画なら1回だけ）、行の中身を返す。確かめ終わったら onReady
   const subsCache = {};

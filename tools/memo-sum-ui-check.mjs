@@ -1,3 +1,4 @@
+// v53.199: 要約の窓と「さらにくわしく」は無くした（AI はメモに書かない）。前の版で入った要約・くわしくの表示（開閉・印・追いかけ）だけを見る。下の説明のうち AI に頼む所は昔の記録
 // ═══ メモの要約: 開閉・⋯（さらにくわしく／ドリルにする）（v53.001・オーナー決定 mock-memo-actions.html: A ⋯ / X すぐ下 / 見出しは閉じている） ═══
 // 使い方: node tools/memo-sum-ui-check.mjs   （SHOT=ディレクトリ で画面を撮る）
 // 本物の index.html で（AI の返事は偽物・字幕は窓口 _vpSumKit の差し替え）:
@@ -46,17 +47,11 @@ const pg = await ctx.newPage();
 const errs = [];
 pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|YT is not|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
 pg.on('dialog', d => d.accept().catch(() => {}));
-let lastReq = null, aiDelay = 0;
-await pg.route('**/api/ai-summary', async r => {
-  lastReq = JSON.parse(r.request().postData() || '{}');
-  if (aiDelay) await new Promise(x => setTimeout(x, aiDelay));
-  const cs = lastReq.cues, n = Math.min(3, cs.length);
-  const items = Array.from({ length: n }, (_, k) => { const t = Math.floor(cs[Math.floor(k * cs.length / n)].t);
-    return { t: Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), text: 'くわしい要点' + k, shot: false }; });
-  const points = (lastReq.chapters || []).map((c, i) => ({ i: i + 1, text: `章の要点${i + 1}（${c.label}）。いちばん大事なこと。` }));
-  const body = { items }; if (points.length) body.points = points; if (lastReq.overview) body.overview = '全体の要約。この部分のいちばん大事なこと。';
-  r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ summary: JSON.stringify(body) }) });
-});
+// v53.199: 要約の窓と「さらにくわしく」は無くした（オーナー決定「今後 AI にはメモには一切触らせない」）。
+// ここで見るのは、前の版で入った要約・くわしく（メモに残っている）の開閉・再生中の印・追いかけが今までどおりなこと。
+// 前の版が入れていたのと同じ形を、メモに直接入れて確かめる（AI は呼ばない）。
+let aiCalls = 0;
+await pg.route('**/api/ai-summary', async r => { aiCalls++; r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
 await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
 let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (!ok && d !== undefined ? '  → ' + JSON.stringify(d).slice(0, 500) : '')); if (!ok) fail++; };
 const SHOT = process.env.SHOT; const shot = async n => { if (SHOT) await pg.screenshot({ path: path.join(SHOT, n + '.png') }); };
@@ -78,7 +73,6 @@ await pg.evaluate((ID) => {
   window.openVPanel(ID);
 }, ID);
 await pg.waitForSelector(M);
-await pg.evaluate(() => { window._vpSumKit.cues = () => ({ cues: Array.from({ length: 240 }, (_, i) => ({ start: i * 5, end: i * 5 + 5, text: `${i * 5}秒の話` })), label: '日本語' }); });
 await pg.waitForTimeout(300);
 await pg.evaluate(() => { window.__saves = 0; });
 const M0 = await pg.evaluate(() => window.videos[0].memo);
@@ -95,6 +89,13 @@ const st = () => pg.evaluate((M) => {
 // 子要素の端（左の ▾／右の ⋯）を押す
 const press = async (idx, side) => { const b = await pg.evaluate(([M, i]) => { const e = document.querySelector(M).children[i]; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top }; }, [M, idx]);
   await pg.mouse.click(side === 'L' ? b.l + 10 : b.r - 8, b.t + 10); await pg.waitForTimeout(120); };
+const tsA = t => `<a class="ts-link" contenteditable="false" data-sec="${t}">▶ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</a>`;
+const itH = (t, tx, lv) => `<div class="memo-sum-it"${lv ? ` data-lv="${lv}"` : ''}>${tsA(t)}&nbsp;${tx}</div>`;
+const dhH = (lv, label, rg) => `<div class="memo-sum-dh" data-lv="${lv}">🔍 くわしく${label ? '　' + label : ''}<span class="memo-sum-rg">${rg}</span></div>`;
+// 前の版の「さらにくわしく」が入れたのと同じ形を、その行のすぐ下（idx が null なら最後）に入れる
+const inject = async (idx, html) => { await pg.evaluate(([M, idx, html]) => { const el = document.querySelector(M);
+  if (idx == null) el.insertAdjacentHTML('beforeend', html); else el.children[idx].insertAdjacentHTML('afterend', html);
+  el.dispatchEvent(new Event('blur')); }, [M, idx, html]); await pg.waitForTimeout(250); };
 const idxOf = (txt, cls) => pg.evaluate(([M, txt, cls]) => [...document.querySelector(M).children].findIndex(e => e.classList.contains(cls) && e.textContent.includes(txt)), [M, txt, cls]);
 
 console.log('── ① 開いた時点 ──');
@@ -116,7 +117,7 @@ console.log('── ③ 見出しのドリル ──');
 await pg.evaluate(() => { const o = window.wkDrillFromBm; window.__fromBm = []; window.wkDrillFromBm = (...a) => { window.__fromBm.push([a[0], a[1]]); return o(...a); }; });
 await press(await idxOf('腕の角度', 'memo-sum-ch'), 'R');
 const menu = await pg.evaluate(() => [...document.querySelectorAll('#memo-act-pop button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-ck('③ 見出しの ⋯ でメニュー（再生・くわしく・ドリル。範囲はブックマークの区間 5:00–10:00）', menu.length === 3 && /ここから再生 ?5:00/.test(menu[0]) && /さらにくわしく ?5:00–10:00/.test(menu[1]) && /ループにする ?5:00–10:00/.test(menu[2]), menu);
+ck('③ 見出しの ⋯ でメニュー（再生・ループ。範囲はブックマークの区間 5:00–10:00。「さらにくわしく」は無い＝v53.199）', menu.length === 2 && /ここから再生 ?5:00/.test(menu[0]) && /ループにする ?5:00–10:00/.test(menu[1]), menu);
 await shot('3-menu');
 await pg.click('#memo-act-pop button[data-a="drill"]');
 await pg.waitForTimeout(300);
@@ -134,36 +135,23 @@ ck('④ 行の時刻〜次の行の時刻（5:20–6:40）・名前はトラッ�
 await pg.evaluate(() => window.wkDrillCancel());
 s = await st();
 ck('④ 動画のデータ・メモは変わらない', s.memo === M0 && s.bm === JSON.stringify((await pg.evaluate(() => window.videos[0].bookmarks))) && s.saves === 0, { saves: s.saves });
-console.log('── ⑤ 行のさらにくわしく ──');
+console.log('── ⑤ 前の版で入った「くわしく」（行のすぐ下・一段下げ）──');
 await press(await idxOf('肘を床に', 'memo-sum-it'), 'R');
-await pg.click('#memo-act-pop button[data-a="more"]');
-await pg.waitForSelector('#vsr-ov');
-const sheet = await pg.evaluate(() => ({ tab: document.querySelector('#vsr-ov [data-tab].on')?.textContent, a: document.getElementById('vsr-inA')?.value, b: document.getElementById('vsr-inB')?.value, sub: document.querySelector('#vsr-ov .sub')?.textContent }));
-ck('⑤ 今の ✨要約 の窓が「時間を指定」・6:40–8:20 入りで開き、行のすぐ下に入れると書く', sheet.tab === '時間を指定' && sheet.a === '6:40' && sheet.b === '8:20' && /「肘を床に」のすぐ下/.test(sheet.sub), sheet);
-await shot('5-sheet');
-await pg.click('#vsr-ov [data-act="go"]');
-await pg.waitForFunction(() => !document.getElementById('vsr-ov'), null, { timeout: 8000 });
-await pg.waitForTimeout(200);
+const menu5 = await pg.evaluate(() => [...document.querySelectorAll('#memo-act-pop button')].map(b => b.dataset.a));
+ck('⑤ 行の ⋯ は 再生・ループ だけ（「さらにくわしく」は無い）', JSON.stringify(menu5) === '["play","drill"]', menu5);
+await pg.mouse.click(5, 5); await pg.waitForTimeout(100);
+await inject(await idxOf('肘を床に', 'memo-sum-it'), dhH(1, '肘を床に', '6:40–8:20 · 合計 1分40秒') + itH(400, 'くわしい要点0', 1) + itH(430, 'くわしい要点1', 1) + itH(465, 'くわしい要点2', 1));
 s = await st();
-ck('⑤ さらにくわしくでは全体の要約を頼まない（v53.022）', lastReq && lastReq.overview === false, lastReq && lastReq.overview);
-ck('⑤ AI に送ったのはその範囲の字幕だけ', lastReq && lastReq.cues.length > 0 && lastReq.cues.every(c => c.t >= 399 && c.t < 500), lastReq && [lastReq.cues[0], lastReq.cues.at(-1)]);
 const r5 = s.rows.join('|');
-ck('⑤ その行のすぐ下に一段下げて入り、開いて見える', /it:▶6:40肘を[^|]*\|dh1:🔍くわしく肘を[^|]*\|it1:▶6:40[^|]*\|it1:[^|]*\|it1:[^|]*\|it:▶8:20/.test(r5), s.rows);
-const strip = await pg.evaluate((M) => { const c = document.querySelector(M).cloneNode(true); c.querySelectorAll('[data-lv]').forEach(e => e.remove()); return c.innerHTML.replace(/ style=""/g, ''); }, M);
-ck('⑤ 前のメモの文字は1文字も変えない（入れた分を除くと元と同じ）・保存は1回', strip === H0 && s.memo.replace(/ style=""/g, '') === s.html && s.saves === 1, { saves: s.saves, same: strip === H0 });
-console.log('── ⑥ 見出し・くわしくのくわしく・開閉 ──');
-await press(await idxOf('姿勢', 'memo-sum-ch'), 'R');
-await pg.click('#memo-act-pop button[data-a="more"]'); await pg.waitForSelector('#vsr-ov');
-ck('⑥ 見出しのくわしくは 2:00–5:00', await pg.evaluate(() => document.getElementById('vsr-inA')?.value + '-' + document.getElementById('vsr-inB')?.value) === '2:00-5:00');
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForFunction(() => !document.getElementById('vsr-ov'), null, { timeout: 8000 }); await pg.waitForTimeout(200);
+ck('⑤ その行のすぐ下の一段下げた「くわしく」が、開いて見える', /it:▶6:40肘を[^|]*\|dh1:🔍くわしく肘を[^|]*\|it1:▶6:40[^|]*\|it1:[^|]*\|it1:[^|]*\|it:▶8:20/.test(r5), s.rows);
+console.log('── ⑥ 見出しのくわしく・くわしくのくわしく・開閉 ──');
+await inject(await idxOf('姿勢', 'memo-sum-ch'), dhH(1, '姿勢', '2:00–5:00 · 合計 3分') + itH(120, 'くわしい要点0', 1) + itH(180, 'くわしい要点1', 1) + itH(240, 'くわしい要点2', 1));
 s = await st();
-ck('⑥ 見出しのすぐ下（その見出しの行より前）に入る', /ch:1姿勢[^|]*\|dh1:🔍くわしく姿勢[^|]*\|it1:[^|]*\|it1:[^|]*\|it1:[^|]*\|it:▶2:10/.test(s.rows.join('|')), s.rows);
+ck('⑥ 見出しのすぐ下（その見出しの行より前）の「くわしく」', /ch:1姿勢[^|]*\|dh1:🔍くわしく姿勢[^|]*\|it1:[^|]*\|it1:[^|]*\|it1:[^|]*\|it:▶2:10/.test(s.rows.join('|')), s.rows);
 const lv1 = await pg.evaluate((M) => [...document.querySelector(M).children].findIndex(e => e.dataset.lv === '1' && e.classList.contains('memo-sum-it') && /7:10/.test(e.textContent)), M);
-await press(lv1, 'R');
-await pg.click('#memo-act-pop button[data-a="more"]'); await pg.waitForSelector('#vsr-ov');
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForFunction(() => !document.getElementById('vsr-ov'), null, { timeout: 8000 }); await pg.waitForTimeout(200);
+await inject(lv1, dhH(2, 'くわしい要点1', '7:10–7:45 · 合計 35秒') + itH(430, 'くわしい要点0', 2) + itH(440, 'くわしい要点1', 2) + itH(455, 'くわしい要点2', 2));
 s = await st();
-ck('⑥ くわしくの行から、もう一段下（lv2）がその行のすぐ下に入る', /it1:▶7:10[^|]*\|dh2:🔍くわしく[^|]*\|it2:[^|]*\|it2:[^|]*\|it2:[^|]*\|it1:▶7:45/.test(s.rows.join('|')), s.rows);
+ck('⑥ くわしくの行の下の、もう一段下（lv2）', /it1:▶7:10[^|]*\|dh2:🔍くわしく[^|]*\|it2:[^|]*\|it2:[^|]*\|it2:[^|]*\|it1:▶7:45/.test(s.rows.join('|')), s.rows);
 await shot('6-nested');
 const dhIdx = await pg.evaluate((M) => [...document.querySelector(M).children].findIndex(e => e.classList.contains('memo-sum-dh') && /肘を床/.test(e.textContent)), M);
 await press(dhIdx, 'L');
@@ -202,57 +190,35 @@ ck('⑨ 閉じても重ならない', d9.bars.every(b => !overlap(b, d9.kids).le
 await pg.evaluate(() => document.querySelector('.memo-dv[data-i="0"] .memo-dv-f').click()); await pg.waitForTimeout(200);
 await pg.evaluate(() => document.querySelector('.memo-dv[data-i="1"] .memo-dv-m').click());
 const m9 = await pg.evaluate(() => [...document.querySelectorAll('#memo-act-pop button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-ck('⑨ 仕切りの ⋯ は仕切りの区間（5:00–20:00）で 再生・くわしく・ドリル', m9.length === 3 && /5:00–20:00/.test(m9[1]) && /5:00–20:00/.test(m9[2]), m9);
+ck('⑨ 仕切りの ⋯ は仕切りの区間（5:00–20:00）で 再生・ループ（「さらにくわしく」は無い）', m9.length === 2 && /5:00/.test(m9[0]) && /5:00–20:00/.test(m9[1]), m9);
 await pg.click('#memo-act-pop button[data-a="drill"]'); await pg.waitForTimeout(300);
 const nm9 = await pg.evaluate(() => ({ n: document.querySelector('#vp-drill-slot input')?.value, t: document.getElementById('vp-drill-slot')?.textContent.replace(/\s+/g, '') }));
 ck('⑨ 仕切りのドリルは仕切りの名前・区間で今のカード', nm9.n === '腕の使い方' && /開始5:00/.test(nm9.t) && /終了20:00/.test(nm9.t), nm9);
 await pg.evaluate(() => window.wkDrillCancel());
-await pg.evaluate(() => document.querySelector('.memo-dv[data-i="0"] .memo-dv-m').click());
-await pg.click('#memo-act-pop button[data-a="more"]'); await pg.waitForSelector('#vsr-ov');
-ck('⑨ 仕切りのくわしくは 2:00–5:00・「前半の型」のすぐ下と書く', await pg.evaluate(() => document.getElementById('vsr-inA')?.value + '-' + document.getElementById('vsr-inB')?.value + '|' + /「前半の型」/.test(document.querySelector('#vsr-ov .sub')?.textContent)) === '2:00-5:00|true');
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForFunction(() => !document.getElementById('vsr-ov'), null, { timeout: 8000 }); await pg.waitForTimeout(300);
+await inject(await idxOf('腕の角度', 'memo-sum-ch') - 1, dhH(1, '前半の型', '2:00–5:00 · 合計 3分') + itH(120, 'くわしい要点0', 1) + itH(180, 'くわしい要点1', 1) + itH(240, 'くわしい要点2', 1));
 d9 = await dv();
 const seq9 = d9.kids.map(k => k.k + ':' + k.tx).join('|');
-ck('⑨ 仕切りのくわしくは、その仕切りの最後（次の仕切りの見出しの前）に一段下げて入る', /it:▶3:20肘[^|]*\|dh1:🔍くわしく[^|]*\|it1:[^|]*\|it1:[^|]*\|it1:[^|]*\|ch:2腕の角/.test(seq9), seq9);
+ck('⑨ 仕切りの最後（次の仕切りの見出しの前）の「くわしく」は、一段下げて出る', /it:▶3:20肘[^|]*\|dh1:🔍くわしく[^|]*\|it1:[^|]*\|it1:[^|]*\|it1:[^|]*\|ch:2腕の角/.test(seq9), seq9);
 await pg.evaluate(() => { window.videos[0].bmDividers = [{ time: 120, label: '前半の型' }, { time: 600, label: '腕の使い方' }]; window.wkMemoSumRepaint(); }); await pg.waitForTimeout(300);
 d9 = await dv();
 ck('⑨ 仕切りを動かすと帯もついてくる（腕の使い方を 10:00 へ → 帯は1本）', d9.bars.length === 1 && /前半の型/.test(d9.bars[0].t), d9.bars);
 await pg.evaluate(() => { window.videos[0].bmDividers = [{ time: 120, label: '前半の型' }, { time: 300, label: '腕の使い方' }]; window.wkMemoSumRepaint(); });
 console.log('── ⑪ 章の要点（v53.005・見出しの下に1〜3文、その後に写真と説明）──');
-const H11 = await pg.evaluate((M) => document.querySelector(M).innerHTML.replace(/ style=""/g, ''), M);
-await pg.evaluate((ID) => window.vpSumRangeOpen(ID), ID); await pg.waitForSelector('#vsr-ov');
-await pg.click('#vsr-ov [data-tab="bm"]');
-for (const k of ['1', '2']) { if (!(await pg.evaluate(k => document.querySelector(`#vsr-ov [data-bm="${k}"]`)?.classList.contains('on'), k))) await pg.click(`#vsr-ov [data-bm="${k}"]`); }
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForFunction(() => !document.getElementById('vsr-ov'), null, { timeout: 8000 }); await pg.waitForTimeout(300);
-ck('⑪ AI に章（範囲に入っているブックマーク）を名前と時刻で渡す', JSON.stringify(lastReq.chapters) === JSON.stringify([{ t: '2:00', label: '姿勢' }, { t: '5:00', label: '腕の角度' }]), lastReq.chapters);
+await inject(null, `<div class="memo-sum-t">✂️ 要約<span class="memo-sum-rg">2:00–10:00 · 1か所 · 合計 8分</span></div><div class="memo-sum-ov">全体の要約。この部分のいちばん大事なこと。</div>`
+  + `<div class="memo-sum-ch"><span class="memo-sum-no" contenteditable="false">1</span>姿勢${tsA(120)}</div><div class="memo-sum-pt">章の要点1（姿勢）。いちばん大事なこと。</div>` + itH(120, 'くわしい要点0') + itH(280, 'くわしい要点1')
+  + `<div class="memo-sum-ch"><span class="memo-sum-no" contenteditable="false">2</span>腕の角度${tsA(300)}</div><div class="memo-sum-pt">章の要点2（腕の角度）。いちばん大事なこと。</div>` + itH(440, 'くわしい要点2'));
 const s11 = await pg.evaluate((M) => { const kids = [...document.querySelector(M).children]; const ti = kids.map(e => e.className).lastIndexOf('memo-sum-t');
   return kids.slice(ti).map(e => (getComputedStyle(e).display === 'none' ? '-' : '') + e.className.replace('memo-sum-', '') + ':' + e.textContent.replace(/\s+/g, '').slice(0, 12)); }, M);
 ck('⑪ 題のすぐ下に全体の要約（v53.022）、見出しのすぐ下に章の要点、その後に行', /^t:[^|]*\|ov:全体の要約[^|]*\|ch:1姿勢[^|]*\|pt:章の要点1（姿勢）[^|]*\|(it:[^|]*\|)+ch:2腕の角度[^|]*\|pt:章の要点2（腕の角[^|]*\|it:/.test(s11.join('|')), s11);
-const strip11 = await pg.evaluate((M) => { const c = document.querySelector(M).cloneNode(true); const kids = [...c.children]; const ti = kids.map(e => e.className).lastIndexOf('memo-sum-t'); kids.slice(ti).forEach(e => e.remove()); return c.innerHTML.replace(/ style=""/g, ''); }, M);
-ck('⑪ 前のメモは1文字も変えない（最後に足すだけ）', strip11 === H11);
 const ch11 = await pg.evaluate((M) => { const kids = [...document.querySelector(M).children]; const ti = kids.map(e => e.className).lastIndexOf('memo-sum-t'); return ti + kids.slice(ti).findIndex(e => e.classList.contains('memo-sum-ch')); }, M);
 await press(ch11, 'L');
 const s11b = await pg.evaluate(([M, i]) => { const kids = [...document.querySelector(M).children]; return getComputedStyle(kids[i + 1]).display; }, [M, ch11]);
 ck('⑪ 見出しを閉じると章の要点も一緒に隠れる', s11b === 'none', s11b);
-console.log('── ⑫ 閉じて続ける（v53.006・窓を隠して左下の帯に経過。v53.024 から帯は AI の帯 #vp-ai-dock の1本）──');
-aiDelay = 1800;
-const n12 = await pg.evaluate((M) => document.querySelectorAll(M + ' > .memo-sum-t').length, M);
-await pg.evaluate((ID) => window.vpSumRangeOpen(ID), ID); await pg.waitForSelector('#vsr-ov');
-await pg.click('#vsr-ov [data-tab="bm"]');
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForSelector('#vsr-ov [data-act="hide"]');
-await pg.click('#vsr-ov [data-act="hide"]'); await pg.waitForTimeout(150);
-let c12 = await pg.evaluate(() => ({ ov: getComputedStyle(document.getElementById('vsr-ov')).display, chip: document.querySelector('#vp-ai-dock [data-ai-kind="sum"]')?.textContent.replace(/\s+/g, ' ') || null }));
-ck('⑫ 「閉じて続ける」で窓が隠れ、左下の帯に「要約を作成中」と経過', c12.ov === 'none' && /要約を作成中 · \d+:\d\d/.test(c12.chip || '') && /開く/.test(c12.chip), c12);
-await pg.click('#vp-ai-dock [data-ai-kind="sum"]'); await pg.waitForTimeout(100);
-c12 = await pg.evaluate(() => ({ ov: getComputedStyle(document.getElementById('vsr-ov')).display, chip: !!document.querySelector('#vp-ai-dock [data-ai-kind="sum"]') }));
-ck('⑫ 帯を押すと窓に戻り、帯は消える', c12.ov !== 'none' && !c12.chip, c12);
-await pg.click('#vsr-ov [data-act="hide"]');
-await pg.waitForFunction(() => /入れました/.test(document.querySelector('#vp-ai-dock [data-ai-kind="sum"]')?.textContent || ''), null, { timeout: 8000 });
-c12 = await pg.evaluate((M) => ({ ov: !!document.getElementById('vsr-ov'), n: document.querySelectorAll(M + ' > .memo-sum-t').length, chip: document.querySelector('#vp-ai-dock [data-ai-kind="sum"]')?.textContent.replace(/\s+/g, ' ') }), M);
-ck('⑫ 隠している間に終わるとメモに入り、帯が「要約をメモに入れました・見る」になる', !c12.ov && c12.n === n12 + 1 && /見る/.test(c12.chip), { c12, n12 });
-await pg.click('#vp-ai-dock [data-ai-kind="sum"]'); await pg.waitForTimeout(150);
-ck('⑫ 「見る」で帯が消える', !(await pg.evaluate(() => !!document.querySelector('#vp-ai-dock [data-ai-kind="sum"]'))));
-aiDelay = 0;
+console.log('── ⑫ AI はメモに書かない（v53.199）──');
+await inject(null, `<div class="memo-sum-t">✂️ 要約<span class="memo-sum-rg">0:00–20:00 · 1か所 · 合計 20分</span></div>` + itH(0, 'くわしい要点0') + itH(400, 'くわしい要点1') + itH(800, 'くわしい要点2'));
+const g12 = await pg.evaluate(() => ({ fn: typeof window.vpSumRangeOpen, kit: Object.keys(window._vpSumKit || {}).sort().join(), more: !!document.querySelector('#memo-act-pop [data-a="more"]') }));
+ck('⑫ 要約の窓・AI がメモに書き足す口が無い（読むだけの窓口 fmtSec・nowSec だけ）', g12.fn === 'undefined' && g12.kit === 'fmtSec,nowSec' && !g12.more, g12);
+ck('⑫ ここまで AI を1回も呼んでいない', aiCalls === 0, aiCalls);
 console.log('── ⑦ 保存の中身 ──');
 const memoNow = await pg.evaluate(() => window.videos[0].memo);
 ck('⑦ 保存されたメモに開閉の印・仕切りの帯が混ざらない', !/vp-memo-sumui|display\s*:\s*none|memo-act-pop|memo-dv|■ 前半の型|■ 腕の使い方/.test(memoNow), memoNow.slice(0, 200));

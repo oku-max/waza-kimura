@@ -5593,6 +5593,56 @@ const CHAP_GRAIN_KEYS = ['5', '10', '20', '30', '40', '50', '60'];   // 60まで
 const CHAP_GRAIN_OLD = { fine: '30', normal: '20', coarse: '10' };
 // 自分で入れる件数（v52.979・オーナー決定 mock-chap-count.html の A「一覧の下に入力欄」・1〜最大100）
 const CHAP_COUNT_MIN = 1, CHAP_COUNT_MAX = 100;
+// 説明の分量（v53.199・オーナー決定「分量は3段階。目安がわかるようにサンプル説明をつける」）。
+// ブックマークの説明（bm.note）に AI が入れる文の長さ。なし＋短く・ふつう・くわしく。
+// サーバー（_worker.js の _descRule）と同じ4つの名前。short は今までと同じ頼み方。
+// max は受け取った文を切る長さ（暴走した返しへの歯止め）。sample は画面に出す見本（実際の長さの目安）。
+const CHAP_DESCS = {
+  none:  { label: 'なし',     hint: '名前だけ',           max: 0,   sample: '' },
+  short: { label: '短く',     hint: '1〜2文',             max: 200,
+           sample: '遠い側の襟を取り、相手を自分の方へ引き寄せてサイドに入る。' },
+  mid:   { label: 'ふつう',   hint: '2〜3文',             max: 360,
+           sample: '遠い側の襟を取ると相手の体の片側を固定でき、亀になって逃げられなくなる。肘を固定して頭を相手の腰の向こうへ入れ、自分が回り込むのではなく相手を引き寄せてサイドに入る。' },
+  long:  { label: 'くわしく', hint: '要点＋箇条書き3〜5個', max: 800,
+           sample: '遠い側の襟で相手の片側を固定し、引き寄せてサイドに入る。\n・先にパンツかベルトで腰を押さえる\n・襟を取ったら肘を固定し、頭を相手の腰の向こう側へ入れる\n・自分が回り込まず、相手を自分の方へ引き寄せる\n・襟を取っただけで肩を回すと、下の脚が戻ってきて正対される' },
+};
+const CHAP_DESC_KEYS = ['none', 'short', 'mid', 'long'];
+// 選んだ分量はこの端末だけに覚える（localStorage wk_chapDesc・表示の好み）。何も選んでいなければ short＝今までと同じ
+function _chapDescKey(k) {
+  if (k == null) { try { k = localStorage.getItem('wk_chapDesc'); } catch (e) {} }
+  return CHAP_DESCS[k] ? k : 'short';
+}
+function _chapDescSet(k) { if (!CHAP_DESCS[k]) return; try { localStorage.setItem('wk_chapDesc', k); } catch (e) {} }
+// AI が返した説明を整える。行ごとに空白を詰め、改行は残す（くわしくの箇条書き）。分量が「なし」なら空
+function _chapDescClean(raw, key) {
+  const d = CHAP_DESCS[key] || CHAP_DESCS.short;
+  if (!d.max) return '';
+  return String(raw || '').replace(/\\n/g, '\n').split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, d.max);
+}
+// 分量を選ぶ部品（自動ブックマークの件数の画面・あとから説明を入れる画面・まとめて作る画面が同じものを使う）。
+// keys … 出す選択肢（あとから入れる画面は「なし」を出さない）
+function _chapDescPickHTML(cur, keys) {
+  keys = keys || CHAP_DESC_KEYS;
+  const st = on => `flex:1;min-width:0;padding:6px 4px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
+  return `<div class="vp-chap-desc" data-cur="${cur}" style="border:1.5px solid var(--border,#444);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:7px">
+    <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">説明の分量 <span style="font-weight:400;font-size:10.5px;color:var(--text3,#999)">ブックマークごとに入る説明の長さ</span></div>
+    <div style="display:flex;gap:5px">${keys.map(k => `<button type="button" class="vp-chap-desc-opt" data-d="${k}" data-st-on="${_escAttr(st(true))}" data-st-off="${_escAttr(st(false))}" style="${st(k === cur)}">${CHAP_DESCS[k].label}</button>`).join('')}</div>
+    <div class="vp-chap-desc-hint" style="font-size:10.5px;color:var(--text3,#999)"></div>
+    <div class="vp-chap-desc-sample vp-bm-note" style="margin:0"></div>
+  </div>`;
+}
+function _chapDescPickWire(root, onPick) {
+  const box = root.querySelector('.vp-chap-desc'); if (!box) return;
+  const show = k => {
+    box.dataset.cur = k;
+    box.querySelectorAll('.vp-chap-desc-opt').forEach(b => { b.style.cssText = b.dataset.d === k ? b.dataset.stOn : b.dataset.stOff; });
+    const d = CHAP_DESCS[k], sm = box.querySelector('.vp-chap-desc-sample');
+    box.querySelector('.vp-chap-desc-hint').textContent = d.max ? `見本（${d.hint}・約${d.sample.replace(/\n/g, '').length}文字）` : '説明は入れません（ブックマークの名前だけ）';
+    sm.textContent = d.sample; sm.style.display = d.max ? '' : 'none';
+  };
+  box.querySelectorAll('.vp-chap-desc-opt').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(b.dataset.d); onPick?.(b.dataset.d); }));
+  show(box.dataset.cur);
+}
 // 時間で決めるときの間隔（秒）。件数が 2〜100 になるものだけ画面に出す
 const CHAP_EVERY_SECS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600];
 function _chapSecLabel(s) { s = Math.round(Number(s) || 0); const m = Math.floor(s / 60), r = s % 60; return m ? (r ? `${m}分${r}秒` : `${m}分`) : `${r}秒`; }
@@ -5770,7 +5820,7 @@ function _normalizeChapters(items, opts) {
       // 上限は「AIが段落まるごと返してきた場合の歯止め」なので、実在のチャプター名が
       // 引っかからない長さにする。貼り付けた一覧はユーザーの文字なので削らない。
       label: title.slice(0, CHAP_LABEL_MAX),
-      note:  String(rawNote || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+      note:  _chapDescClean(rawNote, o.desc),   // 分量に合わせて切る（o.desc が無ければ今までどおり200文字）
     });
   }
   out.sort((a, b) => a.time - b.time);
@@ -6093,6 +6143,7 @@ function _chapGrainDialog(via, duration) {
           <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
         </div>
         <div id="vp-chap-grain-list" style="padding:10px 14px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
+          ${_chapDescPickHTML(_chapDescKey())}
           <div id="vp-chap-pane-time" style="display:${by === 'time' ? 'flex' : 'none'};flex-direction:column;gap:7px">
           ${!dur ? `<div style="font-size:11.5px;color:var(--text3,#999);padding:8px 2px">この動画の長さが分からないので、時間では決められません。件数で決めてください。</div>` : `
           ${evOpts.map(o => `
@@ -6146,6 +6197,7 @@ function _chapGrainDialog(via, duration) {
 
     const done = v => { fm.close(); document.removeEventListener('keydown', onKey, true); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    _chapDescPickWire(bg, _chapDescSet);   // 選んだ分量はその場で覚える（件数を押すとそのまま作るため）
     bg.querySelectorAll('.vp-chap-grain-opt').forEach(b =>
       b.addEventListener('click', () => done(b.dataset.g)));
     // 自分で決める: 1〜100 の数字が入ったときだけ押せる。Enter でも作る
@@ -6802,6 +6854,7 @@ window._vpYtChapPrecheck = _ytChapPrecheck;
 window._vpChapKit = {
   keys: CHAP_GRAIN_KEYS.slice(), min: CHAP_COUNT_MIN, max: CHAP_COUNT_MAX,
   countOf: _chapCountOf,
+  descs: CHAP_DESCS, descKeys: CHAP_DESC_KEYS.slice(), descKey: _chapDescKey, descSet: _chapDescSet, descPickHTML: _chapDescPickHTML, descPickWire: _chapDescPickWire,   // 説明の分量（v53.199）
   everySecs: CHAP_EVERY_SECS.slice(), secLabel: _chapSecLabel,   // 「時間で決める」の間隔の一覧（1本のときと同じ）
   // YouTube のチャプター（自前のサーバー・Google のログインなし）。配列／null（調べられない・YouTube でない）
   ytChaps(id) { const v = (window.videos || []).find(x => x.id === id); const yt = v && v.pt !== 'gdrive' ? _vYtId(v) : ''; return yt ? _ytChapLookup(yt) : Promise.resolve(null); },
@@ -6817,6 +6870,163 @@ async function _ytPeekChapters(ytId) {
     return window.parseYtTimestamps ? window.parseYtTimestamps(it.desc) : null;
   } catch (e) { return null; }
 }
+
+// ── いまあるブックマークに、説明だけを入れる（v53.199・オーナー決定「後から説明だけ入れる機能は要る」）──
+// 字幕（話の内容）から、各ブックマークの区間で語られていることを説明（bm.note）に入れる。
+// ・書くのは bm.note だけ。ブックマークの時刻・名前・★・仕切りは変えない。メモには触らない。
+// ・既定は説明が空のブックマークだけ。自分で書いた説明は変えない（窓で「すでにある説明も作り直す」を選んだときだけ入れ替える）。
+// ・AI が何も返さなかったブックマークは変えない（空で上書きしない）。待っている間に手で直した説明も変えない。
+// ・終わった後の帯の「元に戻す」で、入れた説明だけを前の文に戻す（その後に手で直したものは戻さない）。
+let _bmDescBusy = null;   // { id, start }（作成中は1つだけ。画面の中だけ）
+window.vpBmDescBusy = () => _bmDescBusy;
+// 説明を入れられるブックマークの数（AI のメニューが読む）: { empty, filled }
+window.vpBmDescCount = function(id) {
+  const bms = _getBookmarks(id);
+  const empty = bms.filter(b => !String(b.note || '').trim()).length;
+  return { empty, filled: bms.length - empty };
+};
+function _bmDescDialog(id) {
+  return new Promise(resolve => {
+    document.getElementById('vp-bmdesc-bg')?.remove();
+    const c = window.vpBmDescCount(id);
+    let key = _chapDescKey(); if (key === 'none') key = 'short';
+    const bg = document.createElement('div');
+    bg.id = 'vp-bmdesc-bg';
+    bg.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    bg.innerHTML = `
+      <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
+                  width:100%;max-width:400px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
+          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">📝 ブックマークの説明</div>
+          <div style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">字幕から、各ブックマークで語られていることを説明に入れます</div>
+        </div>
+        <div style="padding:10px 14px;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
+          <div id="vp-bmdesc-target" style="font-size:12px;color:var(--text,#eee);line-height:1.6"></div>
+          ${c.filled ? `<label style="display:flex;align-items:flex-start;gap:7px;font-size:11.5px;color:var(--text2,#bbb);cursor:pointer">
+            <input type="checkbox" id="vp-bmdesc-all" style="accent-color:var(--accent);margin-top:2px;flex-shrink:0">
+            <span>すでに説明がある${c.filled}件も作り直す<div style="font-size:10px;color:var(--text3,#999)">今の説明は入れ替わります。自分で書いた説明も入れ替わるので注意してください</div></span>
+          </label>` : ''}
+          ${_chapDescPickHTML(key, ['short', 'mid', 'long'])}
+        </div>
+        <div style="padding:9px 14px 12px;display:flex;gap:7px;justify-content:flex-end;border-top:0.5px solid var(--border,#444)">
+          <button id="vp-bmdesc-cancel" style="${_adjBtnStyle()};padding:6px 12px;font-size:11.5px">キャンセル</button>
+          <button id="vp-bmdesc-ok" style="${_adjBtnStyle('var(--accent)','var(--on-accent)')};padding:6px 12px;font-size:11.5px">説明を入れる</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bg);
+    const all = bg.querySelector('#vp-bmdesc-all'), ok = bg.querySelector('#vp-bmdesc-ok'), tg = bg.querySelector('#vp-bmdesc-target');
+    const sync = () => {
+      const n = c.empty + (all?.checked ? c.filled : 0);
+      tg.textContent = all?.checked ? `${n}件のブックマーク全部に入れます`
+        : c.empty ? `説明が空の${c.empty}件に入れます` + (c.filled ? `（説明がある${c.filled}件は変えません）` : '')
+        : 'どのブックマークにも説明があります。作り直すときは下にチェックを入れてください';
+      ok.disabled = !n; ok.style.opacity = n ? '1' : '.45';
+    };
+    all?.addEventListener('change', sync); sync();
+    _chapDescPickWire(bg, k => { key = k; });
+    const done = v => { bg.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    bg.querySelector('#vp-bmdesc-cancel').addEventListener('click', () => done(null));
+    ok.addEventListener('click', () => { _chapDescSet(key); done({ desc: key, all: !!all?.checked }); });
+    bg.addEventListener('click', e => { if (e.target === bg) done(null); });
+    document.addEventListener('keydown', onKey, true);
+  });
+}
+// preset（検査・一括用）: { desc, all } を渡すと窓を出さない
+window.vpBmDescAuto = async function(id, preset) {
+  const v = (window.videos || []).find(x => x.id === id);
+  const isYt = !!_vYtId(v), isGd = !!(v && v.pt === 'gdrive');
+  const say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
+  if (!v || (!isGd && !isYt)) return say('YouTube または Google Drive の動画のみ対応しています');
+  if (_bmDescBusy) return say('ほかの動画の説明を作成中です。終わってから始めてください');
+  if (!_getBookmarks(id).length) return say('ブックマークがありません。先に「自動ブックマーク」で作ってください');
+  const user = window._firebaseCurrentUser?.();
+  if (!user) return say('ログインが必要です');
+  const gdToken = isGd ? window.getDriveTokenIfAvailable?.() : null;
+  if (isGd && !gdToken) return say('Google Drive の認証が必要です。動画を一度再生してください。');
+
+  const sel = preset || await _bmDescDialog(id);
+  if (!sel) return { ok: false, skipped: true };
+  const desc = _chapDescKey(sel.desc); if (desc === 'none') return { ok: false, skipped: true };
+
+  // 始めた時点のブックマークの写し（時刻の早い順＝画面の順）。待っている間に変わっても、同じものにだけ書く
+  const bms = _getBookmarks(id).slice().sort((a, b) => (a.time || 0) - (b.time || 0));
+  const snap = bms.map(b => ({ time: Number(b.time) || 0, label: b.label || '', note: String(b.note || '') }));
+  const want = snap.map(s => sel.all || !s.note.trim());
+  if (!want.some(Boolean)) return say('説明を入れるブックマークがありません');
+
+  const J = window.wkAiJobs, start = Date.now();
+  _bmDescBusy = { id, start };
+  J?.set('desc', { phase: 'run', head: '説明を作成中', label: CHAP_DESCS[desc].label, title: v.title || '', vid: id, start, go: '', onGo: null });
+  try {
+    // 字幕（自動ブックマークの「字幕から検出」と同じ探し方・同じ読み方）
+    const fileId = isGd ? (v.id || '').replace(/^gd-/, '') : '';
+    const subs = isGd ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
+                      : _ytSubList(await _ytSubFetch(_vYtId(v), true));
+    if (!subs.length) throw new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください');
+    const vtt = isGd ? await _chapGetVtt(fileId, gdToken, subs) : (subs[0]?.srt ? _srtToVtt(subs[0].srt) : '');
+    const tr = _vttToTranscript(vtt, CHAP_TR_MAX);
+    if (!tr.text) throw new Error('字幕を読み取れませんでした');
+
+    const res = await fetch('/api/ai-summary', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idToken: await user.getIdToken(), mode: 'chapters', source: 'bmdesc', desc, transcript: tr.text,
+        items: snap.map((s, i) => ({ t: s.time, label: s.label, want: want[i] })),
+        title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '',
+      }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
+    let parsed;
+    try { parsed = JSON.parse(String(d.summary).replace(/^```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').trim()); }
+    catch (e) { throw new Error('結果を読み取れませんでした。もう一度お試しください'); }
+    if (d.usage) console.log('[bmdesc] tokens:', d.usage, '/ 概算 $', d.costUsd);
+    const cost = Number(d.costUsd) || 0;
+
+    // 書く: 番号が実在し・頼んだもので・文があり・待っている間に説明が変わっていないブックマークだけ
+    const pts = Array.isArray(parsed?.points) ? parsed.points : (Array.isArray(parsed) ? parsed : []);
+    const cur = _getBookmarks(id);
+    const done = [];   // { bm, prev, text }
+    const seen = new Set();
+    for (const p of pts) {
+      const i = Math.round(Number(p?.i)) - 1;
+      if (!(i >= 0 && i < snap.length) || !want[i] || seen.has(i)) continue;
+      seen.add(i);
+      const text = _chapDescClean(p?.text, desc);
+      if (!text) continue;
+      const s = snap[i];
+      const bm = cur.find(b => (Number(b.time) || 0) === s.time && (b.label || '') === s.label && String(b.note || '') === s.note);
+      if (!bm || text === s.note) continue;
+      bm.note = text;
+      done.push({ bm, prev: s.note, text });
+    }
+    _bmDescBusy = null;
+    if (!done.length) {
+      J?.set('desc', { phase: 'fail', head: '説明を入れられませんでした', label: 'AI が説明を返しませんでした（ブックマークは変えていません）', title: v.title || '', go: '' });
+      return { ok: true, n: 0, cost };
+    }
+    window.debounceSave?.();
+    _refreshBmList(id);
+    const undo = () => {
+      let n = 0;
+      for (const x of done) if (String(x.bm.note || '') === x.text) { x.bm.note = x.prev; n++; }   // その後に手で直したものは戻さない
+      if (n) { window.debounceSave?.(); _refreshBmList(id); }
+      window.toast?.(n ? `↩ ${n}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+    };
+    const miss = want.filter(Boolean).length - done.length;
+    J?.set('desc', { phase: 'done', head: `説明を${done.length}件入れました`, title: v.title || '',
+      label: (miss ? `${miss}件は字幕から読み取れず、変えていません` : '') + (d.clipped || tr.clipped ? ' 字幕が長いため後半は読み取れていません' : ''),
+      go: '元に戻す', goOnly: true, onGo: undo, ttl: 90000 });
+    window.toast?.(`📝 ${done.length}件のブックマークに説明を入れました`);
+    return { ok: true, n: done.length, cost, undo };
+  } catch (e) {
+    _bmDescBusy = null;
+    console.warn('[bmdesc] 失敗:', e);
+    J?.set('desc', { phase: 'fail', head: '説明を作れませんでした', label: e?.message || String(e), title: v.title || '', go: '' });
+    return { ok: false, error: e?.message || String(e) };
+  }
+};
 
 window.vpGenChapters = async function(id, preset) {
   const silent = !!(preset && preset.silent);
@@ -6998,12 +7208,14 @@ window.vpGenChapters = async function(id, preset) {
     // 表から作る場合は表のとおりに区切るので粒度は使わない。
     // メニューで選ばれた細かさを初期値にする（未指定なら設定画面の既定）
     let grainKey = _chapGrainKey(pickedGrain);
+    // 説明の分量。一括(preset)は渡された値（無ければ short＝今までと同じ）、画面からは件数の画面で選んだもの
+    const descKey = preset ? _chapDescKey(preset.desc || 'short') : _chapDescKey();
     let totalCost = 0;
 
     for (;;) {
       const grain    = _chapGrain(grainKey);
       // count＝選んだ件数（全体にまんべんなく）。maxCount は前の版のサーバー向けの写し
-      const freeOpts = { count: grain.count, minSec: _chapMinSec(grain, duration), maxCount: grain.count, titleLen: grain.titleLen };
+      const freeOpts = { count: grain.count, minSec: _chapMinSec(grain, duration), maxCount: grain.count, titleLen: grain.titleLen, desc: descKey };
       let chaps = [], cost = 0, noteSrc = '', warn = '', divs = [], why = null;
 
       if (via === 'yt') {
@@ -7060,7 +7272,7 @@ window.vpGenChapters = async function(id, preset) {
                                chapOpts: freeOpts, ...ctxFields });
         cost += Number(r.d.costUsd) || 0;
         why = { lines: transcript ? transcript.split('\n').length : 0 };
-        chaps   = _snapChapters(_normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why }), cues);
+        chaps   = _snapChapters(_normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why, desc: descKey }), cues);
         divs    = _chapSections(_chapRoot(r.parsed)?.sections, chaps);
         noteSrc = '字幕から検出';
         if (clipped || r.d.clipped) warn = '字幕が長いため後半は読み取れていません';
@@ -7069,7 +7281,7 @@ window.vpGenChapters = async function(id, preset) {
         const r = await post({ idToken, mode: 'chapters', ...videoSrc, chapOpts: freeOpts, ...ctxFields });
         cost += Number(r.d.costUsd) || 0;
         why = {};
-        chaps   = _normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why });
+        chaps   = _normalizeChapters(_chapItemsOf(r.parsed), { duration, minSec: _chapMinSec(grain, duration), maxCount: grain.count, stats: why, desc: descKey });
         divs    = _chapSections(_chapRoot(r.parsed)?.sections, chaps);
         noteSrc = '動画から検出';
       }
@@ -10116,64 +10328,13 @@ window._vpAiKit = {
   isOwner: () => window._firebaseCurrentUser?.()?.email === 'okujournal@gmail.com',
 };
 
-// ── 部分だけの要約（js/vp-sum-range.js）が使う読み出し口（v52.987） ──
-// 読むだけ（再生位置・字幕・Drive の動画）と、メモに入れる・写真を撮るための既存の部品の窓口。
-// 要約の画面は vp-sum-range.js にあり、ここは中の状態を渡すだけ（動画のデータには触らない）。
+// ── メモの要約の表示（js/vp-memo-sum-ui.js）が使う読み出し口 ──
+// 読むだけ（再生位置・時刻の書き方）。AI がメモに書き足す口（appendMemo・insertMemoAfter）と要約の窓（vp-sum-range.js）は
+// v53.199 で無くした（オーナー決定「今後 AI にはメモには一切触らせない」「要約っていう概念はなくなります」）。
+// すでにメモに入っている要約は消さない（開閉・再生中の印は今までどおり）。
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
-  seek: (sec) => _seekTo(sec),
-  isGdPlaying: () => !!_gdVideoEl,
-  gdDuration: () => Number(_gdVideoEl?.duration) || 0,
-  // 今の動画の字幕（日本語を優先）。整形前の本文（rawVtt）から読むので、表示の設定に左右されない
-  cues() {
-    const pick = (arr) => arr.find(t => /日本|ja/i.test(`${t.label || ''} ${t.lang || ''}`)) || arr[0];
-    if (_gdVideoEl) {
-      const t = pick(_gdSubTracks.filter(t => t.rawVtt));
-      return t ? { cues: _parseVtt(t.rawVtt), label: t.label || '字幕' } : { cues: [], label: '' };
-    }
-    const t = pick(_ytSubTracks.filter(t => t.rawVtt || t.srt));
-    return t ? { cues: _parseVtt(t.rawVtt || t.srt), label: t.label || '字幕' } : { cues: [], label: '' };
-  },
-  // 写真: 再生中の動画を動かさないよう、同じ動画を見えない <video> でもう1本開いて撮る
-  async openShotVideo() {
-    const token = window.getDriveTokenIfAvailable?.();
-    if (!_gdFileId || !token) return null;
-    return _makeOffscreenGdVideo(_gdFileId, token);
-  },
-  capture: (sec, videoEl) => _captureGdFrame(sec, videoEl),
-  sigDiff: (a, b) => _sigDiff(a, b),
   fmtSec: (s) => _fmtSec(s),
-  tsLinkHtml: (sec) => _tsLinkHtml(sec, _fmtSec(sec)),
-  thumbHtml: (snapId, sec, url) => _thumbHtml(snapId, sec, url, 'inline'),
-  // メモの行（anchor）のすぐ下に足して保存する（v53.001・さらにくわしく）。今のメモの文字は消さない・書き換えない。
-  // その行に前に入れた「くわしく」（一段深いもの）があれば、その後ろに入れる。行がもうメモに無ければ 'gone'。
-  insertMemoAfter(id, anchor, html, lv) {
-    const el = document.getElementById('vp-memo-' + id);
-    if (!el) return false;
-    if (!anchor || anchor.parentElement !== el) return 'gone';
-    const lvOf = e => Number(e.dataset?.lv) || 0;
-    let at = anchor;
-    for (let n = at.nextElementSibling; n && (n.classList.contains('memo-sum-dh') || n.classList.contains('memo-sum-it')) && lvOf(n) > (lv || 0); n = n.nextElementSibling) at = n;
-    const tmp = document.createElement('div'); tmp.innerHTML = html;
-    const first = tmp.firstElementChild;
-    at.after(...tmp.childNodes);
-    _bindTsLinks(el);
-    vpSaveMemo(id);
-    const snapSec = document.getElementById('vp-snap-section-' + id);
-    if (snapSec && window.initSnapshotSection) window.initSnapshotSection(id, snapSec);
-    return first || true;
-  },
-  // メモの最後に足して保存する（今のメモは消さない・書き換えない）
-  appendMemo(id, html) {
-    const el = document.getElementById('vp-memo-' + id);
-    if (!el) return false;
-    el.insertAdjacentHTML('beforeend', html);
-    _bindTsLinks(el);
-    vpSaveMemo(id);
-    const snapSec = document.getElementById('vp-snap-section-' + id);
-    if (snapSec && window.initSnapshotSection) window.initSnapshotSection(id, snapSec);
-    return true;
-  },
 };
 
 // ── チャンネル/プレイリスト → ライブラリジャンプ ──

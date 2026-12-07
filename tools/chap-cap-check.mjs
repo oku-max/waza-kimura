@@ -29,9 +29,9 @@ const grab = (src, name) => {
 const constLine = (src, name) => (src.match(new RegExp(`^const ${name}\\s*=.*$`, 'm')) || [''])[0];
 const block = (start) => vp.slice(vp.indexOf(start), vp.indexOf('};', vp.indexOf(start)) + 2);
 const env = [constLine(vp, 'CHAP_MIN_SEC'), constLine(vp, 'CHAP_MAX_COUNT'), constLine(vp, 'CHAP_LABEL_MAX'),
-  block('const CHAP_GRAINS = {'), constLine(vp, 'CHAP_GRAIN_KEYS'), constLine(vp, 'CHAP_GRAIN_OLD'), constLine(vp, 'CHAP_COUNT_MIN'),
-  ...['_chapCountOf', '_chapCountHint', '_chapGrainKey', '_chapGrain', '_chapMinSec', '_chapThin', '_chapSec', '_normalizeChapters'].map(n => grab(vp, n))].join('\n');
-const M = new Function(env + '\nreturn { CHAP_GRAINS, CHAP_GRAIN_KEYS, _chapCountOf, _chapCountHint, _chapGrainKey, _chapGrain, _chapMinSec, _chapThin, _normalizeChapters };')();
+  block('const CHAP_GRAINS = {'), block('const CHAP_DESCS = {'), constLine(vp, 'CHAP_DESC_KEYS'), constLine(vp, 'CHAP_GRAIN_KEYS'), constLine(vp, 'CHAP_GRAIN_OLD'), constLine(vp, 'CHAP_COUNT_MIN'),
+  ...['_chapDescClean', '_chapCountOf', '_chapCountHint', '_chapGrainKey', '_chapGrain', '_chapMinSec', '_chapThin', '_chapSec', '_normalizeChapters'].map(n => grab(vp, n))].join('\n');
+const M = new Function(env + '\nreturn { CHAP_DESCS, CHAP_DESC_KEYS, _chapDescClean, CHAP_GRAINS, CHAP_GRAIN_KEYS, _chapCountOf, _chapCountHint, _chapGrainKey, _chapGrain, _chapMinSec, _chapThin, _normalizeChapters };')();
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const D53 = 53 * 60 + 12;
 
@@ -50,6 +50,34 @@ console.log('── ①-3 補足（説明）は中身を書く（v52.980・オ�
 ck('補足は題名の言い直し・予告（〜について説明します）にせず、語られている中身を言い切りで書くよう頼む', /title の言い直しにしない/.test(wk) && /について説明します/.test(wk) && /中身そのものを言い切りで書く/.test(wk));
 ck('補足は60文字程度まで・中身が読み取れなければ空にする', /60文字程度まで/.test(wk) && /推測で書かずに空/.test(wk));
 ck('補足の前の頼み方（「そのブックマークの内容を1文で」だけ）に戻っていない', !/【summary】そのブックマークの内容を1文で。省略可。/.test(wk));
+console.log('── ①-4 説明の分量（v53.199・オーナー決定「分量は3段階。目安がわかるようにサンプル説明をつける」）──');
+{
+  // サーバーの頼み方（_worker.js）を切り出して、分量ごとに実際の文を作る
+  const W = new Function([wk.slice(wk.indexOf('function _descKey'), wk.indexOf('// くわしい説明は返しが長い')),
+    'return { _descKey, _descRule, _descJson };'].join('\n'))();
+  const R = k => W._descRule(k, 'summary');
+  ck('選べるのは なし／短く／ふつう／くわしく', JSON.stringify(M.CHAP_DESC_KEYS.map(k => M.CHAP_DESCS[k].label)) === '["なし","短く","ふつう","くわしく"]');
+  ck('短く・ふつう・くわしく に見本があり、だんだん長い（目安が分かる）',
+    M.CHAP_DESCS.short.sample.length > 10 && M.CHAP_DESCS.mid.sample.length > M.CHAP_DESCS.short.sample.length * 1.5 && M.CHAP_DESCS.long.sample.length > M.CHAP_DESCS.mid.sample.length
+    && /\n・/.test(M.CHAP_DESCS.long.sample) && !M.CHAP_DESCS.none.sample);
+  ck('見本は受け取る上限（max）に収まる', ['short', 'mid', 'long'].every(k => M.CHAP_DESCS[k].sample.length <= M.CHAP_DESCS[k].max));
+  ck('画面とサーバーが同じ4つの名前', M.CHAP_DESC_KEYS.every(k => W._descKey(k) === k));
+  ck('分量が来ていない・知らない名前は short（今までと同じ頼み方）', W._descKey() === 'short' && W._descKey('xx') === 'short' && R() === R('short') && /1〜2文・60文字程度まで/.test(R()));
+  ck('なし: 説明を書かせない', /すべて空/.test(R('none')) && !/良い例/.test(R('none')));
+  ck('ふつう: 2〜3文・120文字程度', /2〜3文・120文字程度/.test(R('mid')));
+  ck('くわしく: 要点＋「・」の箇条書き3〜5個・水増ししない', /箇条書きを3〜5個/.test(R('long')) && /250〜350文字/.test(R('long')) && /水増ししない/.test(R('long')));
+  ck('どの分量でも、題名の言い直し・予告にしない／読み取れなければ空', ['short', 'mid', 'long'].every(k => /title の言い直しにしない/.test(R(k)) && /推測で書かずに空/.test(R(k))));
+  ck('自動ブックマークの頼み方に分量の決まりが入る', /\$\{sumRule\}/.test(wk) && /const sumRule = _descRule\(o\.desc, 'summary'\)/.test(wk));
+  ck('AIへ選んだ分量（desc）を渡す', /titleLen: grain\.titleLen, desc: descKey \}/.test(vp));
+  // 受け取った説明の整え方
+  ck('なし: AI が何か返しても説明は空', M._chapDescClean('なにか', 'none') === '');
+  ck('短く: 空白を詰めて200文字まで（今までどおり）', M._chapDescClean('  a   b  ', 'short') === 'a b' && M._chapDescClean('あ'.repeat(300), 'short').length === 200 && M._chapDescClean('x', undefined) === 'x');
+  ck('くわしく: 箇条書きの改行を残す（文字の \\n で来ても改行にする）', M._chapDescClean('要点。\n・一つ目\n\n・二つ目', 'long') === '要点。\n・一つ目\n・二つ目' && M._chapDescClean('要点。\\n・一つ目', 'long') === '要点。\n・一つ目');
+  const n = M._normalizeChapters([{ start: '0:00', title: 'a', summary: '要点。\n・一' }, { start: '5:00', title: 'b', summary: 'x' }], { duration: 600, minSec: 10, maxCount: 20, desc: 'long' });
+  ck('検出の結果に分量どおりの説明が入る', n[0].note === '要点。\n・一' && n[1].note === 'x', n);
+  const n0 = M._normalizeChapters([{ start: '0:00', title: 'a', summary: 'x' }], { duration: 600, minSec: 10, maxCount: 20, desc: 'none' });
+  ck('なし なら説明は入らない', n0[0].note === '', n0);
+}
 ck('既定は20件', M._chapGrainKey() === '20' && M._chapGrainKey('xx') === '20');
 ck('前の版の呼び方（細かめ・ふつう・大きめ）は近い件数に読む', M._chapGrainKey('fine') === '30' && M._chapGrainKey('normal') === '20' && M._chapGrainKey('coarse') === '10');
 ck('画面に 細かめ／ふつう／大きめ・「最大◯個」が残っていない', !/'細かめ'|'大きめ'|短めに区切る|ほどよく区切る|この動画なら最大/.test(vp));

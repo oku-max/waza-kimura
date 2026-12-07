@@ -1,4 +1,5 @@
 // ═══ AI ボタン（v53.024・オーナー決定 mock-ai-menu.html）→ v53.118 から ⚙ の引き出しの「AI」（mock-vp-drawer.html） ═══
+// v53.199: 「要約」（メモに入れる）は無くした（オーナー決定「AI にはメモには一切触らせない」）。3つ目は「ブックマークの説明」（字幕が無ければ押せない）
 // v53.118: AI ボタンは ⚙ の引き出しの AI のかたまり（字幕生成・チャプター・要約）に入った。決まり（②〜⑦）は同じで、引き出しで踏む
 // 使い方: node tools/ai-menu-check.mjs
 // 動画パネルの「📑 自動チャプター」「✨ 要約」「💬 字幕生成」を、ブックマークの見出しの「AI」1つにまとめた。本物の index.html で:
@@ -70,7 +71,7 @@ await pg.evaluate(() => {
 const ID = 'AAAAAAAAAAA';
 const openMenu = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu .vpd-g-ai .vpd-tile');
   for (let i = 0; i < 40; i++) { if (!await pg.evaluate(() => /確かめています/.test(document.getElementById('vp-more-menu')?.textContent || ''))) break; await pg.waitForTimeout(100); } };
-const AIK = { '字幕生成': 'sub', '自動ブックマーク': 'chap', '要約': 'sum' };
+const AIK = { '字幕生成': 'sub', '自動ブックマーク': 'chap', 'ブックマークの説明': 'desc' };
 const menu = () => pg.evaluate(AIK => { const notes = {};
   document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div').forEach(d => { const k = AIK[d.querySelector('b')?.textContent]; if (k) notes[k] = d.textContent.replace(/^[^:]*:\s*/, ''); });
   return [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-tile')].map(r => ({ k: r.dataset.k,
@@ -86,30 +87,30 @@ ck('① ブックマークの見出しの「AI」も、前の「📑 自動ブ�
 console.log('── ② 並び・説明・字幕が無いとき ──');
 await openMenu();
 let m = await menu();
-ck('② ⚙ の引き出しの AI に 字幕生成 → ブックマーク → 要約 の順', m.map(r => r.k).join() === 'sub,chap,sum', m);
-const sum0 = m.find(r => r.k === 'sum'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
-ck('② 字幕が無い: 要約は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
+ck('② ⚙ の引き出しの AI に 字幕生成 → 自動ブックマーク → ブックマークの説明 の順（要約は無い）', m.map(r => r.k).join() === 'sub,chap,desc', m);
+const sum0 = m.find(r => r.k === 'desc'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
+ck('② 字幕が無い: ブックマークの説明は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
 ck('② 字幕が無い: 自動ブックマークは押せる・「字幕を作ってからブックマークを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからブックマークを検出します/.test(chap0.st), chap0);
 ck('② 字幕が無い: 字幕生成は押せる・上書きの注意は出ない', !sub0.dis && !/上書き/.test(sub0.st), sub0);
 
 console.log('── ③ 字幕があるとき ──');
 await pg.evaluate(() => { window.__ytSubs = true; });
 await openMenu(); m = await menu();
-const sub1 = m.find(r => r.k === 'sub'), sum1 = m.find(r => r.k === 'sum'), chap1 = m.find(r => r.k === 'chap');
+const sub1 = m.find(r => r.k === 'sub'), sum1 = m.find(r => r.k === 'desc'), chap1 = m.find(r => r.k === 'chap');
 ck('③ 字幕がある: 字幕生成に「日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。」', !sub1.dis && /日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。/.test(sub1.st), sub1);
-ck('③ 字幕がある: 要約は押せる・注意の行は出さない', !sum1.dis && !sum1.st, sum1);
+ck('③ 字幕がある: ブックマークの説明は押せる・「説明が空のブックマークが3件あります」', !sum1.dis && /説明が空のブックマークが3件あります/.test(sum1.st), sum1);
 ck('③ 字幕がある: 自動ブックマークに「字幕を作ってから」は出ない', !/字幕を作ってから/.test(chap1.st), chap1);
 
 console.log('── ④ 確かめられないとき・ログインしていないとき・オーナーでないとき ──');
 await pg.evaluate(() => { window.__subsSave = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); });
 await openMenu(); m = await menu();
-ck('④ 字幕の有無を確かめられない: 「無い」と言わず要約は押せる', !m.find(r => r.k === 'sum').dis && !/必要です/.test(m.find(r => r.k === 'sum').st) && /確かめられませんでした/.test(m.find(r => r.k === 'sub').st), m);
+ck('④ 字幕の有無を確かめられない: 「無い」と言わずブックマークの説明は押せる', !m.find(r => r.k === 'desc').dis && !/必要です/.test(m.find(r => r.k === 'desc').st) && /確かめられませんでした/.test(m.find(r => r.k === 'sub').st), m);
 await pg.evaluate(() => { window._vpAiKit.subsOf = window.__subsSave; window.__meSave = window.__me; window.__me = null; });
 await openMenu(); m = await menu();
 ck('④ ログインしていない: どれも押せず「Googleにログインしてください」（字幕が無いとは言わない）', m.every(r => r.dis && /ログイン/.test(r.st) && !/字幕生成が必要/.test(r.st)), m);
 await pg.evaluate(() => { window.__me = { uid:'u1', email:'someone@example.com', getIdToken: async () => 'tok' }; });
 await openMenu(); m = await menu();
-ck('④ オーナーでない: 字幕生成の行は無い（今までどおり）', m.map(r => r.k).join() === 'chap,sum', m);
+ck('④ オーナーでない: 字幕生成・ブックマークの説明の行は無い（AI を使うものはオーナーだけ）', m.map(r => r.k).join() === 'chap', m);
 await pg.evaluate(() => { window.__me = window.__meSave; window.__ytSubs = false; });
 await pg.evaluate(() => window.wkVpDrawerClose?.());
 
@@ -144,23 +145,20 @@ ck('⑤ 字幕生成は窓が無いので、すぐ左下の AI の帯に「字�
 ck('⑤ ⚙ に作成中の件数', /^1$/.test(await pg.evaluate(() => document.querySelector('#vp-more-btn .vp-gear-ai').textContent.trim())));
 await openMenu(); m = await menu();
 ck('⑤ 作成中の字幕生成は押せない（経過が出る）', m.find(r => r.k === 'sub').dis && /\d:\d\d/.test(m.find(r => r.k === 'sub').btn), m);
-// 要約も始めて、閉じて続ける → 帯は「AI 2件 作成中」の1本
-await pg.evaluate(() => { const kit = window._vpSumKit; kit.cues = () => ({ cues: Array.from({ length: 60 }, (_, i) => ({ start: i * 5, end: i * 5 + 5, text: i + '秒' })), label: '日本語' });
-  window._vpAiKit.subsOf = async () => ({ ok: true, labels: ['日本語'] }); });
+// ブックマークの説明も始める → 帯は「AI 2件 作成中」の1本
+await pg.evaluate(() => { window.__ytSubs = true; window._vpAiKit.subsOf = async () => ({ ok: true, labels: ['日本語'] }); });
 await openMenu();
-await pg.click('#vp-more-menu [data-k="sum"]'); await pg.waitForSelector('#vsr-ov [data-act="go"]');
-await pg.click('#vsr-ov [data-tab="bm"]').catch(() => {});
-await pg.click('#vsr-ov [data-act="go"]'); await pg.waitForSelector('#vsr-ov [data-act="hide"]');
-await pg.click('#vsr-ov [data-act="hide"]'); await pg.waitForTimeout(300);
+await pg.click('#vp-more-menu [data-k="desc"]'); await pg.waitForSelector('#vp-bmdesc-ok');
+await pg.click('#vp-bmdesc-ok'); await pg.waitForTimeout(500);
 d = await dock();
 const n = await pg.evaluate(() => ({ docks: document.querySelectorAll('#vp-ai-dock').length, rows: document.querySelectorAll('#vp-ai-dock [data-ai-kind]').length, old: ['vsr-chip', 'vp-chap-chip'].filter(x => document.getElementById(x)) }));
 ck('⑥ 2件になると帯は1本の「AI 2件 作成中」（別々の帯は出さない）', /AI 2件 作成中/.test(d) && n.docks === 1 && n.rows === 0 && !n.old.length, { d, n });
 await pg.click('#vp-ai-dock [data-toggle]'); await pg.waitForTimeout(100);
 const rows = await pg.evaluate(() => [...document.querySelectorAll('#vp-ai-dock [data-ai-kind]')].map(r => r.dataset.aiKind + ':' + r.textContent.replace(/\s+/g, ' ')));
-ck('⑥ 押すと一覧が開き、1件ずつ（字幕生成・要約）が出る', rows.length === 2 && /^sub:.*字幕を作成中/.test(rows[0]) && /^sum:.*要約を作成中.*開く/.test(rows[1]), rows);
-await pg.click('#vp-ai-dock [data-ai-kind="sum"]'); await pg.waitForTimeout(150);
-const back = await pg.evaluate(() => ({ ov: getComputedStyle(document.getElementById('vsr-ov')).display, d: document.getElementById('vp-ai-dock')?.textContent.replace(/\s+/g, ' ') || '' }));
-ck('⑥ 要約の行を押すと要約の窓に戻り、帯は字幕生成の1件だけになる', back.ov !== 'none' && /字幕を作成中/.test(back.d) && !/要約/.test(back.d), back);
+ck('⑥ 押すと一覧が開き、1件ずつ（字幕生成・ブックマークの説明）が出る', rows.length === 2 && /^sub:.*字幕を作成中/.test(rows[0]) && /^desc:.*説明を作成中/.test(rows[1]), rows);
+const gone = await pg.evaluate(() => ({ fn: typeof window.vpSumRangeOpen, ov: !!document.getElementById('vsr-ov'), tile: !!document.querySelector('#vp-more-menu [data-k="sum"]'),
+  kit: Object.keys(window._vpSumKit || {}).filter(k => /memo/i.test(k)) }));
+ck('⑥ 要約は無い（窓・入口・AI がメモに書き足す口）', gone.fn === 'undefined' && !gone.ov && !gone.tile && !gone.kit.length, gone);
 const diff = await pg.evaluate(() => { const a = JSON.parse(window.__snap)[0], b = window.videos[0]; return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
 console.log('    変わった欄:', JSON.stringify(diff));
 ck('⑦ メニュー・帯を使っても動画のデータ（ブックマーク・メモ・タグ等）を書かない（パネルを開いた記録は別）', diff.every(k => /^(lastPlayed|lastViewed|playCount|views|lastOpened|watched|lastWatched)/.test(k)), diff);

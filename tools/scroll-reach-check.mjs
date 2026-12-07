@@ -149,7 +149,7 @@ for (const [width, height] of [[800, 340], [390, 640]]) {
       window.__rv = vp._chapDivTest.review(chaps, { divs: [{ at: 0, label: '前半' }, { at: 5, label: '中盤' }], grain: 10, source: 'sub' }); }); },
     '#vp-chap-rv-bg', async () => pg.evaluate(() => document.getElementById('vp-chap-cancel')?.click()));
   add('AIで仕切りを入れる', async () => { await pg.evaluate(async id => { const vp = await import('/js/vpanel.js'); const bms = Array.from({ length: 15 }, (_, i) => ({ time: i * 60, label: 'ブックマーク ' + (i + 1) })); window.__da = vp._chapDivTest.divAuto(id, bms, [{ at: 0, label: '前半' }, { at: 5, label: '中盤' }, { at: 10, label: '後半' }], 0.01); }, ID); }, '#vp-divai-bg', async () => pg.evaluate(() => document.getElementById('vp-divai-cancel')?.click()));
-  add('要約', async () => { await pg.evaluate(id => { window.vpSumRangeOpen?.(id); }, ID); }, '#vsr-ov', async () => { await pg.evaluate(() => document.querySelector('#vsr-ov [data-act="close"]')?.click()); await wait(150); });
+  add('ブックマークの説明', async () => { await pg.evaluate(id => { window.vpBmDescAuto?.(id); }, ID); }, '#vp-bmdesc-bg', async () => { await pg.evaluate(() => document.getElementById('vp-bmdesc-cancel')?.click()); await wait(150); });
   // 動画パネルの外の窓
   add('リストの窓', async () => { await pg.evaluate(() => window.cvOpenViewPicker?.()); }, '#cv-picker-overlay', async () => pg.evaluate(() => { const o = document.getElementById('cv-picker-overlay'); o?.click(); o?.remove(); }), false);
   add('フィルターの窓', async () => { await pg.evaluate(() => window.uniOpen?.('src', 'lib')); }, '#uni-popup', async () => pg.evaluate(() => window.uniClose?.()), false);

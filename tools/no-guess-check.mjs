@@ -209,5 +209,17 @@ lies.length === 0
   ? ok('★ 無くなった機能について語っている文言が無い')
   : fail(`もう無い機能の説明が ${lies.length}件 残っている → ${lies.slice(0, 5).join(' / ')}`);
 
+
+// ── 6. AI はメモに書かない（v53.199・オーナー決定「今後 AI にはメモには一切触らせない」「要約という概念はなくす」）──
+console.log('\n── AI がメモに書く口（要約）が戻っていないこと ──');
+{
+  !fs.existsSync(path.join(ROOT, 'js/vp-sum-range.js')) && !/vp-sum-range/.test(read('index.html'))
+    ? ok('要約の窓（vp-sum-range.js）が無い') : fail('要約の窓（vp-sum-range.js）が戻っている');
+  const back = ['js/vp-ai.js', 'js/vp-drawer.js', 'js/vpanel.js', 'js/vp-memo-sum-ui.js', 'js/bulk.js']
+    .filter(f => /vpSumRangeOpen|appendMemo\s*[:(=]|insertMemoAfter\s*[:(=]/.test(strip(read(f))));
+  back.length === 0 ? ok('★ AI がメモに書き足す口（vpSumRangeOpen・appendMemo・insertMemoAfter）が無い') : fail(`AI がメモに書く口が戻っている → ${back.join(' / ')}`);
+  /source === 'rangesum'|_aiRangeSummary/.test(read('_worker' + '.js'))
+    ? fail('サーバーに要約（rangesum）が戻っている') : ok('サーバーに要約（rangesum）が無い');
+}
 console.log(ng === 0 ? '\n✅ タグを推測していない: 問題なし' : `\n❌ 失敗 ${ng} 件`);
 process.exit(ng === 0 ? 0 : 1);
