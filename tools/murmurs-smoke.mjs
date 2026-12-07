@@ -150,16 +150,18 @@ check('コンポーザが閉じる', await page.locator('#mm-composer.open').cou
 check('localStorage に入る',
   JSON.parse(await page.evaluate(() => localStorage.getItem('wk_murmurs') || '[]')).length === 1);
 
-// ── 派生 ──
-await page.locator('#mm-list [data-mm-derive]').first().click();
+// ── 「⑂ ここから育てる」は廃止（v53.198）──
+check('育てるボタンが無い', await page.locator('#mm-list [data-mm-derive], #mm-rf-derive').count() === 0);
+check('引用の欄が無い', await page.locator('#mm-cp-quote').count() === 0);
+// 書いた記録に from は付かない。親への参照・「N件に育った」も出さない
+await page.evaluate(() => window.openMurmurComposer());
 await page.waitForTimeout(250);
-check('引用が出る', await page.locator('#mm-cp-quote.on').count() === 1);
 await page.locator('#mm-cp-text').fill('腰というより、膝の向きかもしれない');
 await page.locator('#mm-cp-post').click();
 await page.waitForTimeout(400);
-check('派生が2件目として入る', await page.locator('#mm-list .mm-row').count() === 2);
-check('親への参照が出る', await page.locator('#mm-list .mm-from').count() === 1);
-check('親に「育った」が出る', await page.locator('#mm-list [data-mm-kids]').count() === 1);
+check('2件目が入る', await page.locator('#mm-list .mm-row').count() === 2);
+check('2件目に from が付かない', JSON.parse(await page.evaluate(() => localStorage.getItem('wk_murmurs') || '[]')).every(m => !m.from));
+check('親への参照・「育った」を出さない', await page.locator('#mm-list .mm-from, #mm-list [data-mm-kids]').count() === 0);
 
 // ── 編集 ──
 await page.locator('#mm-list [data-mm-edit]').first().click();

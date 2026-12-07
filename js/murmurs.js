@@ -1,6 +1,7 @@
 // ═══ WAZA KIMURA — Journal（Murmurs）v52.697 ═══
 //
-// 気になったことをその場でメモする。あとから読み返したり、育てたりできる。
+// 気になったことをその場でメモする。あとから読み返せる。
+// 「⑂ ここから育てる」は v53.198 で廃止（オーナー「そもそも廃止でいいや」）。保存済みの記録の from は消さない（読まないだけ）。
 //
 // ── データ経路（CLAUDE.md ルール1のため明記）──
 //  書き込み: Firestore users/{uid}/data/murmurs（新規doc・このファイルのみが触る）
@@ -20,7 +21,6 @@ let _allowEmptySave = false; // ユーザーが明示的に全部消したとき
 let _editingId = null;
 let _editTags = new Set();   // 編集中のタグ（保存するとこれがそのまま入る）
 let _editDropped = new Set(); // 編集中に手で外したタグ（本文から再検出しても戻さない）
-let _deriveFrom = null;
 let _rmTags = new Set();   // 検出されたが手で外したタグ
 let _addTags = new Set();  // 手で足したタグ
 let _resurfId = null;
@@ -561,7 +561,6 @@ function _ensureComposer() {
         <span class="mm-cp-sub" id="mm-cp-sub"></span>
         <button class="mm-x" id="mm-cp-close" aria-label="閉じる">✕</button>
       </div>
-      <div id="mm-cp-quote"><span class="mm-q-h">ここから育てる</span><span id="mm-cp-quote-body"></span></div>
       <div id="mm-cp-vref"></div>
       <textarea id="mm-cp-text" placeholder="気になることをメモ"></textarea>
       <div id="mm-cp-kinds"></div>
@@ -589,23 +588,12 @@ function _ensureComposer() {
   $m('#mm-cp-all').onclick = () => { closeComposer(); window.switchTab?.('murmurs'); };
 }
 
-export function openComposer(fromId, opts) {
+export function openComposer(_unused, opts) {   // 1つ目の引数（前は育てる元の id）は使わない
   _ensureFab(); _ensureComposer();
   _resetComposer();
   // 動画パネルから開いたとき: その動画と、押した瞬間の再生位置を記録に付ける（✕ で外せる）
   if (opts && opts.ref && opts.ref.vid) _vref = { vid: String(opts.ref.vid), t: Number.isFinite(opts.ref.t) ? opts.ref.t : null, title: String(opts.ref.title || '') };
   _renderVref();
-  if (fromId) {
-    const src = _data.find(m => m.id === fromId);
-    if (src) {
-      _deriveFrom = fromId;
-      $m('#mm-cp-quote-body').textContent = src.body;
-      $m('#mm-cp-quote').classList.add('on');
-      $m('#mm-cp-title').textContent = '⑂ ここから育てる';
-      $m('#mm-cp-sub').textContent = 'タグは引き継がれます';
-      (src.tags || []).forEach(t => _addTags.add(t));
-    }
-  }
   _renderQuickTpl();
   _renderDetect();
   const ck = $m('#mm-cp-kinds');
@@ -618,8 +606,6 @@ export function openComposer(fromId, opts) {
 export function closeComposer() {
   $m('#mm-composer')?.classList.remove('open');
   $m('#mm-scrim')?.classList.remove('open');
-  _deriveFrom = null;
-  const q = $m('#mm-cp-quote'); if (q) q.classList.remove('on');
   const t = $m('#mm-cp-title'); if (t) t.textContent = 'Journal';
   const s = $m('#mm-cp-sub');   if (s) s.textContent = '';
 }
@@ -627,7 +613,7 @@ export function closeComposer() {
 function _resetComposer() {
   const txt = $m('#mm-cp-text');
   if (txt) txt.value = '';
-  _rmTags.clear(); _addTags.clear(); _cKinds.clear(); _deriveFrom = null; _vref = null;
+  _rmTags.clear(); _addTags.clear(); _cKinds.clear(); _vref = null;
   const p = $m('#mm-cp-post'); if (p) p.disabled = true;
   _renderVref();
 }
@@ -728,14 +714,12 @@ function _post() {
   const body = (txt ? txt.value : '').trim();
   if (!body) return;
   const tags = _liveTags();
-  const wasDerive = !!_deriveFrom;
-  _commit(body, tags, _deriveFrom, _vref, _kindsArr(_cKinds));
+  _commit(body, tags, null, _vref, _kindsArr(_cKinds));
   _resetComposer();
   closeComposer();
   renderMurmurs();
   const n = matchVideos(tags).length;
-  window.toast?.(wasDerive ? '⑂ 育てました'
-                : (n ? `書きました — 関連動画 ${n}本` : '書きました'));
+  window.toast?.(n ? `書きました — 関連動画 ${n}本` : '書きました');
 }
 
 // 記録の 🎬 を押すと、その動画を書いたときの位置から開く（v53.025）
@@ -1094,7 +1078,6 @@ function _starHTML(m) {
 function _actsHTML(m, withStar) {
   return (withStar ? _starHTML(m) : '') + `
     <button class="mm-ic" data-mm-edit="${_esc(m.id)}" title="編集">✎</button>
-    <button class="mm-ic" data-mm-derive="${_esc(m.id)}" title="ここから育てる">⑂</button>
     <button class="mm-ic" data-mm-note="${_esc(m.id)}" title="ノートにする">📓</button>
     <button class="mm-ic" data-mm-del="${_esc(m.id)}" title="削除">🗑</button>`;
 }
@@ -1110,29 +1093,20 @@ function _tagChipsHTML(m, isEd, allowAdd) {
 }
 
 function _linksHTML(m) {
-  const kids = _data.filter(x => x.from === m.id).length;
   const vids = matchVideos(m.tags || []);
   const r = m.ref && m.ref.vid ? _vrefLabel(m.ref) : null;
   return (r ? `<button class="mm-vref-link${r.gone ? ' gone' : ''}" data-mm-vref="${_esc(m.id)}" title="${r.gone ? 'この動画はライブラリにありません' : 'この動画を、書いたときの位置から開く'}">🎬 ${_esc(r.name)}${r.at ? ` <span class="mm-vref-at">${r.at}</span>` : ''}</button>` : '')
-    + (vids.length ? `<button class="mm-vids" data-mm-rel="${_esc(m.id)}">▸ 関連動画 ${vids.length}本</button>` : '')
-       + (kids ? `<button class="mm-kids" data-mm-kids="${_esc(m.id)}">⑂ ${kids}件に育った</button>` : '');
+    + (vids.length ? `<button class="mm-vids" data-mm-rel="${_esc(m.id)}">▸ 関連動画 ${vids.length}本</button>` : '');
 }
 
 // ── リスト表示 ──
 function _rowHTML(m) {
-  const parent = m.from ? _data.find(x => x.id === m.from) : null;
   const isEd = _editingId === m.id;
   const meta = (isEd ? '' : _kindBadgesHTML(m)) + _tagChipsHTML(m, isEd, false) + _linksHTML(m);
   return `
   <div class="mm-row${m.star ? ' starred' : ''}" data-mm-row="${_esc(m.id)}">
     ${_starHTML(m)}
     <div class="mm-main">
-      ${parent ? `
-        <button class="mm-from" data-mm-jump="${_esc(parent.id)}" title="元の記録へ">
-          ↳ <span class="mm-f-d">${_esc(_fmtDate(parent.ts))}</span>
-          <span class="mm-f-b">${_esc(String(parent.body).split('\n')[0])}</span>
-          <span class="mm-f-g">から育てた</span>
-        </button>` : ''}
       ${isEd ? _editHTML(m) : `<div class="mm-body">${_esc(m.body)}</div>`}
       ${meta ? `<div class="mm-meta">${meta}</div>` : ''}
     </div>
@@ -1205,24 +1179,12 @@ function _bindRows() {
       if (box) { box.innerHTML = _editTagsHTML(); _bindEditTags(); }
     };
   });
-  $$m('#mm-list [data-mm-derive]').forEach(b => b.onclick = () => openComposer(b.dataset.mmDerive));
   $$m('#mm-list [data-mm-note]').forEach(b => b.onclick = () => _toNote(b.dataset.mmNote));
-  $$m('#mm-list [data-mm-jump]').forEach(b => b.onclick = () => _jumpTo(b.dataset.mmJump));
-  $$m('#mm-list [data-mm-kids]').forEach(b => b.onclick = () => {
-    const kid = _data.find(x => x.from === b.dataset.mmKids);
-    if (kid) _jumpTo(kid.id);
-  });
   $$m('#mm-list [data-mm-rel]').forEach(b => b.onclick = () => {
     const m = _data.find(x => x.id === b.dataset.mmRel);
     if (m) window._murmursShowRelated(m.tags || []);
   });
   $$m('#mm-list [data-mm-del]').forEach(b => b.onclick = () => _del(b.dataset.mmDel));
-}
-
-// 絞り込みで隠れている行へ飛ぼうとしたら、先に絞り込みを外してから飛ぶ。
-function _jumpTo(id) {
-  if (!$m(`[data-mm-row="${CSS.escape(id)}"]`) && _fltActive()) _clearFilters();
-  _flashRow(id, true);
 }
 
 function _startEdit(id, focusTags) {
@@ -1279,14 +1241,11 @@ function _del(id) {
   const idx = _data.findIndex(x => x.id === id);
   if (idx < 0) return;
   const [removed] = _data.splice(idx, 1);
-  // 子から親への参照が迷子にならないようにする
-  const orphans = _data.filter(x => x.from === id);
-  orphans.forEach(x => { delete x.from; });
+  // 消すのはこの1件だけ（ほかの記録の from は読まないので触らない・v53.198）
   if (!_data.length) _allowEmptySave = true;  // 明示的に全部消した場合のみ空保存を許可
   _save(); renderMurmurs();
   window.toastUndo?.('🗑 削除しました', () => {
     _data.splice(idx, 0, removed);
-    orphans.forEach(x => { x.from = id; });
     _allowEmptySave = false;
     _save(); renderMurmurs();
   });
@@ -1339,7 +1298,6 @@ function _resurfHTML() {
       <div class="mm-rf-lbl">${_esc(lbl)}のあなた</div>
       <div class="mm-rf-body">${_esc(m.body)}</div>
       <div class="mm-rf-acts">
-        <button class="mm-ghost" id="mm-rf-derive">⑂ ここから育てる</button>
         <button class="mm-ghost" id="mm-rf-note">📓 ノートにする</button>
         <button class="mm-ghost" id="mm-rf-jump">元の場所へ</button>
         <button class="mm-ghost" id="mm-rf-next">別のを見る</button>
@@ -1347,7 +1305,6 @@ function _resurfHTML() {
     </div>`;
 }
 function _bindResurf() {
-  const d = $m('#mm-rf-derive'); if (d) d.onclick = () => openComposer(_resurfId);
   const nb = $m('#mm-rf-note'); if (nb) nb.onclick = () => _toNote(_resurfId);
   const j = $m('#mm-rf-jump');   if (j) j.onclick = () => _flashRow(_resurfId, true);
   const n = $m('#mm-rf-next');   if (n) n.onclick = _randomResurf;
