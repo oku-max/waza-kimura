@@ -90,7 +90,24 @@
     const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/);
     return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
   }
-  // lim: { dur, a, b }（動画の長さ・選んだ範囲）。その外の時刻は使わない
+  // 引用を探すための形（空白・記号を落として小文字に）。字幕の行をつないだ1本と、位置→その行の時刻
+  const qKey = x => String(x == null ? '' : x).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+  function trLines(text) {
+    let cat = ''; const pos = [], ts = [];
+    String(text || '').split('\n').forEach(l => { const m = l.match(/^\[(\d+(?::\d{2}){1,2})\]\s*(.*)$/); if (!m) return; const k = qKey(m[2]); if (!k) return; pos.push(cat.length); ts.push(secOf(m[1])); cat += k; });
+    return { cat, at: p => { let i = 0; while (i + 1 < pos.length && pos[i + 1] <= p) i++; return ts[i]; } };
+  }
+  // 解説に入っていない時間帯（v53.203・オーナー「肝心な実演パートが抜けてる」）。パートの区間をつないで、
+  // 範囲の中で60秒以上どのパートにも入っていない所を返す。黙って抜かさず、画面に「ここは入っていません」と出す
+  function gapsOf(note, a, b) {
+    const iv = (note.sections || []).filter(s => s.a != null).map(s => [s.a, s.b != null && s.b > s.a ? s.b : s.a]).sort((x, y) => x[0] - y[0]);
+    if (!iv.length || a == null || b == null || !(b > a)) return [];
+    const out = []; let cur = a;
+    iv.forEach(([x, y]) => { if (x - cur >= 60) out.push([cur, x]); if (y > cur) cur = y; });
+    if (b - cur >= 60) out.push([cur, b]);
+    return out;
+  }
+  // lim: { dur, a, b, tr }（動画の長さ・選んだ範囲・AI に渡した字幕）。範囲の外の時刻は使わない
   function normNote(raw, lim) {
     lim = typeof lim === 'number' ? { dur: lim } : (lim || {});
     let root = Array.isArray(raw) ? raw[0] : raw;
@@ -100,25 +117,42 @@
       if (lim.dur && t > lim.dur + 5) return null;
       if (lim.b != null && (t < lim.a - 10 || t > lim.b + 10)) return null;
       return t; };
-    const items = (list, n) => (Array.isArray(list) ? list : []).map(x => {
+    // 時刻の裏取り（v53.203・オーナー「内容があってねー」＝よくある失敗の札を再生しても、その話が出てこなかった）。
+    // AI には時刻と一緒に、その行の字幕を写した引用 q を返させる。字幕（lim.tr）の中で q を探し、
+    //   その時刻の近くにある → そのまま／別の場所にある → そこの時刻に直す（長さは保つ）／どこにも無い → 時刻を外す。
+    // need（よくある失敗）: 引用が無ければ時刻を外す（AI が補った解釈に、近くの時刻を付けさせない）。
+    // 字幕を渡されていないとき（前に保存した解説を読むとき等）は何もしない。
+    const LN = lim.tr ? trLines(lim.tr) : null;
+    const ground = (it, q, need) => {
+      if (!LN || it.t == null) return it;
+      const k = qKey(q);
+      if (k.length < 6) return need ? { text: it.text, t: null, e: null } : it;
+      let p = LN.cat.indexOf(k);
+      if (p < 0) return { text: it.text, t: null, e: null };
+      const first = LN.at(p);
+      for (; p >= 0; p = LN.cat.indexOf(k, p + 1)) if (Math.abs(LN.at(p) - it.t) <= 12) return it;
+      if (lim.b != null && (first < lim.a - 10 || first > lim.b + 10)) return { text: it.text, t: null, e: null };
+      return { text: it.text, t: first, e: it.e != null ? first + (it.e - it.t) : null };
+    };
+    const items = (list, n, need) => (Array.isArray(list) ? list : []).map(x => {
       if (typeof x === 'string') return { text: str(x, 500), t: null, e: null };
-      if (Array.isArray(x)) { const t = T(x[1]), e = T(x[2]); return { text: str(x[0], 500), t, e: t != null && e != null && e > t ? e : null }; }
+      if (Array.isArray(x)) { const t = T(x[1]), e = T(x[2]); return ground({ text: str(x[0], 500), t, e: t != null && e != null && e > t ? e : null }, x[3], need); }
       if (!x || typeof x !== 'object') return null;
       const t = T(x.t != null ? x.t : x.start), e = T(x.e != null ? x.e : x.end);
-      return { text: str(x.text != null ? x.text : x.label, 500), t, e: t != null && e != null && e > t ? e : null };
+      return ground({ text: str(x.text != null ? x.text : x.label, 500), t, e: t != null && e != null && e > t ? e : null }, x.q, need);
     }).filter(x => x && x.text).slice(0, n);
     const TYPES = ['theory', 'procedure', 'live', 'drill'];
     const sections = (Array.isArray(root.sections) ? root.sections : []).slice(0, 60).map(s => {
       if (!s || typeof s !== 'object') return null;
-      const steps = items(s.steps, 30), points = items(s.points, 20), ng = items(s.ng, 10), clips = items(s.clips, 6).filter(c => c.t != null);
+      const steps = items(s.steps, 30), points = items(s.points, 20), ng = items(s.ng, 10, true), clips = items(s.clips, 6).filter(c => c.t != null), demo = items(s.demo, 12).filter(c => c.t != null);
       const name = str(s.name, 90), why = str(s.why != null ? s.why : s.body, 1600);
-      if (!name || !(why || steps.length || points.length)) return null;
-      const ts = [...steps, ...points, ...ng, ...clips].flatMap(x => [x.t, x.e]).filter(t => t != null);
+      if (!name || !(why || steps.length || points.length || demo.length)) return null;
+      const ts = [...steps, ...points, ...ng, ...clips, ...demo].flatMap(x => [x.t, x.e]).filter(t => t != null);
       let a = T(s.start), b = T(s.end);
       if (a == null && ts.length) a = Math.min(...ts);
       if (b == null && ts.length) b = Math.max(...ts);
       if (a != null && b != null && b < a) b = null;
-      return { type: TYPES.includes(s.type) ? s.type : 'procedure', name, a, b, when: str(s.when, 140), why, clips, steps, points, ng };
+      return { type: TYPES.includes(s.type) ? s.type : 'procedure', name, a, b, when: str(s.when, 140), why, clips, demo, steps, points, ng };
     }).filter(Boolean);
     if (!sections.length) return null;
     let table = null;
@@ -163,6 +197,7 @@
           ${s.when ? `<div class="an-when"><b>こういうとき</b><span ${U}>${esc(s.when)}</span></div>` : ''}
           ${s.why ? `<p class="an-why" ${U}>${esc(s.why)}</p>` : ''}
           ${(s.clips || []).length ? `<div class="an-clips">${s.clips.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : (s.a != null ? `<div class="an-clips">${chip(s.a, s.b, '')}</div>` : '')}
+          ${(s.demo || []).length ? `<div class="an-demo"><b>🎥 実演</b>${s.demo.map(x => `<div class="an-demo-r">${chip(x.t, x.e != null ? x.e : (s.b != null && s.b > x.t ? Math.min(s.b, x.t + 40) : null))}<span ${U}>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
           ${s.steps.length ? `<ol>${s.steps.map(li(s.steps)).join('')}</ol>` : ''}
           ${(s.points || []).length ? `<ul>${s.points.map(li(s.points)).join('')}</ul>` : ''}
           ${s.ng.map(x => `<div class="an-ng"><b>⚠ よくある失敗</b><span ${U}>${esc(x.text)}</span> ${chip(x.t, x.e)}</div>`).join('')}
@@ -172,6 +207,8 @@
     const when = p.at ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : '';
     const range = K === 'all' ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
     const tb = n.table;
+    const vdur = Number(video(id)?.duration) || 0;
+    const gaps = K === 'all' ? (vdur ? gapsOf(n, 0, vdur) : []) : gapsOf(n, p.a, p.b);
     return `<div class="an-part${solo ? ' solo' : ''}" data-an-part="${K}">
       <div class="an-part-h">${range}<span class="an-part-m">${TASTES[p.taste] ? `<span>${TASTES[p.taste].label}</span>` : ''}${when ? `<span class="an-date">${when}</span>` : ''}</span>
         ${isOwner() ? `<button type="button" class="an-btn" data-an-regen="${K}" ${busy ? 'disabled' : ''}>作り直す</button><button type="button" class="an-btn" data-an-del="${K}" ${busy ? 'disabled' : ''}>消す</button>` : ''}</div>
@@ -181,6 +218,7 @@
       ${map ? `<h4>判断の地図</h4><div class="an-map">${map}</div>` : ''}
       <h4 class="an-h4row"><span>パートごとの解説</span><button type="button" class="an-btn" data-an-all="${K}|${allOpen ? 0 : 1}">${allOpen ? 'すべて閉じる' : 'すべて開く'}</button></h4>
       ${n.sections.map(sec).join('')}
+      ${gaps.length ? `<div class="an-gap"><b>この解説に入っていない所</b><small>下の時間帯は、どのパートにも入っていません（言葉の少ない実演などが抜けていることがあります）。札で中身を確かめられます。</small><div class="an-clips">${gaps.map(g => chip(g[0], g[1], '')).join('')}</div></div>` : ''}
       ${(n.pitfalls || []).length ? `<h4>間違えやすいポイント</h4><ul class="an-pit">${n.pitfalls.map(x => `<li><span ${U}>${esc(x.bad)}</span>${x.result ? ` <i>→</i> <b ${U}>${esc(x.result)}</b>` : ''}</li>`).join('')}</ul>` : ''}
       ${n.common.length ? `<h4>全体を通しての共通点</h4><ul class="an-com">${n.common.map(c => `<li ${U}>${esc(c)}</li>`).join('')}</ul>` : ''}
       ${n.check.length ? `<h4>理解チェック</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${esc(c.a)}</p></details>`).join('')}` : ''}
@@ -406,12 +444,14 @@
           });
           const d = await res.json().catch(() => ({}));
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
+          if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
+          if (d.model) console.log('[ainote] model:', d.model, d.fellBack ? '（上のモデルが使えず今までのモデルで作成: ' + d.fellBack + '）' : '');
           let parsed;
           try { parsed = JSON.parse(String(d.summary).replace(/^```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').trim()); }
           catch (e) { throw new Error('結果を読み取れませんでした。もう一度お試しください'); }
           if (d.usage) console.log('[ainote] tokens:', d.usage, '/ 概算 $', d.costUsd);
           cost += Number(d.costUsd) || 0;
-          const note = normNote(parsed, r.all ? { dur } : { dur, a, b });
+          const note = normNote(parsed, r.all ? { dur, tr: text } : { dur, a, b, tr: text });
           if (!note) throw new Error('AI が解説を返しませんでした');
           if (user()?.uid !== u.uid) throw new Error('アカウントが変わったので保存しませんでした');
           const key = r.all ? 'all' : `r${a}_${b}`, at = Date.now(), clipped = !!(d.clipped || (r.all && tr.clipped));
@@ -502,7 +542,7 @@
     return { has: !!(st && st.doc), loaded: !!st && st.load === 'ok', busy: busy ? { id: busy.id, start: busy.start } : null };
   };
   // 検査用（読むだけ）
-  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, TASTES, pick: pickDialog };
+  window._wkAiNoteKit = { gapsOf, normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, TASTES, pick: pickDialog };
 
   // ── 押したとき（欄の中だけ） ──
   document.addEventListener('click', e => {

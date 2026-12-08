@@ -877,9 +877,17 @@ ${range ? `これは動画の一部（${range}）の字幕です。この範囲�
 
 ${AINOTE_TASTES[taste] || AINOTE_TASTES.deep}
 
+【実演を抜かさない】（いちばん抜けやすい）
+教則動画の肝心な所は、講師が実際に動いて見せる実演です。実演の最中は言葉が少なく、「こう」「ここで」「like this」「here」「notice how」「right here」のような指し言葉ばかりになります。**言葉が少ないからといって飛ばさない。** 学ぶ人がくり返し見たいのは、まさにそこです。
+- 説明のあとに実際にやって見せる場面、通しでもう一度やる場面（「もう一度」「one more time」「full speed」「from the top」等）、相手の反応を見せる場面、スパーや実戦の映像を解説する場面は、すべて実演として拾う。
+- 各パートの demo に、そのパートの実演を全部入れる。text＝その実演で何をやって見せているかと、どこを見ればよいか（例:「左膝を落としてから奥襟へ。腰が床につかないことに注目」）。t・e・q も付ける（q は指し言葉の行でよい）。指し言葉しか無くても、前後の説明から何の実演かを判断して書く。
+- 実演だけのまとまり（通しの実演・スパーの解説）は、それ自体を1つのパート（type は live か procedure）にする。
+- 範囲の最初から最後まで、字幕のどの時間帯もどれかのパートに入るようにする。1分以上どのパートにも入らない時間帯を作らない（冒頭の挨拶・宣伝だけの部分は除いてよい）。
+
 【細かさ】
 - steps・points の1項目は「1つの動作」か「1つの要点」だけ。字幕でおよそ10〜40秒ぶんの話を1項目にする。1〜2分の話を1項目にまとめない
-- 各項目に、その話が始まる時刻 t と、その話が終わる（次の話に移る直前の）時刻 e を付ける。学ぶ人はその区間だけをくり返し再生して確かめる。t から e は5〜60秒程度
+- 項目に時刻を付けるのは、講師がその内容をその場で実際に話しているときだけ。その話が始まる時刻 t・終わる（次の話に移る直前の）時刻 e と、証拠として q（t の行の字幕から、連続した語句をそのまま書き写したもの。原文の言語のまま・訳さない・言い換えない・15〜60文字）を付ける。学ぶ人はその区間だけをくり返し再生して確かめるので、再生して項目の内容が出てこない時刻は害になる。t から e は5〜60秒程度
+- あなたが補った解釈・一般論・字幕のどの行にも対応しない「よくある失敗」には、t・e・q を付けない（"" にする）。近くの時刻でごまかさない
 - パートも大きくしすぎない。1つの技・1つの考えごとに分ける
 
 【守ること】
@@ -887,7 +895,7 @@ ${AINOTE_TASTES[taste] || AINOTE_TASTES.deep}
 - 講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く
 - 時刻は必ず字幕の行頭にある時刻を、そのままの書き方（M:SS または H:MM:SS）で写す。字幕に無い時刻を作らない。分からなければ ""
 - start と end はそのパートの最初と最後の字幕の時刻
-- 字幕から読み取れないパートは作らない。パートは動画の順に並べる
+- 字幕に無い技・場面をでっち上げない（ただし言葉の少ない実演は、上のとおり必ず拾う）。パートは動画の順に並べる
 - 出力は次の JSON のみ。前置き・解説・コードフェンスは書かない
 
 【字幕】
@@ -896,7 +904,7 @@ ${text}
 {"headline":"貫く考えを一文で","lead":"その考えの説明","map":true,
  "table":{"cols":["見出し1","見出し2","見出し3"],"rows":[["…","…","…"]]},
  "sections":[{"type":"theory","name":"主張を言い切る短い文","start":"M:SS","end":"M:SS","when":"使う場面","why":"このパートの解説の本文（段落・理由と仕組み）",
-   "clips":[{"text":"説明","t":"M:SS","e":"M:SS"}],"steps":[{"text":"手順。そうすると何が起きるか","t":"M:SS","e":"M:SS"}],"ng":[{"text":"やりがちなこと → どうなるか","t":"M:SS","e":"M:SS"}]}],
+   "clips":[{"text":"説明","t":"M:SS","e":"M:SS","q":"字幕の原文そのまま"}],"demo":[{"text":"何をやって見せているか・どこを見るか","t":"M:SS","e":"M:SS","q":"字幕の原文そのまま"}],"steps":[{"text":"手順。そうすると何が起きるか","t":"M:SS","e":"M:SS","q":"字幕の原文そのまま"}],"ng":[{"text":"やりがちなこと → どうなるか","t":"M:SS","e":"M:SS","q":"講師がその失敗を話している行の原文。無ければ t・e・q とも空"}]}],
  "pitfalls":[{"bad":"やりがちなこと","result":"どうなるか"}],
  "common":["共通点"],"check":[{"q":"問い","a":"答え"}]}`;
 }
@@ -908,9 +916,18 @@ async function _aiNote(env, body, title, channel, playlist) {
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
   const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''));
   // 本文が長いので出力の枠を広く取る（2.5系は思考のぶんも枠を食う）
-  const result = await _geminiGenerate(env, [{ text: prompt }], { json: true, maxOutputTokens: 65536, thinkingBudget: 16384, temperature: 0.5, what: '解説ノート' });   // 噛み砕くには考える量が要る（v53.201・オーナー「単なる要約じゃん」）
+  // 噛み砕くには考える量が要る（v53.201・オーナー「単なる要約じゃん」）。
+  // v53.203: 解説ノートだけ上のモデル（既定 gemini-2.5-pro。GEMINI_NOTE_MODEL で変えられる）。オーナー「肝心な部分が抜けてる」「すげーイマイチ」。
+  // 見本にした解説はもっと強いモデルが書いたもので、頼み方だけでは届かなかった。使えなければ（鍵が対応していない等）今までのモデルで作る。
+  const o = { json: true, maxOutputTokens: 65536, thinkingBudget: 16384, temperature: 0.5, what: '解説ノート' };
+  const noteModel = env.GEMINI_NOTE_MODEL || 'gemini-2.5-pro';
+  let result = await _geminiGenerate(env, [{ text: prompt }], { ...o, model: noteModel, price: /pro/.test(noteModel) ? { in: 1.25, out: 10 } : null });
+  let fellBack = '';
+  if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, [{ text: prompt }], o); }
   if (result.error) return jsonRes(result, 502);
-  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped });
+  // 途中で切れた返事を、黙って完成品として返さない（後ろのパートが抜けた解説が保存される）
+  const cut = result.finish === 'MAX_TOKENS' ? '出力が上限に達しました' : (result.cut || '');
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped, cut, model: result.model, fellBack });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。
@@ -981,9 +998,9 @@ function _ctxStr(title, channel, playlist) {
 // generateContent は生成完了まで応答が来ないため、長尺だと100秒でCloudflareに切られる（524）。
 // ストリーミングなら細切れに届き続けるので接続が切れない。
 async function _geminiGenerate(env, parts, opts) {
-  const model  = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const apiKey = env.GEMINI_API_KEY;
   const o = opts || {};
+  const model  = o.model || env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const apiKey = env.GEMINI_API_KEY;
   // 2.5系の思考モデルは思考トークンが出力枠を食い潰し、本文が空になることがある。
   // 思考量を上限付きに固定し、出力枠を広く確保して本文ぶんを必ず残す。
   const generationConfig = {
@@ -1072,7 +1089,7 @@ async function _geminiGenerate(env, parts, opts) {
                  : (finish || '応答が空でした');
     return { error: `${o.what || '要約'}を取得できませんでした`, detail };
   }
-  return { summary: text, usage, costUsd: _estimateCostUsd(env, usage), finish, cut };
+  return { summary: text, usage, costUsd: _estimateCostUsd(env, usage, o.price), finish, cut, model };
 }
 
 // A: 生の数字ではなく何が起きたかを返す。524はCloudflareのタイムアウト（100秒）。
@@ -1102,11 +1119,12 @@ async function _jsonOrErr(res, what) {
 // 実測トークン数から概算コスト(USD)を出す。
 // 単価はCloudflareの環境変数で上書きできる（Googleの価格改定にコード変更なしで追随するため）。
 // 既定値は 2026-07 時点の gemini-2.5-flash 有料枠: 入力$0.30 / 音声入力$1.00 / 出力$2.50 per 1Mトークン。
-function _estimateCostUsd(env, usage) {
+function _estimateCostUsd(env, usage, price) {
   if (!usage) return null;
-  const pIn    = parseFloat(env.GEMINI_PRICE_IN    || '0.30');
+  // price: モデルを呼び出しごとに変えたとき（解説ノート）の単価 {in, out}（100万トークンあたりドル）
+  const pIn    = price ? price.in  : parseFloat(env.GEMINI_PRICE_IN    || '0.30');
   const pAudio = parseFloat(env.GEMINI_PRICE_AUDIO || '1.00');
-  const pOut   = parseFloat(env.GEMINI_PRICE_OUT   || '2.50');
+  const pOut   = price ? price.out : parseFloat(env.GEMINI_PRICE_OUT   || '2.50');
   let audio = 0;
   for (const d of (usage.promptTokensDetails || [])) {
     if (String(d.modality || '').toUpperCase() === 'AUDIO') audio += (d.tokenCount || 0);
