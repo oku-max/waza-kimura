@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: 解説ノート</title>
+<style>
+:root{--bg:#f3f2ef;--surface:#fff;--surface2:#f1f0ed;--border:#dcdad5;--text:#1b1b1b;--text2:#555;--text3:#8a8780;--accent:#c8831a;--blue:#2050c0;--warn:#b3402a;--warnbg:#fbeeea;--soft:#fbf3e3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:13px;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:6px 0 4px}
+h2{font-size:15px;margin:34px 0 4px;padding-top:14px;border-top:2px solid var(--border)}
+p.lead{color:var(--text2);margin:0 0 12px}
+.opt{margin:16px 0 26px}
+.opt-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.opt-k{background:#111;color:#fff;border-radius:6px;padding:1px 9px;font-weight:700;font-size:14px}
+.opt-t{font-weight:700;font-size:14px}
+.opt-d{color:var(--text2);font-size:12px;margin:2px 0 8px}
+.pm{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12px;margin:8px 0 0}
+.pm div::before{font-weight:700;margin-right:4px}
+.pm .p::before{content:"○";color:#2e8b57}
+.pm .m::before{content:"△";color:var(--warn)}
+.note-box{background:#fff8e6;border:1px solid #ecd9a3;border-radius:8px;padding:8px 12px;font-size:12px;margin:10px 0}
+.duo{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:11px;color:var(--text3);margin:0 0 4px}
+/* 画面の枠 */
+.pc{flex:1 1 560px;min-width:0}
+.ph{flex:0 0 250px}
+.frame{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.pc .frame{display:flex;height:430px}
+.ph .frame{height:470px;display:flex;flex-direction:column;border-radius:18px;border-width:3px;border-color:#333}
+.vcol{flex:0 0 46%;display:flex;flex-direction:column;border-right:1px solid var(--border);min-width:0}
+.video{background:#16181c;color:#9aa;font-size:11px;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;flex-shrink:0;position:relative}
+.video i{position:absolute;left:8px;bottom:6px;font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#ddd}
+.vttl{padding:6px 10px;font-weight:700;font-size:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px}
+.vttl span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{flex-shrink:0;min-width:26px;height:26px;border:1px solid var(--border);background:var(--surface2);border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;padding:0 6px}
+.ic.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.skip{display:flex;gap:3px;padding:6px 8px;font-size:9.5px;color:var(--text3);flex-wrap:nowrap;overflow:hidden}
+.skip b{flex:1;text-align:center;border:1px solid var(--border);border-radius:6px;padding:2px 0;font-weight:400}
+.side{flex:1;min-width:0;overflow-y:auto;padding:8px}
+.hd{display:flex;align-items:center;gap:7px;background:var(--surface2);border-radius:7px;padding:5px 8px;font-weight:700;font-size:12px;margin-top:6px}
+.hd:first-child{margin-top:0}
+.hd u{text-decoration:none;width:17px;height:17px;border:1px solid var(--text3);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:400;color:var(--text2);flex-shrink:0}
+.hd small{font-weight:400;color:var(--text3);font-size:10.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd.new{outline:2px solid var(--accent);outline-offset:1px}
+.body{padding:6px 2px 2px 10px}
+.bm{display:flex;gap:7px;align-items:center;padding:3px 0;font-size:11.5px}
+.bm b{font-family:ui-monospace,Menlo,monospace;font-size:10px;border:1px solid var(--border);border-radius:5px;padding:0 5px;font-weight:400;flex-shrink:0}
+.memo{border:1px dashed var(--border);border-radius:7px;padding:6px 8px;color:var(--text3);font-size:11.5px}
+/* 解説ノートの中身 */
+.an{font-size:12px}
+.an .src{font-size:10px;color:var(--text3);margin:0}
+.an h3{font-size:15px;line-height:1.35;margin:2px 0 6px}
+.an .ld{background:var(--soft);border-radius:8px;padding:7px 10px;margin:0 0 8px}
+.an .ld b{color:#8a5a08}
+.an h4{font-size:11px;color:var(--text3);font-weight:700;margin:12px 0 4px;letter-spacing:.04em}
+.map{display:flex;flex-direction:column;gap:3px}
+.map div{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline;border:1px solid var(--border);border-radius:7px;padding:4px 8px;cursor:pointer}
+.map div i{font-style:normal;color:var(--text2);flex:1 1 9em;font-size:11px}
+.map div b{font-size:11.5px}
+.map div b::before{content:"→ ";color:var(--text3);font-weight:400}
+.tq{border:1px solid var(--border);border-radius:9px;margin:8px 0;overflow:hidden}
+.tq-h{display:flex;align-items:center;gap:7px;padding:6px 9px;background:var(--surface2);cursor:pointer}
+.tq-h b{flex:1;min-width:0;font-size:12.5px}
+.tq-h em{font-style:normal;font-size:10px;color:var(--text3);font-family:ui-monospace,Menlo,monospace;flex-shrink:0}
+.tq-h u{text-decoration:none;color:var(--text3);flex-shrink:0}
+.tq-b{padding:7px 10px 9px}
+.tq.shut .tq-b{display:none}
+.when{font-size:11px;color:#8a5a08;background:var(--soft);border-radius:6px;padding:2px 8px;display:inline-block;margin-bottom:5px}
+.when::before{content:"こういうとき: ";font-weight:700}
+.why{margin:0 0 6px;color:var(--text)}
+.an ol{margin:0;padding-left:1.5em}
+.an ol li{margin:3px 0}
+.chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--blue);color:var(--blue);border-radius:999px;font-size:10px;padding:0 7px;margin-left:4px;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;vertical-align:1px;cursor:pointer}
+.chip::before{content:"▶";font-size:7px}
+.ng{background:var(--warnbg);border-radius:7px;padding:5px 9px;margin-top:7px;font-size:11.5px}
+.ng::before{content:"⚠ よくある失敗: ";color:var(--warn);font-weight:700}
+.com{margin:0;padding-left:1.3em}
+.com li{margin:2px 0}
+details.q{border:1px solid var(--border);border-radius:7px;padding:5px 9px;margin:4px 0}
+details.q summary{cursor:pointer;font-weight:700;font-size:11.5px}
+details.q p{margin:5px 0 2px;color:var(--text2)}
+.ft{font-size:10px;color:var(--text3);margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ft span{flex:1;min-width:140px}
+.btn{border:1px solid var(--border);background:var(--surface2);border-radius:7px;padding:2px 9px;font-size:10.5px;white-space:nowrap}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.ask{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+.ask span{border:1px dashed var(--text3);color:var(--text2);border-radius:999px;font-size:10px;padding:1px 8px}
+/* 読む画面（B） */
+.read-hd{display:flex;align-items:center;gap:7px;padding:6px 10px;border-bottom:1px solid var(--border);font-weight:700;font-size:12px;flex-shrink:0}
+.read-hd span:first-child{flex:1}
+.read{flex:1;min-width:0;display:flex;flex-direction:column}
+.read .side{padding:10px 12px}
+.ph .video{aspect-ratio:auto;height:118px}
+/* Notes（C） */
+.tabs{display:flex;gap:12px;padding:6px 10px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text3);flex-shrink:0}
+.tabs b{color:var(--text);border-bottom:2px solid var(--accent)}
+.nlist{flex:0 0 150px;border-right:1px solid var(--border);padding:8px;font-size:11.5px}
+.nlist div{padding:4px 7px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nlist div.on{background:var(--soft);font-weight:700}
+.emb{border:1px solid var(--border);border-radius:8px;display:flex;gap:8px;align-items:center;padding:5px;margin:0 0 8px;font-size:11px}
+.emb i{width:74px;height:42px;background:#16181c;border-radius:5px;flex-shrink:0}
+table.ask-t{border-collapse:collapse;font-size:12px;margin-top:6px;width:100%}
+table.ask-t td{border-top:1px solid var(--border);padding:5px 6px;vertical-align:top}
+table.ask-t td:first-child{white-space:nowrap;font-weight:700}
+.sp-note{display:none;font-size:11px;color:var(--text3)}
+@media (max-width:640px){.pm{grid-template-columns:1fr}.ph{flex-basis:100%;max-width:300px}.pc{display:none}.sp-note{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>見本: 解説ノート</h1>
+<p class="lead">決めてほしいのは2つです。<b>① 解説ノートをどこに置くか</b>（A・B・C）　<b>② 最初の版に何を入れるか</b>（A・B）。記号で答えてください（例: ①B ②A）。<br>
+中身はいただいた試作「ダックアンダーのパス解説ノート」から抜き出したもので、3つとも同じです。技の見出しは押すと開閉します。</p>
+
+<div class="note-box">
+<b>解説ノートの中身（3案とも共通）</b>：題（核心を一文で）→ 判断の地図（こういうとき → この技）→ 技ごとに「こういうとき・なぜ・手順・よくある失敗」→ 全体の共通点 → 理解チェック。<br>
+手順の後ろの <span class="chip">2:43</span> を押すと、動画のその場面へ飛びます。字幕から AI が1回だけ作って保存し、開くたびに作り直しません。<b>メモには何も書きません。</b>
+</div>
+
+<h2>① どこに置くか</h2>
+<p class="sp-note">スマホではスマホの見え方だけを出しています。PC の見え方は PC で開くと並んで出ます。</p>
+
+<!-- ───────── A ───────── -->
+<div class="opt">
+  <div class="opt-hd"><span class="opt-k">A</span><span class="opt-t">動画パネルの中に「解説」の欄を足す</span></div>
+  <p class="opt-d">ブックマーク・メモと同じ帯（＋／−で畳める）。右の列をスクロールして読みます。</p>
+  <div class="duo">
+    <div class="pc"><p class="cap">PC・横向き</p>
+      <div class="frame">
+        <div class="vcol">
+          <div class="video">動画<i>2:43 / 48:10</i></div>
+          <div class="vttl"><span>03 ダックアンダーからのパスバリエーション</span><span class="ic">⚙</span><span class="ic">☰</span></div>
+          <div class="skip"><b>◀10s</b><b>◀3s</b><b>◀1s</b><b>1s▶</b><b>3s▶</b><b>10s▶</b></div>
+        </div>
+        <div class="side">
+          <div class="hd"><u>＋</u>🔖 ブックマーク<small>38件　▶ 2:43 スタンスを回す</small></div>
+          <div class="hd new"><u>−</u>📖 解説<small></small><span class="btn">⛶</span></div>
+          <div class="body an" data-note></div>
+          <div class="hd"><u>＋</u>Memo<small>3行</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="ph"><p class="cap">スマホ・縦向き</p>
+      <div class="frame">
+        <div class="video">動画<i>2:43</i></div>
+        <div class="vttl"><span>03 ダックアンダーからの…</span><span class="ic">⚙</span></div>
+        <div class="side">
+          <div class="hd"><u>＋</u>🔖 ブックマーク<small>38件</small></div>
+          <div class="hd new"><u>−</u>📖 解説</div>
+          <div class="body an" data-note></div>
+          <div class="hd"><u>＋</u>Memo<small>3行</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pm">
+    <div class="p">いつもの画面のまま。ブックマーク・メモと行き来しやすい</div>
+    <div class="m">右の列は狭い。長い解説は細長くなり、スクロールが多い</div>
+    <div class="p">新しい画面を覚えなくてよい</div>
+    <div class="m">スマホでは動画の下の残りが小さく、数行ずつしか読めない</div>
+  </div>
+</div>
+
+<!-- ───────── B ───────── -->
+<div class="opt">
+  <div class="opt-hd"><span class="opt-k">B</span><span class="opt-t">動画を残して、解説を大きく読む画面</span></div>
+  <p class="opt-d">「メモを大きく（⛶）」と同じ形。動画パネルの見出しの 📖 で切り替え、もう一度押すといつものパネルに戻ります。動画は止まりません。</p>
+  <div class="duo">
+    <div class="pc"><p class="cap">PC・横向き（動画 40%・解説 60%）</p>
+      <div class="frame">
+        <div class="vcol" style="flex-basis:40%">
+          <div class="video">動画<i>2:43 / 48:10</i></div>
+          <div class="vttl"><span>03 ダックアンダーからのパスバリエーション</span><span class="ic on">📖</span><span class="ic">⚙</span></div>
+          <div class="skip"><b>◀10s</b><b>◀3s</b><b>◀1s</b><b>1s▶</b><b>3s▶</b><b>10s▶</b></div>
+        </div>
+        <div class="read">
+          <div class="read-hd"><span>📖 解説ノート</span><span class="btn">閉じる</span></div>
+          <div class="side an" data-note></div>
+        </div>
+      </div>
+    </div>
+    <div class="ph"><p class="cap">スマホ・縦向き（動画は上に小さく）</p>
+      <div class="frame">
+        <div class="video">動画<i>2:43</i></div>
+        <div class="read-hd"><span>📖 解説ノート</span><span class="btn">閉じる</span></div>
+        <div class="side an" data-note></div>
+      </div>
+    </div>
+  </div>
+  <div class="pm">
+    <div class="p">読む場所が広い。動画を見ながら解説を追える</div>
+    <div class="m">読んでいる間はブックマーク・メモが隠れる（📖 で戻る）</div>
+    <div class="p">▶時刻を押すと、同じ画面のまま動画が飛ぶ</div>
+    <div class="m">見出しにボタンが1つ増える</div>
+  </div>
+</div>
+
+<!-- ───────── C ───────── -->
+<div class="opt">
+  <div class="opt-hd"><span class="opt-k">C</span><span class="opt-t">Notes タブのノート1ページとして作る</span></div>
+  <p class="opt-d">動画パネルで「解説ノートを作る」を押すと、Notes に動画つきのページが1枚できます。あとで自分で書き足せます。</p>
+  <div class="duo">
+    <div class="pc"><p class="cap">PC</p>
+      <div class="frame" style="flex-direction:column">
+        <div class="tabs"><span>□ Library</span><span>★ Picks</span><b>Notes</b><span>Journal</span></div>
+        <div style="display:flex;flex:1;min-height:0">
+          <div class="nlist"><div>試合前の確認</div><div class="on">📖 ダックアンダーのパス</div><div>📖 ニートゥチェスト</div><div>ハーフガードまとめ</div></div>
+          <div class="side" style="padding:10px 12px">
+            <div class="emb"><i></i><span>03 ダックアンダーからのパスバリエーション（埋め込みの動画）</span></div>
+            <div class="an" data-note></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ph"><p class="cap">スマホ</p>
+      <div class="frame">
+        <div class="tabs"><span>Library</span><b>Notes</b><span>Journal</span></div>
+        <div class="side">
+          <div class="emb"><i></i><span>03 ダックアンダー…</span></div>
+          <div class="an" data-note></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pm">
+    <div class="p">自分のノートと同じ場所に貯まる。あとで手で直せる</div>
+    <div class="m">動画パネルから離れる。動画は小さな埋め込みになる</div>
+    <div class="p">複数の動画の解説を1つのフォルダに並べられる</div>
+    <div class="m">「AI はメモに触らない」と同じ線引きが要る（AI が作ったページと自分のノートが混ざる）</div>
+  </div>
+</div>
+
+<div class="note-box"><b>私のおすすめは B</b> です。解説は長い文章なので、読む場所の広さがいちばん効きます。動画を見ながら読む、という試作の形にもいちばん近いです。A の「欄」は B の入口として後から足せます。</div>
+
+<h2>② 最初の版に何を入れるか</h2>
+<div class="opt">
+  <div class="opt-hd"><span class="opt-k">A</span><span class="opt-t">解説ノートだけ（作る・読む・▶で飛ぶ・作り直す）</span></div>
+  <p class="opt-d">まず実物の動画で「解説の質」を確かめます。写真と「聞く」は次の版。</p>
+</div>
+<div class="opt">
+  <div class="opt-hd"><span class="opt-k">B</span><span class="opt-t">解説ノート ＋「聞く」</span></div>
+  <p class="opt-d">技ごとに下のボタンが付き、押すとその部分だけ AI に聞いて、答えを解説の下に保存します（試作にあった機能）。</p>
+  <div class="frame" style="padding:8px 10px;max-width:520px">
+    <div class="an"><div class="tq"><div class="tq-h"><b>ロングステップ</b><em>10:25–13:13</em></div><div class="tq-b" style="padding-top:4px">
+      <div class="ask"><span>もっと噛み砕いて</span><span>例え話で</span><span>手順をもっと細かく</span><span>自分の場合は？</span><span>自由に質問…</span></div>
+    </div></div></div>
+  </div>
+  <table class="ask-t">
+    <tr><td>A</td><td>早く出せる。費用は動画1本につき1回だけ</td></tr>
+    <tr><td>B</td><td>作るものが倍くらい。聞くたびに費用がかかる（同じ質問は保存した答えを出す）</td></tr>
+  </table>
+</div>
+<div class="note-box"><b>私のおすすめは A</b> です。解説そのものが良くなければ「聞く」も活きないので、先に解説だけを実物で見てもらい、頼み方を直してから足すのが早いです。</div>
+
+<h2>決まっていること（確認だけ）</h2>
+<table class="ask-t">
+  <tr><td>作る元</td><td>字幕（今の字幕生成で作ったもの）。字幕が無い動画では押せません</td></tr>
+  <tr><td>保存</td><td>動画とは別の場所に、動画1本につき1つ。メモ・ブックマークには書きません。端末をまたいで同じものが出ます</td></tr>
+  <tr><td>使える人</td><td>ほかの AI の機能と同じく、いまはオーナーだけ</td></tr>
+  <tr><td>作り直す</td><td>ボタンを押したときだけ。前の解説は、新しいものができるまで消しません</td></tr>
+</table>
+</div>
+
+<script>
+const fmt = t => { t = Math.floor(t); const m = Math.floor(t / 60), s = String(t % 60).padStart(2, '0'); return m + ':' + s; };
+const c = s => `<span class="chip">${fmt(s)}</span>`;
+const T = [
+ { name: 'クロスカラーで仕上げる', when: '最初の狙い。いつもこれから', a: 163, b: 346,
+   why: '遠い側の襟を取ると、相手の体の片側をまるごと固定できます。襟なしで回り込むと、相手は膝をついて亀になり、スクランブルに持ち込まれます。',
+   steps: [['パンツかベルトで腰を押さえ、相手が逃げられない状態を作る', 163], ['スタンスを回す。左脚を横に出し、体重を肩へ', 163], ['遠い側の襟を取る。腕や袖が邪魔なら、その周りを回って取る', 221], ['肘を固定し、頭を相手の腰の向こう側に入れる', 263], ['回り込まず、相手を自分の方に引き寄せてサイドに入る', 298]],
+   ng: '襟を取っただけで肩を回すと、下の脚が胸の前に入ってきて正対される' },
+ { name: 'ロングステップ', when: '上の脚が重くて、襟まで届かない', a: 625, b: 793,
+   why: '粘ると顔からマットに潰されます。届かないと感じたら即座に切り替える。鍵は、どんな握りでもいいので片側の腰を押さえ続けることです。',
+   steps: [['届かないと分かったら、腰を回してロングステップへ', 625], ['頭と上に乗せた脚で相手の両脚を割る', 660], ['空いた手を下の腰の前に滑り込ませる', 678], ['すぐ正対しない。相手の脇の下まで腰を歩かせる', 761]],
+   ng: '襟にこだわって粘り、膝立ちに戻る頃にはフレームを入れられている' },
+ { name: 'レッグドラッグ', when: '下の脚が硬くて、腰を越えられない', a: 1068, b: 1362,
+   why: '硬い脚の上を無理に越えると、自分の脚を相手に渡します。一度肩まで落ちて、膝を相手の腰に乗せた「安全地帯」に入ります。',
+   steps: [['腰→肩まで落ち、膝を相手の腰の上に通す', 1068], ['両側の腰を押さえて、下の膝を向こうへ跳び越す', 1108], ['相手が押し返してきた瞬間に脚を伸ばし、一気に引きずる', 1199]],
+   ng: '硬い脚の上を無理に越えようとして、自分の脚を渡してしまう' },
+];
+function noteHTML() {
+  return `<p class="src">字幕から作成 ・ 手順の動画</p>
+  <h3>ダックアンダーの仕上げは、相手の反応で選ぶ「順番」</h3>
+  <p class="ld">7つの仕上げは別々の技ではなく、<b>前の技を防がれたときの次の一手</b>として並んでいます。狙いはどれも同じで、<b>腰を押さえ、相手を亀にも正対にもさせない</b>こと。</p>
+  <h4>判断の地図</h4>
+  <div class="map">${T.map(t => `<div><i>${t.when}</i><b>${t.name}</b></div>`).join('')}<div><i>…（あと4つ）</i><b>頭を捕まえる ほか</b></div></div>
+  <h4>技ごとの解説</h4>
+  ${T.map((t, i) => `<div class="tq${i ? ' shut' : ''}"><div class="tq-h"><b>${i + 1}. ${t.name}</b><em>${fmt(t.a)}–${fmt(t.b)}</em><u>▾</u></div><div class="tq-b">
+    <span class="when">${t.when}</span><p class="why">${t.why}</p>
+    <ol>${t.steps.map(s => `<li>${s[0]}${c(s[1])}</li>`).join('')}</ol>
+    <div class="ng">${t.ng}</div></div></div>`).join('')}
+  <h4>全体を通しての共通点</h4>
+  <ul class="com"><li>膝立ちの土台を保つ。腰を落とすのは選択肢がなくなってから</li><li>自分が回り込むより、相手を自分の方へ引き寄せる</li><li>失敗の多くは「粘りすぎ」か「急いで膝立ちに戻る」こと</li></ul>
+  <h4>理解チェック</h4>
+  <details class="q"><summary>襟に届かないとき、粘るとなぜまずい？</summary><p>上の脚に頭の位置をずらされ、顔からマットに潰されてヒップエスケープされる。届かないと感じたらロングステップへ切り替える。</p></details>
+  <details class="q"><summary>レッグドラッグで一度肩まで落ちるのはなぜ？</summary><p>硬い脚の上を越えようとすると自分の脚を渡すから。膝を相手の腰に乗せた位置は相手が逃げにくい。</p></details>
+  <div class="ft"><span>字幕から AI が再構成した解説です。講師の言葉そのものではありません。</span><span class="btn">作り直す</span></div>`;
+}
+document.querySelectorAll('[data-note]').forEach(el => { el.innerHTML = noteHTML(); });
+document.addEventListener('click', e => { const h = e.target.closest('.tq-h'); if (h) h.parentElement.classList.toggle('shut'); });
+</script>
+</body>
+</html>
