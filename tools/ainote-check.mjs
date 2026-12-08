@@ -70,12 +70,14 @@ let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') 
 const wait = ms => pg.waitForTimeout(ms);
 const SHOT = process.env.SHOT; const shot = async n => { if (SHOT) { fs.mkdirSync(SHOT, { recursive: true }); await pg.screenshot({ path: path.join(SHOT, n + '.png') }); } };
 const A = 'AAAAAAAAAAA', B = 'BBBBBBBBBBB', C = 'CCCCCCCCCCC';
-const NOTE1 = { headline: '核心その1', lead: 'つなぐ考え方', map: true, sections: [
-  { type: 'procedure', name: 'クロスカラー', start: '0:01', end: '1:39', when: '最初の狙い', why: 'なぜなら', steps: [{ text: '腰を押さえる', t: '1:30' }, { text: '長さの外', t: '59:00' }], ng: [{ text: '回りすぎ', t: '5:00', q: 'スイープの話をします' }] },
-  { type: 'theory', name: '原則', start: '5:00', end: '5:09', when: '', why: '', points: [{ text: '要点', t: '5:00' }] },
-  { type: 'procedure', name: '', why: '名前が無いので捨てる' } ],
+const NOTE1 = { headline: '核心その1', lead: 'つなぐ考え方', sections: [
+  { title: 'クロスカラー', when: '最初の狙い', shot: '1:30', body: 'なぜなら **襟** が効くから', seen: '映像では膝が床に残っている',
+    points: [{ text: '腰を押さえる', t: '1:30', e: '1:45' }, { text: '長さの外', t: '59:00', e: '59:10' }, { text: '終わりなし', t: '1:00' }, { text: '長いループ', t: '0:10', e: '2:10' }],
+    ng: { text: '回りすぎ', t: '5:00', e: '5:09' } },
+  { title: '原則', body: '', points: [{ text: '要点', t: '5:00', e: '5:09' }] },
+  { title: '', body: '名前が無いので捨てる' } ],
   common: ['共通点1'], check: [{ q: '問い', a: '答え' }] };
-const NOTE2 = { headline: '核心その2', lead: '', map: false, sections: [{ type: 'drill', name: 'ドリル', points: ['やり方'] }], common: [], check: [] };
+const NOTE2 = { headline: '核心その2', lead: '', sections: [{ title: 'ドリル', points: ['やり方'] }], common: [], check: [] };
 await pg.evaluate(() => {
   window.__ytSubs = { AAAAAAAAAAA: 1, CCCCCCCCCCC: 1 };
   window.videos.length = 0;
@@ -96,7 +98,7 @@ await pg.evaluate(() => {
     return { ok: true, status: 200, json: async () => rep || { error: 'x' } };
   };
   window.__seeks = []; window._vpNoteKit.seek = s => window.__seeks.push(s);
-  window.__lp = { on: false }; Object.assign(window._vpDrillKit, { loop: (a, b) => { window.__lp = { on: true, a, b }; }, loopStop: () => { window.__lp = { on: false }; }, loopState: () => window.__lp });
+  window.__lp = { on: false }; Object.assign(window._vpDrillKit, { loop: (a, b) => { window.__lp = { on: true, a, b }; }, loopStop: () => { window.__lp = { on: false }; }, loopState: () => window.__lp, setRate: r => { window.__rate = r; } });
   window.__drill = []; window.wkDrillFromRange = (...a) => window.__drill.push(a);
 });
 const open = async id => { await pg.evaluate(id => window.openVPanel(id), id); await wait(900); };
@@ -137,45 +139,49 @@ ck('キャンセルは AI を呼ばず何も書かない', await calls() === 0 &
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
 await pg.click('#vp-an-pick [data-mode="all"]'); await pg.click('#vp-an-pick [data-ok]'); await wait(700);
 const c3 = await pg.evaluate(() => window.__calls[0]);
-ck('AI には source:ainote と字幕を渡す', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'deep', c3 && { s: c3.source, t: (c3.transcript || '').slice(0, 80) });
+ck('AI には source:ainote と字幕を渡す・20分までの範囲は映像も（YouTube は ytId）', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'deep' && c3.video === true && c3.ytId === A && c3.a === undefined, c3 && { s: c3.source, v: c3.video, y: c3.ytId, t: (c3.transcript || '').slice(0, 80) });
 const d3 = await fsGet('ainote_' + A), i3 = await fsGet('ainoteIndex');
-ck('保存は ainote_<動画id>', d3 && d3.vid === A && d3.note.headline === '核心その1' && d3.note.sections.length === 2 && d3.at > 0, d3);
-ck('名前の無いパートは保存しない・動画の長さより後ろの時刻は null', d3 && d3.note.sections[0].steps[1].t === null && d3.note.sections[0].steps[0].t === 90, d3 && d3.note.sections[0].steps);
+ck('保存は ainote_<動画id>', d3 && d3.vid === A && d3.note.headline === '核心その1' && d3.note.sections.length === 2 && d3.at > 0 && d3.src === 'text', d3);
+ck('名前の無いパートは保存しない・動画の長さより後ろの時刻は null・場面写真の時刻', d3 && JSON.stringify(d3.note.sections[0].points.map(x => [x.t, x.e])) === JSON.stringify([[90, 105], [null, null], [60, null], [10, 130]]) && d3.note.sections[0].shot === 90 && d3.note.sections[1].shot === 300, d3 && d3.note.sections[0]);
 ck('索引に1欄', i3 && i3.items && i3.items[A] && i3.items[A].head === '核心その1' && Object.keys(i3.items).length === 1, i3);
 ck('動画（メモ・ブックマーク）は1文字も同じ・動画の保存を呼ばない', await vids() === before && await saves() === sv0);
-const h3 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { hl: el.querySelector('.an-hl')?.textContent, secs: el.querySelectorAll('.an-tq').length, map: el.querySelectorAll('.an-map-r').length,
-  chips: [...el.querySelectorAll('.an-chip:not(.an-rg)')].map(c => c.dataset.anT), rgs: [...el.querySelectorAll('.an-tq .an-rg')].map(c => c.dataset.anLp), gap: [...el.querySelectorAll('.an-gap .an-rg')].map(c => c.dataset.anLp), shut: [...el.querySelectorAll('.an-tq')].map(x => x.classList.contains('shut')), regen: !!el.querySelector('[data-an-regen]'), q: el.querySelectorAll('details.an-q').length }; }, A);
-ck('題・パート2つ（1つ目だけ開く）・地図・理解チェック・作り直す', h3.hl === '核心その1' && h3.secs === 2 && h3.shut[0] === false && h3.shut[1] === true && h3.map === 1 && h3.q === 1 && h3.regen, h3);
-ck('場面の札: 終わりが分かるものは区間（無ければ次の項目・パートの終わりまで）・分からないものは時刻だけ・長さの外は出さない', JSON.stringify(h3.chips) === '["300"]' && JSON.stringify(h3.rgs) === JSON.stringify(['1|99', '90|99', '300|309', '300|309']), h3);
+const h3 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { hl: el.querySelector('.an-hl')?.textContent, secs: el.querySelectorAll('.an-sec').length, titles: [...el.querySelectorAll('.an-st')].map(x => x.textContent),
+  shots: [...el.querySelectorAll('.an-shot')].map(c => c.dataset.anLp), shotS: el.querySelectorAll('.an-shot-s').length, bold: el.querySelector('.an-body b')?.textContent, seen: el.querySelector('.an-seen span')?.textContent,
+  rgs: [...el.querySelectorAll('.an-pts .an-rg')].map(c => c.dataset.anLp), ng: el.querySelector('.an-ng .an-rg')?.dataset.anLp, long: [...el.querySelectorAll('.an-long')].map(c => c.dataset.anLp), lens: [...el.querySelectorAll('.an-pts .an-rg small')].map(s => s.textContent),
+  gap: [...el.querySelectorAll('.an-gap [data-an-t]')].map(c => c.dataset.anT), regen: !!el.querySelector('[data-an-regen]'), raw: !!el.querySelector('[data-an-raw="all"]'), q: el.querySelectorAll('details.an-q').length, rate: el.querySelectorAll('[data-an-rate]').length }; }, A);
+ck('題・パート2つ（全部開いたまま・主張の見出し）・場面写真・太字・映像から・理解チェック・作り直す・AI の返事', h3.hl === '核心その1' && h3.secs === 2 && h3.titles.join() === '1. クロスカラー,2. 原則' && JSON.stringify(h3.shots) === '["90|105","300|315"]' && h3.shotS === 2 && h3.bold === '襟' && /膝が床/.test(h3.seen) && h3.q === 1 && h3.regen && h3.raw && h3.rate === 3, h3);
+ck('ループの札: 要点1つずつ・終わりが無ければ15秒・長さの外は出さない・秒数を出す・45秒より長いものは「長い」', JSON.stringify(h3.rgs) === JSON.stringify(['90|105', '60|75', '10|130', '300|309']) && h3.ng === '300|309' && JSON.stringify(h3.long) === '["10|130"]' && h3.lens[0] === '15秒' && /120秒・長い/.test(h3.lens[2]), h3);
 
 await shot('1-pc-section');
 console.log('④ 押す');
-await pg.click(`#vp-note-${A} .an-chip[data-an-t="300"]`);
-ck('時刻の札でその場面へ', JSON.stringify(await pg.evaluate(() => window.__seeks)) === '[300]');
-await pg.click(`#vp-note-${A} [data-an-lp="90|99"]`); await wait(100);
-const l4 = await pg.evaluate(id => ({ lp: window.__lp, on: document.querySelector(`#vp-note-${id} [data-an-lp="90|99"]`).classList.contains('on'), others: document.querySelectorAll(`#vp-note-${id} .an-rg.on`).length,
-  sv: getComputedStyle(document.querySelector(`#vp-note-${id} [data-an-sv="90|99"]`)).display }), A);
-ck('区間の札を押すと、その区間をくり返し再生・その札だけに印・「LOOPに保存」が出る', l4.lp.on && l4.lp.a === 90 && l4.lp.b === 99 && l4.on && l4.others === 1 && l4.sv !== 'none', l4);
-await pg.click(`#vp-note-${A} [data-an-sv="90|99"]`);
-ck('「LOOPに保存」はループのカードを開くだけ（区間と名前を渡す）', JSON.stringify(await pg.evaluate(() => window.__drill)) === JSON.stringify([['AAAAAAAAAAA', 90, 99, '腰を押さえる']]), await pg.evaluate(() => window.__drill));
-await pg.click(`#vp-note-${A} [data-an-lp="90|99"]`); await wait(100);
+await pg.click(`#vp-note-${A} .an-gap [data-an-t="309"]`);
+ck('入っていない所の札でその場面へ', JSON.stringify(await pg.evaluate(() => window.__seeks)) === '[309]', await pg.evaluate(() => window.__seeks));
+await pg.click(`#vp-note-${A} .an-pts [data-an-lp="90|105"]`); await wait(100);
+const l4 = await pg.evaluate(id => ({ lp: window.__lp, on: document.querySelector(`#vp-note-${id} .an-pts [data-an-lp="90|105"]`).classList.contains('on'), shot: document.querySelector(`#vp-note-${id} .an-shot[data-an-lp="90|105"]`).classList.contains('on'), others: document.querySelectorAll(`#vp-note-${id} .an-rg.on`).length,
+  sv: getComputedStyle(document.querySelector(`#vp-note-${id} [data-an-sv="90|105"]`)).display }), A);
+ck('ループの札を押すと、その区間をくり返し再生・同じ区間の札と場面写真に印・「LOOPに保存」が出る', l4.lp.on && l4.lp.a === 90 && l4.lp.b === 105 && l4.on && l4.shot && l4.others === 1 && l4.sv !== 'none', l4);
+await pg.click(`#vp-note-${A} [data-an-sv="90|105"]`);
+ck('「LOOPに保存」はループのカードを開くだけ（区間と名前を渡す）', JSON.stringify(await pg.evaluate(() => window.__drill)) === JSON.stringify([['AAAAAAAAAAA', 90, 105, '腰を押さえる']]), await pg.evaluate(() => window.__drill));
+await pg.click(`#vp-note-${A} .an-pts [data-an-lp="90|105"]`); await wait(100);
 ck('もう一度押すと止まる', await pg.evaluate(id => !window.__lp.on && !document.querySelector(`#vp-note-${id} .an-rg.on`), A));
-await pg.click(`#vp-note-${A} [data-an-tog="all:1"]`);
-ck('パートを開ける', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="all:1"]`).classList.contains('shut'), A));
-await pg.click(`#vp-note-${A} [data-an-all]`);
-ck('すべて閉じる', await pg.evaluate(id => [...document.querySelectorAll(`#vp-note-${id} .an-tq`)].every(x => x.classList.contains('shut')), A));
-await pg.click(`#vp-note-${A} [data-an-map="all:0"]`);
-ck('地図を押すとそのパートが開く', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="all:0"]`).classList.contains('shut'), A));
+await pg.click(`#vp-note-${A} .an-shot[data-an-lp="300|315"]`); await wait(100);
+ck('場面写真を押すと、その場面から15秒くり返す', await pg.evaluate(() => window.__lp.on && window.__lp.a === 300 && window.__lp.b === 315));
+await pg.click(`#vp-note-${A} [data-an-rate="0.5"]`); await wait(50);
+ck('速度 0.5×', await pg.evaluate(id => window.__rate === 0.5 && document.querySelector(`#vp-note-${id} [data-an-rate="0.5"]`).classList.contains('on'), A));
+await pg.click(`#vp-note-${A} [data-an-raw="all"]`); await wait(100);
+const rw4 = await pg.evaluate(() => { const d = document.getElementById('vp-an-raw'); return d && { ta: d.querySelector('textarea')?.value || '', meta: d.querySelector('.an-pick-hd small')?.textContent || '' }; });
+ck('「AI の返事」で、AI が返した文をそのまま見られる（渡したもの・料金つき）', rw4 && /核心その1/.test(rw4.ta) && /字幕/.test(rw4.meta), rw4);
+await pg.click('#vp-an-raw [data-cancel]'); await wait(50);
 ck('押しても何も書かない', await sets() === 2 && await vids() === before && await saves() === sv0, await sets());
 
 console.log('⑤ AI が空・壊れた返事');
 const keep = JSON.stringify(await fsGet('ainote_' + A));
-for (const bad of [{ headline: 'x', sections: [] }, 'これはJSONではない', { sections: [{ name: '', why: '' }] }]) {
+for (const bad of [{ headline: 'x', sections: [] }, 'これはJSONではない', { sections: [{ title: '', body: '' }] }]) {
   await reply(bad); const n0 = await sets();
   const r = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, yes: true, silent: true }), A);
   ck('保存しない・今の解説はそのまま: ' + JSON.stringify(bad).slice(0, 30), !r.ok && await sets() === n0 && JSON.stringify(await fsGet('ainote_' + A)) === keep, r);
 }
-ck('理由が欄に出る・解説も出たまま', await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return !!el.querySelector('.an-fail') && el.querySelector('.an-hl')?.textContent === '核心その1'; }, A));
+ck('理由が欄に出る・解説も出たまま・AI の返事を見られる', await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return !!el.querySelector('.an-fail [data-an-raw]') && el.querySelector('.an-hl')?.textContent === '核心その1'; }, A));
 
 console.log('⑥ 作り直す');
 await reply(NOTE2);
@@ -185,7 +191,7 @@ ck('確かめる。やめれば AI を呼ばない', dialogs === 1 && await call
 const sv6 = await saves();
 const r6 = await pg.evaluate(async id => { const r = await window.wkAiNoteGen(id, { all: true, yes: true, silent: true }); window.__undo = r.undo; return { ok: r.ok, undo: !!r.undo }; }, A);
 const d6 = await fsGet('ainote_' + A);
-ck('入れ替わる（前の欄が残らない）', r6.ok && d6.note.headline === '核心その2' && d6.note.sections.length === 1 && d6.note.common.length === 0 && d6.note.map === false && d6.note.lead === '', d6 && d6.note);
+ck('入れ替わる（前の欄が残らない）', r6.ok && d6.note.headline === '核心その2' && d6.note.sections.length === 1 && d6.note.common.length === 0 && d6.note.lead === '', d6 && d6.note);
 ck('帯に「前の解説に戻す」', await pg.evaluate(() => /前の解説に戻す/.test(document.getElementById('vp-ai-dock')?.textContent || '')));
 await pg.evaluate(() => document.querySelector('#vp-ai-dock [data-ai-kind="note"] .vp-chap-chip-t').click()); await wait(200);
 ck('帯の文字以外を押しても戻さない', (await fsGet('ainote_' + A)).note.headline === '核心その2');
@@ -243,9 +249,9 @@ await pg.evaluate(() => window.wkVpFold('note'));
 ck('ここまで動画の中身（題・メモ・ブックマーク・タグ）は1文字も同じ', await vids() === before);
 
 console.log('⑫ 範囲を選んで作る・テイスト・消す');
-const NOTE3 = { headline: '範囲の核心', lead: 'x', map: false, table: { cols: ['パス', '閉め方'], rows: [['上を回る', '膝を肩へ'], ['下をくぐる', '腰を伸ばす']] },
-  sections: [{ type: 'theory', name: '足を腰より上に置く', start: '5:00', end: '5:09', why: '本文の段落', clips: [{ text: '説明', t: '5:00', e: '5:09' }, { text: '範囲の外', t: '1:30', e: '1:39' }], steps: [] }],
-  pitfalls: [{ bad: '膝をそろえる', result: '横に倒される' }], common: [], check: [] };
+const NOTE3 = { headline: '範囲の核心', lead: 'x', table: { cols: ['パス', '閉め方'], rows: [['上を回る', '膝を肩へ'], ['下をくぐる', '腰を伸ばす']] },
+  sections: [{ title: '足を腰より上に置く', shot: '5:00', body: '本文の段落', points: [{ text: '説明', t: '5:00', e: '5:09' }, { text: '範囲の外', t: '1:30', e: '1:39' }] }],
+  pitfalls: ['膝をそろえる → 横に倒される'], common: [], check: [] };
 await reply(NOTE3);
 const all0 = JSON.stringify((await fsGet('ainote_' + A)).note);
 n = await calls();
@@ -253,13 +259,13 @@ await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
 for (const k of ['0', '1']) { await pg.evaluate(k => { const c = document.querySelector(`#vp-an-pick input[data-k="${k}"]`); if (c.checked !== (k === '1')) c.click(); }, k); await wait(60); }
 await pg.click('#vp-an-pick [data-taste="plain"]'); await shot('6-pick'); await pg.click('#vp-an-pick [data-ok]'); await wait(700); await shot('7-two-parts');
 const c12 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
-ck('選んだブックマークの範囲の字幕だけを渡す（範囲・テイストつき）', await calls() === n + 1 && c12.range === '2:00〜20:00' && c12.taste === 'plain' && /\[5:00\]/.test(c12.transcript) && !/\[1:30\]/.test(c12.transcript) && !/\[0:01\]/.test(c12.transcript), c12 && { r: c12.range, t: c12.taste, tr: c12.transcript });
+ck('選んだブックマークの範囲の字幕だけを渡す（範囲・テイスト・映像の区間つき）', await calls() === n + 1 && c12.range === '2:00〜20:00' && c12.taste === 'plain' && c12.video === true && c12.a === 120 && c12.b === 1200 && /\[5:00\]/.test(c12.transcript) && !/\[1:30\]/.test(c12.transcript) && !/\[0:01\]/.test(c12.transcript), c12 && { r: c12.range, t: c12.taste, tr: c12.transcript });
 const d12 = await fsGet('ainote_' + A), p12 = d12.parts && d12.parts.r120_1200;
 ck('その範囲の1欄（parts.r120_1200）に入る・動画全体の解説はそのまま', p12 && p12.a === 120 && p12.b === 1200 && p12.label === '姿勢' && p12.taste === 'plain' && p12.note.headline === '範囲の核心' && JSON.stringify(d12.note) === all0, d12 && { parts: d12.parts && Object.keys(d12.parts) });
-ck('範囲の外の時刻は捨てる・表と間違えやすいポイントを保存', p12 && p12.note.sections[0].clips.length === 1 && p12.note.table.rows.length === 2 && p12.note.pitfalls.length === 1, p12 && p12.note);
+ck('範囲の外の時刻は捨てる・表と間違えやすいポイントを保存', p12 && p12.note.sections[0].points.filter(x => x.t != null).length === 1 && p12.note.table.rows.length === 2 && p12.note.pitfalls.length === 1, p12 && p12.note);
 ck('テイストはこの端末に覚える', await pg.evaluate(() => localStorage.getItem('wk_ainoteTaste')) === 'plain');
-const v12 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { parts: [...el.querySelectorAll('.an-part')].map(p => p.dataset.anPart), tb: el.querySelectorAll('.an-tb tr').length, clip: el.querySelector('[data-an-part="r120_1200"] .an-clips .an-rg')?.textContent, pit: el.querySelectorAll('.an-pit li').length, why: el.querySelector('[data-an-part="r120_1200"] .an-why')?.textContent }; }, A);
-ck('欄に2件（動画全体 → 範囲）・表・場面の札（名前つき）・本文の段落', v12.parts.join() === 'all,r120_1200' && v12.tb === 3 && /5:00–5:09/.test(v12.clip) && /説明/.test(v12.clip) && v12.pit === 1 && v12.why === '本文の段落', v12);
+const v12 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { parts: [...el.querySelectorAll('.an-part')].map(p => p.dataset.anPart), tb: el.querySelectorAll('.an-tb tr').length, clip: el.querySelector('[data-an-part="r120_1200"] .an-pts .an-rg')?.textContent, pit: el.querySelectorAll('[data-an-part="r120_1200"] .an-pitbox li').length, why: el.querySelector('[data-an-part="r120_1200"] .an-body')?.textContent }; }, A);
+ck('欄に2件（動画全体 → 範囲）・表・ループの札・本文の段落', v12.parts.join() === 'all,r120_1200' && v12.tb === 3 && /5:00–5:09/.test(v12.clip) && v12.pit === 1 && v12.why === '本文の段落', v12);
 ck('索引は件数つき', (await fsGet('ainoteIndex')).items[A].n === 2);
 const rg = await pg.evaluate(() => { const K = window._wkAiNoteKit; const arr = [{ t: 0, label: 'a' }, { t: 60, label: 'b' }, { t: 200, label: 'c' }, { t: 300, label: 'd' }]; return [K.rangesOf(arr, new Set([0, 1, 3]), 400), K.rangesOf(arr, new Set([3]), 0)]; });
 ck('隣り合うものは1つの範囲につなぐ・最後は動画の終わり（長さが分からなければ字幕の最後まで）', JSON.stringify(rg) === JSON.stringify([[{ a: 0, b: 200, label: 'a ／ b' }, { a: 300, b: 400, label: 'd' }], [{ a: 300, b: null, label: 'd' }]]), rg);
@@ -282,30 +288,24 @@ ck('読めない時刻は押せない', await pg.evaluate(() => document.querySe
 await pg.fill('#vp-an-pick input[data-tm="a"]', '４：５０'); await pg.fill('#vp-an-pick input[data-tm="b"]', '5:30'); await wait(60); await shot('8-pick-time');
 await pg.click('#vp-an-pick [data-ok]'); await wait(700);
 const c13 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
-ck('打った範囲（全角も読む）の字幕だけを渡す', await calls() === n + 1 && c13.range === '4:50〜5:30' && /\[5:00\]/.test(c13.transcript) && !/\[1:30\]/.test(c13.transcript), c13 && { r: c13.range, tr: String(c13.transcript).slice(0, 80) });
+ck('打った範囲（全角も読む）の字幕だけを渡す・映像はその区間だけ', await calls() === n + 1 && c13.range === '4:50〜5:30' && c13.a === 290 && c13.b === 330 && /\[5:00\]/.test(c13.transcript) && !/\[1:30\]/.test(c13.transcript), c13 && { r: c13.range, tr: String(c13.transcript).slice(0, 80) });
 const d13 = await fsGet('ainote_' + A);
 ck('その範囲の1欄（parts.r290_330）に入る・動画全体の解説はそのまま', d13.parts && d13.parts.r290_330 && d13.parts.r290_330.label === '4:50〜5:30' && JSON.stringify(d13.note) === all0, d13.parts && Object.keys(d13.parts));
 await pg.evaluate(id => window.wkAiNoteDel(id, 'r290_330', { yes: true }), A); await wait(200);
 ck('ここまで動画の中身は1文字も同じ', await vids() === before);
 
-console.log('⑭ 時刻の裏取り・実演・入っていない所（v53.203）');
-ck('どのパートにも入っていない時間帯を「この解説に入っていない所」に出す', JSON.stringify(h3.gap) === JSON.stringify(['99|300', '309|1200']), h3.gap);
+console.log('⑭ 前の形で保存した解説・入っていない所・並び');
+ck('どのパートにも入っていない時間帯を「この解説に入っていない所」に出す', JSON.stringify(h3.gap) === JSON.stringify(['309']), h3.gap);
 const g14 = await pg.evaluate(() => {
   const K = window._wkAiNoteKit;
-  const tr = '[0:10] first we grab the collar here\n[0:30] like this, right here\n[1:00] if you turn too early they go to turtle\n[1:20] one more time full speed';
-  const raw = { headline: 'h', sections: [{ type: 'procedure', name: 'n', why: 'w',
-    steps: [{ text: '近い', t: '0:10', e: '0:25', q: 'grab the collar' }, { text: 'ずれ', t: '0:10', e: '0:20', q: 'One more time, full speed!' }, { text: '無い引用', t: '0:30', e: '0:40', q: 'this sentence is not in the subtitles' }, { text: '引用なし', t: '0:30', e: '0:40' }],
-    demo: [{ text: '通しの実演', t: '1:20', e: '1:35', q: 'one more time' }],
-    ng: [{ text: '早く回る → 亀', t: '1:00', e: '1:15', q: 'turn too early they go to turtle' }, { text: 'AIの解釈', t: '0:30', e: '0:40' }, { text: '嘘の引用', t: '0:30', e: '0:40', q: 'totally made up words here' }] }] };
-  const n = K.normNote(raw, { dur: 600, tr }), s = n.sections[0];
-  const old = K.normNote(raw, { dur: 600 }).sections[0];
-  return { steps: s.steps.map(x => [x.t, x.e]), ng: s.ng.map(x => [x.t, x.e]), demo: s.demo.map(x => [x.t, x.e, x.text]), old: old.ng.map(x => x.t),
+  const old = { headline: 'h', map: true, sections: [{ type: 'procedure', name: '前の名前', why: '前の本文', when: 'w',
+    steps: [{ text: '手順', t: '0:10', e: '0:25', q: 'x' }], demo: [{ text: '実演', t: '1:20', e: '1:35' }], clips: [{ text: '場面', t: '0:30', e: '0:40' }],
+    ng: [{ text: '早く回る → 亀', t: '1:00', e: '1:15' }, { text: '2つ目', t: '', e: '' }] }], pitfalls: [{ bad: 'やりがち', result: 'こうなる' }] };
+  const n = K.normNote(old, { dur: 600 }), s = n.sections[0];
+  return { t: s.title, b: s.body, pts: s.points.map(x => [x.text, x.t, x.e]), ng: [s.ng.text, s.ng.t, s.ng.e], shot: s.shot, pit: n.pitfalls,
     gaps: [K.gapsOf({ sections: [{ a: 10, b: 60 }, { a: 50, b: 100 }, { a: 400, b: 420 }] }, 0, 600), K.gapsOf({ sections: [{ a: 0, b: 590 }] }, 0, 600), K.gapsOf({ sections: [] }, 0, 600)] };
 });
-ck('引用がその時刻の近くにあればそのまま・別の場所にあればそこの時刻に直す・手順は引用が見つからなくても時刻を残す', JSON.stringify(g14.steps) === JSON.stringify([[10, 25], [80, 90], [30, 40], [30, 40]]), g14.steps);
-ck('よくある失敗: 引用が字幕にあるものだけ時刻を残す（AI の解釈・嘘の引用には付けない）', JSON.stringify(g14.ng) === JSON.stringify([[60, 75], [null, null], [null, null]]), g14.ng);
-ck('実演（demo）を保存する', JSON.stringify(g14.demo) === JSON.stringify([[80, 95, '通しの実演']]), g14.demo);
-ck('字幕を渡さないとき（前に保存した解説）は時刻を変えない', JSON.stringify(g14.old) === '[60,30,30]', g14.old);
+ck('前の形（name・why・steps・demo・clips）で保存した解説も、今の形で出す（保存は書き換えない）', g14.t === '前の名前' && g14.b === '前の本文' && JSON.stringify(g14.pts) === JSON.stringify([['手順', 10, 25], ['実演', 80, 95], ['場面', 30, 40]]) && JSON.stringify(g14.ng) === '["早く回る → 亀",60,75]' && g14.shot === 10 && g14.pit[0] === 'やりがち → こうなる', g14);
 const o14 = await pg.evaluate(() => { const N = { sections: [{ name: 'n', why: 'w' }] }; return window._wkAiNoteKit.partsOf({ parts: { r600_900: { a: 600, b: 900, at: 1, note: N }, r120_300: { a: 120, b: 300, at: 2, note: N }, r0_100: { a: 0, b: 100, at: 3, note: N } }, note: N, noteAt: 9 }).map(p => p.key); });
 ck('範囲ごとの解説は作った順ではなく時系列（動画全体 → 開始の早い順）', o14.join() === 'all,r0_100,r120_300,r600_900', o14);
 ck('入っていない所: 60秒以上の空きだけ・重なるパートはつなぐ・パートが無ければ出さない', JSON.stringify(g14.gaps) === JSON.stringify([[[100, 400], [420, 600]], [], []]), g14.gaps);

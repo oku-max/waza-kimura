@@ -19,7 +19,8 @@
 // 場面の札（1:28–1:51）を押すと、その区間をくり返し再生する（保存したループと同じ仕組み _vpDrillKit.loop。もう一度押すと止まる）。
 (function () {
   'use strict';
-  const PREFIX = 'ainote_', INDEX = 'ainoteIndex', VER = 2;
+  const PREFIX = 'ainote_', INDEX = 'ainoteIndex', VER = 3;
+  const VIDEO_MAX = 20 * 60;   // 映像も渡す範囲の長さの上限（秒）
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kit = () => window._vpNoteKit || {};
   const DK = () => window._vpDrillKit || {};
@@ -50,8 +51,6 @@
   const S = new Map();      // uid|動画id → { load:'ing'|'ok'|'err', doc, p }
   const subsOf = {};        // 動画id → _vpAiKit.subsOf の結果（字幕があるか）
   const fail = {};          // 動画id → 直前の失敗の理由
-  const opened = {};        // 動画id → 開いているパート（'範囲のキー:番号'）の Set
-  const seenPart = {};      // 動画id → 一度描いた範囲のキー（最初の1回だけ、その範囲の1つ目のパートを開く）
   let busy = null;          // { id, start, uid, i, n }（作成中は1つだけ）
   let clock = null;
   const stOf = id => { const u = user(); return u ? S.get(u.uid + '|' + id) || null : null; };
@@ -61,9 +60,11 @@
   function partsOf(doc) {
     const out = [];
     if (!doc) return out;
-    if (okNote(doc.note)) out.push({ key: 'all', a: null, b: null, label: '', at: doc.noteAt || doc.at || 0, taste: doc.taste || '', clipped: !!doc.clipped, note: doc.note });
+    // 描くときは今の形に読み替える（前の形で保存した解説も出す。保存は書き換えない）
+    const nz = n => normNote(n) || n;
+    if (okNote(doc.note)) out.push({ key: 'all', a: null, b: null, label: '', at: doc.noteAt || doc.at || 0, taste: doc.taste || '', clipped: !!doc.clipped, src: doc.src || '', srcWhy: doc.srcWhy || '', note: nz(doc.note) });
     const P = doc.parts && typeof doc.parts === 'object' ? doc.parts : {};
-    Object.keys(P).forEach(k => { const p = P[k]; if (p && okNote(p.note)) out.push({ key: k, a: Number(p.a) || 0, b: Number(p.b) || 0, label: String(p.label || ''), at: p.at || 0, taste: p.taste || '', clipped: !!p.clipped, note: p.note }); });
+    Object.keys(P).forEach(k => { const p = P[k]; if (p && okNote(p.note)) out.push({ key: k, a: Number(p.a) || 0, b: Number(p.b) || 0, label: String(p.label || ''), at: p.at || 0, taste: p.taste || '', clipped: !!p.clipped, src: p.src || '', srcWhy: p.srcWhy || '', note: nz(p.note) }); });
     return out.sort((x, y) => (x.key === 'all' ? -1 : y.key === 'all' ? 1 : x.a - y.a || x.b - y.b));
   }
   const partOf = (doc, key) => partsOf(doc).find(p => p.key === key) || null;
@@ -84,21 +85,17 @@
   }
 
   // ── AI の返事を、保存する形にそろえる（中身が無ければ null＝保存しない） ──
+  // v53.205 で作り直した形（見本 index3／index2 と同じ）:
+  //   { headline, lead, table, sections:[{ title, when, shot, body, seen, points:[{text,t,e}], ng:{text,t,e}|null, a, b }], pitfalls:[文], common:[文], check:[{q,a}] }
+  // 前の形（v53.200〜204: name・why・steps・demo・clips…）で保存した解説も、この形に読み替えて出す（保存は書き換えない）。
   const str = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
   function secOf(x) {
     if (typeof x === 'number' && isFinite(x)) return x >= 0 ? Math.round(x) : null;
     const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/);
     return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
   }
-  // 引用を探すための形（空白・記号を落として小文字に）。字幕の行をつないだ1本と、位置→その行の時刻
-  const qKey = x => String(x == null ? '' : x).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
-  function trLines(text) {
-    let cat = ''; const pos = [], ts = [];
-    String(text || '').split('\n').forEach(l => { const m = l.match(/^\[(\d+(?::\d{2}){1,2})\]\s*(.*)$/); if (!m) return; const k = qKey(m[2]); if (!k) return; pos.push(cat.length); ts.push(secOf(m[1])); cat += k; });
-    return { cat, at: p => { let i = 0; while (i + 1 < pos.length && pos[i + 1] <= p) i++; return ts[i]; } };
-  }
-  // 解説に入っていない時間帯（v53.203・オーナー「肝心な実演パートが抜けてる」）。パートの区間をつないで、
-  // 範囲の中で60秒以上どのパートにも入っていない所を返す。黙って抜かさず、画面に「ここは入っていません」と出す
+  const LOOP_MAX = 45;   // これより長いループは「長い」と札に出す（オーナー「5分も10分も長いループなんて意味ねえよ」）。黙って切らない
+  // 解説に入っていない時間帯（範囲の中で60秒以上どのパートにも入っていない所）。黙って抜かさず、画面に出す
   function gapsOf(note, a, b) {
     const iv = (note.sections || []).filter(s => s.a != null).map(s => [s.a, s.b != null && s.b > s.a ? s.b : s.a]).sort((x, y) => x[0] - y[0]);
     if (!iv.length || a == null || b == null || !(b > a)) return [];
@@ -107,7 +104,7 @@
     if (b - cur >= 60) out.push([cur, b]);
     return out;
   }
-  // lim: { dur, a, b, tr }（動画の長さ・選んだ範囲・AI に渡した字幕）。範囲の外の時刻は使わない
+  // lim: { dur, a, b }（動画の長さ・選んだ範囲）。範囲の外の時刻は使わない
   function normNote(raw, lim) {
     lim = typeof lim === 'number' ? { dur: lim } : (lim || {});
     let root = Array.isArray(raw) ? raw[0] : raw;
@@ -117,42 +114,32 @@
       if (lim.dur && t > lim.dur + 5) return null;
       if (lim.b != null && (t < lim.a - 10 || t > lim.b + 10)) return null;
       return t; };
-    // 時刻の裏取り（v53.203・オーナー「内容があってねー」＝よくある失敗の札を再生しても、その話が出てこなかった）。
-    // AI には時刻と一緒に、その行の字幕を写した引用 q を返させる。字幕（lim.tr）の中で q を探し、
-    //   その時刻の近くにある → そのまま／別の場所にある → そこの時刻に直す（長さは保つ）／どこにも無い → 「よくある失敗」だけ時刻を外す。
-    // need（よくある失敗）: 引用が無ければ時刻を外す（AI が補った解釈に、近くの時刻を付けさせない）。
-    // 字幕を渡されていないとき（前に保存した解説を読むとき等）は何もしない。
-    const LN = lim.tr ? trLines(lim.tr) : null;
-    const ground = (it, q, need) => {
-      if (!LN || it.t == null) return it;
-      const k = qKey(q);
-      if (k.length < 6) return need ? { text: it.text, t: null, e: null } : it;
-      let p = LN.cat.indexOf(k);
-      if (p < 0) return need ? { text: it.text, t: null, e: null } : it;   // v53.204: 手順・実演・場面は、引用が見つからなくても AI の時刻を残す（札が消えすぎた）。外すのは「よくある失敗」だけ
-      const first = LN.at(p);
-      for (; p >= 0; p = LN.cat.indexOf(k, p + 1)) if (Math.abs(LN.at(p) - it.t) <= 12) return it;
-      if (lim.b != null && (first < lim.a - 10 || first > lim.b + 10)) return { text: it.text, t: null, e: null };
-      return { text: it.text, t: first, e: it.e != null ? first + (it.e - it.t) : null };
-    };
-    const items = (list, n, need) => (Array.isArray(list) ? list : []).map(x => {
+    const one = x => {
+      if (!x) return null;
       if (typeof x === 'string') return { text: str(x, 500), t: null, e: null };
-      if (Array.isArray(x)) { const t = T(x[1]), e = T(x[2]); return ground({ text: str(x[0], 500), t, e: t != null && e != null && e > t ? e : null }, x[3], need); }
-      if (!x || typeof x !== 'object') return null;
+      if (Array.isArray(x)) x = { text: x[0], t: x[1], e: x[2] };
+      if (typeof x !== 'object') return null;
+      const text = str(x.text != null ? x.text : x.label, 500); if (!text) return null;
       const t = T(x.t != null ? x.t : x.start), e = T(x.e != null ? x.e : x.end);
-      return ground({ text: str(x.text != null ? x.text : x.label, 500), t, e: t != null && e != null && e > t ? e : null }, x.q, need);
-    }).filter(x => x && x.text).slice(0, n);
-    const TYPES = ['theory', 'procedure', 'live', 'drill'];
-    const sections = (Array.isArray(root.sections) ? root.sections : []).slice(0, 60).map(s => {
+      return { text, t, e: t != null && e != null && e > t ? e : null };
+    };
+    const list = (v, n) => (Array.isArray(v) ? v : []).map(one).filter(Boolean).slice(0, n);
+    const sections = (Array.isArray(root.sections) ? root.sections : []).slice(0, 40).map(s => {
       if (!s || typeof s !== 'object') return null;
-      const steps = items(s.steps, 30), points = items(s.points, 20), ng = items(s.ng, 10, true), clips = items(s.clips, 6).filter(c => c.t != null), demo = items(s.demo, 12).filter(c => c.t != null);
-      const name = str(s.name, 90), why = str(s.why != null ? s.why : s.body, 1600);
-      if (!name || !(why || steps.length || points.length || demo.length)) return null;
-      const ts = [...steps, ...points, ...ng, ...clips, ...demo].flatMap(x => [x.t, x.e]).filter(t => t != null);
+      const title = str(s.title != null ? s.title : s.name, 100);
+      const body = str(s.body != null ? s.body : s.why, 1800);
+      // 前の形の steps・demo・clips も、ループつきの要点として並べる
+      const points = [...list(s.points, 12), ...list(s.steps, 12), ...list(s.demo, 8), ...list(s.clips, 6)].slice(0, 16);
+      const ngIn = Array.isArray(s.ng) ? s.ng[0] : s.ng;
+      const ng = one(ngIn);
+      if (!title || !(body || points.length)) return null;
+      const ts = [...points, ng].filter(Boolean).flatMap(x => [x.t, x.e]).filter(t => t != null);
       let a = T(s.start), b = T(s.end);
       if (a == null && ts.length) a = Math.min(...ts);
       if (b == null && ts.length) b = Math.max(...ts);
       if (a != null && b != null && b < a) b = null;
-      return { type: TYPES.includes(s.type) ? s.type : 'procedure', name, a, b, when: str(s.when, 140), why, clips, demo, steps, points, ng };
+      let shot = T(s.shot); if (shot == null) shot = (points.find(p => p.t != null) || {}).t ?? a ?? null;
+      return { title, when: str(s.when, 140), shot, body, seen: str(s.seen, 900), points, ng, a, b };
     }).filter(Boolean);
     if (!sections.length) return null;
     let table = null;
@@ -163,67 +150,113 @@
       const rows = tb.rows.map(r => ({ c: (Array.isArray(r) ? r : (r && Array.isArray(r.c) ? r.c : [])).slice(0, cols.length).map(c => str(c, 120)) })).filter(r => r.c.length === cols.length && r.c.some(Boolean)).slice(0, 8);
       if (cols.length >= 2 && rows.length) table = { cols, rows };
     }
+    const pit = x => typeof x === 'string' ? str(x, 260) : (x && x.bad ? str(x.bad, 200) + (x.result ? ' → ' + str(x.result, 200) : '') : '');
     return {
-      headline: str(root.headline, 160), lead: str(root.lead, 900), map: root.map === true, table, sections,
-      pitfalls: (Array.isArray(root.pitfalls) ? root.pitfalls : []).map(p => ({ bad: str(p && p.bad, 200), result: str(p && p.result, 200) })).filter(p => p.bad).slice(0, 6),
+      headline: str(root.headline, 160), lead: str(root.lead, 900), table, sections,
+      pitfalls: (Array.isArray(root.pitfalls) ? root.pitfalls : []).map(pit).filter(Boolean).slice(0, 6),
       common: (Array.isArray(root.common) ? root.common : []).map(x => str(x, 300)).filter(Boolean).slice(0, 8),
       check: (Array.isArray(root.check) ? root.check : []).map(c => ({ q: str(c && c.q, 240), a: str(c && c.a, 800) })).filter(c => c.q && c.a).slice(0, 8),
     };
   }
 
-  // ── 描く ──
+  // ── 描く ──（見本 index3／index2 の形: 見出し → 考えの説明 → 表 → パートごとに 場面写真・解説・ループつきの要点）
   // AI が書いた文には data-user-text（英語表示で訳さない）。見出し・ボタンの文字は訳す。
   const U = 'data-user-text';
-  const TYPE_JA = { theory: '考え方', procedure: '手順', live: '実戦', drill: 'ドリル' };
-  // 場面の札: 終わりが分かれば区間（押すとくり返し再生）、分からなければ時刻だけ（押すとそこへ飛ぶ）
-  const chip = (t, e, label) => t == null ? '' : (e != null && e > t
-    ? `<button type="button" class="an-chip an-rg" data-an-lp="${t}|${e}" title="この区間をくり返し再生（もう一度押すと止まる）">${fmt(t)}–${fmt(e)}${label ? ` <span ${U}>${esc(label)}</span>` : ''}</button><button type="button" class="an-sv" data-an-sv="${t}|${e}" title="この区間をループに保存">LOOPに保存</button>`
-    : `<button type="button" class="an-chip" data-an-t="${t}" title="この場面へ">${fmt(t)}${label ? ` <span ${U}>${esc(label)}</span>` : ''}</button>`);
-  function openSet(id) { return opened[id] || (opened[id] = new Set()); }
-  function partHTML(id, p, solo) {
-    const n = p.note, op = openSet(id), K = p.key;
-    const seen = seenPart[id] || (seenPart[id] = new Set());
-    if (!seen.has(K)) { seen.add(K); op.add(K + ':0'); }
-    const map = n.map ? n.sections.map((s, i) => s.when ? `<button type="button" class="an-map-r" data-an-map="${K}:${i}"><i ${U}>${esc(s.when)}</i><b ${U}>${esc(s.name)}</b></button>` : '').join('') : '';
-    const allOpen = n.sections.every((_, i) => op.has(K + ':' + i));
-    const sec = (s, i) => {
-      // 終わりの時刻が無い項目は、次の項目の時刻（無ければパートの終わり）までを区間にする
-      const li = arr => (x, j) => { const nx = arr.slice(j + 1).find(y => y.t != null && x.t != null && y.t > x.t); const e = x.e != null ? x.e : (x.t != null ? (nx ? nx.t : (s.b != null && s.b > x.t ? s.b : null)) : null);
-        return `<li><span ${U}>${esc(x.text)}</span> ${chip(x.t, e)}</li>`; };
-      const o = op.has(K + ':' + i);
-      return `<div class="an-tq${o ? '' : ' shut'}" data-an-sec="${K}:${i}">
-        <div class="an-tq-h" data-an-tog="${K}:${i}"><span class="an-ty an-ty-${s.type}">${TYPE_JA[s.type]}</span><b ${U}>${i + 1}. ${esc(s.name)}</b>${s.a != null ? `<em>${fmt(s.a)}${s.b != null && s.b > s.a ? '–' + fmt(s.b) : ''}</em>` : ''}<u>${o ? '▴' : '▾'}</u></div>
-        <div class="an-tq-b">
-          ${s.when ? `<div class="an-when"><b>こういうとき</b><span ${U}>${esc(s.when)}</span></div>` : ''}
-          ${s.why ? `<p class="an-why" ${U}>${esc(s.why)}</p>` : ''}
-          ${(s.clips || []).length ? `<div class="an-clips">${s.clips.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : (s.a != null ? `<div class="an-clips">${chip(s.a, s.b, '')}</div>` : '')}
-          ${(s.demo || []).length ? `<div class="an-demo"><b>🎥 実演</b>${s.demo.map(x => `<div class="an-demo-r">${chip(x.t, x.e != null ? x.e : (s.b != null && s.b > x.t ? Math.min(s.b, x.t + 40) : null))}<span ${U}>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
-          ${s.steps.length ? `<ol>${s.steps.map(li(s.steps)).join('')}</ol>` : ''}
-          ${(s.points || []).length ? `<ul>${s.points.map(li(s.points)).join('')}</ul>` : ''}
-          ${s.ng.map(x => `<div class="an-ng"><b>⚠ よくある失敗</b><span ${U}>${esc(x.text)}</span> ${chip(x.t, x.e)}</div>`).join('')}
-        </div></div>`;
-    };
+  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');   // **語** だけ太字にする（ほかの記号は文字のまま）
+  // ループの札: 押すとその区間をくり返し再生・もう一度押すと止まる。終わりが無ければ、その位置から15秒
+  const loopOf = (t, e) => t == null ? null : [t, e != null && e > t ? e : t + 15];
+  const chip = (t, e, label) => { const r = loopOf(t, e); if (!r) return '';
+    const len = Math.round(r[1] - r[0]);
+    return `<button type="button" class="an-chip an-rg${len > LOOP_MAX ? ' an-long' : ''}" data-an-lp="${r[0]}|${r[1]}" title="この区間をくり返し再生（もう一度押すと止まる）">${fmt(r[0])}–${fmt(r[1])}<small>${len}秒${len > LOOP_MAX ? '・長い' : ''}</small>${label ? `<span ${U}>${esc(label)}</span>` : ''}</button><button type="button" class="an-sv" data-an-sv="${r[0]}|${r[1]}" title="この区間をループに保存">LOOPに保存</button>`; };
+  // 場面写真（Drive の動画は自動で撮る。画面の中だけに持ち、保存しない）
+  const shots = {};   // 動画id → { 秒: dataURL }
+  const shotQ = {};   // 動画id → 撮る順番待ちの秒の Set
+  let shotBusy = false;
+  function shotHTML(id, s) {
+    if (s.shot == null) return '';
+    const u = shots[id] && shots[id][s.shot];
+    const v = video(id), yt = v && kit().isYt?.(v);
+    // YouTube は埋め込みの中のコマを撮れない（ブラウザが許さない）。大きな空の枠は出さず、場面へのボタンだけにする
+    if (!u && yt) return `<button type="button" class="an-chip an-shot an-shot-s" data-an-lp="${s.shot}|${s.shot + 15}" title="この場面から15秒くり返し再生">${fmt(s.shot)}<small>この場面</small></button>`;
+    return `<button type="button" class="an-shot" data-an-lp="${s.shot}|${s.shot + 15}" data-an-shot="${s.shot}" title="この場面から15秒くり返し再生">${u ? `<img alt="" src="${u}">` : `<span>場面を準備中…</span>`}<em>${fmt(s.shot)}</em></button>`;
+  }
+  function wantShots(id, secs) {
+    const v = video(id); if (!v || !kit().canAuto?.(v)) return;
+    const have = shots[id] || (shots[id] = {}), q = shotQ[id] || (shotQ[id] = new Set());
+    secs.forEach(t => { if (t != null && !have[t]) q.add(t); });
+    pumpShots(id);
+  }
+  async function pumpShots(id) {
+    if (shotBusy) return; const q = shotQ[id]; if (!q || !q.size) return;
+    const v = video(id); if (!v || !kit().canAuto?.(v) || window.openVPanelId !== id) return;
+    shotBusy = true;
+    const secs = [...q]; q.clear();
+    try {
+      await kit().shotAt(secs, (t, u) => {
+        shots[id][t] = u;
+        document.querySelectorAll(`.vp-an[data-vid="${CSS.escape(id)}"] [data-an-shot="${t}"]`).forEach(b => { b.innerHTML = `<img alt="" src="${u}"><em>${fmt(t)}</em>`; });
+      });
+    } catch (e) { console.warn('[ainote] 場面写真を撮れませんでした:', e); }
+    shotBusy = false;
+    if (q.size) pumpShots(id);
+  }
+  // AI の生の返事（画面の中だけ・オーナーが見てコピーするため）。動画id → 範囲のキー → { text, model, video, videoFail, usage, cost, at, err }
+  const raws = {};
+  const SRC_JA = { youtube: '字幕＋映像（YouTube）', gdrive: '字幕＋映像（Drive）', text: '字幕だけ' };
+  function partHTML(id, p) {
+    const n = p.note, K = p.key;
+    const sec = (s, i) => `<section class="an-sec">
+        <h4 class="an-st" ${U}>${n.sections.length > 1 ? `${i + 1}. ` : ''}${esc(s.title)}</h4>
+        ${s.when ? `<p class="an-when"><b>使う場面</b><span ${U}>${esc(s.when)}</span></p>` : ''}
+        ${shotHTML(id, s)}
+        ${s.body ? `<p class="an-body" ${U}>${rich(s.body)}</p>` : ''}
+        ${s.seen ? `<p class="an-seen"><b>映像から</b><span ${U}>${rich(s.seen)}</span></p>` : ''}
+        ${s.points.length ? `<ol class="an-pts">${s.points.map(x => `<li><span ${U}>${rich(x.text)}</span>${chip(x.t, x.e)}</li>`).join('')}</ol>` : ''}
+        ${s.ng ? `<div class="an-ng"><b>よくある失敗</b><span ${U}>${rich(s.ng.text)}</span>${chip(s.ng.t, s.ng.e)}</div>` : ''}
+      </section>`;
     const d = new Date(p.at || 0);
     const when = p.at ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : '';
     const range = K === 'all' ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
     const tb = n.table;
     const vdur = Number(video(id)?.duration) || 0;
     const gaps = K === 'all' ? (vdur ? gapsOf(n, 0, vdur) : []) : gapsOf(n, p.a, p.b);
-    return `<div class="an-part${solo ? ' solo' : ''}" data-an-part="${K}">
-      <div class="an-part-h">${range}<span class="an-part-m">${TASTES[p.taste] ? `<span>${TASTES[p.taste].label}</span>` : ''}${when ? `<span class="an-date">${when}</span>` : ''}</span>
-        ${isOwner() ? `<button type="button" class="an-btn" data-an-regen="${K}" ${busy ? 'disabled' : ''}>作り直す</button><button type="button" class="an-btn" data-an-del="${K}" ${busy ? 'disabled' : ''}>消す</button>` : ''}</div>
-      ${n.headline ? `<h3 class="an-hl" ${U}>${esc(n.headline)}</h3>` : ''}
-      ${n.lead ? `<p class="an-ld" ${U}>${esc(n.lead)}</p>` : ''}
-      ${tb ? `<div class="an-tbw"><table class="an-tb"><tr>${tb.cols.map(c => `<th ${U}>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.c.map(c => `<td ${U}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
-      ${map ? `<h4>判断の地図</h4><div class="an-map">${map}</div>` : ''}
-      <h4 class="an-h4row"><span>パートごとの解説</span><button type="button" class="an-btn" data-an-all="${K}|${allOpen ? 0 : 1}">${allOpen ? 'すべて閉じる' : 'すべて開く'}</button></h4>
+    const rw = raws[id] && raws[id][K];
+    wantShots(id, n.sections.map(s => s.shot));
+    return `<div class="an-part" data-an-part="${K}">
+      <div class="an-part-h">${range}<span class="an-part-m">${p.src ? `<span>${SRC_JA[p.src] || ''}</span>` : ''}${TASTES[p.taste] ? `<span>${TASTES[p.taste].label}</span>` : ''}${when ? `<span class="an-date">${when}</span>` : ''}</span>
+        ${isOwner() ? `${rw ? `<button type="button" class="an-btn" data-an-raw="${K}">AI の返事</button>` : ''}<button type="button" class="an-btn" data-an-regen="${K}" ${busy ? 'disabled' : ''}>作り直す</button><button type="button" class="an-btn" data-an-del="${K}" ${busy ? 'disabled' : ''}>消す</button>` : ''}</div>
+      ${p.srcWhy ? `<p class="an-note"><span>映像は渡せませんでした: </span><span ${U}>${esc(p.srcWhy)}</span></p>` : ''}
+      ${n.headline ? `<h3 class="an-hl" ${U}>${rich(n.headline)}</h3>` : ''}
+      ${n.lead ? `<p class="an-ld" ${U}>${rich(n.lead)}</p>` : ''}
+      ${tb ? `<div class="an-tbw"><table class="an-tb"><tr>${tb.cols.map(c => `<th ${U}>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.c.map(c => `<td ${U}>${rich(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
+      <div class="an-rate"><span>速度</span>${[0.5, 0.75, 1].map(r => `<button type="button" data-an-rate="${r}" class="${rate === r ? 'on' : ''}">${r}×</button>`).join('')}<small>札を押すとその区間だけをくり返します（もう一度押すと止まる）</small></div>
       ${n.sections.map(sec).join('')}
-      ${gaps.length ? `<div class="an-gap"><b>この解説に入っていない所</b><small>下の時間帯は、どのパートにも入っていません（言葉の少ない実演などが抜けていることがあります）。札で中身を確かめられます。</small><div class="an-clips">${gaps.map(g => chip(g[0], g[1], '')).join('')}</div></div>` : ''}
-      ${(n.pitfalls || []).length ? `<h4>間違えやすいポイント</h4><ul class="an-pit">${n.pitfalls.map(x => `<li><span ${U}>${esc(x.bad)}</span>${x.result ? ` <i>→</i> <b ${U}>${esc(x.result)}</b>` : ''}</li>`).join('')}</ul>` : ''}
-      ${n.common.length ? `<h4>全体を通しての共通点</h4><ul class="an-com">${n.common.map(c => `<li ${U}>${esc(c)}</li>`).join('')}</ul>` : ''}
-      ${n.check.length ? `<h4>理解チェック</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${esc(c.a)}</p></details>`).join('')}` : ''}
+      ${gaps.length ? `<div class="an-gap"><b>この解説に入っていない所</b><small>下の時間帯は、どのパートにも入っていません。</small><div class="an-clips">${gaps.map(g => `<button type="button" class="an-chip" data-an-t="${g[0]}">${fmt(g[0])}–${fmt(g[1])}</button>`).join('')}</div></div>` : ''}
+      ${(n.pitfalls || []).length ? `<div class="an-pitbox"><h4>間違えやすいポイント</h4><ul>${n.pitfalls.map(x => `<li ${U}>${rich(x)}</li>`).join('')}</ul></div>` : ''}
+      ${n.common.length ? `<h4>全体を通しての共通点</h4><ul class="an-com">${n.common.map(c => `<li ${U}>${rich(c)}</li>`).join('')}</ul>` : ''}
+      ${n.check.length ? `<h4>理解チェック</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${rich(c.a)}</p></details>`).join('')}` : ''}
       ${p.clipped ? '<p class="an-note"><span>字幕が長いため、後半は入っていません。</span></p>' : ''}
     </div>`;
+  }
+  let rate = 1;
+  // AI の生の返事を見る・コピーする窓（オーナーだけ。画面の中だけ・保存しない）
+  function rawDialog(id, key) {
+    const r = raws[id] && raws[id][key]; if (!r) return;
+    document.getElementById('vp-an-raw')?.remove();
+    const bg = document.createElement('div'); bg.id = 'vp-an-raw'; bg.className = 'an-pick-bg';
+    const meta = [r.model && `モデル: ${r.model}`, `渡したもの: ${SRC_JA[r.video || 'text']}`, r.videoFail && `映像を渡せなかった理由: ${r.videoFail}`,
+      r.usage && `トークン: 入力 ${r.usage.promptTokenCount || '?'} ／ 出力 ${r.usage.candidatesTokenCount || '?'}`, r.cost && `概算 $${Number(r.cost).toFixed(3)}`, r.err && `読み取れなかった理由: ${r.err}`].filter(Boolean);
+    bg.innerHTML = `<div class="an-pick" role="dialog"><div class="an-pick-hd"><b>AI の返事（そのまま）</b><small>${meta.map(esc).join('<br>')}</small></div>
+      <div class="an-pick-sc"><textarea class="an-raw-ta" readonly ${U}>${esc(r.text || '')}</textarea></div>
+      <div class="an-pick-ft"><span class="an-pick-sum"></span><button type="button" class="an-btn" data-cancel>閉じる</button><button type="button" class="an-btn an-go" data-copy>コピー</button></div></div>`;
+    bg.addEventListener('click', e => {
+      if (e.target === bg || e.target.closest('[data-cancel]')) { bg.remove(); return; }
+      if (e.target.closest('[data-copy]')) {
+        const all = meta.join('\n') + '\n\n' + (r.text || '');
+        (navigator.clipboard?.writeText(all) || Promise.reject()).then(() => window.toast?.('コピーしました'), () => { const ta = bg.querySelector('textarea'); ta.select(); document.execCommand?.('copy'); window.toast?.('コピーしました'); });
+      }
+    });
+    document.body.appendChild(bg);
   }
   function addHTML(id, has) {
     const v = video(id), ok = v && (kit().isYt?.(v) || v.pt === 'gdrive');
@@ -247,7 +280,7 @@
     let h = '';
     if (show) {
       if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>解説を作成中…</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>1〜3分かかります。ほかの操作をしていて大丈夫です。</small></div>`;
-      else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span></div>`;
+      else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${k === 'all' ? '' : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜）'}</button>`).join('') : ''}</div>`;
       if (parts.length) h += parts.map(p => partHTML(id, p, parts.length === 1)).join('');
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
       else if (st && st.load === 'err') h += `<div class="an-empty"><span>解説を読み込めませんでした。</span><button type="button" class="an-btn" data-an-retry>もう一度読み込む</button></div>`;
@@ -263,7 +296,7 @@
   }
   // くり返し再生中の札に印（ループはバーの ✕ でも止まるので、0.8秒ごとに今の状態を見る。画面の中だけ）
   function markLoop() {
-    const btns = document.querySelectorAll('.vp-an .an-rg'); if (!btns.length) return;
+    const btns = document.querySelectorAll('.vp-an [data-an-lp]'); if (!btns.length) return;
     const ls = DK().loopState?.() || {};
     btns.forEach(b => { const [a, e] = b.dataset.anLp.split('|').map(Number);
       const on = !!ls.on && b.closest('.vp-an')?.dataset.vid === window.openVPanelId && Math.abs(ls.a - a) < 0.5 && Math.abs(ls.b - e) < 0.5;
@@ -436,34 +469,41 @@
             if (!sl.text) throw new Error('この範囲に字幕がありません');
             text = sl.text; a = Math.round(r.a); b = Math.round(r.b != null ? r.b : sl.last + 10);
           }
+          // 映像も渡すのは、選んだ範囲が VIDEO_MAX 秒までのときだけ（短い範囲なら料金は小さい。長い範囲は字幕だけ）。
+          // 映像は手段の1つ: 言葉の少ない実演の中身と、ループ・場面写真の位置を合わせるため（オーナー「動画を読ませるのが目的ではない」）
+          const span = r.all ? dur : (b - a);
+          const vid = span > 0 && span <= VIDEO_MAX ? (kit().isYt?.(v) ? { ytId: kit().ytId?.(v) || '' } : v.pt === 'gdrive' && gdToken ? { gdFileId: String(id).replace(/^gd-/, ''), accessToken: gdToken } : null) : null;
           const res = await fetch('/api/ai-summary', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote', transcript: text, taste,
+            body: JSON.stringify(Object.assign({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote', transcript: text, taste,
               range: r.all ? '' : `${fmt(a)}〜${fmt(b)}`,
-              title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '' }),
+              title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '' },
+              vid ? Object.assign({ video: true }, vid, r.all ? {} : { a, b }) : {})),
           });
           const d = await res.json().catch(() => ({}));
+          const rkey = r.all ? 'all' : `r${a}_${b}`;
+          (raws[id] || (raws[id] = {}))[rkey] = { text: String(d.summary || d.error || ''), model: d.model || '', video: d.video || '', videoFail: d.videoFail || (vid ? '' : (span > VIDEO_MAX ? `範囲が ${Math.round(VIDEO_MAX / 60)} 分より長いので字幕だけで作りました` : '')), usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
           if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
-          if (d.model) console.log('[ainote] model:', d.model, d.fellBack ? '（上のモデルが使えず今までのモデルで作成: ' + d.fellBack + '）' : '');
+          if (d.model) console.log('[ainote] model:', d.model, d.fellBack ? '（上のモデルが使えず今までのモデルで作成: ' + d.fellBack + '）' : '', '映像:', d.video || 'なし', d.videoFail || '');
           let parsed;
           try { parsed = JSON.parse(String(d.summary).replace(/^```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').trim()); }
-          catch (e) { throw new Error('結果を読み取れませんでした。もう一度お試しください'); }
+          catch (e) { raws[id][rkey].err = 'JSON として読めませんでした'; throw new Error('結果を読み取れませんでした（「AI の返事」で中身を見られます）'); }
           if (d.usage) console.log('[ainote] tokens:', d.usage, '/ 概算 $', d.costUsd);
           cost += Number(d.costUsd) || 0;
-          const note = normNote(parsed, r.all ? { dur, tr: text } : { dur, a, b, tr: text });
-          if (!note) throw new Error('AI が解説を返しませんでした');
+          const note = normNote(parsed, r.all ? { dur } : { dur, a, b });
+          if (!note) { raws[id][rkey].err = '解説のパートが1つも読み取れませんでした'; throw new Error('AI が解説を返しませんでした（「AI の返事」で中身を見られます）'); }
+          const src = d.video || 'text', srcWhy = raws[id][rkey].videoFail || '';
           if (user()?.uid !== u.uid) throw new Error('アカウントが変わったので保存しませんでした');
           const key = r.all ? 'all' : `r${a}_${b}`, at = Date.now(), clipped = !!(d.clipped || (r.all && tr.clipped));
           const cur = stOf(id)?.doc || null, prev = partOf(cur, key);
           // その範囲の欄だけを、全部そろえて書く（前の欄が残らない）。ほかの範囲・ほかの欄には触らない
           const base = { v: VER, vid: id, title: v.title || '', at };
-          const patch = r.all ? Object.assign(base, { note, noteAt: at, taste, clipped }) : Object.assign(base, { parts: { [key]: { a, b, label: String(r.label || ''), at, taste, clipped, note } } });
+          const patch = r.all ? Object.assign(base, { note, noteAt: at, taste, clipped, src, srcWhy }) : Object.assign(base, { parts: { [key]: { a, b, label: String(r.label || ''), at, taste, clipped, src, srcWhy, note } } });
           await ref(u.uid, id).set(patch, { merge: true });
           const next = cur ? clone(cur) : {};
           if (r.all) Object.assign(next, patch); else { Object.assign(next, base); next.parts = Object.assign({}, next.parts, patch.parts); }
           S.set(SK, { load: 'ok', doc: next, p: Promise.resolve(next) });
-          seenPart[id]?.delete(key); [...openSet(id)].forEach(x => { if (x.startsWith(key + ':')) openSet(id).delete(x); });
           made.push({ key, at, prev });
         } catch (e) { console.warn('[ainote] 失敗:', e); errs.push((r.all ? '' : `${fmt(r.a)}〜: `) + (e?.message || String(e))); }
       }
@@ -480,7 +520,7 @@
         const cur = stOf(id)?.doc, now = partOf(cur, m.key);
         if (!now || now.at !== m.at) continue;   // その後に作り直された・消された
         const p = m.prev;
-        const patch = m.key === 'all' ? { note: p.note, noteAt: p.at, taste: p.taste || '', clipped: !!p.clipped } : { parts: { [m.key]: { a: p.a, b: p.b, label: p.label, at: p.at, taste: p.taste || '', clipped: !!p.clipped, note: p.note } } };
+        const patch = m.key === 'all' ? { note: p.note, noteAt: p.at, taste: p.taste || '', clipped: !!p.clipped, src: p.src || '', srcWhy: p.srcWhy || '' } : { parts: { [m.key]: { a: p.a, b: p.b, label: p.label, at: p.at, taste: p.taste || '', clipped: !!p.clipped, src: p.src || '', srcWhy: p.srcWhy || '', note: p.note } } };
         try {
           await ref(u.uid, id).set(patch, { merge: true });
           const next = clone(cur); if (m.key === 'all') Object.assign(next, patch); else next.parts = Object.assign({}, next.parts, patch.parts);
@@ -565,14 +605,11 @@
     }
     const t = e.target.closest('[data-an-t]');
     if (t) { const sec = Number(t.dataset.anT) || 0; if (here) kit().seek?.(sec); else window.vpOpenAt?.(id, sec); return; }
-    const op = openSet(id), doc = stOf(id)?.doc;
-    const m = e.target.closest('[data-an-map]');
-    if (m) { op.add(m.dataset.anMap); render(id); box.querySelector(`[data-an-sec="${m.dataset.anMap}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-    const g = e.target.closest('[data-an-tog]');
-    if (g) { const k = g.dataset.anTog; if (op.has(k)) op.delete(k); else op.add(k); render(id); return; }
-    const a = e.target.closest('[data-an-all]');
-    if (a) { const [K, on] = a.dataset.anAll.split('|'), p = partOf(doc, K); if (!p) return;
-      p.note.sections.forEach((_, i) => { if (on === '1') op.add(K + ':' + i); else op.delete(K + ':' + i); }); render(id); return; }
+    const doc = stOf(id)?.doc;
+    const rt = e.target.closest('[data-an-rate]');
+    if (rt) { rate = Number(rt.dataset.anRate) || 1; if (here) DK().setRate?.(rate); box.querySelectorAll('[data-an-rate]').forEach(b => b.classList.toggle('on', Number(b.dataset.anRate) === rate)); return; }
+    const rw = e.target.closest('[data-an-raw]');
+    if (rw) { rawDialog(id, rw.dataset.anRaw); return; }
     if (e.target.closest('[data-an-gen]')) { gen(id); return; }
     const rg = e.target.closest('[data-an-regen]');
     if (rg) { const p = partOf(doc, rg.dataset.anRegen); if (p) gen(id, { ranges: [p.key === 'all' ? { all: true } : { a: p.a, b: p.b, label: p.label }], taste: p.taste, confirm: true }); return; }
