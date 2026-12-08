@@ -1238,9 +1238,9 @@ let _bmNowKey = '';
 const _FOLD_KEY = 'wk_vpFold';
 // v53.140: スナップショット・タグも畳む（オーナー「スナップショットもたためるように」「あとタグも」）。ボタンは B「左に丸い ＋／−」（オーナー決定 mock-vp-fold-design.html）
 // v53.141: チャンネル・プレイリストとタグは1つの欄「info」（オーナー「1つの塊のアコーディオンにする」）。見出しは C「薄い帯」（mock-vp-sections.html）
-const _FOLD_KS = ['bm', 'memo', 'snap', 'info'];
+const _FOLD_KS = ['bm', 'memo', 'snap', 'info', 'note'];   // note＝解説ノート（v53.200・js/vp-ainote.js）
 function _foldGet() { let o = {}; try { o = JSON.parse(localStorage.getItem(_FOLD_KEY) || '{}') || {}; } catch (_) {} const f = {}; _FOLD_KS.forEach(k => { f[k] = o[k] === true; }); return f; }
-const _FOLD_TTL = { bm: 'ブックマーク', memo: 'メモ', snap: 'スナップショット', info: 'チャンネル・プレイリスト・タグ' };
+const _FOLD_TTL = { bm: 'ブックマーク', memo: 'メモ', snap: 'スナップショット', info: 'チャンネル・プレイリスト・タグ', note: '解説' };
 // スナップショット（snapshot-editor.js・ノートでも使う）とタグ（vpanel-v4.js）の見出しには、動画パネルの中でだけボタンを差し込む（部品そのものは変えない・作り直されたら差し直す）
 function _foldDecorate() {
   const id = window.openVPanelId; if (!id) return;
@@ -1259,6 +1259,7 @@ function _foldApply() {
   st.textContent = (f.bm ? '[id^="vp-bm-list-"],[id^="vp-bm-section-"] > .vp-bm-body{display:none!important}' : '')
     + (f.memo ? '[id^="vp-memo-row-"] > :not(.vp-memo-stickyhead),[id^="vp-memo-row-"] .vp-memo-stickyhead > :not(.vp-lbl){display:none!important}' : '')
     + (f.snap ? '[id^="vp-snap-section-"] .fsec > :not(.fsec-title){display:none!important}' : '')
+    + (f.note ? '[id^="vp-note-row-"] > .vp-note-body{display:none!important}' : '')
     + (f.info ? '#vpanel .vp-info-body{display:none!important}' : '');   // ⚙ の「タグ・情報」の中（#vpanel の外）は畳まない
   _foldDecorate();
   document.querySelectorAll('.vp-fold[data-fold]').forEach(b => { const c = f[b.dataset.fold]; b.textContent = c ? '＋' : '−'; b.setAttribute('aria-expanded', String(!c)); });
@@ -1289,6 +1290,7 @@ function _foldSum() {
     }
     if (ms._h !== h) { ms._h = h; ms.innerHTML = h; }
   }
+  window.wkAiNoteFoldSum?.(id);   // 解説（js/vp-ainote.js）
   const ts = document.getElementById('vp-fold-sum-info-' + id);
   if (ts) {
     let h = '';
@@ -2295,6 +2297,7 @@ window.vpOpenAt = function(id, t) {
   if (!(window.videos || []).find(v => v.id === id && v.pt === 'gdrive')) _vpStartOnce = null;
 };
 export function openVPanel(id) {
+  _vpNoteFocus(false);
   _vpMemoFocus(false);   // メモを大きくした状態は、次の動画に持ち越さない
   // ふだんの開き方（サムネを押す等）では、前のプレビューの位置を持ち越さない
   if (!_vpStartFresh) _vpStartOnce = null;
@@ -2538,7 +2541,12 @@ export function openVPanel(id) {
     // 字幕生成のボタンは AI のメニュー（ブックマークの見出しの「AI」）に移した（v53.024）
     // ⛶ = メモを大きく（v53.000・オーナー決定 mock-memo-full.html の B）。見た目だけ。メモの中身・保存は今と同じ
     const _memoFocusBtn = `<button id="vp-memo-full-${vid}" class="vp-memo-full-btn" onclick="vpMemoFocusToggle()" title="メモを大きく表示（動画はそのまま）">⛶</button>`;
-    bmContainer.innerHTML = _bookmarkSectionHTML(vid)
+    // 📖 解説（v53.200・オーナー決定 mock-ainote.html の A＋B）。器だけここで作り、中身は js/vp-ainote.js が描く（メモ・ブックマークとは別の保存）
+    const _noteRow = `<div class="vp-row" id="vp-note-row-${vid}" style="display:none">
+          <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('note')}<span class="vp-fold-hit" onclick="wkVpFold('note')">📖 解説</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-note-${vid}" onclick="wkVpFold('note')"></span><button id="vp-note-full-${vid}" class="vp-memo-full-btn vp-note-full-btn" onclick="vpNoteFocusToggle()" title="解説を大きく表示（動画はそのまま）">⛶</button></span>
+          <div class="vp-note-body vp-an" id="vp-note-${vid}"></div>
+        </div>`;
+    bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
             <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
@@ -2551,6 +2559,7 @@ export function openVPanel(id) {
         <div id="vp-snap-section-${vid}"></div>`;
     _initMemoEditor(vid, vd?.memo||'');
     window.wkMemoSumUi?.(vid);   // 要約の見出しの開閉・⋯（v53.001。メモの中身は変えない）
+    window.wkAiNoteMount?.(vid);   // 解説ノート（v53.200）
     if (window.initSnapshotSection) {
       window.initSnapshotSection(vid, document.getElementById('vp-snap-section-' + vid));
     }
@@ -2868,6 +2877,7 @@ window.vpToggleMirror = function () {
 
 export function closeVPanel() {
   try {
+    _vpNoteFocus(false);
     _vpMemoFocus(false);
     _recordPlayhead(true);   // 閉じる位置を確定させてクラウドへ送る
     _phCurrentId = null;
@@ -2946,7 +2956,7 @@ function _vpAutoLandscapeRatio() {
   const titleArea = document.getElementById('vpanel-title-area');
   const skipArea  = document.getElementById('vpanel-skip-area');
   if (!leftCol) return;
-  if (document.getElementById('vpanelInner')?.classList.contains('vp-memo-focus')) return;   // メモを大きくしている間は触らない
+  if (document.getElementById('vpanelInner')?.matches('.vp-memo-focus,.vp-note-focus')) return;   // メモ・解説を大きくしている間は触らない
   const k = Number(window.wkZoomK?.()) || 1;
   const vhL = vh / k;   // 拡大前の高さ（offsetHeight と同じ物差し）
   let w = 0;
@@ -6932,6 +6942,19 @@ function _bmDescDialog(id) {
     document.addEventListener('keydown', onKey, true);
   });
 }
+// 字幕を AI に渡す形（[M:SS] 本文 の行）で読む。自動ブックマークの「字幕から検出」と同じ探し方・同じ読み方。
+// ブックマークの説明と解説ノート（js/vp-ainote.js）が使う。読むだけ。無い・読めないときは理由つきで投げる
+async function _subTranscriptOf(v, gdToken) {
+  const isGd = v.pt === 'gdrive';
+  const fileId = isGd ? (v.id || '').replace(/^gd-/, '') : '';
+  const subs = isGd ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
+                    : _ytSubList(await _ytSubFetch(_vYtId(v), true));
+  if (!subs.length) throw new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください');
+  const vtt = isGd ? await _chapGetVtt(fileId, gdToken, subs) : (subs[0]?.srt ? _srtToVtt(subs[0].srt) : '');
+  const tr = _vttToTranscript(vtt, CHAP_TR_MAX);
+  if (!tr.text) throw new Error('字幕を読み取れませんでした');
+  return tr;
+}
 // preset（検査・一括用）: { desc, all } を渡すと窓を出さない
 window.vpBmDescAuto = async function(id, preset) {
   const v = (window.videos || []).find(x => x.id === id);
@@ -6959,14 +6982,7 @@ window.vpBmDescAuto = async function(id, preset) {
   _bmDescBusy = { id, start };
   J?.set('desc', { phase: 'run', head: '説明を作成中', label: CHAP_DESCS[desc].label, title: v.title || '', vid: id, start, go: '', onGo: null });
   try {
-    // 字幕（自動ブックマークの「字幕から検出」と同じ探し方・同じ読み方）
-    const fileId = isGd ? (v.id || '').replace(/^gd-/, '') : '';
-    const subs = isGd ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
-                      : _ytSubList(await _ytSubFetch(_vYtId(v), true));
-    if (!subs.length) throw new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください');
-    const vtt = isGd ? await _chapGetVtt(fileId, gdToken, subs) : (subs[0]?.srt ? _srtToVtt(subs[0].srt) : '');
-    const tr = _vttToTranscript(vtt, CHAP_TR_MAX);
-    if (!tr.text) throw new Error('字幕を読み取れませんでした');
+    const tr = await _subTranscriptOf(v, gdToken);
 
     const res = await fetch('/api/ai-summary', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -9408,8 +9424,31 @@ function _vpMemoFocus(on) {
 }
 window.vpMemoFocusToggle = function() {
   window.wkVpFoldOpen?.('memo');
+  _vpNoteFocus(false);
   const inner = document.getElementById('vpanelInner');
   _vpMemoFocus(!inner?.classList.contains('vp-memo-focus'));
+};
+// ── 解説を大きく（v53.200・mock-ainote.html の B）。メモを大きく と同じ作り（クラスだけ・要素は動かさない・何も保存しない）。同時には使わない ──
+let _noteFocusPrevW = null;
+function _vpNoteFocus(on) {
+  const inner = document.getElementById('vpanelInner');
+  if (!inner || inner.classList.contains('vp-note-focus') === !!on) return;
+  inner.classList.toggle('vp-note-focus', !!on);
+  const left = document.getElementById('vpanel-left-col');
+  if (left) {
+    if (on) { _noteFocusPrevW = left.style.width; left.style.width = '40%'; }
+    else { left.style.width = _noteFocusPrevW || ''; _noteFocusPrevW = null; }
+  }
+  const id = window.openVPanelId;
+  const btn = id && document.getElementById('vp-note-full-' + id);
+  if (btn) { btn.textContent = on ? '閉じる' : '⛶'; btn.title = on ? '解説を元の大きさに戻す' : '解説を大きく表示（動画はそのまま）'; }
+  if (on) { const w = document.getElementById('vpanel-edit-wrap'); if (w) w.scrollTop = 0; const rc = document.getElementById('vpanel-right-col'); if (rc) rc.scrollTop = 0; }
+}
+window.vpNoteFocusToggle = function() {
+  window.wkVpFoldOpen?.('note');
+  _vpMemoFocus(false);
+  const inner = document.getElementById('vpanelInner');
+  _vpNoteFocus(!inner?.classList.contains('vp-note-focus'));
 };
 
 // メモ書式ツールバー各ボタンのヘルプポップアップ（三点メニュー風）
@@ -10332,6 +10371,12 @@ window._vpAiKit = {
 // 読むだけ（再生位置・時刻の書き方）。AI がメモに書き足す口（appendMemo・insertMemoAfter）と要約の窓（vp-sum-range.js）は
 // v53.199 で無くした（オーナー決定「今後 AI にはメモには一切触らせない」「要約っていう概念はなくなります」）。
 // すでにメモに入っている要約は消さない（開閉・再生中の印は今までどおり）。
+// ── 解説ノート（js/vp-ainote.js）が使う読み出し口。読むだけ・再生位置を動かすだけ ──
+window._vpNoteKit = {
+  transcript: (v, gdToken) => _subTranscriptOf(v, gdToken),
+  seek: sec => _seekTo(sec), nowSec: () => _getCurrentTime(), fmtSec: s => _fmtSec(s),
+  isYt: v => !!_vYtId(v),
+};
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),

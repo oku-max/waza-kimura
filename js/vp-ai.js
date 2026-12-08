@@ -14,7 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const ORDER = ['sub', 'chap', 'desc', 'bulk'];   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
+  const ORDER = ['sub', 'chap', 'desc', 'note', 'bulk'];   // note＝解説ノート（v53.200・js/vp-ainote.js）   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
 
   // ── 作成中の帯（1本） ──
   // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock }
@@ -65,7 +65,7 @@
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
   }
-  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', bulk: '一括作成' };
+  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', bulk: '一括作成' };
   function set(kind, o) {
     jobs[kind] = Object.assign({ name: NAME[kind], dock: true }, jobs[kind] && jobs[kind].phase === o.phase ? jobs[kind] : {}, o);
     clearTimeout(jobs[kind]._t);
@@ -190,6 +190,22 @@
       rows.push({ k: 'desc', ic: '📝', nm: 'ブックマークの説明', ds: '各ブックマークで語られていることを、説明に入れます。', st, cls, btn,
         dis: !!(dis || mine), busy: !!mine, start: mine ? bj.start : 0 });
     }
+    if (K.isOwner?.() && window.wkAiNoteState) {
+      // 解説ノート（v53.200）: 字幕から「咀嚼した解説」を作って、動画パネルの「解説」の欄に出す。メモには書かない。
+      // 解説がもうあれば、押すと開いて見せるだけ（作り直すのは欄の中の「作り直す」）。無くて字幕も無ければ押せない
+      const ns = window.wkAiNoteState(id);
+      const mine = ns.busy && ns.busy.id === id;
+      let st = '', cls = '', dis = false;
+      if (ns.has) st = '';
+      else if (block) { st = block; dis = true; }
+      else if (subs?.loading) { st = '字幕を確かめています…'; dis = true; }
+      else if (has === false) { st = '先に字幕生成が必要です'; cls = 'warn'; dis = true; }
+      if (ns.busy && !mine && !ns.has) dis = true;
+      const btn = mine ? `<button class="vp-ai-run busy" disabled><span class="vp-flow-spin"></span>${el(ns.busy.start)}</button>`
+        : `<button class="vp-ai-run" data-run="note" ${dis ? 'disabled' : ''}>${ns.has ? '開く' : '実行'}</button>`;
+      rows.push({ k: 'note', ic: '📖', nm: '解説ノート', ds: '字幕から、噛み砕いた解説を作ります。メモには書きません。', st, cls, btn,
+        dis: !!(dis || mine), busy: !!mine, start: mine ? ns.busy.start : 0, go: ns.has ? '開く' : '' });
+    }
     return rows;
   }
   function renderMenu() {
@@ -209,6 +225,7 @@
     if (k === 'sub') window.vpGenSubtitle?.(vid);
     else if (k === 'chap') window.vpGenChapters?.(vid);
     else if (k === 'desc') window.vpBmDescAuto?.(vid);
+    else if (k === 'note') window.wkAiNoteGo?.(vid);
   }
   // ⚙ の引き出し（js/vp-drawer.js）から: 字幕の有無を確かめ（同じ動画なら1回だけ）、行の中身を返す。確かめ終わったら onReady
   const subsCache = {};

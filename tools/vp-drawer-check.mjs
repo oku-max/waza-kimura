@@ -121,7 +121,7 @@ for (const width of W ? [W] : [1300, 390]) {
       sumOff: m.querySelector('[data-k="desc"]')?.classList.contains('off'), notes: m.querySelector('.vpd-notes')?.textContent || '' };
   });
   ck('② 見出しが 再生・残す・AI・その他 の順・字幕のかたまりが一番上', JSON.stringify(d0.heads) === '["再生","残す","AI","その他"]' && d0.sub, d0.heads);
-  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','ブックマークの説明','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
+  ck('② 並び', JSON.stringify(d0.tiles) === JSON.stringify(['リピート','シャッフル','リバース','ブックマーク','ループを作る','メモに時刻','写真をメモに','タグ・情報','字幕生成','自動ブックマーク','ブックマークの説明','解説ノート','YouTube検索','タイトル編集','リストに追加']), d0.tiles);
   ck('② かたまりの間は線で区切る', d0.lines.every(s => s === 'solid'), d0.lines);
   ck('② 速度は1行', d0.speed === '0.5× 0.75× 1× 1.25× 1.5× 2×', d0.speed);
   ck('② 画面の中に収まる・横にはみ出さない', d0.inView && d0.sw <= d0.iw, d0);

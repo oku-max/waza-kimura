@@ -387,6 +387,9 @@ async function handleAiSummary(request, env) {
   // いまあるブックマークに、字幕から説明だけを入れる（v53.199・js/vpanel.js の vpBmDescAuto）。番号と文だけを返す。サーバーは何も保存しない。
   if (source === 'bmdesc') return _streamJson(() => _aiBookmarkDescs(env, body, title, channel, playlist));
 
+  // 解説ノート（v53.200・js/vp-ainote.js）: 字幕から「咀嚼した解説」を JSON で返す。サーバーは何も保存しない。メモには書かない。
+  if (source === 'ainote') return _streamJson(() => _aiNote(env, body, title, channel, playlist));
+
   // すでにあるブックマークの一覧（名前と時刻）だけを読んで、大きな区切り（仕切り）を探す経路（v52.953）。
   // 動画も字幕も送らない。ブックマークを作り直さず、仕切りだけを後から入れるためのもの。
   if (source === 'bmlist') {
@@ -830,6 +833,52 @@ ${_descRule(desc, 'text')}
   const result = await _geminiGenerate(env, [{ text: prompt }], { ..._genOptsFor('chapters'), maxOutputTokens: 65536, what: '説明' });
   if (result.error) return jsonRes(result, 502);
   return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'bmdesc', clipped });
+}
+
+// ── 解説ノート（v53.200・オーナー決定「ブックマークの説明／解説ノート／自分のメモ」の住み分け）──
+// 受け取るのは字幕（[M:SS] 本文 の行）だけ。動画は送らない。動画1本につき1回作って、画面の側が保存する。
+// 返すのは下の形の JSON。時刻は字幕の行頭にある時刻をそのまま写させる（計算させない）。
+function _aiNotePrompt(ctx, text) {
+  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の字幕です（各行の先頭 [M:SS] はその発話が始まる時刻）。
+学ぶ人のために、要約ではなく「咀嚼した解説ノート」を日本語で作ってください。
+${ctx ? `\n【動画情報】\n${ctx}\n` : ''}
+【手順】
+1. 字幕を内容のまとまり（パート）に分け、各パートの型を判定する。
+   theory＝原則や理由の説明 / procedure＝技の手順 / live＝スパーや実戦の解説 / drill＝ドリル
+2. 型に合わせて書く。
+   theory：講師が言わなかった前提を補い、体の構造や力の向きまでさかのぼって「なぜ」を説明する。要点を points に、間違えやすい点を ng に入れる。
+   procedure：steps に番号付きの手順（番号そのものは書かない）を入れ、各ステップにその場面の時刻を付ける。why に「なぜこの順番・この形か」を書き、講師が実演・説明する失敗例があれば ng に時刻付きで入れる。
+   live：points に「何が起きたか → どの原則が出ているか」。
+   drill：points に「やり方・回数・意識する点」。
+3. 技が「前の技を防がれたら次」という順で並ぶ動画なら map を true にし、各パートの when に「使う場面（相手の反応）」を短く書く。そうでなければ map は false、when は書けるパートだけでよい。
+4. headline は動画の核心を一文で（題名の言い直しにしない）。lead は全体をつなぐ考え方を2〜3文で。
+5. common に全体を通しての共通点を2〜5個。check に理解を確かめる問いと答えを2〜4組。
+
+【守ること】
+- 日本語。技名・柔術用語はカタカナで統一（ハーフガード、アンダーフック 等）
+- 講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く
+- 時刻は必ず字幕の行頭にある時刻を、そのままの書き方（M:SS または H:MM:SS）で写す。字幕に無い時刻を作らない。分からなければ ""
+- start と end はそのパートの最初と最後の字幕の時刻
+- 字幕から読み取れないパートは作らない。パートは動画の順に並べる
+- 出力は次の JSON のみ。前置き・解説・コードフェンスは書かない
+
+【字幕】
+${text}
+
+{"headline":"核心を一文で","lead":"全体をつなぐ考え方","map":true,
+ "sections":[{"type":"procedure","name":"パートの名前（技名など）","start":"M:SS","end":"M:SS","when":"使う場面","why":"なぜそうするか",
+   "steps":[{"text":"手順","t":"M:SS"}],"points":[{"text":"要点","t":"M:SS"}],"ng":[{"text":"よくある失敗","t":"M:SS"}]}],
+ "common":["共通点"],"check":[{"q":"問い","a":"答え"}]}`;
+}
+async function _aiNote(env, body, title, channel, playlist) {
+  let text = String(body.transcript || '').trim();
+  if (!text) return jsonRes({ error: '字幕テキストが空です' }, 400);
+  const clipped = text.length > CHAP_TRANSCRIPT_MAX; if (clipped) text = text.slice(0, CHAP_TRANSCRIPT_MAX);
+  const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text);
+  // 本文が長いので出力の枠を広く取る（2.5系は思考のぶんも枠を食う）
+  const result = await _geminiGenerate(env, [{ text: prompt }], { json: true, maxOutputTokens: 65536, thinkingBudget: 8192, temperature: 0.4, what: '解説ノート' });
+  if (result.error) return jsonRes(result, 502);
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。

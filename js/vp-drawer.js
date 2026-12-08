@@ -29,6 +29,7 @@
     sub: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/>'),
     chap: svg('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'),
     desc: svg('<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'),   // ブックマークの説明（v53.199。前の「要約」sum は無くした＝ショートカットに選んでいても出ないだけ）
+    note: svg('<path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/>'),   // 解説ノート（v53.200）
     srch: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
     ttl: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
     list: svg('<path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 15v6M15 18h6"/>'),
@@ -36,14 +37,14 @@
     drv: svg('<path d="M8.5 4h7l6 10.5-3.5 6h-12l-3.5-6z"/><path d="M8.5 4l6 10.5H21.5M2.5 14.5L9 4"/>'),
   };
   const NAME = { rep: 'リピート', shuf: 'シャッフル', mir: 'リバース', bm: 'ブックマーク', loop: 'ループを作る', ts: 'メモに時刻', shot: '写真をメモに',
-    sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
+    sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', srch: 'YouTube検索', ttl: 'タイトル編集', info: 'タグ・情報', list: 'リストに追加', drv: 'Drive を開く' };
   const GROUPS = [
     ['play', '再生', ['rep', 'shuf', 'mir']],
     ['rec', '残す', ['bm', 'loop', 'ts', 'shot', 'info']],
-    ['ai', 'AI', ['sub', 'chap', 'desc']],
+    ['ai', 'AI', ['sub', 'chap', 'desc', 'note']],
     ['etc', 'その他', ['srch', 'ttl', 'list', 'drv']],   // タイトル編集は v53.138 で「タグ・情報」の中へ移したが見つからない（オーナー「タイトルを編集する、が消えてるよ」）ので v53.195 でここにも戻した
   ];
-  const AI = new Set(['sub', 'chap', 'desc']);
+  const AI = new Set(['sub', 'chap', 'desc', 'note']);
   const REC = new Set(['bm', 'loop', 'ts', 'shot', 'info']);
   const MAX = 4;
 

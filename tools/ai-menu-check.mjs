@@ -87,7 +87,7 @@ ck('① ブックマークの見出しの「AI」も、前の「📑 自動ブ�
 console.log('── ② 並び・説明・字幕が無いとき ──');
 await openMenu();
 let m = await menu();
-ck('② ⚙ の引き出しの AI に 字幕生成 → 自動ブックマーク → ブックマークの説明 の順（要約は無い）', m.map(r => r.k).join() === 'sub,chap,desc', m);
+ck('② ⚙ の引き出しの AI に 字幕生成 → 自動ブックマーク → ブックマークの説明 → 解説ノート の順（要約は無い）', m.map(r => r.k).join() === 'sub,chap,desc,note', m);
 const sum0 = m.find(r => r.k === 'desc'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
 ck('② 字幕が無い: ブックマークの説明は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
 ck('② 字幕が無い: 自動ブックマークは押せる・「字幕を作ってからブックマークを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからブックマークを検出します/.test(chap0.st), chap0);
