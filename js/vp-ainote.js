@@ -280,15 +280,22 @@
       const cur = arr => { let k = -1; if (isFinite(now)) arr.forEach((x, i) => { if (x.t <= now) k = i; }); return k; };
       let mode = D.divs.length ? 'div' : D.bms.length ? 'bm' : 'all', taste = tasteGet();
       const sel = { div: new Set(), bm: new Set() };
+      // 時刻を自分で打つ（v53.202・オーナー「手入力で区間決めるのもいるだろ」）。最初は今の位置から1分
+      const pSec = x => { const t = String(x || '').trim().replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null; return t.split(':').reduce((n, q) => n * 60 + Number(q), 0); };
+      const n0 = isFinite(now) ? Math.max(0, Math.floor(now)) : 0;
+      const tm = { a: fmt(n0), b: fmt(D.dur ? Math.min(D.dur, n0 + 60) : n0 + 60) };
+      const tmRange = () => { const a = pSec(tm.a), b = pSec(tm.b); if (a == null || b == null) return { err: '時刻は 1:23 の形で入れてください' }; if (b <= a) return { err: '終了は開始より後にしてください' }; if (D.dur && a >= D.dur) return { err: '開始が動画の長さより後ろです' }; const e = D.dur ? Math.min(b, D.dur) : b; return { r: { a, b: e, label: fmt(a) + '〜' + fmt(e) } }; };
       if (cur(D.divs) >= 0) sel.div.add(cur(D.divs));
       if (cur(D.bms) >= 0) sel.bm.add(cur(D.bms));
       const bg = document.createElement('div');
       bg.id = 'vp-an-pick'; bg.className = 'an-pick-bg';
-      const picked = () => mode === 'all' ? [{ all: true }] : rangesOf(mode === 'div' ? D.divs : D.bms, sel[mode], D.dur);
+      const picked = () => mode === 'all' ? [{ all: true }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? D.divs : D.bms, sel[mode], D.dur);
       const draw = () => {
         const arr = mode === 'div' ? D.divs : D.bms;
         const rs = picked();
-        const list = mode === 'all'
+        const list = mode === 'time'
+          ? `<div class="an-pick-all an-pick-time"><label><span>開始</span><input type="text" inputmode="numeric" data-tm="a" value="${esc(tm.a)}" placeholder="0:00"><button type="button" class="an-btn" data-tmnow="a">今の位置</button></label><label><span>終了</span><input type="text" inputmode="numeric" data-tm="b" value="${esc(tm.b)}" placeholder="1:00"><button type="button" class="an-btn" data-tmnow="b">今の位置</button></label><small class="an-pick-tmerr">${tmRange().err || ''}</small><small>動画を止めずに「今の位置」で決められます。短い範囲（1〜5分）ほど細かい解説になります。</small></div>`
+          : mode === 'all'
           ? `<div class="an-pick-all">${D.dur ? `<span>動画の最初から最後まで（${fmt(D.dur)}）を1つの解説にします。</span>` : '<span>動画の最初から最後までを1つの解説にします。</span>'}${have.has('all') ? '<small>動画全体の解説はもうあります。作ると入れ替わります。</small>' : ''}<small>長い動画は、仕切りやブックマークで分けて作るほうが細かい解説になります。</small></div>`
           : arr.length ? arr.map((x, k) => `<label class="an-pick-r${sel[mode].has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${sel[mode].has(k) ? 'checked' : ''}><em>${fmt(x.t)}</em><span ${U}>${esc(x.label || '（名前なし）')}</span>${x.star ? `<i>${'★'.repeat(Math.min(3, x.star))}</i>` : ''}</label>`).join('')
           : `<div class="an-pick-all"><span>${mode === 'div' ? 'この動画には仕切りがありません。' : 'この動画にはブックマークがありません。'}</span></div>`;
@@ -297,13 +304,13 @@
           <div class="an-pick-hd"><b>📖 解説を作る</b><small>選んだ範囲の字幕だけを AI に渡します。メモには書きません。</small></div>
           <div class="an-pick-sc">
             <div class="an-pick-lb">範囲</div>
-            <div class="an-pick-seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-            ${mode !== 'all' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
+            <div class="an-pick-seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+            ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
             <div class="an-pick-list">${list}</div>
             <div class="an-pick-lb">テイスト</div>
             <div class="an-pick-tastes">${TASTE_KEYS.map(k => `<button type="button" data-taste="${k}" class="${taste === k ? 'on' : ''}"><b>${TASTES[k].label}</b><small>${TASTES[k].hint}</small><i>${TASTES[k].ex}</i></button>`).join('')}</div>
           </div>
-          <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
+          <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
         </div>`;
       };
@@ -312,9 +319,18 @@
       bg.addEventListener('click', e => {
         if (e.target === bg || e.target.closest('[data-cancel]')) return done(null);
         const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
+        const tn = e.target.closest('[data-tmnow]'); if (tn) { const c = Number(kit().nowSec?.()); if (isFinite(c)) { tm[tn.dataset.tmnow] = fmt(Math.floor(c)); draw(); } return; }
         const t = e.target.closest('[data-taste]'); if (t) { taste = t.dataset.taste; return draw(); }
         const a = e.target.closest('[data-selall]'); if (a) { const arr = mode === 'div' ? D.divs : D.bms; sel[mode] = new Set(a.dataset.selall === '1' ? arr.map((_, i) => i) : []); return draw(); }
         if (e.target.closest('[data-ok]')) { const rs = picked(); if (!rs.length) return; tasteSet(taste); return done({ ranges: rs, taste }); }
+      });
+      // 打っている間は作り直さない（入力欄からカーソルが外れるため）。下の表示とボタンだけ合わせる
+      bg.addEventListener('input', e => {
+        const i = e.target.closest('input[data-tm]'); if (!i) return;
+        tm[i.dataset.tm] = i.value; const q = tmRange();
+        const er = bg.querySelector('.an-pick-tmerr'); if (er) er.textContent = q.err || '';
+        const ok = bg.querySelector('[data-ok]'); if (ok) ok.disabled = !q.r;
+        const sm = bg.querySelector('.an-pick-sum'); if (sm) sm.innerHTML = q.r ? `<span ${U}>${esc(q.r.label)}</span>` : '';
       });
       bg.addEventListener('change', e => {
         const c = e.target.closest('input[data-k]'); if (!c) return;

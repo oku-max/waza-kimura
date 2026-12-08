@@ -2277,6 +2277,11 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .an-pick-r i{font-style:normal;color:var(--gold);font-size:10px;flex-shrink:0}
 .an-pick-all{padding:9px 11px;display:flex;flex-direction:column;gap:3px;color:var(--text2)}
 .an-pick-all small{font-size:10.5px;color:var(--text3)}
+.an-pick-time label{display:flex;align-items:center;gap:8px}
+.an-pick-time label span{width:2.6em;font-weight:700;font-size:12px}
+.an-pick-time input{width:6em;min-width:0;padding:6px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;text-align:center}
+.an-pick-tmerr{color:#c0392b!important;min-height:1.2em}
+.an-pick-seg{flex-wrap:wrap}
 .an-pick-tastes{display:flex;flex-direction:column;gap:5px}
 .an-pick-tastes button{text-align:left;border:1.5px solid var(--border);background:transparent;color:var(--text);border-radius:9px;padding:7px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .an-pick-tastes button.on{border-color:var(--accent);background:var(--sel-bg)}

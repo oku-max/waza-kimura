@@ -131,7 +131,7 @@ await reply(NOTE1);
 const sv0 = await saves();
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(300);
 const dg = await pg.evaluate(() => { const d = document.getElementById('vp-an-pick'); return d && { modes: [...d.querySelectorAll('[data-mode]')].map(b => b.textContent), on: d.querySelector('[data-mode].on')?.dataset.mode, rows: d.querySelectorAll('.an-pick-r').length, tastes: [...d.querySelectorAll('[data-taste] b')].map(b => b.textContent), ex: [...d.querySelectorAll('[data-taste] i')].every(i => i.textContent.length > 10) }; });
-ck('押すと範囲を選ぶ窓（仕切り・ブックマーク・動画全体）とテイスト3つ（見本つき）。まだ AI を呼ばない', dg && dg.modes.join() === '仕切り,ブックマーク,動画全体' && dg.on === 'bm' && dg.rows === 2 && dg.tastes.length === 3 && dg.ex && await calls() === 0, dg);
+ck('押すと範囲を選ぶ窓（仕切り・ブックマーク・動画全体）とテイスト3つ（見本つき）。まだ AI を呼ばない', dg && dg.modes.join() === '仕切り,ブックマーク,時刻を指定,動画全体' && dg.on === 'bm' && dg.rows === 2 && dg.tastes.length === 3 && dg.ex && await calls() === 0, dg);
 await pg.click('#vp-an-pick [data-cancel]'); await wait(150);
 ck('キャンセルは AI を呼ばず何も書かない', await calls() === 0 && await sets() === 0 && !(await pg.$('#vp-an-pick')));
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
@@ -268,6 +268,24 @@ ck('「消す」は確かめる。やめれば消えない', dialogs === 1 && !!
 await pg.evaluate(id => window.wkAiNoteDel(id, 'r120_1200', { yes: true }), A); await wait(200);
 const d12b = await fsGet('ainote_' + A);
 ck('消えるのはその範囲の1欄だけ（動画全体の解説は残る）', !d12b.parts.r120_1200 && JSON.stringify(d12b.note) === all0 && await pg.evaluate(id => document.querySelectorAll(`#vp-note-${id} .an-part`).length, A) === 1, d12b && Object.keys(d12b));
+ck('ここまで動画の中身は1文字も同じ', await vids() === before);
+
+console.log('⑬ 時刻を自分で打って範囲を決める（v53.202）');
+n = await calls();
+await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
+await pg.click('#vp-an-pick [data-mode="time"]'); await wait(80);
+await pg.fill('#vp-an-pick input[data-tm="a"]', '6:00'); await pg.fill('#vp-an-pick input[data-tm="b"]', '4:50'); await wait(60);
+const t13a = await pg.evaluate(() => ({ dis: document.querySelector('#vp-an-pick [data-ok]').disabled, err: document.querySelector('#vp-an-pick .an-pick-tmerr').textContent, foc: document.activeElement?.dataset?.tm }));
+ck('終了が開始より前なら押せず、理由を出す・打っている欄は作り直さない', t13a.dis && /終了は開始より後/.test(t13a.err) && t13a.foc === 'b', t13a);
+await pg.fill('#vp-an-pick input[data-tm="a"]', 'abc'); await wait(40);
+ck('読めない時刻は押せない', await pg.evaluate(() => document.querySelector('#vp-an-pick [data-ok]').disabled));
+await pg.fill('#vp-an-pick input[data-tm="a"]', '４：５０'); await pg.fill('#vp-an-pick input[data-tm="b"]', '5:30'); await wait(60); await shot('8-pick-time');
+await pg.click('#vp-an-pick [data-ok]'); await wait(700);
+const c13 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
+ck('打った範囲（全角も読む）の字幕だけを渡す', await calls() === n + 1 && c13.range === '4:50〜5:30' && /\[5:00\]/.test(c13.transcript) && !/\[1:30\]/.test(c13.transcript), c13 && { r: c13.range, tr: String(c13.transcript).slice(0, 80) });
+const d13 = await fsGet('ainote_' + A);
+ck('その範囲の1欄（parts.r290_330）に入る・動画全体の解説はそのまま', d13.parts && d13.parts.r290_330 && d13.parts.r290_330.label === '4:50〜5:30' && JSON.stringify(d13.note) === all0, d13.parts && Object.keys(d13.parts));
+await pg.evaluate(id => window.wkAiNoteDel(id, 'r290_330', { yes: true }), A); await wait(200);
 ck('ここまで動画の中身は1文字も同じ', await vids() === before);
 
 console.log('⑪ ⚙ の AI・オーナーでない人');
