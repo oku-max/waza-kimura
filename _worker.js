@@ -844,10 +844,15 @@ const AINOTE_TASTES = {
   plain: '【テイスト: かみくだき】柔術を始めたばかりの人に話すつもりで書く。専門用語は必ず平たい言葉に言い換え、パートごとに身近な例え話を1つ入れ、例えのどこが技のどこに当たるかも書く。短い文で、話しかける口調（〜なんです／〜してみてください）。',
   drill: '【テイスト: 練習向け】明日の練習でそのまま試せるように書く。手順をいちばん細かく分け、各手順で手・足・頭・腰・体重をどうするかと、そこで意識する1点を書く。ng（よくある失敗）と、その直し方を多めに。why は2〜3文で要点だけ。言い切りの短い文。',
 };
-function _aiNotePrompt(ctx, text, range, taste) {
-  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の字幕です（各行の先頭 [M:SS] はその発話が始まる時刻）。
+function _aiNotePrompt(ctx, text, range, taste, video) {
+  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の字幕です（各行の先頭 [M:SS] はその発話が始まる時刻）。${video ? '\n字幕と一緒に、その部分の動画（映像と音声）も渡しています。字幕と映像の両方を見て解説してください。' : ''}
 学ぶ人のために、要約ではなく「咀嚼した解説ノート」を日本語で作ってください。
-${range ? `これは動画の一部（${range}）の字幕です。この範囲だけを解説してください。範囲の外のことは書かない。\n` : ''}${ctx ? `\n【動画情報】\n${ctx}\n` : ''}
+${range ? `これは動画の一部（${range}）の字幕です。この範囲だけを解説してください。範囲の外のことは書かない。\n` : ''}${video ? `
+【映像も見る】（v53.205）
+- 講師が言葉にしていない動き（手足の置き場所・体の向き・重心・相手の反応）を、映像から読み取って why・steps・demo に書く。「映像では〜しているのが見える」のように、映像から読んだことだと分かる書き方にする
+- 言葉の少ない実演・通しの実演・スパーの場面は、映像を見て何をやっているかを具体的に書く
+- 時刻は映像から数えない。必ず字幕の行頭の時刻（動画全体の時刻）を写す。実演の時刻は、その実演が映っている間の字幕の行の時刻を使う
+` : ''}${ctx ? `\n【動画情報】\n${ctx}\n` : ''}
 【手順】
 1. まず全体を読み、この範囲を貫く「1つの考え」を見つける。headline はそれを一文で言い切る（題名や話題の名前にしない。例:「ニートゥチェストは『空間を先に埋める』の一形態」「ダックアンダーの仕上げは、相手の反応で選ぶ『順番』」）。lead はその考えを2〜3文で説明する。
 2. 字幕を内容のまとまり（パート）に分け、各パートの型を判定する。
@@ -909,26 +914,73 @@ ${text}
  "pitfalls":[{"bad":"やりがちなこと","result":"どうなるか"}],
  "common":["共通点"],"check":[{"q":"問い","a":"答え"}]}`;
 }
+// 解説ノートに渡す動画（v53.205・オーナー「Gemini に動画そのものを読ませるから精度が上がる」）。
+// YouTube は URL を、Drive は Files API へ中継して渡す。範囲があればその区間だけ（videoMetadata）。
+// 返すのは { part, cleanup, kind } か { error }。失敗しても解説は字幕だけで作る（呼び出し側）。
+async function _aiNoteVideoPart(env, body) {
+  const a = Math.max(0, Math.floor(Number(body.a))), b = Math.floor(Number(body.b));
+  const clip = Number.isFinite(a) && Number.isFinite(b) && b > a ? { startOffset: a + 's', endOffset: b + 's' } : null;
+  const ytId = String(body.ytId || '');
+  if (ytId) {
+    if (!/^[\w-]{6,20}$/.test(ytId)) return { error: 'ytId が不正です' };
+    const part = { fileData: { fileUri: `https://www.youtube.com/watch?v=${ytId}` } };
+    if (clip) part.videoMetadata = clip;
+    return { part, cleanup: () => {}, kind: 'youtube' };
+  }
+  if (body.gdFileId && body.accessToken) {
+    const up = await _gdriveToGemini(env, String(body.gdFileId), String(body.accessToken));
+    if (up.error) return up;
+    const part = { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } };
+    if (clip) part.videoMetadata = clip;
+    return { part, cleanup: () => _deleteGeminiFile(env.GEMINI_API_KEY, up.geminiName), kind: 'gdrive' };
+  }
+  return { error: '動画の指定がありません' };
+}
 async function _aiNote(env, body, title, channel, playlist) {
   let text = String(body.transcript || '').trim();
   if (!text) return jsonRes({ error: '字幕テキストが空です' }, 400);
   const clipped = text.length > CHAP_TRANSCRIPT_MAX; if (clipped) text = text.slice(0, CHAP_TRANSCRIPT_MAX);
   // 範囲を選んで作るとき（v53.201）: 画面の側がその範囲の字幕だけを送り、range に「2:00〜5:30」の形で範囲を書く
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
-  const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''));
+  // 動画も渡す（v53.205）。渡せなければ字幕だけで作り、理由を返す（黙って字幕だけにしない）
+  let vp = null, videoFail = '';
+  if (body.video) {
+    try { vp = await _aiNoteVideoPart(env, body); } catch (e) { vp = { error: e?.message || String(e) }; }
+    if (vp.error) { videoFail = String(vp.error) + (vp.detail ? '（' + String(vp.detail).slice(0, 160) + '）' : ''); vp = null; }
+  }
+  try { return await _aiNoteRun(env, text, clipped, range, body, title, channel, playlist, vp, videoFail); }
+  finally { vp?.cleanup?.(); }
+}
+async function _aiNoteRun(env, text, clipped, range, body, title, channel, playlist, vp, videoFail) {
+  const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''), !!vp);
   // 本文が長いので出力の枠を広く取る（2.5系は思考のぶんも枠を食う）
   // 噛み砕くには考える量が要る（v53.201・オーナー「単なる要約じゃん」）。
   // v53.203: 解説ノートだけ上のモデル（既定 gemini-2.5-pro。GEMINI_NOTE_MODEL で変えられる）。オーナー「肝心な部分が抜けてる」「すげーイマイチ」。
   // 見本にした解説はもっと強いモデルが書いたもので、頼み方だけでは届かなかった。使えなければ（鍵が対応していない等）今までのモデルで作る。
   const o = { json: true, maxOutputTokens: 65536, thinkingBudget: 16384, temperature: 0.5, what: '解説ノート' };
+  // 動画は低い解像度で渡す（10分で約5.7万トークン）。字幕は文字で別に渡しているので、映像は動きを見るためだけ
+  if (vp) o.mediaResolution = 'MEDIA_RESOLUTION_LOW';
   const noteModel = env.GEMINI_NOTE_MODEL || 'gemini-2.5-pro';
-  let result = await _geminiGenerate(env, [{ text: prompt }], { ...o, model: noteModel, price: /pro/.test(noteModel) ? { in: 1.25, out: 10 } : null });
+  const proPrice = /pro/.test(noteModel) ? { in: 1.25, out: 10 } : null;
+  const parts = vp ? [vp.part, { text: prompt }] : [{ text: prompt }];
+  let result = await _geminiGenerate(env, parts, { ...o, model: noteModel, price: proPrice });
   let fellBack = '';
-  if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, [{ text: prompt }], o); }
-  if (result.error) return jsonRes(result, 502);
+  if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, parts, o); }
+  // 動画つきで作れなかったら、字幕だけでもう一度（理由は videoFail で返す）
+  if (result.error && !result.quota && vp) {
+    videoFail = '動画を読めませんでした: ' + String(result.detail || result.error).slice(0, 200);
+    const p2 = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''), false);
+    const o2 = { ...o }; delete o2.mediaResolution;
+    fellBack = '';
+    result = await _geminiGenerate(env, [{ text: p2 }], { ...o2, model: noteModel, price: proPrice });
+    if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, [{ text: p2 }], o2); }
+    vp = null;
+  }
+  if (result.error) return jsonRes({ ...result, videoFail }, 502);
   // 途中で切れた返事を、黙って完成品として返さない（後ろのパートが抜けた解説が保存される）
   const cut = result.finish === 'MAX_TOKENS' ? '出力が上限に達しました' : (result.cut || '');
-  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped, cut, model: result.model, fellBack });
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped, cut, model: result.model, fellBack,
+                   video: vp ? vp.kind : '', videoFail });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。
@@ -1405,8 +1457,12 @@ async function _aiSummaryYoutube(env, ytId, title, channel, playlist, mode, subL
 }
 
 // ── Google Drive 要約（Drive→Gemini Files APIストリーミング中継）──
-async function _aiSummaryGdrive(env, gdFileId, accessToken, title, channel, playlist, mode, subLang, subOpts, chapOpts) {
+// Drive の動画を Gemini の Files API へ中継する（v53.205 で _aiSummaryGdrive から切り出した。中身は同じ）。
+// 返すのは { fileUri, mimeType, geminiName, durationSec } か { error, detail, status }。
+function _gdErr(o, status) { return { ...o, status }; }
+async function _gdriveToGemini(env, gdFileId, accessToken) {
   const apiKey = env.GEMINI_API_KEY;
+  const jsonRes = _gdErr;   // この中の失敗は応答ではなく { error, status } で返す（本体は切り出す前と同じ書き方のまま）
 
   // 1. Drive ファイルメタデータ取得
   const metaRes = await fetch(
@@ -1500,6 +1556,14 @@ async function _aiSummaryGdrive(env, gdFileId, accessToken, title, channel, play
     _deleteGeminiFile(apiKey, geminiName);
     return jsonRes({ error: 'Gemini ファイル処理タイムアウト' }, 504);
   }
+
+  return { fileUri, mimeType, geminiName, durationSec };
+}
+async function _aiSummaryGdrive(env, gdFileId, accessToken, title, channel, playlist, mode, subLang, subOpts, chapOpts) {
+  const apiKey = env.GEMINI_API_KEY;
+  const up = await _gdriveToGemini(env, gdFileId, accessToken);
+  if (up.error) { const { status, ...e } = up; return jsonRes(e, status || 502); }
+  const { fileUri, mimeType, geminiName, durationSec } = up;
 
   // 5. 生成（mode: summary/desc/branch）
   const ctx = _ctxStr(title, channel, playlist);
