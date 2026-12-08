@@ -119,7 +119,7 @@
       return t; };
     // 時刻の裏取り（v53.203・オーナー「内容があってねー」＝よくある失敗の札を再生しても、その話が出てこなかった）。
     // AI には時刻と一緒に、その行の字幕を写した引用 q を返させる。字幕（lim.tr）の中で q を探し、
-    //   その時刻の近くにある → そのまま／別の場所にある → そこの時刻に直す（長さは保つ）／どこにも無い → 時刻を外す。
+    //   その時刻の近くにある → そのまま／別の場所にある → そこの時刻に直す（長さは保つ）／どこにも無い → 「よくある失敗」だけ時刻を外す。
     // need（よくある失敗）: 引用が無ければ時刻を外す（AI が補った解釈に、近くの時刻を付けさせない）。
     // 字幕を渡されていないとき（前に保存した解説を読むとき等）は何もしない。
     const LN = lim.tr ? trLines(lim.tr) : null;
@@ -128,7 +128,7 @@
       const k = qKey(q);
       if (k.length < 6) return need ? { text: it.text, t: null, e: null } : it;
       let p = LN.cat.indexOf(k);
-      if (p < 0) return { text: it.text, t: null, e: null };
+      if (p < 0) return need ? { text: it.text, t: null, e: null } : it;   // v53.204: 手順・実演・場面は、引用が見つからなくても AI の時刻を残す（札が消えすぎた）。外すのは「よくある失敗」だけ
       const first = LN.at(p);
       for (; p >= 0; p = LN.cat.indexOf(k, p + 1)) if (Math.abs(LN.at(p) - it.t) <= 12) return it;
       if (lim.b != null && (first < lim.a - 10 || first > lim.b + 10)) return { text: it.text, t: null, e: null };

@@ -302,7 +302,7 @@ const g14 = await pg.evaluate(() => {
   return { steps: s.steps.map(x => [x.t, x.e]), ng: s.ng.map(x => [x.t, x.e]), demo: s.demo.map(x => [x.t, x.e, x.text]), old: old.ng.map(x => x.t),
     gaps: [K.gapsOf({ sections: [{ a: 10, b: 60 }, { a: 50, b: 100 }, { a: 400, b: 420 }] }, 0, 600), K.gapsOf({ sections: [{ a: 0, b: 590 }] }, 0, 600), K.gapsOf({ sections: [] }, 0, 600)] };
 });
-ck('引用がその時刻の近くにあればそのまま・別の場所にあればそこの時刻に直す・どこにも無ければ時刻を外す・引用なしの手順はそのまま', JSON.stringify(g14.steps) === JSON.stringify([[10, 25], [80, 90], [null, null], [30, 40]]), g14.steps);
+ck('引用がその時刻の近くにあればそのまま・別の場所にあればそこの時刻に直す・手順は引用が見つからなくても時刻を残す', JSON.stringify(g14.steps) === JSON.stringify([[10, 25], [80, 90], [30, 40], [30, 40]]), g14.steps);
 ck('よくある失敗: 引用が字幕にあるものだけ時刻を残す（AI の解釈・嘘の引用には付けない）', JSON.stringify(g14.ng) === JSON.stringify([[60, 75], [null, null], [null, null]]), g14.ng);
 ck('実演（demo）を保存する', JSON.stringify(g14.demo) === JSON.stringify([[80, 95, '通しの実演']]), g14.demo);
 ck('字幕を渡さないとき（前に保存した解説）は時刻を変えない', JSON.stringify(g14.old) === '[60,30,30]', g14.old);

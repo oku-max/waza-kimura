@@ -10376,7 +10376,45 @@ window._vpNoteKit = {
   transcript: (v, gdToken) => _subTranscriptOf(v, gdToken),
   seek: sec => _seekTo(sec), nowSec: () => _getCurrentTime(), fmtSec: s => _fmtSec(s),
   isYt: v => !!_vYtId(v),
+  // 解説ノートの写真（v53.204）。小さな JPEG（幅 480px まで）を文字列で返すだけ。動画にもメモにも書かない
+  //   canAuto … 指定した時刻のコマを自動で撮れるか（Drive の動画を再生中）
+  //   shotAt(秒の配列, onOne) … 見えない2つ目の <video> で1枚ずつ撮る（再生中の動画は動かさない）
+  //   shotNow() … いま映っているコマ（Drive はそのまま・ほかは画面共有）
+  canAuto: v => !!(_gdVideoEl && v && v.pt === 'gdrive' && (_gdVideoEl.currentSrc || _gdVideoEl.src)),
+  canNow: v => !!(_gdVideoEl && v && v.pt === 'gdrive') || !!navigator.mediaDevices?.getDisplayMedia,
+  shotAt: async (secs, onOne) => {
+    const src = _gdVideoEl && (_gdVideoEl.currentSrc || _gdVideoEl.src); if (!src) return {};
+    const vd = document.createElement('video');
+    vd.muted = true; vd.preload = 'auto'; vd.playsInline = true; vd.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
+    document.body.appendChild(vd);
+    const out = {};
+    try {
+      vd.src = src;
+      await new Promise(res => { const f = () => res(); vd.addEventListener('loadedmetadata', f, { once: true }); vd.addEventListener('error', f, { once: true }); setTimeout(f, 15000); });
+      for (const sec of secs) {
+        if (!vd.videoWidth) break;
+        await new Promise(res => { let d = false; const f = () => { if (d) return; d = true; vd.removeEventListener('seeked', f); res(); }; vd.addEventListener('seeked', f); try { vd.currentTime = sec; } catch (e) { f(); } setTimeout(f, 8000); });
+        await new Promise(res => (vd.requestVideoFrameCallback ? (vd.requestVideoFrameCallback(() => res()), setTimeout(res, 400)) : setTimeout(res, 150)));
+        const u = _noteShotUrl(vd, vd.videoWidth, vd.videoHeight);
+        if (u) { out[sec] = u; try { onOne && onOne(sec, u); } catch (e) {} }
+      }
+    } finally { try { vd.removeAttribute('src'); vd.load(); } catch (e) {} vd.remove(); }
+    return out;
+  },
+  shotNow: async v => {
+    if (_gdVideoEl && v && v.pt === 'gdrive') return _noteShotUrl(_gdVideoEl, _gdVideoEl.videoWidth, _gdVideoEl.videoHeight);
+    if (!navigator.mediaDevices?.getDisplayMedia) return null;
+    window.toast?.('「このタブ」または「このウィンドウ」を選択してください');
+    const cap = await _captureScreenFrame(); if (!cap || !cap.fullBlob) return null;
+    const img = await createImageBitmap(cap.fullBlob);
+    return _noteShotUrl(img, img.width, img.height);
+  },
 };
+function _noteShotUrl(srcEl, w, h) {
+  if (!w || !h) return null;
+  try { const k = Math.min(1, 480 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(srcEl, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', 0.6); return u && u.length > 2000 ? u : null; } catch (e) { return null; }
+}
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),
