@@ -46,12 +46,17 @@ const FB_STUB = `(function(){ if (window.firebase) return;
     set:(v,o)=>{ id=String(id||''); if (!id.startsWith('ainote')) return p();
       window.__fsLog.push(['set',id,!!(o&&o.merge)]); if (window.__fsFailWrite) return Promise.reject(new Error('denied'));
       v=JSON.parse(JSON.stringify(v)); window.__fs.set(id, o&&o.merge&&window.__fs.get(id) ? merge(window.__fs.get(id), v) : v); return p(); },
-    update:()=>p(), delete:()=>p(), collection, onSnapshot:()=>noop });
+    update:(v)=>{ id=String(id||''); if (!id.startsWith('ainote')) return p();
+      window.__fsLog.push(['update',id,Object.keys(v)]); if (window.__fsFailWrite) return Promise.reject(new Error('denied'));
+      const d=window.__fs.get(id); if (!d) return Promise.reject(new Error('not-found'));
+      for (const k in v){ const ps=k.split('.'); let o=d; for (let i=0;i<ps.length-1;i++){ o=o[ps[i]]=o[ps[i]]||{}; } if (v[k]&&v[k].__del) delete o[ps[ps.length-1]]; else o[ps[ps.length-1]]=v[k]; }
+      return p(); },
+    delete:()=>p(), collection, onSnapshot:()=>noop });
   function collection(){ return { doc, get:()=>p({empty:true,docs:[],forEach:noop}), where(){return this}, orderBy(){return this}, limit(){return this}, onSnapshot:()=>noop }; }
   const auth=()=>({ onAuthStateChanged:(cb)=>{ setTimeout(()=>cb(null),0); return noop; }, signInWithPopup:()=>p({user:null}), signOut:()=>p(), currentUser:null });
   auth.GoogleAuthProvider=function(){ this.addScope=noop; this.setCustomParameters=noop; };
   const firestore=()=>({ collection, doc, settings:noop, batch:()=>({set:noop,update:noop,delete:noop,commit:()=>p()}), enablePersistence:()=>p(), runTransaction:()=>p() });
-  firestore.FieldValue={ arrayUnion:(...a)=>a, arrayRemove:(...a)=>a, serverTimestamp:()=>new Date(), delete:()=>null };
+  firestore.FieldValue={ arrayUnion:(...a)=>a, arrayRemove:(...a)=>a, serverTimestamp:()=>new Date(), delete:()=>({__del:true}) };
   window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
  })();`;
 await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status:200, contentType:'text/javascript', body: FB_STUB }));
@@ -91,6 +96,8 @@ await pg.evaluate(() => {
     return { ok: true, status: 200, json: async () => rep || { error: 'x' } };
   };
   window.__seeks = []; window._vpNoteKit.seek = s => window.__seeks.push(s);
+  window.__lp = { on: false }; Object.assign(window._vpDrillKit, { loop: (a, b) => { window.__lp = { on: true, a, b }; }, loopStop: () => { window.__lp = { on: false }; }, loopState: () => window.__lp });
+  window.__drill = []; window.wkDrillFromRange = (...a) => window.__drill.push(a);
 });
 const open = async id => { await pg.evaluate(id => window.openVPanel(id), id); await wait(900); };
 // 動画パネルを開くと視聴の記録（最後に見た日時など）が付く。比べるのは自分の中身（題・メモ・ブックマーク・仕切り・タグ）
@@ -115,43 +122,57 @@ console.log('② 字幕が無い動画');
 await open(B);
 const s2 = await pg.evaluate(id => { const row = document.getElementById('vp-note-row-' + id); return { dis: !!row?.querySelector('[data-an-gen][disabled]'), txt: row?.textContent || '' }; }, B);
 ck('押せない・「先に字幕生成が必要です」', s2.dis && /先に字幕生成が必要です/.test(s2.txt), s2);
-const r2 = await pg.evaluate(id => window.wkAiNoteGen(id, { silent: true }), B);
+const r2 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), B);
 ck('直接呼んでも作らない（AI に送らない・書かない）', !r2.ok && await calls() === 0 && await sets() === 0, r2);
 
 console.log('③ 作る');
 await open(A);
 await reply(NOTE1);
 const sv0 = await saves();
-await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(700);
+await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(300);
+const dg = await pg.evaluate(() => { const d = document.getElementById('vp-an-pick'); return d && { modes: [...d.querySelectorAll('[data-mode]')].map(b => b.textContent), on: d.querySelector('[data-mode].on')?.dataset.mode, rows: d.querySelectorAll('.an-pick-r').length, tastes: [...d.querySelectorAll('[data-taste] b')].map(b => b.textContent), ex: [...d.querySelectorAll('[data-taste] i')].every(i => i.textContent.length > 10) }; });
+ck('押すと範囲を選ぶ窓（仕切り・ブックマーク・動画全体）とテイスト3つ（見本つき）。まだ AI を呼ばない', dg && dg.modes.join() === '仕切り,ブックマーク,動画全体' && dg.on === 'bm' && dg.rows === 2 && dg.tastes.length === 3 && dg.ex && await calls() === 0, dg);
+await pg.click('#vp-an-pick [data-cancel]'); await wait(150);
+ck('キャンセルは AI を呼ばず何も書かない', await calls() === 0 && await sets() === 0 && !(await pg.$('#vp-an-pick')));
+await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
+await pg.click('#vp-an-pick [data-mode="all"]'); await pg.click('#vp-an-pick [data-ok]'); await wait(700);
 const c3 = await pg.evaluate(() => window.__calls[0]);
-ck('AI には source:ainote と字幕を渡す', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A', c3 && { s: c3.source, t: (c3.transcript || '').slice(0, 80) });
+ck('AI には source:ainote と字幕を渡す', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'deep', c3 && { s: c3.source, t: (c3.transcript || '').slice(0, 80) });
 const d3 = await fsGet('ainote_' + A), i3 = await fsGet('ainoteIndex');
 ck('保存は ainote_<動画id>', d3 && d3.vid === A && d3.note.headline === '核心その1' && d3.note.sections.length === 2 && d3.at > 0, d3);
 ck('名前の無いパートは保存しない・動画の長さより後ろの時刻は null', d3 && d3.note.sections[0].steps[1].t === null && d3.note.sections[0].steps[0].t === 90, d3 && d3.note.sections[0].steps);
 ck('索引に1欄', i3 && i3.items && i3.items[A] && i3.items[A].head === '核心その1' && Object.keys(i3.items).length === 1, i3);
 ck('動画（メモ・ブックマーク）は1文字も同じ・動画の保存を呼ばない', await vids() === before && await saves() === sv0);
 const h3 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { hl: el.querySelector('.an-hl')?.textContent, secs: el.querySelectorAll('.an-tq').length, map: el.querySelectorAll('.an-map-r').length,
-  chips: [...el.querySelectorAll('.an-chip')].map(c => c.dataset.anT), shut: [...el.querySelectorAll('.an-tq')].map(x => x.classList.contains('shut')), regen: !!el.querySelector('[data-an-regen]'), q: el.querySelectorAll('details.an-q').length }; }, A);
+  chips: [...el.querySelectorAll('.an-chip:not(.an-rg)')].map(c => c.dataset.anT), rgs: [...el.querySelectorAll('.an-rg')].map(c => c.dataset.anLp), shut: [...el.querySelectorAll('.an-tq')].map(x => x.classList.contains('shut')), regen: !!el.querySelector('[data-an-regen]'), q: el.querySelectorAll('details.an-q').length }; }, A);
 ck('題・パート2つ（1つ目だけ開く）・地図・理解チェック・作り直す', h3.hl === '核心その1' && h3.secs === 2 && h3.shut[0] === false && h3.shut[1] === true && h3.map === 1 && h3.q === 1 && h3.regen, h3);
-ck('▶時刻は 90・300・300（長さの外は出さない）', JSON.stringify(h3.chips) === JSON.stringify(['90', '300', '300']), h3.chips);
+ck('場面の札: 終わりが分かるものは区間（無ければ次の項目・パートの終わりまで）・分からないものは時刻だけ・長さの外は出さない', JSON.stringify(h3.chips) === '["300"]' && JSON.stringify(h3.rgs) === JSON.stringify(['1|99', '90|99', '300|309', '300|309']), h3);
 
 await shot('1-pc-section');
 console.log('④ 押す');
-await pg.click(`#vp-note-${A} .an-chip[data-an-t="90"]`);
-ck('▶時刻でその場面へ', JSON.stringify(await pg.evaluate(() => window.__seeks)) === '[90]');
-await pg.click(`#vp-note-${A} [data-an-tog="1"]`);
-ck('パートを開ける', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="1"]`).classList.contains('shut'), A));
+await pg.click(`#vp-note-${A} .an-chip[data-an-t="300"]`);
+ck('時刻の札でその場面へ', JSON.stringify(await pg.evaluate(() => window.__seeks)) === '[300]');
+await pg.click(`#vp-note-${A} [data-an-lp="90|99"]`); await wait(100);
+const l4 = await pg.evaluate(id => ({ lp: window.__lp, on: document.querySelector(`#vp-note-${id} [data-an-lp="90|99"]`).classList.contains('on'), others: document.querySelectorAll(`#vp-note-${id} .an-rg.on`).length,
+  sv: getComputedStyle(document.querySelector(`#vp-note-${id} [data-an-sv="90|99"]`)).display }), A);
+ck('区間の札を押すと、その区間をくり返し再生・その札だけに印・「LOOPに保存」が出る', l4.lp.on && l4.lp.a === 90 && l4.lp.b === 99 && l4.on && l4.others === 1 && l4.sv !== 'none', l4);
+await pg.click(`#vp-note-${A} [data-an-sv="90|99"]`);
+ck('「LOOPに保存」はループのカードを開くだけ（区間と名前を渡す）', JSON.stringify(await pg.evaluate(() => window.__drill)) === JSON.stringify([['AAAAAAAAAAA', 90, 99, '腰を押さえる']]), await pg.evaluate(() => window.__drill));
+await pg.click(`#vp-note-${A} [data-an-lp="90|99"]`); await wait(100);
+ck('もう一度押すと止まる', await pg.evaluate(id => !window.__lp.on && !document.querySelector(`#vp-note-${id} .an-rg.on`), A));
+await pg.click(`#vp-note-${A} [data-an-tog="all:1"]`);
+ck('パートを開ける', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="all:1"]`).classList.contains('shut'), A));
 await pg.click(`#vp-note-${A} [data-an-all]`);
 ck('すべて閉じる', await pg.evaluate(id => [...document.querySelectorAll(`#vp-note-${id} .an-tq`)].every(x => x.classList.contains('shut')), A));
-await pg.click(`#vp-note-${A} [data-an-map="0"]`);
-ck('地図を押すとそのパートが開く', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="0"]`).classList.contains('shut'), A));
+await pg.click(`#vp-note-${A} [data-an-map="all:0"]`);
+ck('地図を押すとそのパートが開く', await pg.evaluate(id => !document.querySelector(`#vp-note-${id} [data-an-sec="all:0"]`).classList.contains('shut'), A));
 ck('押しても何も書かない', await sets() === 2 && await vids() === before && await saves() === sv0, await sets());
 
 console.log('⑤ AI が空・壊れた返事');
 const keep = JSON.stringify(await fsGet('ainote_' + A));
 for (const bad of [{ headline: 'x', sections: [] }, 'これはJSONではない', { sections: [{ name: '', why: '' }] }]) {
   await reply(bad); const n0 = await sets();
-  const r = await pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), A);
+  const r = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, yes: true, silent: true }), A);
   ck('保存しない・今の解説はそのまま: ' + JSON.stringify(bad).slice(0, 30), !r.ok && await sets() === n0 && JSON.stringify(await fsGet('ainote_' + A)) === keep, r);
 }
 ck('理由が欄に出る・解説も出たまま', await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return !!el.querySelector('.an-fail') && el.querySelector('.an-hl')?.textContent === '核心その1'; }, A));
@@ -162,7 +183,7 @@ let n = await calls(); dialogs = 0;
 await pg.click(`#vp-note-${A} [data-an-regen]`); await wait(400);
 ck('確かめる。やめれば AI を呼ばない', dialogs === 1 && await calls() === n && JSON.stringify(await fsGet('ainote_' + A)) === keep, { dialogs });
 const sv6 = await saves();
-const r6 = await pg.evaluate(async id => { const r = await window.wkAiNoteGen(id, { yes: true, silent: true }); window.__undo = r.undo; return { ok: r.ok, undo: !!r.undo }; }, A);
+const r6 = await pg.evaluate(async id => { const r = await window.wkAiNoteGen(id, { all: true, yes: true, silent: true }); window.__undo = r.undo; return { ok: r.ok, undo: !!r.undo }; }, A);
 const d6 = await fsGet('ainote_' + A);
 ck('入れ替わる（前の欄が残らない）', r6.ok && d6.note.headline === '核心その2' && d6.note.sections.length === 1 && d6.note.common.length === 0 && d6.note.map === false && d6.note.lead === '', d6 && d6.note);
 ck('帯に「前の解説に戻す」', await pg.evaluate(() => /前の解説に戻す/.test(document.getElementById('vp-ai-dock')?.textContent || '')));
@@ -170,9 +191,9 @@ await pg.evaluate(() => document.querySelector('#vp-ai-dock [data-ai-kind="note"
 ck('帯の文字以外を押しても戻さない', (await fsGet('ainote_' + A)).note.headline === '核心その2');
 await pg.evaluate(() => document.querySelector('#vp-ai-dock [data-go="note"]').click()); await wait(300);
 ck('「前の解説に戻す」で戻る（索引も）', JSON.stringify((await fsGet('ainote_' + A)).note) === JSON.stringify(JSON.parse(keep).note) && (await fsGet('ainoteIndex')).items[A].head === '核心その1');
-await pg.evaluate(async id => { const r = await window.wkAiNoteGen(id, { yes: true, silent: true }); window.__undoOld = r.undo; }, A);
+await pg.evaluate(async id => { const r = await window.wkAiNoteGen(id, { all: true, yes: true, silent: true }); window.__undoOld = r.undo; }, A);
 await reply(Object.assign({}, NOTE2, { headline: '核心その3' }));
-await pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), A);
+await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, yes: true, silent: true }), A);
 await pg.evaluate(() => window.__undoOld()); await wait(200);
 ck('その後に作り直していたら、古い「戻す」は何もしない', (await fsGet('ainote_' + A)).note.headline === '核心その3');
 ck('作り直し・戻すの間、動画の保存を呼ばない', await saves() === sv6);
@@ -183,7 +204,7 @@ await open(C);
 const s7 = await pg.evaluate(id => { const row = document.getElementById('vp-note-row-' + id); return { txt: row?.textContent || '', gen: !!row?.querySelector('[data-an-gen]'), retry: !!row?.querySelector('[data-an-retry]') }; }, C);
 ck('「読み込めませんでした」と出す（「まだありません」と言わない・作るボタンを出さない）', /読み込めませんでした/.test(s7.txt) && !s7.gen && s7.retry, s7);
 await reply(NOTE1); n = await calls(); let ns = await sets();
-const r7 = await pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), C);
+const r7 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, yes: true, silent: true }), C);
 ck('作り始めない（AI を呼ばない・書かない）', !r7.ok && await calls() === n && await sets() === ns, r7);
 await pg.evaluate(() => { window.__fsFailRead = false; });
 await pg.click(`#vp-note-row-${C} [data-an-retry]`); await wait(300);
@@ -191,12 +212,12 @@ ck('もう一度読み込むと「解説を作る」', await pg.evaluate(id => !
 
 console.log('⑧ クラウドに書けなかったら');
 await pg.evaluate(() => { window.__fsFailWrite = true; });
-const r8 = await pg.evaluate(id => window.wkAiNoteGen(id, { silent: true }), C);
+const r8 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), C);
 ck('失敗と出る・画面に解説を出さない', !r8.ok && await fsGet('ainote_' + C) === null && await pg.evaluate(id => !document.querySelector(`#vp-note-${id} .an-hl`) && !!document.querySelector(`#vp-note-${id} .an-fail`), C), r8);
 await pg.evaluate(() => { window.__fsFailWrite = false; });
 
 console.log('⑨ 索引は足すだけ');
-const r9 = await pg.evaluate(id => window.wkAiNoteGen(id, { silent: true }), C);
+const r9 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), C);
 const i9 = await fsGet('ainoteIndex');
 ck('2本目を作っても1本目の欄が残る', r9.ok && i9.items[A] && i9.items[C] && i9.items[C].head === '核心その1' && i9.items[A].head === '核心その3', i9);
 ck('書き込みは全部 merge（ほかの欄を消さない書き方）', await pg.evaluate(() => window.__fsLog.filter(x => x[0] === 'set').every(x => x[2] === true)));
@@ -221,6 +242,34 @@ ck('畳むと中身が隠れ、見出しに題', g10.body && g10.sum === '核心
 await pg.evaluate(() => window.wkVpFold('note'));
 ck('ここまで動画の中身（題・メモ・ブックマーク・タグ）は1文字も同じ', await vids() === before);
 
+console.log('⑫ 範囲を選んで作る・テイスト・消す');
+const NOTE3 = { headline: '範囲の核心', lead: 'x', map: false, table: { cols: ['パス', '閉め方'], rows: [['上を回る', '膝を肩へ'], ['下をくぐる', '腰を伸ばす']] },
+  sections: [{ type: 'theory', name: '足を腰より上に置く', start: '5:00', end: '5:09', why: '本文の段落', clips: [{ text: '説明', t: '5:00', e: '5:09' }, { text: '範囲の外', t: '1:30', e: '1:39' }], steps: [] }],
+  pitfalls: [{ bad: '膝をそろえる', result: '横に倒される' }], common: [], check: [] };
+await reply(NOTE3);
+const all0 = JSON.stringify((await fsGet('ainote_' + A)).note);
+n = await calls();
+await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
+for (const k of ['0', '1']) { await pg.evaluate(k => { const c = document.querySelector(`#vp-an-pick input[data-k="${k}"]`); if (c.checked !== (k === '1')) c.click(); }, k); await wait(60); }
+await pg.click('#vp-an-pick [data-taste="plain"]'); await shot('6-pick'); await pg.click('#vp-an-pick [data-ok]'); await wait(700); await shot('7-two-parts');
+const c12 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
+ck('選んだブックマークの範囲の字幕だけを渡す（範囲・テイストつき）', await calls() === n + 1 && c12.range === '2:00〜20:00' && c12.taste === 'plain' && /\[5:00\]/.test(c12.transcript) && !/\[1:30\]/.test(c12.transcript) && !/\[0:01\]/.test(c12.transcript), c12 && { r: c12.range, t: c12.taste, tr: c12.transcript });
+const d12 = await fsGet('ainote_' + A), p12 = d12.parts && d12.parts.r120_1200;
+ck('その範囲の1欄（parts.r120_1200）に入る・動画全体の解説はそのまま', p12 && p12.a === 120 && p12.b === 1200 && p12.label === '姿勢' && p12.taste === 'plain' && p12.note.headline === '範囲の核心' && JSON.stringify(d12.note) === all0, d12 && { parts: d12.parts && Object.keys(d12.parts) });
+ck('範囲の外の時刻は捨てる・表と間違えやすいポイントを保存', p12 && p12.note.sections[0].clips.length === 1 && p12.note.table.rows.length === 2 && p12.note.pitfalls.length === 1, p12 && p12.note);
+ck('テイストはこの端末に覚える', await pg.evaluate(() => localStorage.getItem('wk_ainoteTaste')) === 'plain');
+const v12 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { parts: [...el.querySelectorAll('.an-part')].map(p => p.dataset.anPart), tb: el.querySelectorAll('.an-tb tr').length, clip: el.querySelector('[data-an-part="r120_1200"] .an-clips .an-rg')?.textContent, pit: el.querySelectorAll('.an-pit li').length, why: el.querySelector('[data-an-part="r120_1200"] .an-why')?.textContent }; }, A);
+ck('欄に2件（動画全体 → 範囲）・表・場面の札（名前つき）・本文の段落', v12.parts.join() === 'all,r120_1200' && v12.tb === 3 && /5:00–5:09/.test(v12.clip) && /説明/.test(v12.clip) && v12.pit === 1 && v12.why === '本文の段落', v12);
+ck('索引は件数つき', (await fsGet('ainoteIndex')).items[A].n === 2);
+const rg = await pg.evaluate(() => { const K = window._wkAiNoteKit; const arr = [{ t: 0, label: 'a' }, { t: 60, label: 'b' }, { t: 200, label: 'c' }, { t: 300, label: 'd' }]; return [K.rangesOf(arr, new Set([0, 1, 3]), 400), K.rangesOf(arr, new Set([3]), 0)]; });
+ck('隣り合うものは1つの範囲につなぐ・最後は動画の終わり（長さが分からなければ字幕の最後まで）', JSON.stringify(rg) === JSON.stringify([[{ a: 0, b: 200, label: 'a ／ b' }, { a: 300, b: 400, label: 'd' }], [{ a: 300, b: null, label: 'd' }]]), rg);
+dialogs = 0; await pg.click(`#vp-note-${A} [data-an-del="r120_1200"]`); await wait(200);
+ck('「消す」は確かめる。やめれば消えない', dialogs === 1 && !!(await fsGet('ainote_' + A)).parts.r120_1200, { dialogs });
+await pg.evaluate(id => window.wkAiNoteDel(id, 'r120_1200', { yes: true }), A); await wait(200);
+const d12b = await fsGet('ainote_' + A);
+ck('消えるのはその範囲の1欄だけ（動画全体の解説は残る）', !d12b.parts.r120_1200 && JSON.stringify(d12b.note) === all0 && await pg.evaluate(id => document.querySelectorAll(`#vp-note-${id} .an-part`).length, A) === 1, d12b && Object.keys(d12b));
+ck('ここまで動画の中身は1文字も同じ', await vids() === before);
+
 console.log('⑪ ⚙ の AI・オーナーでない人');
 const rows = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => res(get())).map(r => ({ k: r.k, dis: r.dis, go: r.go, st: r.st })); const r = get(); setTimeout(() => res(get()), 600); }), A);
 const rn = rows.find(r => r.k === 'note');
@@ -231,7 +280,7 @@ await pg.evaluate(() => { window.__owner = false; });
 await open(B);
 ck('オーナーでなければ、解説の無い動画に欄を出さない', await pg.evaluate(id => document.getElementById('vp-note-row-' + id).style.display === 'none', B));
 n = await calls(); ns = await sets();
-const r11 = await pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), A);
+const r11 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, yes: true, silent: true }), A);
 ck('オーナーでなければ作れない（AI を呼ばない・書かない）', !r11.ok && await calls() === n && await sets() === ns, r11);
 ck('AI の行にも出ない', await pg.evaluate(id => !window.wkAiRows(id, () => {}).some(r => r.k === 'note'), A));
 
