@@ -413,8 +413,11 @@ const ms16 = await pg.evaluate(() => window.__calls.map(c => c.model).sort().joi
 const d16 = await fsGet('ainote_' + A);
 ck('1回押すと Flash と Pro の両方を頼み、両方が別の欄に入る（Flash の動画全体は note・Pro は all_pro）', r16 && r16.ok && r16.n === 2 && ms16 === 'flash,pro' && d16.note.title === 'flash' && d16.noteModel === 'Flash' && d16.parts.all_pro.note.title === 'pro' && d16.parts.all_pro.model === 'Pro' && Math.abs(r16.cost - 0.1) < 1e-9, { r16, ms16, keys: Object.keys(d16.parts || {}) });
 ck('ほかの範囲の解説は書き換えない', JSON.stringify(d16.parts.r0_100.note) === flashBefore);
-const lab16 = await pg.evaluate(() => [...document.querySelectorAll('.an-model')].map(x => x.textContent));
-ck('見出しにモデルの札（Flash と Pro が並ぶ）', lab16.includes('Pro') && lab16.includes('Flash'), lab16);
+const tab16 = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent }));
+ck('同じ範囲の Flash と Pro は1つにまとめ「Flash ｜ Pro」の切り替え・最初は Flash（v53.221）', tab16.tabs.join() === 'Flash*,Pro' && tab16.hl === 'flash', tab16);
+await pg.evaluate(() => [...document.querySelectorAll('.an-mtabs button')].find(b => b.textContent === 'Pro').click()); await wait(150);
+const tab16b = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent, model: document.querySelector('.an-mtabs + .an-part .an-model')?.textContent }));
+ck('Pro を押すと Pro の解説に切り替わる・データは変えない', tab16b.tabs.join() === 'Flash,Pro*' && tab16b.hl === 'pro' && tab16b.model === 'Pro', tab16b);
 // 片方だけ失敗しても、できた方は保存する
 await pg.evaluate(() => { window.__calls.length = 0; window.__reply = body => body.model === 'pro' ? { summary: '' , error: 'Pro は混んでいます' } : { summary: JSON.stringify({ title: 'f2', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.02 }; });
 const r16b = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 'x' }], model: 'both', yes: true, silent: true }), A);

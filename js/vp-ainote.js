@@ -275,6 +275,7 @@
       ${noSub ? `<small class="an-warn">この動画には字幕がまだありません。押すと、先に字幕を作ってから解説を作ります。</small>` : ''}
       <button type="button" class="an-btn an-go" data-an-gen ${busy ? 'disabled' : ''}>${has ? '＋ ほかの範囲の解説を作る' : '範囲を選んで解説を作る'}</button></div>`;
   }
+  const mtab = {};   // 同じ範囲の Flash／Pro のどちらを見ているか（動画id|範囲 → key・画面の中だけ）
   function render(id) {
     const row = document.getElementById('vp-note-row-' + id), el = document.getElementById('vp-note-' + id);
     if (!row || !el) return;
@@ -287,7 +288,18 @@
     if (show) {
       if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '講師の主張を抜き出してから書くので、2〜5分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
       else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${/^all/.test(k) ? (k === 'all_pro' ? '（Pro）' : '') : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜' + (/_pro$/.test(k) ? '・Pro' : '') + '）'}</button>`).join('') : ''}</div>`;
-      if (parts.length) h += parts.map(p => partHTML(id, p, parts.length === 1)).join('');
+      // 同じ範囲の Flash と Pro は1つにまとめ、上の「Flash ｜ Pro」で切り替える（v53.221・オーナー「両方作れって依頼したのにプロしか出てないぞ」。
+      // 縦に2つ並べていたので、長い方の下に隠れて見えなかった）。どちらを見ているかは画面の中だけ（mtab）
+      if (parts.length) {
+        const groups = [];
+        parts.forEach(p => { const g = p.key.replace(/_pro$/, ''); const x = groups.find(o => o.g === g); if (x) x.ps.push(p); else groups.push({ g, ps: [p] }); });
+        h += groups.map(({ g, ps }) => {
+          if (ps.length < 2) return partHTML(id, ps[0]);
+          ps.sort((x, y) => (/_pro$/.test(x.key) ? 1 : 0) - (/_pro$/.test(y.key) ? 1 : 0));
+          const cur = ps.find(p => p.key === mtab[id + '|' + g]) || ps[0];
+          return `<div class="an-mtabs">${ps.map(p => `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${esc(p.model || (/_pro$/.test(p.key) ? 'Pro' : 'Flash'))}</button>`).join('')}<small>同じ範囲を ${ps.map(p => esc(p.model || (/_pro$/.test(p.key) ? 'Pro' : 'Flash'))).join('と')}で作りました。押すと切り替わります</small></div>` + partHTML(id, cur);
+        }).join('');
+      }
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
       else if (st && st.load === 'err') h += `<div class="an-empty"><span>解説を読み込めませんでした。</span><button type="button" class="an-btn" data-an-retry>もう一度読み込む</button></div>`;
       else if (isOwner() && !(busy && busy.id === id)) h += addHTML(id, parts.length > 0);
@@ -624,6 +636,8 @@
   document.addEventListener('click', e => {
     const box = e.target.closest?.('.vp-an[data-vid]'); if (!box) return;
     const id = box.dataset.vid, here = window.openVPanelId === id;
+    const mt = e.target.closest('[data-an-mt]');
+    if (mt) { const [g, k] = mt.dataset.anMt.split('|'); mtab[id + '|' + g] = k; render(id); return; }
     const lp = e.target.closest('[data-an-lp]');
     if (lp) {   // 区間の札: くり返し再生（もう一度押すと止まる）。ほかの動画ならその位置から開く
       const [a, b] = lp.dataset.anLp.split('|').map(Number);
