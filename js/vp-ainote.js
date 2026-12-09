@@ -35,9 +35,12 @@
 
   // モデルの比較（v53.216・オーナー「プロとの比較をしてもいい」）: 作る前の窓で Flash／Pro。選んだものはこの端末だけ（wk_ainoteModel）。
   // Pro で作った解説は範囲の欄の名前に _pro を付けて別に持つ（同じ範囲の Flash の解説を消さない＝並べて比べられる）
+  // v53.217（オーナー「めんどくさいから1回でできるようにしろ」）: 「両方」を足して既定にした。1回押すと同じ範囲を Flash と Pro で同時に作る（料金は両方ぶん）
   const MODELS = { flash: 'Flash', pro: 'Pro' };
-  const modelGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteModel') || ''; } catch (_) {} return MODELS[k] ? k : 'flash'; };
-  const modelSet = k => { if (MODELS[k]) try { localStorage.setItem('wk_ainoteModel', k); } catch (_) {} };
+  const PICKS = { both: '両方（比べる）', flash: 'Flash', pro: 'Pro' };
+  const modelsOf = k => k === 'both' ? ['flash', 'pro'] : [k];
+  const modelGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteModel') || ''; } catch (_) {} return PICKS[k] ? k : 'both'; };
+  const modelSet = k => { if (PICKS[k]) try { localStorage.setItem('wk_ainoteModel', k); } catch (_) {} };
   const keyOfRange = (r, model) => (r.all ? (model === 'pro' ? 'all_pro' : 'all') : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`) + (model === 'pro' && !r.all ? '_pro' : '');
   // テイストの選択（v53.201〜214）は v53.215 で無くした（オーナーの見本の形1つ）。前に作った解説の taste は保存に残るが読まない
 
@@ -373,7 +376,7 @@
           ? `<div class="an-pick-all">${D.dur ? `<span>動画の最初から最後まで（${fmt(D.dur)}）を1つの解説にします。</span>` : '<span>動画の最初から最後までを1つの解説にします。</span>'}${have.has(keyOfRange({ all: true }, model)) ? '<small>動画全体の解説はもうあります。作ると入れ替わります。</small>' : ''}<small>長い動画は、仕切りやブックマークで分けて作るほうが細かい解説になります。</small></div>`
           : arr.length ? arr.map((x, k) => `<label class="an-pick-r${sel[mode].has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${sel[mode].has(k) ? 'checked' : ''}><em>${fmt(x.t)}</em><span ${U}>${esc(x.label || '（名前なし）')}</span>${x.star ? `<i>${'★'.repeat(Math.min(3, x.star))}</i>` : ''}</label>`).join('')
           : `<div class="an-pick-all"><span>${mode === 'div' ? 'この動画には仕切りがありません。' : 'この動画にはブックマークがありません。'}</span></div>`;
-        const dup = rs.filter(r => !r.all && have.has(keyOfRange(r, model))).length;
+        const dup = rs.filter(r => !r.all && modelsOf(model).some(m => have.has(keyOfRange(r, m)))).length;
         bg.innerHTML = `<div class="an-pick" role="dialog">
           <div class="an-pick-hd"><b>📖 解説を作る</b><small>選んだ範囲の字幕だけを AI に渡します。メモには書きません。</small></div>
           <div class="an-pick-sc">
@@ -382,8 +385,8 @@
             ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
             <div class="an-pick-list">${list}</div>
             <div class="an-pick-lb">モデル（比較用）</div>
-            <div class="an-pick-seg">${Object.keys(MODELS).map(k => `<button type="button" data-model="${k}" class="${model === k ? 'on' : ''}">${MODELS[k]}</button>`).join('')}</div>
-            <small class="an-pick-note">Pro で作った解説は Flash の解説と別に残ります（同じ範囲を並べて比べられます）。Pro は料金が高めです。</small>
+            <div class="an-pick-seg">${Object.keys(PICKS).map(k => `<button type="button" data-model="${k}" class="${model === k ? 'on' : ''}">${PICKS[k]}</button>`).join('')}</div>
+            <small class="an-pick-note">${model === 'both' ? '同じ範囲を Flash と Pro で同時に作り、並べて出します。料金は両方ぶんかかります。' : 'Pro で作った解説は Flash の解説と別に残ります（同じ範囲を並べて比べられます）。Pro は料金が高めです。'}</small>
           </div>
           <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
@@ -446,15 +449,15 @@
     if (stOf(id)?.load !== 'ok') return say('今の解説を確かめられませんでした。通信を確かめて、もう一度お試しください');
     if (busy) return say('解説を作成中です');
     let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = '';   // v53.215 からテイストは選ばない
-    let model = MODELS[opt.model] ? opt.model : modelGet();
+    let model = PICKS[opt.model] ? opt.model : modelGet();
     if (!ranges) {
       const pick = await pickDialog(id); if (!pick) return { ok: false, skipped: true };
-      ranges = pick.ranges; if (MODELS[pick.model]) model = pick.model;
+      ranges = pick.ranges; if (PICKS[pick.model]) model = pick.model;
       if (busy) return say('解説を作成中です');
     }
-    const keyFor = r => keyOfRange(r, model);
+    const models = modelsOf(model);
     const doc0 = stOf(id)?.doc || null;
-    if (opt.confirm && !opt.yes && ranges.some(r => partOf(doc0, keyFor(r))) && !window.confirm('この解説を作り直しますか？\n今の解説は、新しいものができたら入れ替わります。')) return { ok: false, skipped: true };
+    if (opt.confirm && !opt.yes && ranges.some(r => models.some(m => partOf(doc0, keyOfRange(r, m)))) && !window.confirm('この解説を作り直しますか？\n今の解説は、新しいものができたら入れ替わります。')) return { ok: false, skipped: true };
 
     // 字幕が無ければ、先に字幕を作る（v53.209・オーナー「字幕がない場合は先に字幕をつくるようにして」）。
     // 自動ブックマークの「字幕から検出」と同じ: 聞くこと（範囲・テイスト）を全部終えてから、字幕生成を引数なし＝ボタンを押したのと同じに呼ぶ。
@@ -484,16 +487,10 @@
       // Drive は作った直後の字幕ファイルが検索にまだ出ないことがあるので、空なら一度だけ待って読み直す（自動ブックマークと同じ）
       if (madeSub && !(tr && tr.text)) { await new Promise(r => setTimeout(r, 1500)); tr = await kit().transcript(v, gdToken); }
       if (!(tr && tr.text)) throw new Error(madeSub ? '字幕は作成できました。まだ読み込めないので、もう一度「解説を作る」を押してください' : '字幕を読み込めませんでした');
-      const dur = Number(v.duration) || 0;
-      for (let i = 0; i < ranges.length; i++) {
-        const r = ranges[i]; busy.i = i + 1; jset(); render(id);
+      // 1つの範囲を1つのモデルで作る（AI に頼んで読むまで）。保存は後で1つずつ（画面の中の控えを同時に書き換えない）
+      const ask = async (r, a, b, text, model) => {
+        const rkey = keyOfRange(r.all ? r : { a, b }, model), tag = models.length > 1 ? `${MODELS[model]}: ` : '';
         try {
-          let text = tr.text, a = null, b = null;
-          if (!r.all) {
-            const sl = sliceTranscript(tr.text, r.a, r.b);
-            if (!sl.text) throw new Error('この範囲に字幕がありません');
-            text = sl.text; a = Math.round(r.a); b = Math.round(r.b != null ? r.b : sl.last + 10);
-          }
           // 字幕だけを渡す（引き継ぎ書「解説の本体は字幕から作り、映像の読み込みは任意の追加処理（フェーズ2）」）
           const res = await fetch('/api/ai-summary', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -502,7 +499,6 @@
               title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '' }),
           });
           const d = await res.json().catch(() => ({}));
-          const rkey = keyFor(r.all ? r : { a, b });
           (raws[id] || (raws[id] = {}))[rkey] = { text: d.raw1 ? `【1段目：講師の主張の抜き出し】\n${d.raw1}\n\n【2段目：ノート】\n${d.raw2 || d.summary || d.error || ''}` : String(d.summary || d.error || ''), model: d.model || '', usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
           if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
@@ -514,20 +510,38 @@
           cost += Number(d.costUsd) || 0;
           const note = normNote(parsed, r.all ? { dur } : { dur, a, b });
           if (!note) { raws[id][rkey].err = '解説のパートが1つも読み取れませんでした'; throw new Error('AI が解説を返しませんでした（「AI の返事」で中身を見られます）'); }
-          if (user()?.uid !== u.uid) throw new Error('アカウントが変わったので保存しませんでした');
-          const key = rkey, at = Date.now(), md = MODELS[model], clipped = !!(d.clipped || (r.all && tr.clipped));
-          const cur = stOf(id)?.doc || null, prev = partOf(cur, key);
-          // その範囲の欄だけを、全部そろえて書く（前の欄が残らない）。ほかの範囲・ほかの欄には触らない
-          const base = { v: VER, vid: id, title: v.title || '', at };
-          // 動画全体を Pro で作ったときも parts に入れる（all_pro・a=0／b=長さ）。Flash の動画全体（note）を消さない
-          const patch = key === 'all' ? Object.assign(base, { note, noteAt: at, noteModel: md, taste, clipped })
-            : Object.assign(base, { parts: { [key]: { a: r.all ? 0 : a, b: r.all ? Math.round(dur) : b, label: r.all ? '' : String(r.label || ''), at, taste, model: md, clipped, note } } });
-          await ref(u.uid, id).set(patch, { merge: true });
-          const next = cur ? clone(cur) : {};
-          if (key === 'all') Object.assign(next, patch); else { Object.assign(next, base); next.parts = Object.assign({}, next.parts, patch.parts); }
-          S.set(SK, { load: 'ok', doc: next, p: Promise.resolve(next) });
-          made.push({ key, at, prev });
-        } catch (e) { console.warn('[ainote] 失敗:', e); errs.push((r.all ? '' : `${fmt(r.a)}〜: `) + (e?.message || String(e))); }
+          return { ok: true, rkey, model, note, clipped: !!(d.clipped || (r.all && tr.clipped)) };
+        } catch (e) { console.warn('[ainote] 失敗:', e); return { ok: false, msg: (r.all ? '' : `${fmt(r.a)}〜: `) + tag + (e?.message || String(e)) }; }
+      };
+      const dur = Number(v.duration) || 0;
+      for (let i = 0; i < ranges.length; i++) {
+        const r = ranges[i]; busy.i = i + 1; jset(); render(id);
+        let text = tr.text, a = null, b = null;
+        if (!r.all) {
+          const sl = sliceTranscript(tr.text, r.a, r.b);
+          if (!sl.text) { errs.push(`${fmt(r.a)}〜: この範囲に字幕がありません`); continue; }
+          text = sl.text; a = Math.round(r.a); b = Math.round(r.b != null ? r.b : sl.last + 10);
+        }
+        // モデルが2つなら同時に頼む（待ち時間を倍にしない）
+        const outs = await Promise.all(models.map(m => ask(r, a, b, text, m)));
+        for (const o of outs) {
+          if (!o.ok) { errs.push(o.msg); continue; }
+          try {
+            if (user()?.uid !== u.uid) throw new Error('アカウントが変わったので保存しませんでした');
+            const key = o.rkey, at = Date.now(), md = MODELS[o.model], clipped = o.clipped, note = o.note;
+            const cur = stOf(id)?.doc || null, prev = partOf(cur, key);
+            // その範囲の欄だけを、全部そろえて書く（前の欄が残らない）。ほかの範囲・ほかの欄には触らない
+            const base = { v: VER, vid: id, title: v.title || '', at };
+            // 動画全体を Pro で作ったときも parts に入れる（all_pro・a=0／b=長さ）。Flash の動画全体（note）を消さない
+            const patch = key === 'all' ? Object.assign(base, { note, noteAt: at, noteModel: md, taste, clipped })
+              : Object.assign(base, { parts: { [key]: { a: r.all ? 0 : a, b: r.all ? Math.round(dur) : b, label: r.all ? '' : String(r.label || ''), at, taste, model: md, clipped, note } } });
+            await ref(u.uid, id).set(patch, { merge: true });
+            const next = cur ? clone(cur) : {};
+            if (key === 'all') Object.assign(next, patch); else { Object.assign(next, base); next.parts = Object.assign({}, next.parts, patch.parts); }
+            S.set(SK, { load: 'ok', doc: next, p: Promise.resolve(next) });
+            made.push({ key, at, prev });
+          } catch (e) { console.warn('[ainote] 失敗:', e); errs.push((r.all ? '' : `${fmt(r.a)}〜: `) + (models.length > 1 ? `${MODELS[o.model]}: ` : '') + (e?.message || String(e))); }
+        }
       }
     } catch (e) { console.warn('[ainote] 失敗:', e); errs.push(e?.message || String(e)); }
     busy = null;
