@@ -1273,16 +1273,18 @@ async function _jsonOrErr(res, what) {
 // v53.219（オーナー「なんで正しくない料金を表示すんだよ」）: Google は 2.5 Flash を 2026-12-01 で廃止し、2.5 の名前の呼び出しを
 // gemini-3.8-flash に回してその単価で請求している。3.8 Flash は 2026-12-31 まで 入力$0.75／出力$3.75、2027-01-01 から $1.50／$7.50（検索結果から・
 // ai.google.dev はこの環境から開けず未確認）。前の単価（$0.30／$2.50）が環境変数に残っていても使わない（古い値で安く見せない）。
-// 音声入力の単価は見つからなかったので、今までの $1.00（環境変数 GEMINI_PRICE_AUDIO で上書き可）のまま＝動画を送る字幕生成の概算だけ未確認
+// 音声入力も文字と同じ単価（v53.220・Google Cloud の価格表「input (text, image, video, audio)」と OpenRouter の「Input Audio」が同じ $0.75）。
+// 環境変数 GEMINI_PRICE_AUDIO も読まない（前の $1.00 が残っていても使わない）
 function _flashPrice(now) {
-  return (now || Date.now()) >= Date.UTC(2027, 0, 1) ? { in: 1.5, out: 7.5 } : { in: 0.75, out: 3.75 };
+  const p = (now || Date.now()) >= Date.UTC(2027, 0, 1) ? { in: 1.5, out: 7.5 } : { in: 0.75, out: 3.75 };
+  p.audio = p.in; return p;
 }
 function _estimateCostUsd(env, usage, price) {
   if (!usage) return null;
   // price: モデルを呼び出しごとに変えたとき（解説ノートの Pro）の単価 {in, out}（100万トークンあたりドル）
   const fp = _flashPrice();
   const pIn    = price ? price.in  : fp.in;
-  const pAudio = parseFloat(env.GEMINI_PRICE_AUDIO || '1.00');
+  const pAudio = price ? price.in : fp.audio;
   const pOut   = price ? price.out : fp.out;
   let audio = 0;
   for (const d of (usage.promptTokensDetails || [])) {

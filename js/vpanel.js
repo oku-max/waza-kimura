@@ -4991,10 +4991,10 @@ function _subGenPayload() {
 
 // 3.8 Flash の単価（100万トークンあたりドル・v53.219）。サーバーの _flashPrice と同じ値。
 // Google は 2.5 Flash を廃止し 3.8 Flash の単価で請求している: 2026年中 入力$0.75／出力$3.75、2027-01-01 から $1.50／$7.50。
-// 音声入力の単価は見つからなかったので今までの $1.00 のまま（動画を送る字幕生成の概算だけ未確認）
+// 音声入力も文字と同じ単価（v53.220・Google Cloud の価格表と OpenRouter が同じ $0.75）
 window.wkFlashPrice = function () {
   const p = Date.now() >= Date.UTC(2027, 0, 1) ? { in: 1.5, out: 7.5 } : { in: 0.75, out: 3.75 };
-  p.audio = 1.00; return p;
+  p.audio = p.in; return p;
 };
 // 字幕生成の概算コスト(USD)。動画を送るので尺に比例する
 // （低解像度 66トークン/秒・音声 32トークン/秒・出力 約11トークン/秒）。

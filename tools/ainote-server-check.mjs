@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = fs.readFileSync(path.join(ROOT, '_worker' + '.js'), 'utf8');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ainote-srv-')), 'w.mjs');
-fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE };\n');
+fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE, _estimateCostUsd as __cost };\n');
 let fail = 0;
 const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`); if (!ok) { fail++; if (info !== undefined) console.log('    ', JSON.stringify(info).slice(0, 600)); } };
 
@@ -85,6 +85,10 @@ ck('知らない名前は Flash のまま', urls.every(u => !/pro/.test(u)), url
 
 console.log('④ お手本の形');
 const S = W.__SAMPLE;
+console.log('⑥ 料金の概算（v53.220）: 音声も文字と同じ単価・古い環境変数を読まない');
+const cA = W.__cost({ GEMINI_PRICE_IN: '0.30', GEMINI_PRICE_OUT: '2.50', GEMINI_PRICE_AUDIO: '1.00' }, { promptTokenCount: 1e6, candidatesTokenCount: 1e6, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 4e5 }] });
+const exp = Date.now() >= Date.UTC(2027, 0, 1) ? 1.5 + 7.5 : 0.75 + 3.75;
+ck('音声40万＋文字60万の入力・出力100万＝ 入力の単価×100万＋出力の単価×100万（音声も同じ単価・環境変数の古い値は使わない）', Math.abs(cA - exp) < 1e-6, { cA, exp });
 ck('お手本は見本の5パート・札つき・from つき・AI の補足に印', S.sections.length === 5 && S.sections.every(x => x.name && x.body && x.clips.length && x.from.length) && /\{\{/.test(S.title) && S.table.by === 'ai', S.sections.map(x => x.name));
 
 console.log(fail ? `\n✗ ${fail}件 失敗` : '\n✓ 解説ノートのサーバー: すべて通過');
