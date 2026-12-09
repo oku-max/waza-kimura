@@ -1028,12 +1028,46 @@ ${JSON.stringify(AINOTE_FORM)}
 字幕（時刻と細部の確認用）：
 ${text}`;
 }
+// v53.226: オーナーの画面の1段目の返事が、中身は全部あるのに閉じかっこが1つ足りず（`["7:05","7:28"]}]` の `]` 抜け）読めなかった。
+// かっこの対応だけを直して読み直す（文字列の中は触らない・中身は足さない）。それでも読めなければ今までどおり null。
+function _jsonBalance(t) {
+  const st = []; let out = '', inS = false, esc = false;
+  for (const ch of t) {
+    if (inS) { out += ch; if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; continue; }
+    if (ch === '"') { inS = true; out += ch; continue; }
+    if (ch === '{' || ch === '[') { st.push(ch); out += ch; continue; }
+    if (ch === '}' || ch === ']') {
+      const want = ch === '}' ? '{' : '[';
+      if (!st.includes(want)) continue;                          // 対応する開きが無い閉じは捨てる
+      while (st.length && st[st.length - 1] !== want) out += st.pop() === '{' ? '}' : ']';  // 足りない閉じを足す
+      st.pop(); out += ch; continue;
+    }
+    out += ch;
+  }
+  while (st.length) out += st.pop() === '{' ? '}' : ']';
+  return out;
+}
 function _aiNoteJson(s) {
   const t = String(s || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
   try { return JSON.parse(t); } catch (_) {}
   const m = t.match(/[\[{][\s\S]*[\]}]/); if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
+  try { return JSON.parse(_jsonBalance(m ? m[0] : t)); } catch (_) {}
   return null;
 }
+// 1段目の形を Gemini に守らせる（responseSchema。かっこの崩れそのものを起こさせない）
+const _AINOTE_S1_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    claims: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      text: { type: 'STRING' },
+      kind: { type: 'STRING', enum: ['主張', '実演', '実戦', '但し書き'] },
+      at: { type: 'ARRAY', items: { type: 'ARRAY', items: { type: 'STRING' } } },
+    }, required: ['text', 'kind', 'at'], propertyOrdering: ['text', 'kind', 'at'] } },
+    core: { type: 'STRING' },
+  },
+  required: ['claims', 'core'],
+  propertyOrdering: ['claims', 'core'],
+};
 // モデルの比較（v53.216・オーナー「プロとの比較をしてもいい」）: 画面が model:'pro' を送ったときだけ Pro。単価は100万トークンあたりのドル
 // v53.218: gemini-2.5-pro は Google が新しい利用者に出さなくなった（オーナーの画面の返事「This model … is no longer available to new users」）。
 // 候補を順に試す。使えないモデルの返事（エラー）は何も書かれていないので、次を試しても料金は増えない。
@@ -1045,11 +1079,14 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price } : {});
   // ① 講師の主張を抜き出す（Pro はモデルが使えなければ次の候補へ。決まったモデルを②③でも使う）
   const p1 = [{ text: _aiNoteStep1Prompt(ctx, text, range) }];
-  let r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
+  const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA });
+  let r1 = await _geminiGenerate(env, p1, o1());
   for (let i = 1; M && i < M.models.length && _aiNoteNoModel(r1); i++) {
     opt.model = M.models[i];
-    r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
+    r1 = await _geminiGenerate(env, p1, o1());
   }
+  // 形の指定（schema）を Google が受け付けなかった（4xx・何も書かれていない）ときだけ、指定なしで1回呼び直す
+  if (r1.error && !r1.quota && r1.status >= 400 && r1.status < 500 && !_aiNoteNoModel(r1)) r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
   if (r1.error) return jsonRes(r1, 502);
   let s1 = _aiNoteJson(r1.summary);
   if (Array.isArray(s1)) s1 = s1[0];
@@ -1166,7 +1203,8 @@ async function _geminiGenerate(env, parts, opts) {
   const r = await _geminiGenerateAt(env, parts, o, model);
   // 呼び直すのは、Google が受け付けずに返した（4xx・何も書かれていない＝料金なし）ときだけ。書き始めた後の失敗・枠切れでは呼び直さない。
   // 一度通らなかったら、このサーバーの中では以後 2.5 の名前で呼ぶ（毎回むだに試さない）
-  if (!o.model && model === FLASH_MODEL && r.error && !r.quota && r.status >= 400 && r.status < 500) { _flashDown = true; return _geminiGenerateAt(env, parts, o, 'gemini-2.5-flash'); }
+  // v53.226: 呼び直すのは「そのモデルが無い」と言われたときだけ（形の指定が通らなかった等の 400 でモデルを落とさない）
+  if (!o.model && model === FLASH_MODEL && r.error && !r.quota && r.status >= 400 && r.status < 500 && (r.status === 404 || _aiNoteNoModel(r))) { _flashDown = true; return _geminiGenerateAt(env, parts, o, 'gemini-2.5-flash'); }
   return r;
 }
 async function _geminiGenerateAt(env, parts, o, model) {

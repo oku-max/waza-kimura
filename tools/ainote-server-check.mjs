@@ -16,11 +16,11 @@ const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`);
 
 const sent = [];
 let replies = [];
-const temps = []; let deny = null;   // deny: このモデル名を呼ぶと「新しい利用者には出さない」の 404 を返す
+const temps = [], cfgs = []; let deny = null;   // deny: このモデル名を呼ぶと「新しい利用者には出さない」の 404 を返す
 globalThis.fetch = async (url, o) => {
   const body = JSON.parse(o.body);
   if (deny && String(url).includes('/models/' + deny + ':')) return new Response(JSON.stringify({ error: { message: `This model models/${deny} is no longer available to new users.` } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
-  sent.push(body.contents[0].parts[0].text); temps.push(body.generationConfig.temperature);
+  sent.push(body.contents[0].parts[0].text); temps.push(body.generationConfig.temperature); cfgs.push(body.generationConfig);
   const text = replies.shift();
   const chunk = JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 10 } });
   return new Response(`data: ${chunk}\n\n`, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
@@ -90,6 +90,15 @@ deny = null;
 sent.length = 0; urls.length = 0; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'gpt-9' }));
 ck('知らない名前は Flash のまま', urls.every(u => !/pro/.test(u)), urls);
+
+console.log('⑦ 1段目の JSON の閉じかっこが崩れても読む（v53.226・オーナーの画面の返事そのまま）');
+const BROKEN = '{"claims":[{"text":"膝を肩に引き寄せる","kind":"主張","at":[["0:00","0:10"]]},{"text":"体は天井に向けたまま角度をつける","kind":"主張","at":[["6:53","7:05"],["7:05","7:28"]}],"core":"スペースを占有させない（3:15「…だからこそ、常に膝を]}を…」）"}';
+sent.length = 0; cfgs.length = 0; replies = [BROKEN, N(true)];
+({ status, d } = await call({}));
+const SB = (() => { try { return JSON.parse(d.summary); } catch (_) { return {}; } })();
+ck('閉じかっこが1つ足りない1段目でも主張を読み、2段目へ進む', status === 200 && sent.length === 2 && Array.isArray(SB.claims) && SB.claims.length === 2 && /7:28/.test(JSON.stringify(SB.claims[1])), { status, d: d.error || SB.claims });
+ck('文字列の中のかっこは触らない（core はそのまま）', SB.core === 'スペースを占有させない（3:15「…だからこそ、常に膝を]}を…」）', SB.core);
+ck('1段目は形を指定して頼む（responseSchema・主張の種類は4つだけ）', !!(cfgs[0] && cfgs[0].responseSchema && cfgs[0].responseSchema.properties.claims && /但し書き/.test(JSON.stringify(cfgs[0].responseSchema))) && !(cfgs[1] && cfgs[1].responseSchema), cfgs.map(c => !!c.responseSchema));
 
 console.log('④ お手本の形');
 const S = W.__SAMPLE;
