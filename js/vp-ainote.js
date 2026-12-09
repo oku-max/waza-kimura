@@ -19,7 +19,7 @@
 // 場面の札（1:28–1:51）を押すと、その区間をくり返し再生する（保存したループと同じ仕組み _vpDrillKit.loop。もう一度押すと止まる）。
 (function () {
   'use strict';
-  const PREFIX = 'ainote_', INDEX = 'ainoteIndex', VER = 4;
+  const PREFIX = 'ainote_', INDEX = 'ainoteIndex', VER = 5;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kit = () => window._vpNoteKit || {};
   const DK = () => window._vpDrillKit || {};
@@ -33,20 +33,7 @@
   const fmt = t => { t = Math.max(0, Math.floor(Number(t) || 0)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  // ── テイスト（サーバーの AINOTE_TASTES と同じ2つの名前。v53.212 オーナー決定） ──
-  // どちらも講師が言っていないことは足さない。違うのは言い方だけ。
-  // 前の3つ（deep/plain/drill）で作った解説は消さない。札が出ないだけ。
-  const TASTES = {
-    video:  { label: '動画に沿って', hint: '講師の言葉と順番のまま、分かりやすく並べ直します。例え話や言い換えは使いません。',
-              fit: '向いている動画：技の手順を順に見せていく動画',
-              ex: '肘は脇腹につけたままにします。離れると、相手に腕を取られます。' },
-    reword: { label: '言い換えて丁寧に', hint: '講師が言っていることを、別の言葉や例え話で言い換えて丁寧に説明します。中身は足しません。',
-              fit: '向いている動画：考え方や理由を言葉で話す動画（話が抽象的で分かりにくいもの）',
-              ex: '肘と脇腹のあいだに隙間を作らない、ということです。その隙間が、相手の手が入ってくる入口になります。講師の言う「腕を取られる」は、この入口から取られることです。' },
-  };
-  const TASTE_KEYS = Object.keys(TASTES);
-  const tasteGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteTaste') || ''; } catch (_) {} return TASTES[k] ? k : 'video'; };
-  const tasteSet = k => { if (TASTES[k]) try { localStorage.setItem('wk_ainoteTaste', k); } catch (_) {} };
+  // テイストの選択（v53.201〜214）は v53.215 で無くした（オーナーの見本の形1つ）。前に作った解説の taste は保存に残るが読まない
 
   // ── 状態（画面の中だけ） ──
   const S = new Map();      // uid|動画id → { load:'ing'|'ok'|'err', doc, p }
@@ -98,7 +85,9 @@
     const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/);
     return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
   }
-  const TYPES = ['theory', 'procedure', 'live', 'drill'];
+  // principle（v53.215・オーナーの見本「ニートゥチェスト解説ノート」の形）: 1パート＝1つの原則・本文・説明と実戦の区間の札
+  const TYPES = ['theory', 'procedure', 'live', 'drill', 'principle'];
+  const KINDS = ['主張', '実演', '実戦', '但し書き'];
   // lim: { dur, a, b }（動画の長さ・選んだ範囲）。範囲の外の時刻は使わない
   function normNote(raw, lim) {
     lim = typeof lim === 'number' ? { dur: lim } : (lim || {});
@@ -120,24 +109,44 @@
       return { text, t, e: t != null && e != null && e > t ? e : null };
     };
     const list = (v, n) => (Array.isArray(v) ? v : []).map(one).filter(Boolean).slice(0, n);
+    // 区間の札（v53.215）: AI は ["m:ss","m:ss","ラベル"]、保存は {text:ラベル, t, e}。ラベルは空でもよい
+    const clipOne = x => {
+      if (Array.isArray(x)) x = secOf(x[0]) != null ? { t: x[0], e: x[1], text: x[2] } : { text: x[0], t: x[1], e: x[2] };
+      if (!x || typeof x !== 'object') return null;
+      const t = T(x.t != null ? x.t : x.start); if (t == null) return null;
+      const e = T(x.e != null ? x.e : x.end);
+      return { text: str(x.text != null ? x.text : x.label, 60), t, e: e != null && e > t ? e : null };
+    };
+    const clipList = (v, n) => (Array.isArray(v) ? v : []).map(clipOne).filter(Boolean).slice(0, n);
+    // 講師の主張の一覧（1段目・v53.215）: ["主張","m:ss","m:ss","種類"]、保存は {text, t, e, k}
+    const claimList = v => (Array.isArray(v) ? v : []).map(x => {
+      const k = Array.isArray(x) ? x[3] : x && x.k;
+      const o = one(Array.isArray(x) ? [x[0], x[1], x[2]] : x); if (!o) return null;
+      o.k = KINDS.includes(k) ? k : '主張'; return o;
+    }).filter(Boolean).slice(0, 80);
     const sections = (Array.isArray(root.sections) ? root.sections : []).slice(0, 40).map(s => {
       if (!s || typeof s !== 'object') return null;
       const name = str(s.name != null ? s.name : s.title, 100);
       const steps = list(s.steps, 16);
-      const points = [...list(s.points, 12), ...list(s.demo, 8), ...list(s.clips, 6)].slice(0, 16);
+      // 型の無い（見本の形の）パートは principle: clips は区間の札として持つ。前の形の clips は今までどおり要点に入れる
+      const isP = s.type === 'principle' || (!s.type && !steps.length && Array.isArray(s.clips) && s.body != null);
+      const clips = isP ? clipList(s.clips, 4) : [];
+      const points = [...list(s.points, 12), ...list(s.demo, 8), ...(isP ? [] : list(s.clips, 6))].slice(0, 16);
       const ngIn = Array.isArray(s.ng) && (Array.isArray(s.ng[0]) || (s.ng[0] && typeof s.ng[0] === 'object')) ? s.ng[0] : s.ng;
       const ng = one(ngIn);
       const why = str(s.why != null ? s.why : s.body, 1800);
       const what = str(s.what, 900), principle = str(s.principle, 900), how = str(s.how, 900), reps = str(s.reps, 200), focus = str(s.focus, 600);
       if (!name || !(why || steps.length || points.length || what || how)) return null;
-      const type = TYPES.includes(s.type) ? s.type : (steps.length ? 'procedure' : 'theory');
-      const ts = [...steps, ...points, ng].filter(Boolean).flatMap(x => [x.t, x.e]).filter(t => t != null);
+      const type = isP ? 'principle' : TYPES.includes(s.type) ? s.type : (steps.length ? 'procedure' : 'theory');
+      const ts = [...steps, ...points, ...clips, ng].filter(Boolean).flatMap(x => [x.t, x.e]).filter(t => t != null);
       let a = T(s.start), b = T(s.end);
       if (a == null && ts.length) a = Math.min(...ts);
       if (b == null && ts.length) b = Math.max(...ts);
       if (a != null && b != null && b < a) b = null;
-      let shot = T(s.shot); if (shot == null) shot = ([...steps, ...points].find(p => p.t != null) || {}).t ?? a ?? null;
-      return { type, name, trig: str(s.trig != null ? s.trig : s.when, 140), shot, why, steps, points, ng, what, principle, how, reps, focus, a, b };
+      let shot = T(s.shot); if (shot == null) shot = ([...clips, ...steps, ...points].find(p => p.t != null) || {}).t ?? a ?? null;
+      const o = { type, name, trig: str(s.trig != null ? s.trig : s.when, 140), shot, why, steps, points, ng, what, principle, how, reps, focus, a, b };
+      if (isP) o.clips = clips;
+      return o;
     }).filter(Boolean);
     if (!sections.length) return null;
     let table = null;
@@ -146,7 +155,7 @@
       const cols = tb.cols.map(c => str(c, 40)).filter(Boolean).slice(0, 4);
       // Firestore は配列の中の配列を保存できないので、行は {c:[…]} の形で持つ
       const rows = tb.rows.map(r => ({ c: (Array.isArray(r) ? r : (r && Array.isArray(r.c) ? r.c : [])).slice(0, cols.length).map(c => str(c, 120)) })).filter(r => r.c.length === cols.length && r.c.some(Boolean)).slice(0, 8);
-      if (cols.length >= 2 && rows.length) table = { cols, rows };
+      if (cols.length >= 2 && rows.length) table = { cols, rows, by: tb.by === 'speaker' ? 'speaker' : tb.by === 'ai' ? 'ai' : '' };
     }
     // 間違えやすい点は文だけ（前の版の {bad, result}・{text} も文にする）
     const pit = x => typeof x === 'string' ? str(x, 260) : !x || typeof x !== 'object' ? '' : x.text != null ? str(x.text, 260) : x.bad ? str(x.bad, 200) + (x.result ? ' → ' + str(x.result, 200) : '') : '';
@@ -156,13 +165,16 @@
       pitfalls: (Array.isArray(root.pitfalls) ? root.pitfalls : []).map(pit).filter(Boolean).slice(0, 8),
       check: (Array.isArray(root.check) ? root.check : []).map(c => ({ q: str(c && c.q, 240), a: str(c && c.a, 800) })).filter(c => c.q && c.a).slice(0, 8),
       common: (Array.isArray(root.common) ? root.common : []).map(x => str(x, 300)).filter(Boolean).slice(0, 8),
+      clips: clipList(root.clips, 3), claims: claimList(root.claims), core: str(root.core, 400),
     };
   }
 
   // ── 描く ──（見本 index3／index2 の形: 見出し → 考えの説明 → 表 → パートごとに 場面写真・解説・ループつきの要点）
   // AI が書いた文には data-user-text（英語表示で訳さない）。見出し・ボタンの文字は訳す。
   const U = 'data-user-text';
-  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');   // **語** だけ太字にする（ほかの記号は文字のまま）
+  // {{…}} は AI の補足（講師は言っていない例え・整理・言い換え・補った前提）。v53.215 オーナー「区別する印はとりあえず入れてみる。実験的に」
+  const rich = s => esc(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="an-add" title="AI の補足（講師は言っていない）">$1</span>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const hasAdd = n => /\{\{[\s\S]+?\}\}/.test(JSON.stringify(n || {}));   // **語** だけ太字にする（ほかの記号は文字のまま）
   // ループの札: 押すとその区間をくり返し再生・もう一度押すと止まる。終わりが無ければ、その位置から15秒
   const loopOf = (t, e) => t == null ? null : [t, e != null && e > t ? e : t + 15];
   const chip = (t, e, label) => { const r = loopOf(t, e); if (!r) return '';
@@ -173,6 +185,7 @@
   const raws = {};
   // 型ごとの描き方（見本 index2＝手順・index3＝理論から移した。引き継ぎ書の「ノートの型」）
   const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map(x => `<li><span ${U}>${rich(x.text)}</span>${chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
+  const clipRow = arr => arr && arr.length ? `<div class="an-clips">${arr.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : '';
   const box = (lb, txt, cls) => txt ? `<div class="${cls || 'an-why'}"><b>${lb}</b><span ${U}>${rich(txt)}</span></div>` : '';
   function secHTML(id, s, i, n) {
     const head = `<h4 class="an-st" ${U}>${n > 1 ? `${i + 1}. ` : ''}${esc(s.name)}</h4>`;
@@ -181,6 +194,7 @@
     let body = '';
     if (s.type === 'procedure') body = box('なぜこの順番・この形か：', s.why) + lineList(s.steps, true) + lineList(s.points, false) + ng;
     else if (s.type === 'live') body = box('何が起きたか：', s.what) + box('どの原則が出ているか：', s.principle) + box('', s.why, 'an-body') + lineList([...s.steps, ...s.points], false) + ng;
+    else if (s.type === 'principle') body = (s.why ? `<p class="an-body" ${U}>${rich(s.why)}</p>` : '') + clipRow(s.clips) + ng;
     else if (s.type === 'drill') body = box('やり方：', s.how) + box('回数：', s.reps) + box('意識する点：', s.focus) + box('', s.why, 'an-body') + lineList(s.steps, true) + lineList(s.points, false) + ng;
     else body = (s.why ? `<p class="an-body" ${U}>${rich(s.why)}</p>` : '') + lineList(s.steps, true) + lineList(s.points, false) + ng;
     return `<section class="an-sec" id="an-s-${esc(id)}-${i}" data-type="${s.type}">${head}${trig}${body}</section>`;
@@ -195,17 +209,20 @@
     // 判断の地図（map のとき・各パートの使う場面 → 技の名前。押すとそのパートへ）
     const map = n.map && S.some(s => s.trig) ? `<ol class="an-map">${S.map((s, i) => `<li><span class="an-if" ${U}>${esc(s.trig || '')}</span><a href="#" data-an-go="${i}" ${U}>${esc(s.name)}</a></li>`).join('')}</ol>` : '';
     return `<div class="an-part" data-an-part="${K}">
-      <div class="an-part-h">${range}<span class="an-part-m">${TASTES[p.taste] ? `<span>${TASTES[p.taste].label}</span>` : ''}${when ? `<span class="an-date">${when}</span>` : ''}</span>
+      <div class="an-part-h">${range}<span class="an-part-m">${when ? `<span class="an-date">${when}</span>` : ''}</span>
         ${isOwner() ? `${rw ? `<button type="button" class="an-btn" data-an-raw="${K}">AI の返事</button>` : ''}<button type="button" class="an-btn" data-an-regen="${K}" ${busy ? 'disabled' : ''}>作り直す</button><button type="button" class="an-btn" data-an-del="${K}" ${busy ? 'disabled' : ''}>消す</button>` : ''}</div>
+      ${hasAdd(n) || (tb && tb.by === 'ai') ? '<p class="an-legend"><span class="an-add">点線の下線</span>＝AI の補足（講師は言っていない例え・整理・言い換え）</p>' : ''}
       ${n.title ? `<h3 class="an-hl" ${U}>${rich(n.title)}</h3>` : ''}
       ${n.lead ? `<p class="an-ld" ${U}>${rich(n.lead)}</p>` : ''}
-      ${tb ? `<div class="an-tbw"><table class="an-tb"><tr>${tb.cols.map(c => `<th ${U}>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.c.map(c => `<td ${U}>${rich(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
+      ${tb ? `<div class="an-tbw${tb.by === 'ai' ? ' an-tb-ai' : ''}">${tb.by === 'ai' ? '<small class="an-tb-by">この表は AI の整理です</small>' : ''}<table class="an-tb"><tr>${tb.cols.map(c => `<th ${U}>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.c.map(c => `<td ${U}>${rich(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
+      ${clipRow(n.clips)}
       ${map}
       <div class="an-rate"><span>速度</span>${[0.5, 0.75, 1].map(r => `<button type="button" data-an-rate="${r}" class="${rate === r ? 'on' : ''}">${r}×</button>`).join('')}<button type="button" data-an-looptog class="${loopOn ? 'on' : ''}">区間ループ</button></div>
       ${S.map((s, i) => secHTML(id, s, i, S.length)).join('')}
       ${n.pitfalls.length ? `<div class="an-pitbox"><h4>間違えやすいポイント</h4><ul>${n.pitfalls.map(x => `<li ${U}>${rich(typeof x === 'string' ? x : x.text || '')}</li>`).join('')}</ul></div>` : ''}
-      ${n.check.length ? `<h4>理解チェック</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${rich(c.a)}</p></details>`).join('')}` : ''}
+      ${n.check.length ? `<h4>理解チェック${n.claims && n.claims.length ? ' <small class="an-by">問いは AI が作ったもの</small>' : ''}</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${rich(c.a)}</p></details>`).join('')}` : ''}
       ${n.common.length ? `<h4>全体を通しての共通点</h4><ul class="an-com">${n.common.map(c => `<li ${U}>${rich(c)}</li>`).join('')}</ul>` : ''}
+      ${n.claims && n.claims.length ? `<details class="an-claims"><summary>講師の主張（${n.claims.length}件）</summary>${n.core ? `<p class="an-core"><b>講師が一番伝えたいこと</b><span ${U}>${esc(n.core)}</span></p>` : ''}<ol>${n.claims.map(c => `<li><span class="an-k" data-k="${esc(c.k)}">${esc(c.k)}</span><span ${U}>${esc(c.text)}</span>${chip(c.t, c.e)}</li>`).join('')}</ol></details>` : ''}
       ${p.clipped ? '<p class="an-note"><span>字幕が長いため、後半は入っていません。</span></p>' : ''}
     </div>`;
   }
@@ -251,7 +268,7 @@
     el.dataset.vid = id;
     let h = '';
     if (show) {
-      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '1〜3分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
+      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '講師の主張を抜き出してから書くので、2〜5分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
       else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${k === 'all' ? '' : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜）'}</button>`).join('') : ''}</div>`;
       if (parts.length) h += parts.map(p => partHTML(id, p, parts.length === 1)).join('');
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
@@ -321,7 +338,7 @@
       const D = rangeData(id), doc = stOf(id)?.doc, have = new Set(partsOf(doc).map(p => p.key));
       const now = Number(kit().nowSec?.());
       const cur = arr => { let k = -1; if (isFinite(now)) arr.forEach((x, i) => { if (x.t <= now) k = i; }); return k; };
-      let mode = D.divs.length ? 'div' : D.bms.length ? 'bm' : 'all', taste = tasteGet();
+      let mode = D.divs.length ? 'div' : D.bms.length ? 'bm' : 'all';
       const sel = { div: new Set(), bm: new Set() };
       // 時刻を自分で打つ（v53.202・オーナー「手入力で区間決めるのもいるだろ」）。最初は今の位置から1分
       const pSec = x => { const t = String(x || '').trim().replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null; return t.split(':').reduce((n, q) => n * 60 + Number(q), 0); };
@@ -350,8 +367,7 @@
             <div class="an-pick-seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
             ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
             <div class="an-pick-list">${list}</div>
-            <div class="an-pick-lb">テイスト</div>
-            <div class="an-pick-tastes">${TASTE_KEYS.map(k => `<button type="button" data-taste="${k}" class="${taste === k ? 'on' : ''}"><b>${TASTES[k].label}</b><small>${TASTES[k].hint}</small><small class="an-fit">${TASTES[k].fit}</small><i>${TASTES[k].ex}</i></button>`).join('')}</div>
+            
           </div>
           <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
@@ -363,9 +379,9 @@
         if (e.target === bg || e.target.closest('[data-cancel]')) return done(null);
         const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
         const tn = e.target.closest('[data-tmnow]'); if (tn) { const c = Number(kit().nowSec?.()); if (isFinite(c)) { tm[tn.dataset.tmnow] = fmt(Math.floor(c)); draw(); } return; }
-        const t = e.target.closest('[data-taste]'); if (t) { taste = t.dataset.taste; return draw(); }
+        
         const a = e.target.closest('[data-selall]'); if (a) { const arr = mode === 'div' ? D.divs : D.bms; sel[mode] = new Set(a.dataset.selall === '1' ? arr.map((_, i) => i) : []); return draw(); }
-        if (e.target.closest('[data-ok]')) { const rs = picked(); if (!rs.length) return; tasteSet(taste); return done({ ranges: rs, taste }); }
+        if (e.target.closest('[data-ok]')) { const rs = picked(); if (!rs.length) return; return done({ ranges: rs }); }
       });
       // 打っている間は作り直さない（入力欄からカーソルが外れるため）。下の表示とボタンだけ合わせる
       bg.addEventListener('input', e => {
@@ -412,10 +428,10 @@
     await load(id, stOf(id)?.load === 'err');
     if (stOf(id)?.load !== 'ok') return say('今の解説を確かめられませんでした。通信を確かめて、もう一度お試しください');
     if (busy) return say('解説を作成中です');
-    let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = TASTES[opt.taste] ? opt.taste : tasteGet();
+    let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = '';   // v53.215 からテイストは選ばない
     if (!ranges) {
       const pick = await pickDialog(id); if (!pick) return { ok: false, skipped: true };
-      ranges = pick.ranges; taste = pick.taste;
+      ranges = pick.ranges;
       if (busy) return say('解説を作成中です');
     }
     const keyFor = r => r.all ? 'all' : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`;
@@ -469,7 +485,7 @@
           });
           const d = await res.json().catch(() => ({}));
           const rkey = r.all ? 'all' : `r${a}_${b}`;
-          (raws[id] || (raws[id] = {}))[rkey] = { text: String(d.summary || d.error || ''), model: d.model || '', usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
+          (raws[id] || (raws[id] = {}))[rkey] = { text: d.raw1 ? `【1段目：講師の主張の抜き出し】\n${d.raw1}\n\n【2段目：ノート】\n${d.raw2 || d.summary || d.error || ''}` : String(d.summary || d.error || ''), model: d.model || '', usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
           if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
           if (d.model) console.log('[ainote] model:', d.model);
@@ -568,7 +584,7 @@
     return { has: !!(st && st.doc), loaded: !!st && st.load === 'ok', busy: busy ? { id: busy.id, start: busy.start } : null };
   };
   // 検査用（読むだけ）
-  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, TASTES, pick: pickDialog, partHTML };
+  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, pick: pickDialog, partHTML };
 
   // ── 押したとき（欄の中だけ） ──
   document.addEventListener('click', e => {

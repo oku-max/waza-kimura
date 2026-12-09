@@ -2318,3 +2318,19 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .an-pick .an-btn{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:6px 12px;font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
 .an-pick .an-btn:disabled{opacity:.45;cursor:default}
 .an-pick .an-btn.an-go{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+/* 解説ノート v53.215: 見本の形（原則のパート・区間の札の並び）・AI の補足の印・講師の主張の一覧 */
+.vp-an .an-clips{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:8px 0 2px}
+.vp-an .an-chip span{font-family:system-ui,sans-serif;font-weight:700}
+.vp-an .an-add{text-decoration:underline dotted var(--text3);text-decoration-thickness:1.5px;text-underline-offset:3px;background:color-mix(in srgb,var(--blue) 7%,transparent);border-radius:3px}
+.vp-an .an-legend{font-size:10.5px;color:var(--text3);margin:0 0 6px}
+.vp-an .an-tb-by{display:block;font-size:10.5px;color:var(--text3);margin:0 0 3px}
+.vp-an .an-by{font-size:10.5px;font-weight:400;color:var(--text3);margin-left:6px}
+.vp-an .an-claims{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:12px 0 4px}
+.vp-an .an-claims summary{cursor:pointer;font-weight:700;font-size:12.5px}
+.vp-an .an-claims ol{margin:8px 0 0;padding-left:1.4em;font-size:12.5px;line-height:1.6}
+.vp-an .an-claims li{margin:3px 0}
+.vp-an .an-core{font-size:12.5px;margin:8px 0 0;display:flex;flex-direction:column;gap:2px}
+.vp-an .an-core b{font-size:11px;color:var(--text2)}
+.vp-an .an-k{display:inline-block;font-size:10px;border:1px solid var(--border);color:var(--text2);border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.vp-an .an-k[data-k="実戦"]{border-color:var(--blue);color:var(--blue)}
+.vp-an .an-k[data-k="但し書き"]{border-color:var(--text3)}

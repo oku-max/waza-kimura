@@ -149,14 +149,14 @@ await open(A);
 await reply(NOTE1);
 const sv0 = await saves();
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(300);
-const dg = await pg.evaluate(() => { const d = document.getElementById('vp-an-pick'); return d && { modes: [...d.querySelectorAll('[data-mode]')].map(b => b.textContent), on: d.querySelector('[data-mode].on')?.dataset.mode, rows: d.querySelectorAll('.an-pick-r').length, tastes: [...d.querySelectorAll('[data-taste] b')].map(b => b.textContent), ex: [...d.querySelectorAll('[data-taste] i')].every(i => i.textContent.length > 10), fit: [...d.querySelectorAll('[data-taste] .an-fit')].every(i => /^向いている動画：/.test(i.textContent)) }; });
-ck('押すと範囲を選ぶ窓（仕切り・ブックマーク・動画全体）とテイスト2つ（向いている動画・見本つき）。まだ AI を呼ばない', dg && dg.modes.join() === '仕切り,ブックマーク,時刻を指定,動画全体' && dg.on === 'bm' && dg.rows === 2 && dg.tastes.join() === '動画に沿って,言い換えて丁寧に' && dg.fit && dg.ex && await calls() === 0, dg);
+const dg = await pg.evaluate(() => { const d = document.getElementById('vp-an-pick'); return d && { modes: [...d.querySelectorAll('[data-mode]')].map(b => b.textContent), on: d.querySelector('[data-mode].on')?.dataset.mode, rows: d.querySelectorAll('.an-pick-r').length, tastes: d.querySelectorAll('[data-taste]').length }; });
+ck('押すと範囲を選ぶ窓（仕切り・ブックマーク・動画全体）。テイストの選択は無い（v53.215）。まだ AI を呼ばない', dg && dg.modes.join() === '仕切り,ブックマーク,時刻を指定,動画全体' && dg.on === 'bm' && dg.rows === 2 && dg.tastes === 0 && await calls() === 0, dg);
 await pg.click('#vp-an-pick [data-cancel]'); await wait(150);
 ck('キャンセルは AI を呼ばず何も書かない', await calls() === 0 && await sets() === 0 && !(await pg.$('#vp-an-pick')));
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
 await pg.click('#vp-an-pick [data-mode="all"]'); await pg.click('#vp-an-pick [data-ok]'); await wait(700);
 const c3 = await pg.evaluate(() => window.__calls[0]);
-ck('AI には source:ainote と字幕だけを渡す（映像は渡さない＝引き継ぎ書のフェーズ2）', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'video' && c3.video === undefined && c3.ytId === undefined && c3.gdFileId === undefined, c3 && { s: c3.source, v: c3.video, y: c3.ytId, t: (c3.transcript || '').slice(0, 80) });
+ck('AI には source:ainote と字幕だけを渡す（映像は渡さない＝引き継ぎ書のフェーズ2）', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === '' && c3.video === undefined && c3.ytId === undefined && c3.gdFileId === undefined, c3 && { s: c3.source, v: c3.video, y: c3.ytId, t: (c3.transcript || '').slice(0, 80) });
 const d3 = await fsGet('ainote_' + A), i3 = await fsGet('ainoteIndex');
 ck('保存は ainote_<動画id>', d3 && d3.vid === A && d3.note.title === '核心その1' && d3.note.map === true && d3.note.sections.length === 2 && d3.note.sections[0].type === 'procedure' && d3.note.sections[1].type === 'theory' && d3.at > 0 && d3.src === undefined, d3);
 ck('名前の無いパートは保存しない・動画の長さより後ろの時刻は null・場面写真の時刻', d3 && JSON.stringify(d3.note.sections[0].steps.map(x => [x.t, x.e])) === JSON.stringify([[90, 105], [null, null], [60, null], [10, 130]]) && d3.note.sections[0].shot === 90 && d3.note.sections[1].shot === 300, d3 && d3.note.sections[0]);
@@ -281,13 +281,13 @@ const all0 = JSON.stringify((await fsGet('ainote_' + A)).note);
 n = await calls();
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
 for (const k of ['0', '1']) { await pg.evaluate(k => { const c = document.querySelector(`#vp-an-pick input[data-k="${k}"]`); if (c.checked !== (k === '1')) c.click(); }, k); await wait(60); }
-await pg.click('#vp-an-pick [data-taste="reword"]'); await shot('6-pick'); await pg.click('#vp-an-pick [data-ok]'); await wait(700); await shot('7-two-parts');
+await shot('6-pick'); await pg.click('#vp-an-pick [data-ok]'); await wait(700); await shot('7-two-parts');
 const c12 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
-ck('選んだブックマークの範囲の字幕だけを渡す（範囲・テイストつき・映像は渡さない）', await calls() === n + 1 && c12.range === '2:00〜20:00' && c12.taste === 'reword' && c12.video === undefined && /\[5:00\]/.test(c12.transcript) && !/\[1:30\]/.test(c12.transcript) && !/\[0:01\]/.test(c12.transcript), c12 && { r: c12.range, t: c12.taste, tr: c12.transcript });
+ck('選んだブックマークの範囲の字幕だけを渡す（範囲・テイストつき・映像は渡さない）', await calls() === n + 1 && c12.range === '2:00〜20:00' && c12.taste === '' && c12.video === undefined && /\[5:00\]/.test(c12.transcript) && !/\[1:30\]/.test(c12.transcript) && !/\[0:01\]/.test(c12.transcript), c12 && { r: c12.range, t: c12.taste, tr: c12.transcript });
 const d12 = await fsGet('ainote_' + A), p12 = d12.parts && d12.parts.r120_1200;
-ck('その範囲の1欄（parts.r120_1200）に入る・動画全体の解説はそのまま', p12 && p12.a === 120 && p12.b === 1200 && p12.label === '姿勢' && p12.taste === 'reword' && p12.note.title === '範囲の核心' && JSON.stringify(d12.note) === all0, d12 && { parts: d12.parts && Object.keys(d12.parts) });
+ck('その範囲の1欄（parts.r120_1200）に入る・動画全体の解説はそのまま', p12 && p12.a === 120 && p12.b === 1200 && p12.label === '姿勢' && p12.taste === '' && p12.note.title === '範囲の核心' && JSON.stringify(d12.note) === all0, d12 && { parts: d12.parts && Object.keys(d12.parts) });
 ck('範囲の外の時刻は捨てる・表と間違えやすいポイントを保存', p12 && p12.note.sections[0].points.filter(x => x.t != null).length === 1 && p12.note.table.rows.length === 2 && p12.note.pitfalls.length === 1, p12 && p12.note);
-ck('テイストはこの端末に覚える', await pg.evaluate(() => localStorage.getItem('wk_ainoteTaste')) === 'reword');
+ck('テイストは覚えない（v53.215 で選択を無くした）', await pg.evaluate(() => localStorage.getItem('wk_ainoteTaste')) === null);
 const v12 = await pg.evaluate(id => { const el = document.getElementById('vp-note-' + id); return { parts: [...el.querySelectorAll('.an-part')].map(p => p.dataset.anPart), tb: el.querySelectorAll('.an-tb tr').length, clip: el.querySelector('[data-an-part="r120_1200"] .an-steps .an-rg')?.textContent, pit: el.querySelectorAll('[data-an-part="r120_1200"] .an-pitbox li').length, why: el.querySelector('[data-an-part="r120_1200"] .an-body')?.textContent }; }, A);
 ck('欄に2件（動画全体 → 範囲）・表・ループの札・本文の段落', v12.parts.join() === 'all,r120_1200' && v12.tb === 3 && /5:00–5:09/.test(v12.clip) && v12.pit === 1 && v12.why === '本文の段落', v12);
 ck('索引は件数つき', (await fsGet('ainoteIndex')).items[A].n === 2);
@@ -353,6 +353,41 @@ const t14 = await pg.evaluate(() => {
 ck('実戦の型: 何が起きたか → どの原則／ドリルの型: やり方・回数・意識する点（引き継ぎ書）', JSON.stringify(t14) === JSON.stringify([['live', '何が起きたか：|どの原則が出ているか：', 1], ['drill', 'やり方：|回数：|意識する点：', 1]]), t14);
 const o14 = await pg.evaluate(() => { const N = { sections: [{ name: 'n', why: 'w' }] }; return window._wkAiNoteKit.partsOf({ parts: { r600_900: { a: 600, b: 900, at: 1, note: N }, r120_300: { a: 120, b: 300, at: 2, note: N }, r0_100: { a: 0, b: 100, at: 3, note: N } }, note: N, noteAt: 9 }).map(p => p.key); });
 ck('範囲ごとの解説は作った順ではなく時系列（動画全体 → 開始の早い順）', o14.join() === 'all,r0_100,r120_300,r600_900', o14);
+
+console.log('⑮ 見本の形（v53.215・2段で作る）: 原則のパート・区間の札・AI の補足の印・講師の主張の一覧');
+const v5 = await pg.evaluate(() => {
+  const K = window._wkAiNoteKit;
+  // サーバーが返す形（2段目のノート＋1段目の claims・core）
+  const raw = { title: 'ニートゥチェストは、{{「空間を先に埋める」の一形態}}', lead: '核心は **真逆の姿勢**', clips: [['3:15', '3:45', '空間という考え方']],
+    table: { by: 'ai', cols: ['相手のパス', '閉め方'], rows: [['上を回る', '膝を肩へ']] },
+    sections: [{ name: '膝を開いて「膝を肩へ」', shot: '1:47', body: '膝をそろえると{{両脚が棒になり、}}倒される。', clips: [['1:28', '1:51', '膝を開く'], ['4:44', '4:50', '実戦の場面'], ['59:00', '59:10', '長さの外']] }],
+    pitfalls: ['膝をそろえる → 倒される'], check: [{ q: '足が腰より上と下で何が変わる？', a: '理由まで' }],
+    claims: [['膝は外に開いて肩へ', '1:28', '1:51', '主張'], ['アリが肩を浮かせて追う', '4:44', '4:50', '実戦'], ['柔軟性は取り組み中', '2:20', '2:30', '但し書き'], ['変な種類', '0:10', '0:20', 'xx']],
+    core: '空間を先に埋める（3:15）' };
+  const n = K.normNote(raw, { dur: 600 }), s = n.sections[0];
+  const box = document.createElement('div'); box.className = 'vp-an'; box.innerHTML = K.partHTML('zz', { key: 'all', note: n });
+  return { type: s.type, clips: s.clips.map(c => [c.text, c.t, c.e]), top: n.clips.map(c => [c.text, c.t]), by: n.table.by,
+    claims: n.claims.map(c => c.k), core: n.core,
+    add: [...box.querySelectorAll('.an-add')].map(x => x.textContent), legend: !!box.querySelector('.an-legend'), tbBy: !!box.querySelector('.an-tb-by'),
+    chips: [...box.querySelectorAll('.an-sec .an-clips .an-rg')].map(c => c.textContent), topChips: box.querySelectorAll('.an-part > .an-clips .an-rg').length,
+    det: box.querySelector('details.an-claims') && !box.querySelector('details.an-claims').open, dl: box.querySelectorAll('.an-claims li').length,
+    dlChip: box.querySelectorAll('.an-claims li .an-rg').length, coreTxt: box.querySelector('.an-core span')?.textContent, by2: box.querySelector('h4 .an-by')?.textContent,
+    braces: /\{\{|\}\}/.test(box.textContent), body: box.querySelector('.an-sec .an-body')?.textContent };
+});
+ck('型の無いパートは「原則」として読む・札は [開始, 終了, ラベル]・長さの外は捨てる', v5.type === 'principle' && JSON.stringify(v5.clips) === JSON.stringify([['膝を開く', 88, 111], ['実戦の場面', 284, 290]]) && JSON.stringify(v5.top) === JSON.stringify([['空間という考え方', 195]]), v5);
+ck('札にラベルが出る・パートの下と章の頭に並ぶ', v5.chips.length === 2 && /膝を開く/.test(v5.chips[0]) && /実戦の場面/.test(v5.chips[1]) && v5.topChips === 1, v5);
+ck('{{…}} は AI の補足の印になり、括弧は画面に出ない・凡例を出す', JSON.stringify(v5.add.slice(1)) === JSON.stringify(['「空間を先に埋める」の一形態', '両脚が棒になり、']) && v5.legend && !v5.braces && v5.body === '膝をそろえると両脚が棒になり、倒される。', v5);
+ck('AI の整理の表には「AI の整理です」・問いは AI が作ったもの', v5.by === 'ai' && v5.tbBy && v5.by2 === '問いは AI が作ったもの', v5);
+ck('講師の主張の一覧: 畳んで出す・種類（知らない種類は「主張」）・札つき・一番伝えたいこと', v5.det && v5.dl === 4 && v5.dlChip === 4 && JSON.stringify(v5.claims) === JSON.stringify(['主張', '実戦', '但し書き', '主張']) && v5.coreTxt === '空間を先に埋める（3:15）', v5);
+// 2段の生の返事を「AI の返事」で両方見られる・保存は claims と core まで入る
+await pg.evaluate(n => { window.__reply = { summary: JSON.stringify(n), raw1: '{"claims":[]}', raw2: 'RAW2', costUsd: 0.02 }; }, { title: 'v5', sections: [{ name: '原則', body: '本文', clips: [['0:10', '0:20', '説明']] }], claims: [['言った', '0:10', '0:20', '主張']], core: 'c' });
+const r15 = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: '頭' }], yes: true, silent: true }), A);
+const d15 = await fsGet('ainote_' + A), p15 = d15.parts && d15.parts.r0_100;
+ck('2段の結果が保存される（原則のパート・claims・core・版5）', r15 && r15.ok !== false && p15 && p15.note.sections[0].type === 'principle' && p15.note.claims.length === 1 && p15.note.core === 'c' && d15.v === 5, { r15, p15 });
+await pg.evaluate(() => document.querySelector('[data-an-part="r0_100"] [data-an-raw]')?.click()); await wait(200);
+const raw15 = await pg.evaluate(() => document.querySelector('#vp-an-raw textarea')?.value || '');
+ck('「AI の返事」で1段目と2段目の両方が見える', /1段目/.test(raw15) && /2段目/.test(raw15) && /RAW2/.test(raw15), raw15.slice(0, 200));
+await pg.evaluate(() => document.getElementById('vp-an-raw')?.remove());
 
 console.log('⑪ ⚙ の AI・オーナーでない人');
 const rows = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => res(get())).map(r => ({ k: r.k, dis: r.dis, go: r.go, st: r.st })); const r = get(); setTimeout(() => res(get()), 600); }), A);
