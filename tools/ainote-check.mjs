@@ -123,10 +123,26 @@ ck('開いただけでは AI を呼ばない・何も書かない', await calls(
 
 console.log('② 字幕が無い動画');
 await open(B);
+// v53.209（オーナー「字幕がない場合は先に字幕をつくるようにして」）: 押せる。範囲を聞いてから、字幕生成を引数なし＝ボタンと同じに呼び、できたら続けて解説を作る
 const s2 = await pg.evaluate(id => { const row = document.getElementById('vp-note-row-' + id); return { dis: !!row?.querySelector('[data-an-gen][disabled]'), txt: row?.textContent || '' }; }, B);
-ck('押せない・「先に字幕生成が必要です」', s2.dis && /先に字幕生成が必要です/.test(s2.txt), s2);
-const r2 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), B);
-ck('直接呼んでも作らない（AI に送らない・書かない）', !r2.ok && await calls() === 0 && await sets() === 0, r2);
+ck('押せる・「先に字幕を作ってから解説を作ります」と出る', !s2.dis && /先に字幕を作ってから解説を作ります/.test(s2.txt), s2);
+await pg.evaluate(() => { window.__subCalls = []; window.__subReply = { ok: false, skipped: true };
+  window.vpGenSubtitle = async function (id, preset) { window.__subCalls.push({ id, n: arguments.length, preset, picked: !!document.getElementById('vp-an-pick') });
+    const r = window.__subReply; if (r.ok) window.__ytSubs[id] = 1; return r; }; });
+await pg.click(`#vp-note-row-${B} [data-an-gen]`); await wait(200);
+ck('字幕より先に範囲を聞く（まだ字幕を作らない）', await pg.evaluate(() => !!document.getElementById('vp-an-pick') && window.__subCalls.length === 0));
+await pg.click('#vp-an-pick [data-mode="all"]'); await pg.click('#vp-an-pick [data-ok]'); await wait(500);
+const c2 = await pg.evaluate(() => window.__subCalls);
+ck('範囲を決めたら字幕生成を引数なしで呼ぶ（ボタンを押したのと同じ）', c2.length === 1 && c2[0].id === 'BBBBBBBBBBB' && c2[0].preset === undefined && !c2[0].picked, c2);
+ck('字幕生成をやめたら AI を呼ばず何も書かない', await calls() === 0 && await sets() === 0 && await vids() === before);
+await pg.evaluate(() => { window.__subReply = { ok: true }; });
+await reply({ title: '字幕から作った', lead: '', sections: [{ type: 'theory', name: 'パート', why: '本文', points: [['要点', '1:30', '1:40']] }], pitfalls: [], common: [], check: [] });
+const r2 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), B); await wait(200);
+const c2b = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
+ck('字幕ができたら続けて解説を作る（作った字幕を AI に渡す）', r2.ok && await calls() === 1 && /\[1:30\]/.test(c2b.transcript || '') && (await fsGet('ainote_' + B))?.note?.title === '字幕から作った', { r2, n: await calls() });
+await pg.evaluate(id => window.wkAiNoteDel(id, 'all', { yes: true }), B); await wait(150);
+await pg.evaluate(() => { delete window.__ytSubs.BBBBBBBBBBB; window.__calls.length = 0; window.__fsLog.length = 0; window.__fs.delete('ainote_BBBBBBBBBBB'); });
+ck('ここまで動画の中身は1文字も同じ', await vids() === before);
 
 console.log('③ 作る');
 await open(A);
@@ -337,7 +353,7 @@ const rows = await pg.evaluate(id => new Promise(res => { const get = () => wind
 const rn = rows.find(r => r.k === 'note');
 ck('AI に「解説ノート」・作ってあれば「開く」', rn && !rn.dis && rn.go === '開く', rows);
 const rowsB = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => {}).map(r => ({ k: r.k, dis: r.dis, st: r.st })); get(); setTimeout(() => res(get()), 600); }), B);
-ck('字幕が無く解説も無い動画では押せない', rowsB.find(r => r.k === 'note')?.dis === true && /字幕生成/.test(rowsB.find(r => r.k === 'note')?.st || ''), rowsB);
+ck('字幕が無く解説も無い動画でも押せる・「字幕を作ってから解説を作ります」（v53.209）', rowsB.find(r => r.k === 'note')?.dis === false && /字幕を作ってから解説を作ります/.test(rowsB.find(r => r.k === 'note')?.st || ''), rowsB);
 await pg.evaluate(() => { window.__owner = false; });
 await open(B);
 ck('オーナーでなければ、解説の無い動画に欄を出さない', await pg.evaluate(id => document.getElementById('vp-note-row-' + id).style.display === 'none', B));

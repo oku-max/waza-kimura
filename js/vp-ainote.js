@@ -281,8 +281,8 @@
     return `<div class="an-empty">
       ${has ? '' : `<span>この動画の解説はまだありません。</span>
       <small>範囲（動画全体・仕切り・ブックマーク）を選ぶと、その部分の字幕から AI が解説を作って保存します。メモ・ブックマークには書きません。</small>`}
-      ${noSub ? `<small class="an-warn">先に字幕生成が必要です（⚙ の「AI」の「字幕生成」）</small>` : ''}
-      <button type="button" class="an-btn an-go" data-an-gen ${noSub || busy ? 'disabled' : ''}>${has ? '＋ ほかの範囲の解説を作る' : '範囲を選んで解説を作る'}</button></div>`;
+      ${noSub ? `<small class="an-warn">この動画には字幕がまだありません。押すと、先に字幕を作ってから解説を作ります。</small>` : ''}
+      <button type="button" class="an-btn an-go" data-an-gen ${busy ? 'disabled' : ''}>${has ? '＋ ほかの範囲の解説を作る' : '範囲を選んで解説を作る'}</button></div>`;
   }
   function render(id) {
     const row = document.getElementById('vp-note-row-' + id), el = document.getElementById('vp-note-' + id);
@@ -294,7 +294,7 @@
     el.dataset.vid = id;
     let h = '';
     if (show) {
-      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>解説を作成中…</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>1〜3分かかります。ほかの操作をしていて大丈夫です。</small></div>`;
+      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '1〜3分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
       else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${k === 'all' ? '' : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜）'}</button>`).join('') : ''}</div>`;
       if (parts.length) h += parts.map(p => partHTML(id, p, parts.length === 1)).join('');
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
@@ -457,7 +457,6 @@
     if (busy) return say('解説を作成中です');
     let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = TASTES[opt.taste] ? opt.taste : tasteGet();
     if (!ranges) {
-      const sb = subsOf[id]; if (sb && sb.ok && !sb.labels.length) return say('先に字幕生成が必要です');
       const pick = await pickDialog(id); if (!pick) return { ok: false, skipped: true };
       ranges = pick.ranges; taste = pick.taste;
       if (busy) return say('解説を作成中です');
@@ -466,6 +465,23 @@
     const doc0 = stOf(id)?.doc || null;
     if (opt.confirm && !opt.yes && ranges.some(r => partOf(doc0, keyFor(r))) && !window.confirm('この解説を作り直しますか？\n今の解説は、新しいものができたら入れ替わります。')) return { ok: false, skipped: true };
 
+    // 字幕が無ければ、先に字幕を作る（v53.209・オーナー「字幕がない場合は先に字幕をつくるようにして」）。
+    // 自動ブックマークの「字幕から検出」と同じ: 聞くこと（範囲・テイスト）を全部終えてから、字幕生成を引数なし＝ボタンを押したのと同じに呼ぶ。
+    // 字幕生成は解説ノートを知らない（依存は一方向）。言語を聞く・料金・失敗の知らせは字幕生成の側が出す
+    let madeSub = false;
+    let sb = subsOf[id];
+    if (!sb && window._vpAiKit?.subsOf) { try { sb = subsOf[id] = await window._vpAiKit.subsOf(id); } catch (_) {} }
+    if (sb && sb.ok && !sb.labels.length) {
+      if (typeof window.vpGenSubtitle !== 'function') return say('字幕を作れませんでした');
+      busy = { id, start: Date.now(), uid: u.uid, i: 0, n: ranges.length, sub: true }; delete fail[id]; render(id);
+      let g = null;
+      try { g = await window.vpGenSubtitle(id); } catch (e) { g = { ok: false, error: e?.message || String(e) }; }
+      busy = null; delete subsOf[id];
+      if (!g || !g.ok) { render(id); return { ok: false, skipped: !!g?.skipped, error: g?.error || '' }; }
+      madeSub = true;
+      if (window._vpAiKit?.subsOf) window._vpAiKit.subsOf(id).then(r => { subsOf[id] = r; render(id); }).catch(() => {});
+    }
+
     const J = window.wkAiJobs, start = Date.now(), SK = u.uid + '|' + id;
     busy = { id, start, uid: u.uid, i: 1, n: ranges.length }; delete fail[id];
     const goSee = () => { if (window.openVPanelId === id) show(id); else window.openVPanel?.(id); };
@@ -473,7 +489,10 @@
     jset(); render(id); window.wkVpDrawerRefresh?.();
     const made = [], errs = []; let cost = 0;
     try {
-      const tr = await kit().transcript(v, gdToken);
+      let tr = await kit().transcript(v, gdToken);
+      // Drive は作った直後の字幕ファイルが検索にまだ出ないことがあるので、空なら一度だけ待って読み直す（自動ブックマークと同じ）
+      if (madeSub && !(tr && tr.text)) { await new Promise(r => setTimeout(r, 1500)); tr = await kit().transcript(v, gdToken); }
+      if (!(tr && tr.text)) throw new Error(madeSub ? '字幕は作成できました。まだ読み込めないので、もう一度「解説を作る」を押してください' : '字幕を読み込めませんでした');
       const dur = Number(v.duration) || 0;
       for (let i = 0; i < ranges.length; i++) {
         const r = ranges[i]; busy.i = i + 1; jset(); render(id);

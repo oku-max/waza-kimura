@@ -199,7 +199,7 @@
       if (ns.has) st = '';
       else if (block) { st = block; dis = true; }
       else if (subs?.loading) { st = '字幕を確かめています…'; dis = true; }
-      else if (has === false) { st = '先に字幕生成が必要です'; cls = 'warn'; dis = true; }
+      else if (has === false) st = '字幕を作ってから解説を作ります';   // v53.209: 字幕が無ければ先に字幕を作る（押せる）
       if (ns.busy && !mine && !ns.has) dis = true;
       const btn = mine ? `<button class="vp-ai-run busy" disabled><span class="vp-flow-spin"></span>${el(ns.busy.start)}</button>`
         : `<button class="vp-ai-run" data-run="note" ${dis ? 'disabled' : ''}>${ns.has ? '開く' : '実行'}</button>`;
