@@ -1014,12 +1014,21 @@ function _aiNoteJson(s) {
   return null;
 }
 // モデルの比較（v53.216・オーナー「プロとの比較をしてもいい」）: 画面が model:'pro' を送ったときだけ Pro。単価は100万トークンあたりのドル
-const AINOTE_MODELS = { flash: null, pro: { model: 'gemini-2.5-pro', price: { in: 1.25, out: 10 } } };
+// v53.218: gemini-2.5-pro は Google が新しい利用者に出さなくなった（オーナーの画面の返事「This model … is no longer available to new users」）。
+// 候補を順に試す。使えないモデルの返事（エラー）は何も書かれていないので、次を試しても料金は増えない。
+// 名前と単価は Google のページの検索結果から（この環境から Google のページを開けず未確認）。単価は概算の表示にだけ使う
+const AINOTE_MODELS = { flash: null, pro: { models: ['gemini-3.1-pro-preview', 'gemini-pro-latest'], price: { in: 2, out: 12 } } };
+const _aiNoteNoModel = r => !!(r && r.error && /no longer available|not found|is not supported|does not exist|404/i.test(String(r.detail || '') + ' ' + String(r.error || '')));
 async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const M = AINOTE_MODELS[modelKey] || null;
-  const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.model, price: M.price } : {});
-  // ① 講師の主張を抜き出す
-  const r1 = await _geminiGenerate(env, [{ text: _aiNoteStep1Prompt(ctx, text, range) }], Object.assign({}, opt, { temperature: 0.2 }));
+  const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price } : {});
+  // ① 講師の主張を抜き出す（Pro はモデルが使えなければ次の候補へ。決まったモデルを②③でも使う）
+  const p1 = [{ text: _aiNoteStep1Prompt(ctx, text, range) }];
+  let r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
+  for (let i = 1; M && i < M.models.length && _aiNoteNoModel(r1); i++) {
+    opt.model = M.models[i];
+    r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
+  }
   if (r1.error) return jsonRes(r1, 502);
   let s1 = _aiNoteJson(r1.summary);
   if (Array.isArray(s1)) s1 = s1[0];
@@ -1128,8 +1137,11 @@ async function _geminiGenerate(env, parts, opts) {
   const apiKey = env.GEMINI_API_KEY;
   // 2.5系の思考モデルは思考トークンが出力枠を食い潰し、本文が空になることがある。
   // 思考量を上限付きに固定し、出力枠を広く確保して本文ぶんを必ず残す。
+  // Gemini 3 系は temperature を既定の 1.0 のままにする（Google の Gemini 3 の手引き: 下げるとくり返し・質の低下が起きうる）。
+  // 名前で 3 系を呼ぶのは今は解説ノートの Pro だけ（v53.218）
+  const g3 = /gemini-(3|pro-latest)/.test(model);
   const generationConfig = {
-    temperature:     o.temperature != null ? o.temperature : 0.3,
+    temperature:     g3 ? 1 : (o.temperature != null ? o.temperature : 0.3),
     maxOutputTokens: o.maxOutputTokens || 8192,
   };
   if (/2\.5/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: o.thinkingBudget != null ? o.thinkingBudget : 2048 };

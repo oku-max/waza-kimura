@@ -16,8 +16,11 @@ const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`);
 
 const sent = [];
 let replies = [];
+const temps = []; let deny = null;   // deny: このモデル名を呼ぶと「新しい利用者には出さない」の 404 を返す
 globalThis.fetch = async (url, o) => {
-  const body = JSON.parse(o.body); sent.push(body.contents[0].parts[0].text);
+  const body = JSON.parse(o.body);
+  if (deny && String(url).includes('/models/' + deny + ':')) return new Response(JSON.stringify({ error: { message: `This model models/${deny} is no longer available to new users.` } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+  sent.push(body.contents[0].parts[0].text); temps.push(body.generationConfig.temperature);
   const text = replies.shift();
   const chunk = JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 10 } });
   return new Response(`data: ${chunk}\n\n`, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
@@ -66,7 +69,15 @@ ck('summary は生の返事・raw1 も返す・書き直さない', d.summary ==
 console.log('⑤ Pro の比較（model:"pro" のときだけ）');
 sent.length = 0; urls.length = 0; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'pro' }));
-ck('両方の段を gemini-2.5-pro で呼ぶ・料金は Pro の単価', urls.length === 2 && urls.every(u => /gemini-2\.5-pro/.test(u)) && Math.abs(d.costUsd - (2 * (100 * 1.25 + 10 * 10) / 1e6)) < 1e-9, { urls, cost: d.costUsd });
+ck('両方の段を gemini-3.1-pro-preview で呼ぶ（v53.218）・料金は Pro の単価（入力 $2・出力 $12）', urls.length === 2 && urls.every(u => /models\/gemini-3\.1-pro-preview:/.test(u)) && Math.abs(d.costUsd - (2 * (100 * 2 + 10 * 12) / 1e6)) < 1e-9, { urls, cost: d.costUsd });
+ck('Gemini 3 は temperature 1.0（下げない）', temps.slice(-2).every(t => t === 1), temps.slice(-2));
+sent.length = 0; urls.length = 0; deny = 'gemini-3.1-pro-preview'; replies = [C1, N(true)];
+({ status, d } = await call({ model: 'pro' }));
+ck('1つ目の Pro が使えなければ gemini-pro-latest で作り、2段目も同じモデル', status === 200 && urls.length === 3 && /gemini-3\.1-pro-preview/.test(urls[0]) && urls.slice(1).every(u => /models\/gemini-pro-latest:/.test(u)) && sent.length === 2, { status, urls, d });
+sent.length = 0; urls.length = 0; deny = 'gemini-2.5-flash'; replies = [C1, N(true)];
+({ status, d } = await call({}));
+ck('Flash が使えないときは候補を試さず、そのまま失敗を返す（Pro を勝手に呼ばない）', status === 502 && urls.length === 1 && sent.length === 0, { status, urls });
+deny = null;
 sent.length = 0; urls.length = 0; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'gpt-9' }));
 ck('知らない名前は Flash のまま', urls.every(u => !/pro/.test(u)), urls);

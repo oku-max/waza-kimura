@@ -445,7 +445,13 @@ v53.205〜207 で「一回全部捨てる」を、引き継ぎ書の仕様まで
 - **v53.217 1回で両方**（オーナー「めんどくさいから1回でできるようにしろ。実験なんだろう？」）: モデルの選択に「両方（比べる）」を足して既定にした（`PICKS`・`modelsOf`）。
   1つの範囲につき Flash と Pro を**同時に**頼み（`Promise.all`・待ち時間は倍にならない）、保存は1つずつ（画面の中の控えを同時に書き換えない）。料金は両方ぶん。
   片方が失敗しても、できた方は保存し、失敗は「Pro: …」と名前つきで出す。Flash だけ・Pro だけも選べる。
-- 検査: `ainote-server-check`（1段目・2段目の頼み方・書き直し・Pro）と `ainote-check` ⑯（新しい主張の形・Pro が別の欄に入り Flash を消さない）。
+- **v53.218 Pro のモデル名**（オーナーの画面「This model models/gemini-2.5-pro is no longer available to new users」）: Google は 2.5 Pro・2.5 Flash を廃止
+  （2026-12-01・2.5 の名前で呼ぶと gemini-3.8-flash へ回される。新しいプロジェクトの 2.5 Pro は 404）。Pro は `gemini-3.1-pro-preview`（入力 $2・出力 $12／100万）、
+  使えなければ `gemini-pro-latest` を試す（`AINOTE_MODELS.pro.models`・`_aiNoteNoModel`。使えないモデルの返事は何も書かれないので料金は増えない）。
+  **Gemini 3 系は temperature を 1.0 のまま**（Google の手引き: 下げるとくり返し・質の低下）＝`_geminiGenerate` がモデル名で判断。名前で 3 系を呼ぶのは今は解説ノートの Pro だけ。
+  名前と単価は検索結果から（この環境から ai.google.dev は開けない）。ほかの AI 機能（Flash）は今も 2.5 の名前で呼んでいて、Google の側で 3.8 Flash に回されている
+  ＝料金の概算と temperature（0.2〜0.5）は前のまま。直すかはオーナー判断。
+- 検査: `ainote-server-check`（1段目・2段目の頼み方・書き直し・Pro・Pro の候補を順に試す・Gemini 3 の temperature）と `ainote-check` ⑯（新しい主張の形・Pro が別の欄に入り Flash を消さない）。
 - **Flash と Pro のどちらが見本の質に届くかは未確認**（この環境から呼べない）。見本の動画そのもので試すと見本を真似ただけになりうるので、ほかの動画でも試す。
 
 ## 解説ノートの作り直し（v53.205・オーナー「前回のコードはいまいちすぎた。一回全部捨てる」）
