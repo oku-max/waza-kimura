@@ -33,17 +33,19 @@
   const fmt = t => { t = Math.max(0, Math.floor(Number(t) || 0)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  // ── テイスト（サーバーの AINOTE_TASTES と同じ3つの名前） ──
+  // ── テイスト（サーバーの AINOTE_TASTES と同じ2つの名前。v53.212 オーナー決定） ──
+  // どちらも講師が言っていないことは足さない。違うのは言い方だけ。
+  // 前の3つ（deep/plain/drill）で作った解説は消さない。札が出ないだけ。
   const TASTES = {
-    deep:  { label: 'じっくり解説', hint: '理由と仕組みを深く。なぜそうなるのかを順に説明',
-             ex: '肘を脇腹に貼りつけたままだと、その腕はもう床を突く“つっかえ棒”として使えません。支えが無い側へ押されると、踏ん張る手段が無いので簡単に転がります。' },
-    plain: { label: 'かみくだき', hint: '始めたばかりの人向け。例え話と平たい言葉で',
-             ex: '腕を体にくっつけるのは、傘をたたんだまま風に立つようなものなんです。開いていれば支えになるのに、たたむと一緒に倒れます。' },
-    drill: { label: '練習向け', hint: '明日そのまま試せるように。手順を細かく・意識する1点・失敗と直し方',
-             ex: '① 肘を脇腹から拳1つ離す。② 手のひらを床へ向ける。意識するのは「押されたら床を突ける腕か」。' },
+    video:  { label: '動画に沿って', hint: '講師の言葉と順番のまま、分かりやすく並べ直します。例え話や言い換えは使いません。',
+              fit: '向いている動画：技の手順を順に見せていく動画',
+              ex: '肘は脇腹につけたままにします。離れると、相手に腕を取られます。' },
+    reword: { label: '言い換えて丁寧に', hint: '講師が言っていることを、別の言葉や例え話で言い換えて丁寧に説明します。中身は足しません。',
+              fit: '向いている動画：考え方や理由を言葉で話す動画（話が抽象的で分かりにくいもの）',
+              ex: '肘と脇腹のあいだに隙間を作らない、ということです。その隙間が、相手の手が入ってくる入口になります。講師の言う「腕を取られる」は、この入口から取られることです。' },
   };
   const TASTE_KEYS = Object.keys(TASTES);
-  const tasteGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteTaste') || ''; } catch (_) {} return TASTES[k] ? k : 'deep'; };
+  const tasteGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteTaste') || ''; } catch (_) {} return TASTES[k] ? k : 'video'; };
   const tasteSet = k => { if (TASTES[k]) try { localStorage.setItem('wk_ainoteTaste', k); } catch (_) {} };
 
   // ── 状態（画面の中だけ） ──
@@ -350,7 +352,7 @@
             ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
             <div class="an-pick-list">${list}</div>
             <div class="an-pick-lb">テイスト</div>
-            <div class="an-pick-tastes">${TASTE_KEYS.map(k => `<button type="button" data-taste="${k}" class="${taste === k ? 'on' : ''}"><b>${TASTES[k].label}</b><small>${TASTES[k].hint}</small><i>${TASTES[k].ex}</i></button>`).join('')}</div>
+            <div class="an-pick-tastes">${TASTE_KEYS.map(k => `<button type="button" data-taste="${k}" class="${taste === k ? 'on' : ''}"><b>${TASTES[k].label}</b><small>${TASTES[k].hint}</small><small class="an-fit">${TASTES[k].fit}</small><i>${TASTES[k].ex}</i></button>`).join('')}</div>
           </div>
           <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
