@@ -1131,20 +1131,35 @@ function _ctxStr(title, channel, playlist) {
 // B: streamGenerateContent を使う。
 // generateContent は生成完了まで応答が来ないため、長尺だと100秒でCloudflareに切られる（524）。
 // ストリーミングなら細切れに届き続けるので接続が切れない。
+// v53.219（オーナー「機能としてダメなもんは直すに決まってんだろ」）: Google は 2.5 Flash を 2026-12-01 で廃止し、2.5 の名前の呼び出しを
+// gemini-3.8-flash に回している（Google の返事も「models/gemini-3.8-flash を使え」）。回されたまま低い temperature を送ると、
+// Gemini 3 の手引きの言う「くり返し・質の低下」が起きうるので、名前で 3.8 Flash を呼び temperature は 1.0 にする。
+// 環境変数 GEMINI_MODEL に 2.5 の名前が残っていても使わない。3.8 Flash の名前が通らなかったときだけ、今まで動いていた 2.5 の名前で1回呼び直す
+// （使えないモデルの返事は何も書かれないので料金は増えない）
+const FLASH_MODEL = 'gemini-3.8-flash';
+let _flashDown = false;
 async function _geminiGenerate(env, parts, opts) {
   const o = opts || {};
-  const model  = o.model || env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const envM = /gemini-2\.5/.test(env.GEMINI_MODEL || '') ? '' : (env.GEMINI_MODEL || '');
+  const model = o.model || envM || (_flashDown ? 'gemini-2.5-flash' : FLASH_MODEL);
+  const r = await _geminiGenerateAt(env, parts, o, model);
+  // 呼び直すのは、Google が受け付けずに返した（4xx・何も書かれていない＝料金なし）ときだけ。書き始めた後の失敗・枠切れでは呼び直さない。
+  // 一度通らなかったら、このサーバーの中では以後 2.5 の名前で呼ぶ（毎回むだに試さない）
+  if (!o.model && model === FLASH_MODEL && r.error && !r.quota && r.status >= 400 && r.status < 500) { _flashDown = true; return _geminiGenerateAt(env, parts, o, 'gemini-2.5-flash'); }
+  return r;
+}
+async function _geminiGenerateAt(env, parts, o, model) {
   const apiKey = env.GEMINI_API_KEY;
   // 2.5系の思考モデルは思考トークンが出力枠を食い潰し、本文が空になることがある。
   // 思考量を上限付きに固定し、出力枠を広く確保して本文ぶんを必ず残す。
   // Gemini 3 系は temperature を既定の 1.0 のままにする（Google の Gemini 3 の手引き: 下げるとくり返し・質の低下が起きうる）。
-  // 名前で 3 系を呼ぶのは今は解説ノートの Pro だけ（v53.218）
   const g3 = /gemini-(3|pro-latest)/.test(model);
   const generationConfig = {
     temperature:     g3 ? 1 : (o.temperature != null ? o.temperature : 0.3),
     maxOutputTokens: o.maxOutputTokens || 8192,
   };
-  if (/2\.5/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: o.thinkingBudget != null ? o.thinkingBudget : 2048 };
+  // 思考の上限は、今まで（2.5 の名前で 3.8 Flash に回されていた間）と同じに 3.8 Flash にも送る。Pro（3.1）は送らない（v53.218 のまま）
+  if (/2\.5/.test(model) || model === FLASH_MODEL) generationConfig.thinkingConfig = { thinkingBudget: o.thinkingBudget != null ? o.thinkingBudget : 2048 };
   if (o.json) generationConfig.responseMimeType = 'application/json';
   // responseMimeType だけでは「JSONではあるが構造は自由」になる。形を決めたいときは
   // スキーマまで渡す（渡さずに比較して片方が空になった反省）。
@@ -1178,8 +1193,8 @@ async function _geminiGenerate(env, parts, opts) {
           + '根本対処は課金の有効化です（Google AI Studio → 該当キーのプロジェクト）',
       };
     }
-    if (r.error) return r;
-    return { error: 'Gemini API error', detail: raw || _httpErrText(gRes.status) };
+    if (r.error) return Object.assign({}, r, { status: gRes.status });
+    return { error: 'Gemini API error', detail: raw || _httpErrText(gRes.status), status: gRes.status };
   }
 
   // SSE（data: {...}）を読み進めて本文を繋ぐ
@@ -1255,13 +1270,20 @@ async function _jsonOrErr(res, what) {
 
 // 実測トークン数から概算コスト(USD)を出す。
 // 単価はCloudflareの環境変数で上書きできる（Googleの価格改定にコード変更なしで追随するため）。
-// 既定値は 2026-07 時点の gemini-2.5-flash 有料枠: 入力$0.30 / 音声入力$1.00 / 出力$2.50 per 1Mトークン。
+// v53.219（オーナー「なんで正しくない料金を表示すんだよ」）: Google は 2.5 Flash を 2026-12-01 で廃止し、2.5 の名前の呼び出しを
+// gemini-3.8-flash に回してその単価で請求している。3.8 Flash は 2026-12-31 まで 入力$0.75／出力$3.75、2027-01-01 から $1.50／$7.50（検索結果から・
+// ai.google.dev はこの環境から開けず未確認）。前の単価（$0.30／$2.50）が環境変数に残っていても使わない（古い値で安く見せない）。
+// 音声入力の単価は見つからなかったので、今までの $1.00（環境変数 GEMINI_PRICE_AUDIO で上書き可）のまま＝動画を送る字幕生成の概算だけ未確認
+function _flashPrice(now) {
+  return (now || Date.now()) >= Date.UTC(2027, 0, 1) ? { in: 1.5, out: 7.5 } : { in: 0.75, out: 3.75 };
+}
 function _estimateCostUsd(env, usage, price) {
   if (!usage) return null;
-  // price: モデルを呼び出しごとに変えたとき（解説ノート）の単価 {in, out}（100万トークンあたりドル）
-  const pIn    = price ? price.in  : parseFloat(env.GEMINI_PRICE_IN    || '0.30');
+  // price: モデルを呼び出しごとに変えたとき（解説ノートの Pro）の単価 {in, out}（100万トークンあたりドル）
+  const fp = _flashPrice();
+  const pIn    = price ? price.in  : fp.in;
   const pAudio = parseFloat(env.GEMINI_PRICE_AUDIO || '1.00');
-  const pOut   = price ? price.out : parseFloat(env.GEMINI_PRICE_OUT   || '2.50');
+  const pOut   = price ? price.out : fp.out;
   let audio = 0;
   for (const d of (usage.promptTokensDetails || [])) {
     if (String(d.modality || '').toUpperCase() === 'AUDIO') audio += (d.tokenCount || 0);

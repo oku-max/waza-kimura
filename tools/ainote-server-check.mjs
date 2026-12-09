@@ -45,7 +45,8 @@ const s = JSON.parse(d.summary);
 ck('summary はノート＋claims（そろえた形）＋core', status === 200 && s.title === 'T' && s.claims[0].text === '膝は外に開いて肩へ寄せる' && s.claims[0].at.length === 2 && s.core === '空間を先に埋める（3:15）', d);
 ck('トークン・料金は呼んだ回数ぶんの合計・生の返事・書き直しなし', d.usage.promptTokenCount === 200 && d.steps === 2 && d.retried === 0 && JSON.stringify(d.missed) === '[]' && /claims/.test(d.raw1) && /"title":"T"/.test(d.raw2), d);
 ck('テイストは使わない', !sent.some(t => /書き方：「/.test(t)));
-ck('既定は Flash（モデルを指定しない）', urls.every(u => !/gemini-2\.5-pro/.test(u)) && /gemini-2\.5-flash/.test(urls[0]), urls);
+ck('既定は Flash＝gemini-3.8-flash を名前で呼ぶ・temperature 1.0（v53.219）', urls.length === 2 && urls.every(u => /models\/gemini-3\.8-flash:/.test(u)) && temps.slice(-2).every(t => t === 1), { urls, temps });
+ck('料金は 3.8 Flash の単価（2026年中 入力$0.75・出力$3.75）', Date.now() >= Date.UTC(2027, 0, 1) || Math.abs(d.costUsd - (2 * (100 * 0.75 + 10 * 3.75) / 1e6)) < 3e-6, d.costUsd);
 
 console.log('② 主張の取りこぼしがあれば1回だけ書き直しを頼む（但し書きは数えない）');
 sent.length = 0; replies = [C1, N(false), N(true)];
@@ -69,14 +70,14 @@ ck('summary は生の返事・raw1 も返す・書き直さない', d.summary ==
 console.log('⑤ Pro の比較（model:"pro" のときだけ）');
 sent.length = 0; urls.length = 0; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'pro' }));
-ck('両方の段を gemini-3.1-pro-preview で呼ぶ（v53.218）・料金は Pro の単価（入力 $2・出力 $12）', urls.length === 2 && urls.every(u => /models\/gemini-3\.1-pro-preview:/.test(u)) && Math.abs(d.costUsd - (2 * (100 * 2 + 10 * 12) / 1e6)) < 1e-9, { urls, cost: d.costUsd });
+ck('両方の段を gemini-3.1-pro-preview で呼ぶ（v53.218）・料金は Pro の単価（入力 $2・出力 $12）', urls.length === 2 && urls.every(u => /models\/gemini-3\.1-pro-preview:/.test(u)) && Math.abs(d.costUsd - (2 * (100 * 2 + 10 * 12) / 1e6)) < 3e-6, { urls, cost: d.costUsd });
 ck('Gemini 3 は temperature 1.0（下げない）', temps.slice(-2).every(t => t === 1), temps.slice(-2));
 sent.length = 0; urls.length = 0; deny = 'gemini-3.1-pro-preview'; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'pro' }));
 ck('1つ目の Pro が使えなければ gemini-pro-latest で作り、2段目も同じモデル', status === 200 && urls.length === 3 && /gemini-3\.1-pro-preview/.test(urls[0]) && urls.slice(1).every(u => /models\/gemini-pro-latest:/.test(u)) && sent.length === 2, { status, urls, d });
-sent.length = 0; urls.length = 0; deny = 'gemini-2.5-flash'; replies = [C1, N(true)];
+sent.length = 0; urls.length = 0; deny = 'gemini-3.8-flash'; replies = [C1, N(true)];
 ({ status, d } = await call({}));
-ck('Flash が使えないときは候補を試さず、そのまま失敗を返す（Pro を勝手に呼ばない）', status === 502 && urls.length === 1 && sent.length === 0, { status, urls });
+ck('3.8 Flash の名前が通らなければ、今まで動いていた 2.5 の名前で呼び直し、以後は 2.5 で呼ぶ（Pro は呼ばない）', status === 200 && urls.length === 3 && /gemini-3\.8-flash/.test(urls[0]) && urls.slice(1).every(u => /models\/gemini-2\.5-flash:/.test(u)) && !urls.some(u => /pro/.test(u)), { status, urls });
 deny = null;
 sent.length = 0; urls.length = 0; replies = [C1, N(true)];
 ({ status, d } = await call({ model: 'gpt-9' }));

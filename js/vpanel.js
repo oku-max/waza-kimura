@@ -4989,13 +4989,21 @@ function _subGenPayload() {
            maxChars: o.maxCharsJa, maxLines: o.maxLines };
 }
 
+// 3.8 Flash の単価（100万トークンあたりドル・v53.219）。サーバーの _flashPrice と同じ値。
+// Google は 2.5 Flash を廃止し 3.8 Flash の単価で請求している: 2026年中 入力$0.75／出力$3.75、2027-01-01 から $1.50／$7.50。
+// 音声入力の単価は見つからなかったので今までの $1.00 のまま（動画を送る字幕生成の概算だけ未確認）
+window.wkFlashPrice = function () {
+  const p = Date.now() >= Date.UTC(2027, 0, 1) ? { in: 1.5, out: 7.5 } : { in: 0.75, out: 3.75 };
+  p.audio = 1.00; return p;
+};
 // 字幕生成の概算コスト(USD)。動画を送るので尺に比例する
-// （低解像度 66トークン/秒 @$0.30/1M、音声 32トークン/秒 @$1.00/1M、出力 @$2.50/1M）。
+// （低解像度 66トークン/秒・音声 32トークン/秒・出力 約11トークン/秒）。
 // 実測は生成後に usageMetadata から返るので、これはあくまで事前の目安。
 window.wkEstimateAiCost = function(seconds) {
   const sec = Number(seconds) || 0;
   if (sec <= 0) return null;                       // 尺不明。呼び出し側で「不明」と表示する
-  return sec * ((66 * 0.30) + (32 * 1.00)) / 1e6 + sec * 11 * 2.50 / 1e6;
+  const p = window.wkFlashPrice();
+  return sec * ((66 * p.in) + (32 * p.audio)) / 1e6 + sec * 11 * p.out / 1e6;
 };
 
 // 長時間処理の結果を一瞬のトーストで知らせない。
@@ -7706,7 +7714,7 @@ window.wkSubRetranslate = async function() {
 
   const cues   = _parseVtt(src.rawVtt);
   const groups = _sentencesFromCues(cues);
-  const est    = (groups.reduce((n, g) => n + g.text.length, 0) / 3.6) * 2 / 1e6 * 0.9;
+  const est    = (groups.reduce((n, g) => n + g.text.length, 0) / 3.6) * (window.wkFlashPrice().in + window.wkFlashPrice().out) / 1e6;   // 入力と出力がほぼ同じ量
   if (!confirm(`「${src.name}」を元に、${_langLabel(want)}へ翻訳し直します。\n`
              + `書き起こしはやり直さないので、音声認識の料金はかかりません。\n\n`
              + `字幕 ${cues.length}枚 / 文 ${groups.length}件 / 概算 $${Math.max(0.001, est).toFixed(3)}`)) return;
@@ -7833,7 +7841,7 @@ function _auditPlanOf(g) {
   if (!bad.length) return { kind: 'ok' };
   if (src && src.level === 'ok') {
     // 原語が無事。訳だけ作り直せばよい
-    return { kind: 'retranslate', src, bad, cost: (src.chars / 3.6) * 2 / 1e6 * 0.9 };
+    return { kind: 'retranslate', src, bad, cost: (src.chars / 3.6) * (window.wkFlashPrice().in + window.wkFlashPrice().out) / 1e6 };
   }
   // 原語も壊れている。動画から書き起こし直す
   const mins = Math.max(1, Math.round((g.dur || 0) / 60));
