@@ -2265,7 +2265,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
-    'モデル: #':'Model: #','渡したもの: #':'Sent: #','映像を渡せなかった理由: #':'Why the footage was not sent: #','トークン: 入力 # ／ 出力 #':'Tokens: in # / out #','概算 $#':'About $#','読み取れなかった理由: #':'Why it could not be read: #','範囲が # 分より長いので字幕だけで作りました':'The range is longer than # min, so only the subtitles were used','#秒':'#s','#秒・長い':'#s · long','AI の返事を見る（#〜）':'See the AI reply (#–)',   // 解説ノート（v53.205）
+    'モデル: #':'Model: #','渡したもの: #':'Sent: #','映像を渡せなかった理由: #':'Why the footage was not sent: #','トークン: 入力 # ／ 出力 #':'Tokens: in # / out #','概算 $#':'About $#','読み取れなかった理由: #':'Why it could not be read: #','Drive の認証が無いので映像を渡せませんでした':'No Drive sign-in, so the footage could not be sent','#秒':'#s','#秒・長い':'#s · long','AI の返事を見る（#〜）':'See the AI reply (#–)',   // 解説ノート（v53.205）
     '#件は作れませんでした':'# could not be made',' #件は作れませんでした':' # could not be made','#件 #件は作れませんでした':'# made, # could not be made',
     '説明が空のブックマークが#件あります':'# bookmarks have no description','説明が空の#件に入れます（説明がある#件は変えません）':'Fills the # with no description (the # that have one are left unchanged)','説明が空の#件に入れます':'Fills the # with no description','（説明がある#件は変えません）':' (the # that have one are left unchanged)','#件のブックマーク全部に入れます':'Fills all # bookmarks','すでに説明がある#件も作り直す':'Also redo the # that already have a description','説明を#件入れました':'Added # descriptions','📝 #件のブックマークに説明を入れました':'📝 Added descriptions to # bookmarks','↩ #件の説明を元に戻しました':'↩ Restored # descriptions','#件は字幕から読み取れず、変えていません':'# could not be read from the subtitles and were left unchanged',
     '動画の長さから件数を割り出します':'The count is worked out from each video\'s length','動画によって #〜#件':'# to # per video','どの動画も #件':'# for every video','# / # 本': '# / #',

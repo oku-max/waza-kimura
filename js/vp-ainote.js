@@ -20,7 +20,6 @@
 (function () {
   'use strict';
   const PREFIX = 'ainote_', INDEX = 'ainoteIndex', VER = 3;
-  const VIDEO_MAX = 20 * 60;   // 映像も渡す範囲の長さの上限（秒）
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kit = () => window._vpNoteKit || {};
   const DK = () => window._vpDrillKit || {};
@@ -492,10 +491,9 @@
             if (!sl.text) throw new Error('この範囲に字幕がありません');
             text = sl.text; a = Math.round(r.a); b = Math.round(r.b != null ? r.b : sl.last + 10);
           }
-          // 映像も渡すのは、選んだ範囲が VIDEO_MAX 秒までのときだけ（短い範囲なら料金は小さい。長い範囲は字幕だけ）。
-          // 映像は手段の1つ: 言葉の少ない実演の中身と、ループ・場面写真の位置を合わせるため（オーナー「動画を読ませるのが目的ではない」）
-          const span = r.all ? dur : (b - a);
-          const vid = span > 0 && span <= VIDEO_MAX ? (kit().isYt?.(v) ? { ytId: kit().ytId?.(v) || '' } : v.pt === 'gdrive' && gdToken ? { gdFileId: String(id).replace(/^gd-/, ''), accessToken: gdToken } : null) : null;
+          // 選んだ範囲の映像をいつも渡す（v53.207。v53.205〜206 は私が勝手に「20分以内だけ」の条件を付けていた＝オーナー「なんでこんな条件付けしてんのかってに」）。
+          // 渡せないのは Drive の認証が無いときだけ（理由を出す）
+          const vid = (kit().isYt?.(v) ? { ytId: kit().ytId?.(v) || '' } : v.pt === 'gdrive' && gdToken ? { gdFileId: String(id).replace(/^gd-/, ''), accessToken: gdToken } : null);
           const res = await fetch('/api/ai-summary', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(Object.assign({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote', transcript: text, taste,
@@ -505,7 +503,7 @@
           });
           const d = await res.json().catch(() => ({}));
           const rkey = r.all ? 'all' : `r${a}_${b}`;
-          (raws[id] || (raws[id] = {}))[rkey] = { text: String(d.summary || d.error || ''), model: d.model || '', video: d.video || '', videoFail: d.videoFail || (vid ? '' : (span > VIDEO_MAX ? `範囲が ${Math.round(VIDEO_MAX / 60)} 分より長いので字幕だけで作りました` : '')), usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
+          (raws[id] || (raws[id] = {}))[rkey] = { text: String(d.summary || d.error || ''), model: d.model || '', video: d.video || '', videoFail: d.videoFail || (vid ? '' : 'Drive の認証が無いので映像を渡せませんでした'), usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
           if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
           if (d.model) console.log('[ainote] model:', d.model, d.fellBack ? '（上のモデルが使えず今までのモデルで作成: ' + d.fellBack + '）' : '', '映像:', d.video || 'なし', d.videoFail || '');

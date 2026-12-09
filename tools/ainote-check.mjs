@@ -139,7 +139,7 @@ ck('キャンセルは AI を呼ばず何も書かない', await calls() === 0 &
 await pg.click(`#vp-note-row-${A} [data-an-gen]`); await wait(200);
 await pg.click('#vp-an-pick [data-mode="all"]'); await pg.click('#vp-an-pick [data-ok]'); await wait(700);
 const c3 = await pg.evaluate(() => window.__calls[0]);
-ck('AI には source:ainote と字幕を渡す・20分までの範囲は映像も（YouTube は ytId）', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'deep' && c3.video === true && c3.ytId === A && c3.a === undefined, c3 && { s: c3.source, v: c3.video, y: c3.ytId, t: (c3.transcript || '').slice(0, 80) });
+ck('AI には source:ainote と字幕を渡す・選んだ範囲の映像をいつも渡す（YouTube は ytId）', c3 && c3.source === 'ainote' && /\[1:30\]/.test(c3.transcript || '') && c3.title === '教則A' && c3.range === '' && c3.taste === 'deep' && c3.video === true && c3.ytId === A && c3.a === undefined, c3 && { s: c3.source, v: c3.video, y: c3.ytId, t: (c3.transcript || '').slice(0, 80) });
 const d3 = await fsGet('ainote_' + A), i3 = await fsGet('ainoteIndex');
 ck('保存は ainote_<動画id>', d3 && d3.vid === A && d3.note.headline === '核心その1' && d3.note.sections.length === 2 && d3.at > 0 && d3.src === 'text', d3);
 ck('名前の無いパートは保存しない・動画の長さより後ろの時刻は null・場面写真の時刻', d3 && JSON.stringify(d3.note.sections[0].points.map(x => [x.t, x.e])) === JSON.stringify([[90, 105], [null, null], [60, null], [10, 130]]) && d3.note.sections[0].shot === 90 && d3.note.sections[1].shot === 300, d3 && d3.note.sections[0]);
