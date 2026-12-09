@@ -415,7 +415,7 @@ ck('1回押すと Flash と Pro の両方を頼み、両方が別の欄に入る
 ck('ほかの範囲の解説は書き換えない', JSON.stringify(d16.parts.r0_100.note) === flashBefore);
 const tab16 = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent }));
 ck('同じ範囲の Flash と Pro は1つにまとめ「Flash ｜ Pro」の切り替え・最初は Flash（v53.221）', tab16.tabs.join() === 'Flash*,Pro' && tab16.hl === 'flash', tab16);
-await pg.evaluate(() => [...document.querySelectorAll('.an-mtabs button')].find(b => b.textContent === 'Pro').click()); await wait(150);
+await pg.click('.an-mtabs button:nth-of-type(2)'); await wait(150);   // 本物のクリックで（v53.223）
 const tab16b = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent, model: document.querySelector('.an-mtabs + .an-part .an-model')?.textContent }));
 ck('Pro を押すと Pro の解説に切り替わる・データは変えない', tab16b.tabs.join() === 'Flash,Pro*' && tab16b.hl === 'pro' && tab16b.model === 'Pro', tab16b);
 // 片方だけ失敗しても、できた方は保存する
