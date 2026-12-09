@@ -330,21 +330,18 @@ const g14 = await pg.evaluate(() => {
   const n2 = K.normNote({ headline: 'H2', sections: [{ title: 'T2', when: 'W2', body: 'B2', seen: 'S2', shot: '0:20', points: [{ text: 'p', t: '0:10', e: '0:30' }] }],
     pitfalls: [{ text: '言っている', from: 'video', t: '0:40', e: '0:50' }, '文だけ'] }, { dur: 600 }), s2 = n2.sections[0];
   return { t: n.title, name: s.name, type: s.type, trig: s.trig, why: s.why, steps: s.steps.map(x => [x.text, x.t, x.e]), pts: s.points.map(x => [x.text, x.t, x.e]), ng: [s.ng.text, s.ng.t, s.ng.e], shot: s.shot, pit: n.pitfalls, map: n.map,
-    t2: n2.title, s2: [s2.type, s2.name, s2.trig, s2.why, s2.points.length], pit2: n2.pitfalls, film: K.shotsOf(s2),
-    fr3: K.shotsOf({ steps: [{ t: 60, e: 64 }, { t: 70, e: 100 }, { t: null }, { t: 120 }], points: [{ t: 5, e: 9 }], shot: 60 }), fr0: K.shotsOf({ steps: [], points: [], shot: 42 }) };
+    t2: n2.title, s2: [s2.type, s2.name, s2.trig, s2.why, s2.points.length], pit2: n2.pitfalls, };
 });
 ck('前の形（v53.200〜204）で保存した解説も、今の形で出す（保存は書き換えない）', g14.t === 'h' && g14.name === '前の名前' && g14.type === 'procedure' && g14.trig === 'w' && g14.why === '前の本文' && JSON.stringify(g14.steps) === JSON.stringify([['手順', 10, 25]]) && JSON.stringify(g14.pts) === JSON.stringify([['実演', 80, 95], ['場面', 30, 40]]) && JSON.stringify(g14.ng) === '["早く回る → 亀",60,75]' && g14.shot === 10 && g14.pit[0] === 'やりがち → こうなる' && g14.map === true, g14);
 ck('v53.205〜207 の形も読む（理論として・間違えやすい点は文だけ）', g14.t2 === 'H2' && JSON.stringify(g14.s2) === JSON.stringify(['theory', 'T2', 'W2', 'B2', 1]) && JSON.stringify(g14.pit2) === JSON.stringify(['言っている', '文だけ']), g14);
-ck('スクショは手順1つごとに1枚（区間の頭から最大3秒・区間の半分まで）・時刻の無い手順は飛ばす・手順が無ければ要点・どちらも無ければ場面の1枚', JSON.stringify(g14.film) === '[{"n":1,"t":13}]' && JSON.stringify(g14.fr3) === '[{"n":1,"t":62},{"n":2,"t":73},{"n":3,"t":123}]' && JSON.stringify(g14.fr0) === '[{"n":"","t":42}]', g14);
 const gdv = await pg.evaluate(() => {
   const K = window._wkAiNoteKit; window.videos.push({ id: 'gd-X1', pt: 'gdrive', title: 'ドライブ', duration: 600 });
-  const n = K.normNote({ title: 't', sections: [{ type: 'procedure', name: '技', why: 'w', steps: [['一', '0:10', '0:20'], ['二', '0:30', '0:40']] }] }, { dur: 600 });
+  const n = K.normNote({ title: 't', sections: [{ type: 'procedure', name: '技', shot: '0:10', why: 'w', steps: [['一', '0:10', '0:20'], ['二', '0:30', '0:40']] }] }, { dur: 600 });
   const box = document.createElement('div'); box.className = 'vp-an'; box.innerHTML = K.partHTML('gd-X1', { key: 'all', note: n });
   window.videos.pop();
-  const f = box.querySelector('.an-film');
-  return f && { caps: [...f.querySelectorAll('figcaption')].map(x => x.textContent), ts: [...f.querySelectorAll('[data-an-shot]')].map(x => x.dataset.anShot), link: !!f.closest('[data-an-lp]') || !!f.querySelector('[data-an-lp], button'), msg: f.querySelector('.an-fr-msg')?.textContent, img: !!f.querySelector('img') };
+  return { film: !!box.querySelector('.an-film, .an-shot, img'), steps: box.querySelectorAll('ol.an-steps li').length };
 });
-ck('Drive の動画: パートの頭に手順の数だけ小さく並べる（1番・2番の絵）・押しても何も起きないただの画像・撮る前は黒い枠ではなく文字', gdv && gdv.caps.join() === '1,2' && gdv.ts.join() === '13,33' && !gdv.link && gdv.msg === '動画を読み込むと撮ります' && !gdv.img, gdv);
+ck('絵は出さない（v53.211・オーナー「じゃあ絵はいらない」）・手順はそのまま', !gdv.film && gdv.steps === 2 && !(await pg.evaluate(() => 'shotsOf' in window._wkAiNoteKit || 'shotAt' in (window._vpNoteKit || {}))), gdv);
 const t14 = await pg.evaluate(() => {
   const K = window._wkAiNoteKit;
   const n = K.normNote({ title: 'x', sections: [

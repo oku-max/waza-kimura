@@ -10376,60 +10376,7 @@ window._vpNoteKit = {
   transcript: (v, gdToken) => _subTranscriptOf(v, gdToken),
   seek: sec => _seekTo(sec), nowSec: () => _getCurrentTime(), fmtSec: s => _fmtSec(s),
   isYt: v => !!_vYtId(v),
-  // 解説ノートの写真（v53.204）。小さな JPEG（幅 480px まで）を文字列で返すだけ。動画にもメモにも書かない
-  //   canAuto … 指定した時刻のコマを自動で撮れるか（Drive の動画を再生中）
-  //   shotAt(秒の配列, onOne) … 見えない2つ目の <video> で1枚ずつ撮る（再生中の動画は動かさない）
-  //   shotNow() … いま映っているコマ（Drive はそのまま・ほかは画面共有）
-  canAuto: v => !!(_gdVideoEl && v && v.pt === 'gdrive' && (_gdVideoEl.currentSrc || _gdVideoEl.src)),
-  canNow: v => !!(_gdVideoEl && v && v.pt === 'gdrive') || !!navigator.mediaDevices?.getDisplayMedia,
-  // v53.210: 撮ったコマが真っ黒だった（オーナー「単純に挿入しているサムネイルがまっくろ」）。
-  // 見えない <video> は、再生していないとスマホではコマを描かないことがあり、seeked の直後に描くと黒いままだった。
-  // 最初に1回だけ再生して止める（デコーダを起こす）・描く前に本当にコマが出るのを待つ・真っ黒なら少し先で撮り直す（2回まで）。
-  // それでも黒いものは撮れなかったとして onOne(秒, null) を返す（黒い絵を出さない）
-  shotAt: async (secs, onOne) => {
-    const src = _gdVideoEl && (_gdVideoEl.currentSrc || _gdVideoEl.src); if (!src) return {};
-    const vd = document.createElement('video');
-    vd.muted = true; vd.preload = 'auto'; vd.playsInline = true; vd.setAttribute('playsinline', '');
-    vd.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:90px;opacity:0.01;pointer-events:none;z-index:-1';
-    document.body.appendChild(vd);
-    const out = {};
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const seek = t => new Promise(res => { let d = false; const f = () => { if (d) return; d = true; vd.removeEventListener('seeked', f); res(); }; vd.addEventListener('seeked', f); try { vd.currentTime = t; } catch (e) { f(); } setTimeout(f, 8000); });
-    const frame = () => new Promise(res => { if (vd.requestVideoFrameCallback) { vd.requestVideoFrameCallback(() => res()); setTimeout(res, 700); } else setTimeout(res, 300); });
-    const dark = () => { try { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d'); x.drawImage(vd, 0, 0, 16, 9);
-      const d = x.getImageData(0, 0, 16, 9).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3 < 10; } catch (e) { return false; } };
-    try {
-      vd.src = src;
-      await new Promise(res => { const f = () => res(); vd.addEventListener('loadeddata', f, { once: true }); vd.addEventListener('error', f, { once: true }); setTimeout(f, 15000); });
-      try { await vd.play(); await wait(120); } catch (e) {}
-      try { vd.pause(); } catch (e) {}
-      for (const sec of secs) {
-        if (!vd.videoWidth) { try { onOne && onOne(sec, null); } catch (e) {} continue; }
-        let u = null;
-        for (let k = 0; k < 3 && !u; k++) {
-          await seek(sec + k * 0.4); await frame();
-          if (!dark()) u = _noteShotUrl(vd, vd.videoWidth, vd.videoHeight);
-        }
-        if (u) out[sec] = u;
-        try { onOne && onOne(sec, u || null); } catch (e) {}
-      }
-    } finally { try { vd.removeAttribute('src'); vd.load(); } catch (e) {} vd.remove(); }
-    return out;
-  },
-  shotNow: async v => {
-    if (_gdVideoEl && v && v.pt === 'gdrive') return _noteShotUrl(_gdVideoEl, _gdVideoEl.videoWidth, _gdVideoEl.videoHeight);
-    if (!navigator.mediaDevices?.getDisplayMedia) return null;
-    window.toast?.('「このタブ」または「このウィンドウ」を選択してください');
-    const cap = await _captureScreenFrame(); if (!cap || !cap.fullBlob) return null;
-    const img = await createImageBitmap(cap.fullBlob);
-    return _noteShotUrl(img, img.width, img.height);
-  },
 };
-function _noteShotUrl(srcEl, w, h) {
-  if (!w || !h) return null;
-  try { const k = Math.min(1, 480 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(srcEl, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', 0.6); return u && u.length > 2000 ? u : null; } catch (e) { return null; }
-}
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),
