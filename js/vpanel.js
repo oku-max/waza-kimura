@@ -10382,21 +10382,36 @@ window._vpNoteKit = {
   //   shotNow() … いま映っているコマ（Drive はそのまま・ほかは画面共有）
   canAuto: v => !!(_gdVideoEl && v && v.pt === 'gdrive' && (_gdVideoEl.currentSrc || _gdVideoEl.src)),
   canNow: v => !!(_gdVideoEl && v && v.pt === 'gdrive') || !!navigator.mediaDevices?.getDisplayMedia,
+  // v53.210: 撮ったコマが真っ黒だった（オーナー「単純に挿入しているサムネイルがまっくろ」）。
+  // 見えない <video> は、再生していないとスマホではコマを描かないことがあり、seeked の直後に描くと黒いままだった。
+  // 最初に1回だけ再生して止める（デコーダを起こす）・描く前に本当にコマが出るのを待つ・真っ黒なら少し先で撮り直す（2回まで）。
+  // それでも黒いものは撮れなかったとして onOne(秒, null) を返す（黒い絵を出さない）
   shotAt: async (secs, onOne) => {
     const src = _gdVideoEl && (_gdVideoEl.currentSrc || _gdVideoEl.src); if (!src) return {};
     const vd = document.createElement('video');
-    vd.muted = true; vd.preload = 'auto'; vd.playsInline = true; vd.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
+    vd.muted = true; vd.preload = 'auto'; vd.playsInline = true; vd.setAttribute('playsinline', '');
+    vd.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:90px;opacity:0.01;pointer-events:none;z-index:-1';
     document.body.appendChild(vd);
     const out = {};
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const seek = t => new Promise(res => { let d = false; const f = () => { if (d) return; d = true; vd.removeEventListener('seeked', f); res(); }; vd.addEventListener('seeked', f); try { vd.currentTime = t; } catch (e) { f(); } setTimeout(f, 8000); });
+    const frame = () => new Promise(res => { if (vd.requestVideoFrameCallback) { vd.requestVideoFrameCallback(() => res()); setTimeout(res, 700); } else setTimeout(res, 300); });
+    const dark = () => { try { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d'); x.drawImage(vd, 0, 0, 16, 9);
+      const d = x.getImageData(0, 0, 16, 9).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3 < 10; } catch (e) { return false; } };
     try {
       vd.src = src;
-      await new Promise(res => { const f = () => res(); vd.addEventListener('loadedmetadata', f, { once: true }); vd.addEventListener('error', f, { once: true }); setTimeout(f, 15000); });
+      await new Promise(res => { const f = () => res(); vd.addEventListener('loadeddata', f, { once: true }); vd.addEventListener('error', f, { once: true }); setTimeout(f, 15000); });
+      try { await vd.play(); await wait(120); } catch (e) {}
+      try { vd.pause(); } catch (e) {}
       for (const sec of secs) {
-        if (!vd.videoWidth) break;
-        await new Promise(res => { let d = false; const f = () => { if (d) return; d = true; vd.removeEventListener('seeked', f); res(); }; vd.addEventListener('seeked', f); try { vd.currentTime = sec; } catch (e) { f(); } setTimeout(f, 8000); });
-        await new Promise(res => (vd.requestVideoFrameCallback ? (vd.requestVideoFrameCallback(() => res()), setTimeout(res, 400)) : setTimeout(res, 150)));
-        const u = _noteShotUrl(vd, vd.videoWidth, vd.videoHeight);
-        if (u) { out[sec] = u; try { onOne && onOne(sec, u); } catch (e) {} }
+        if (!vd.videoWidth) { try { onOne && onOne(sec, null); } catch (e) {} continue; }
+        let u = null;
+        for (let k = 0; k < 3 && !u; k++) {
+          await seek(sec + k * 0.4); await frame();
+          if (!dark()) u = _noteShotUrl(vd, vd.videoWidth, vd.videoHeight);
+        }
+        if (u) out[sec] = u;
+        try { onOne && onOne(sec, u || null); } catch (e) {}
       }
     } finally { try { vd.removeAttribute('src'); vd.load(); } catch (e) {} vd.remove(); }
     return out;

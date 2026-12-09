@@ -171,25 +171,24 @@
   const shots = {};   // 動画id → { 秒: dataURL }
   const shotQ = {};   // 動画id → 撮る順番待ちの秒の Set
   let shotBusy = false;
-  // 場面の連続コマ（v53.206・オーナー「でかすぎる。小さくていいから連続画像」）。
-  // 場面（shot）を含む要点の区間（無ければ shot から15秒・長くても30秒）を5コマに分けて小さく並べる。押すとその区間をくり返す
-  const FRAMES = 5;
-  function filmOf(s) {
-    if (s.shot == null) return null;
-    const p = [...(s.steps || []), ...(s.points || [])].find(x => x.t != null && x.t <= s.shot && (x.e != null ? x.e : x.t + 15) >= s.shot);
-    let r = p ? loopOf(p.t, p.e) : [s.shot, s.shot + 15];
-    if (r[1] - r[0] > 30) r = [Math.max(r[0], s.shot - 5), Math.max(r[0], s.shot - 5) + 30];
-    const fr = [];
-    for (let i = 0; i < FRAMES; i++) { const t = Math.round((r[0] + (r[1] - r[0]) * (i + 0.5) / FRAMES) * 10) / 10; if (!fr.includes(t)) fr.push(t); }
-    return { a: r[0], b: r[1], fr };
+  // 手順のスクショ（v53.210・オーナー決定 B「パートの頭に、手順の数だけ小さく並べる（1番の絵、2番の絵…）」・「リンクというよりただのスクショ」）。
+  // 手順（無ければ要点）1つごとに、その区間の頭から少し進んだ所（最大3秒・区間の半分まで）を1枚。押しても何も起きないただの画像。
+  // 撮れるのは Drive の動画だけ（YouTube は埋め込みの中のコマをブラウザが撮らせない）＝YouTube は出さない。
+  // 撮る前は「撮影中…」、撮れなかったら「撮れませんでした」と出す（黒い枠を出さない）。画面の中だけに持ち、保存しない
+  const r1 = t => Math.round(t * 10) / 10;
+  function shotsOf(s) {
+    const src = (s.steps && s.steps.length ? s.steps : (s.points || [])).filter(x => x.t != null);
+    const out = src.slice(0, 8).map((x, i) => { const e = x.e != null && x.e > x.t ? x.e : x.t + 15; return { n: i + 1, t: r1(x.t + Math.min(3, (e - x.t) / 2)) }; });
+    if (!out.length && s.shot != null) out.push({ n: '', t: r1(s.shot) });
+    return out;
   }
+  const frHTML = (u, waitTxt) => u === FAIL ? '<span class="an-fr-msg">撮れませんでした</span>' : u ? `<img alt="" src="${u}">` : `<span class="an-fr-msg">${waitTxt}</span>`;
+  const FAIL = 'fail';
   function shotHTML(id, s) {
-    const f = filmOf(s); if (!f) return '';
-    const v = video(id), yt = v && kit().isYt?.(v);
-    const have = shots[id] || {};
-    // YouTube は埋め込みの中のコマを撮れない（ブラウザが許さない）。コマの枠は出さず、場面へのボタンだけにする
-    if (yt) return `<button type="button" class="an-chip an-shot an-shot-s" data-an-lp="${f.a}|${f.b}" title="この場面をくり返し再生">${fmt(f.a)}–${fmt(f.b)}<small>この場面</small></button>`;
-    return `<button type="button" class="an-shot an-film" data-an-lp="${f.a}|${f.b}" title="この場面をくり返し再生（もう一度押すと止まる）">${f.fr.map(t => `<span class="an-fr" data-an-shot="${t}">${have[t] ? `<img alt="" src="${have[t]}">` : ''}</span>`).join('')}<em>${fmt(f.a)}–${fmt(f.b)}</em></button>`;
+    const v = video(id); if (!v || kit().isYt?.(v)) return '';
+    const fr = shotsOf(s); if (!fr.length) return '';
+    const have = shots[id] || {}, can = !!kit().canAuto?.(v);
+    return `<div class="an-film">${fr.map(f => `<figure class="an-fr"><div data-an-shot="${f.t}">${frHTML(have[f.t], can ? '撮影中…' : '動画を読み込むと撮ります')}</div>${f.n !== '' ? `<figcaption>${f.n}</figcaption>` : ''}</figure>`).join('')}</div>`;
   }
   function wantShots(id, secs) {
     const v = video(id); if (!v || !kit().canAuto?.(v)) return;
@@ -204,13 +203,22 @@
     const secs = [...q]; q.clear();
     try {
       await kit().shotAt(secs, (t, u) => {
-        shots[id][t] = u;
-        document.querySelectorAll(`.vp-an[data-vid="${CSS.escape(id)}"] [data-an-shot="${t}"]`).forEach(b => { b.innerHTML = `<img alt="" src="${u}">`; });
+        shots[id][t] = u || FAIL;
+        document.querySelectorAll(`.vp-an[data-vid="${CSS.escape(id)}"] [data-an-shot="${t}"]`).forEach(b => { b.innerHTML = frHTML(u || FAIL); });
       });
-    } catch (e) { console.warn('[ainote] 場面写真を撮れませんでした:', e); }
+    } catch (e) { console.warn('[ainote] スクショを撮れませんでした:', e); secs.forEach(t => { if (!shots[id][t]) shots[id][t] = FAIL; }); }
     shotBusy = false;
     if (q.size) pumpShots(id);
   }
+  // 欄を描いた時点で動画がまだ読み込まれていないと撮れない（v53.206 で黒いままだった理由の1つ）。読み込まれたら撮る
+  setInterval(() => {
+    const id = window.openVPanelId; if (!id || shotBusy) return;
+    const v = video(id); if (!v || !kit().canAuto?.(v)) return;
+    const els = [...document.querySelectorAll(`.vp-an[data-vid="${CSS.escape(id)}"] [data-an-shot]`)].filter(e => !e.querySelector('img') && !(shots[id] && shots[id][Number(e.dataset.anShot)]));
+    if (!els.length) return;
+    els.forEach(e => { const m = e.querySelector('.an-fr-msg'); if (m && m.textContent !== '撮影中…') m.textContent = '撮影中…'; });
+    wantShots(id, els.map(e => Number(e.dataset.anShot)));
+  }, 1500);
   // AI の生の返事（画面の中だけ・オーナーが見てコピーするため）。動画id → 範囲のキー → { text, model, usage, cost, at, err }
   const raws = {};
   // 型ごとの描き方（見本 index2＝手順・index3＝理論から移した。引き継ぎ書の「ノートの型」）
@@ -234,7 +242,7 @@
     const range = K === 'all' ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
     const tb = n.table;
     const rw = raws[id] && raws[id][K];
-    wantShots(id, S.flatMap(s => (filmOf(s) || { fr: [] }).fr));
+    wantShots(id, S.flatMap(s => shotsOf(s).map(f => f.t)));
     // 判断の地図（map のとき・各パートの使う場面 → 技の名前。押すとそのパートへ）
     const map = n.map && S.some(s => s.trig) ? `<ol class="an-map">${S.map((s, i) => `<li><span class="an-if" ${U}>${esc(s.trig || '')}</span><a href="#" data-an-go="${i}" ${U}>${esc(s.name)}</a></li>`).join('')}</ol>` : '';
     return `<div class="an-part" data-an-part="${K}">
@@ -611,7 +619,7 @@
     return { has: !!(st && st.doc), loaded: !!st && st.load === 'ok', busy: busy ? { id: busy.id, start: busy.start } : null };
   };
   // 検査用（読むだけ）
-  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, TASTES, pick: pickDialog, partHTML, filmOf };
+  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, TASTES, pick: pickDialog, partHTML, shotsOf };
 
   // ── 押したとき（欄の中だけ） ──
   document.addEventListener('click', e => {
