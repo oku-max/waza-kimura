@@ -389,6 +389,33 @@ const raw15 = await pg.evaluate(() => document.querySelector('#vp-an-raw textare
 ck('「AI の返事」で1段目と2段目の両方が見える', /1段目/.test(raw15) && /2段目/.test(raw15) && /RAW2/.test(raw15), raw15.slice(0, 200));
 await pg.evaluate(() => document.getElementById('vp-an-raw')?.remove());
 
+console.log('⑯ v53.216: 主張は区間を複数持つ形・Pro の比較は別の欄に残る');
+const v16 = await pg.evaluate(() => {
+  const K = window._wkAiNoteKit;
+  const n = K.normNote({ title: 'x', sections: [{ name: 'n', body: 'b', clips: [['0:10', '0:20', 'c']], from: [1] }],
+    claims: [{ text: '膝は肩へ', kind: '主張', at: [['0:10', '0:20'], ['4:44', '4:50']] }, { text: '柔軟性', kind: '但し書き', at: [['1:00', '1:05']] }], core: 'c' }, { dur: 600 });
+  const box = document.createElement('div'); box.className = 'vp-an'; box.innerHTML = K.partHTML('zz', { key: 'all', note: n });
+  return { k: n.claims.map(c => c.k + ':' + c.text), chips: [...box.querySelectorAll('.an-claims li')].map(li => li.querySelectorAll('.an-rg').length) };
+});
+ck('主張の新しい形（{text, kind, at:[…]}）を読み、区間ごとに札を出す', JSON.stringify(v16.k) === JSON.stringify(['主張:膝は肩へ', '但し書き:柔軟性']) && JSON.stringify(v16.chips) === '[2,1]', v16);
+// 範囲の窓にモデル（比較用）がある・Pro を選ぶと送る・別の欄に入る・Flash の解説は残る
+const flashBefore = JSON.stringify((await fsGet('ainote_' + A)).parts.r0_100.note);
+const gp = pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), A);
+await wait(300);
+const md = await pg.evaluate(() => { const d = document.getElementById('vp-an-pick'); return d && { btns: [...d.querySelectorAll('[data-model]')].map(b => b.dataset.model + (b.classList.contains('on') ? '*' : '')) }; });
+ck('範囲の窓に Flash / Pro（既定 Flash）', md && md.btns.join() === 'flash*,pro', md);
+await pg.click('#vp-an-pick [data-model="pro"]'); await wait(80);
+await pg.click('#vp-an-pick [data-mode="all"]'); await wait(80);
+await pg.evaluate(n => { window.__reply = { summary: JSON.stringify(n), raw1: '{}', raw2: 'P', costUsd: 0.08 }; }, { title: 'pro', sections: [{ name: '原則', body: 'Pro の本文', clips: [['0:10', '0:20', '説明']] }], claims: [{ text: 'a', kind: '主張', at: [['0:10', '0:20']] }], core: 'c' });
+await pg.click('#vp-an-pick [data-ok]'); const r16 = await gp; await wait(300);
+const body16 = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
+const d16 = await fsGet('ainote_' + A);
+ck('Pro を選ぶと model:"pro" を送り、all_pro に入る（動画全体の Flash の解説 note は書き換えない）', r16 && r16.ok !== false && body16.model === 'pro' && d16.parts.all_pro && d16.parts.all_pro.model === 'Pro' && d16.parts.all_pro.note.title === 'pro' && JSON.stringify(d16.parts.r0_100.note) === flashBefore && (!d16.note || d16.note.title !== 'pro'), { r16, body16, keys: Object.keys(d16.parts || {}) });
+const lab16 = await pg.evaluate(() => [...document.querySelectorAll('.an-model')].map(x => x.textContent));
+ck('見出しにモデルの札（Pro）', lab16.includes('Pro'), lab16);
+ck('選んだモデルはこの端末に覚える', await pg.evaluate(() => localStorage.getItem('wk_ainoteModel')) === 'pro');
+await pg.evaluate(() => localStorage.removeItem('wk_ainoteModel'));
+
 console.log('⑪ ⚙ の AI・オーナーでない人');
 const rows = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => res(get())).map(r => ({ k: r.k, dis: r.dis, go: r.go, st: r.st })); const r = get(); setTimeout(() => res(get()), 600); }), A);
 const rn = rows.find(r => r.k === 'note');

@@ -2325,6 +2325,7 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-an .an-legend{font-size:10.5px;color:var(--text3);margin:0 0 6px}
 .vp-an .an-tb-by{display:block;font-size:10.5px;color:var(--text3);margin:0 0 3px}
 .vp-an .an-by{font-size:10.5px;font-weight:400;color:var(--text3);margin-left:6px}
+.vp-an .an-model{display:inline-block;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;border:1px solid var(--border);color:var(--text2);margin-left:6px;vertical-align:1px}
 .vp-an .an-claims{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:12px 0 4px}
 .vp-an .an-claims summary{cursor:pointer;font-weight:700;font-size:12.5px}
 .vp-an .an-claims ol{margin:8px 0 0;padding-left:1.4em;font-size:12.5px;line-height:1.6}

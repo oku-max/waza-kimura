@@ -26,31 +26,54 @@ const W = await import(pathToFileURL(tmp).href);
 const env = { GEMINI_API_KEY: 'x' };
 const call = async b => { const r = await W.__aiNote(env, Object.assign({ transcript: '[0:10] knee to shoulder\n[3:15] occupy the space' }, b), '教則', 'ch', 'pl'); return { status: r.status, d: await r.json() }; };
 
-console.log('① 2段で呼ぶ');
-replies = [JSON.stringify({ claims: [['膝は肩へ', '0:10', '0:20', '主張']], core: '空間を先に埋める（3:15）' }),
-  JSON.stringify({ title: 'T', lead: 'L', sections: [{ name: 'N', body: 'B{{補足}}', clips: [['0:10', '0:20', '説明']] }], pitfalls: [], check: [] })];
+const urls = [];
+const _f = globalThis.fetch; globalThis.fetch = async (url, o) => { urls.push(String(url)); return _f(url, o); };
+const C1 = JSON.stringify({ claims: [{ text: '膝は外に開いて肩へ寄せる', kind: '主張', at: [['0:10', '0:20'], ['4:44', '4:50']] }, { text: '腹筋を入れて肩が膝を追う', kind: '主張', at: [['0:23', '0:34']] }, { text: '柔軟性は取り組み中', kind: '但し書き', at: [['1:54', '2:00']] }], core: '空間を先に埋める（3:15）' });
+const N = (from2) => JSON.stringify({ title: 'T', lead: 'L', sections: [{ name: 'N', body: 'B{{補足}}', clips: [['0:10', '0:20', '説明']], from: [1] }].concat(from2 ? [{ name: 'N2', body: 'B2', clips: [['0:23', '0:34', '説明']], from: [2] }] : []), pitfalls: [], check: [] });
+
+console.log('① 2段で呼ぶ（取りこぼしが無ければ2回だけ）');
+replies = [C1, N(true)];
 let { status, d } = await call({ range: '0:00〜5:00', taste: 'reword' });
 ck('2回呼ぶ', sent.length === 2, sent.length);
-ck('1段目は「解説はまだ書かない」抜き出しの頼み方・字幕つき', /解説はまだ書かないでください/.test(sent[0]) && /\[3:15\] occupy the space/.test(sent[0]) && /0:00〜5:00/.test(sent[0]), sent[0].slice(0, 200));
-ck('2段目に1段目の一覧・核・お手本・字幕・補足の印の決まりが入る', /\[0:10–0:20\]（主張）膝は肩へ/.test(sent[1]) && /空間を先に埋める（3:15）/.test(sent[1]) && sent[1].includes(JSON.stringify(W.__SAMPLE)) && /\[3:15\] occupy the space/.test(sent[1]) && /\{\{ と \}\} で囲む/.test(sent[1]), sent[1].slice(0, 300));
+ck('1段目: 解説はまだ書かない・字幕を写さない・同じ主張はまとめて区間を複数・字幕つき', /解説はまだ書かないでください/.test(sent[0]) && /字幕を写したり、字幕を順に区切って訳したりしない/.test(sent[0]) && /1項目にまとめ、根拠の区間を全部 at に入れる/.test(sent[0]) && /\[3:15\] occupy the space/.test(sent[0]) && /0:00〜5:00/.test(sent[0]), sent[0].slice(0, 200));
+ck('1段目: core は言い直している所を優先・最初の行だからと選ばない', /原則として言い直している所を優先/.test(sent[0]) && /字幕の最初の行だという理由で選ばない/.test(sent[0]));
+ck('2段目に一覧（区間を複数）・核・お手本・字幕・from の決まり・印の決まりが入る', /1\. （主張）膝は外に開いて肩へ寄せる　区間: 0:10–0:20 \/ 4:44–4:50/.test(sent[1]) && /空間を先に埋める（3:15）/.test(sent[1]) && sent[1].includes(JSON.stringify(W.__SAMPLE)) && /\[3:15\] occupy the space/.test(sent[1]) && /from に、そのパートで使った主張の番号/.test(sent[1]) && /一覧にある講師の主張と同じ内容は、言い換えていても \{\{ \}\} で囲まない/.test(sent[1]), sent[1].slice(0, 400));
 const s = JSON.parse(d.summary);
-ck('summary はノート＋claims＋core', status === 200 && s.title === 'T' && s.claims[0][0] === '膝は肩へ' && s.core === '空間を先に埋める（3:15）', d);
-ck('トークン・料金は2回ぶんの合計・生の返事を2つとも返す', d.usage.promptTokenCount === 200 && d.usage.candidatesTokenCount === 20 && d.steps === 2 && /claims/.test(d.raw1) && /"title":"T"/.test(d.raw2), d);
-ck('テイストは使わない（頼み方に「書き方：」の行が無い）', !sent.some(t => /書き方：「/.test(t)));
+ck('summary はノート＋claims（そろえた形）＋core', status === 200 && s.title === 'T' && s.claims[0].text === '膝は外に開いて肩へ寄せる' && s.claims[0].at.length === 2 && s.core === '空間を先に埋める（3:15）', d);
+ck('トークン・料金は呼んだ回数ぶんの合計・生の返事・書き直しなし', d.usage.promptTokenCount === 200 && d.steps === 2 && d.retried === 0 && JSON.stringify(d.missed) === '[]' && /claims/.test(d.raw1) && /"title":"T"/.test(d.raw2), d);
+ck('テイストは使わない', !sent.some(t => /書き方：「/.test(t)));
+ck('既定は Flash（モデルを指定しない）', urls.every(u => !/gemini-2\.5-pro/.test(u)) && /gemini-2\.5-flash/.test(urls[0]), urls);
 
-console.log('② 1段目が空なら2段目を呼ばない');
+console.log('② 主張の取りこぼしがあれば1回だけ書き直しを頼む（但し書きは数えない）');
+sent.length = 0; replies = [C1, N(false), N(true)];
+({ status, d } = await call({}));
+ck('3回呼ぶ・書き直しの頼みに取りこぼした主張だけが入る', sent.length === 3 && /入っていませんでした/.test(sent[2]) && /2\. （主張）腹筋を入れて肩が膝を追う/.test(sent[2]) && !/3\. （但し書き）/.test(sent[2].split('入っていませんでした')[1] || ''), sent[2] && sent[2].slice(-600));
+ck('取りこぼしが減った書き直しを採る・料金は3回ぶん', JSON.parse(d.summary).sections.length === 2 && d.retried === 1 && d.steps === 3 && d.usage.promptTokenCount === 300 && /【書き直し】/.test(d.raw2), d);
+sent.length = 0; replies = [C1, N(false), N(false)];
+({ status, d } = await call({}));
+ck('書き直しでも減らなければ1回目を採る・取りこぼしの番号を返す', sent.length === 3 && JSON.parse(d.summary).sections.length === 1 && JSON.stringify(d.missed) === '[2]' && /採らなかった/.test(d.raw2), d);
+
+console.log('③ 1段目が空なら2段目を呼ばない');
 sent.length = 0; replies = [JSON.stringify({ claims: [], core: '' })];
 ({ status, d } = await call({}));
 ck('1回だけ呼び、失敗として返す（summary 無し＝保存されない・生の返事は raw1）', sent.length === 1 && status === 502 && /抜き出せませんでした/.test(d.error) && !d.summary && /claims/.test(d.raw1), d);
 
-console.log('③ 2段目が JSON でなければ生の返事のまま');
+console.log('④ 2段目が JSON でなければ生の返事のまま・前の形の1段目も読む');
 sent.length = 0; replies = [JSON.stringify({ claims: [['a', '0:10', '0:20', '主張']], core: 'c' }), 'これはJSONではない'];
 ({ status, d } = await call({}));
-ck('summary は生の返事・raw1 も返す', d.summary === 'これはJSONではない' && /claims/.test(d.raw1), d);
+ck('summary は生の返事・raw1 も返す・書き直さない', d.summary === 'これはJSONではない' && /claims/.test(d.raw1) && sent.length === 2, d);
+
+console.log('⑤ Pro の比較（model:"pro" のときだけ）');
+sent.length = 0; urls.length = 0; replies = [C1, N(true)];
+({ status, d } = await call({ model: 'pro' }));
+ck('両方の段を gemini-2.5-pro で呼ぶ・料金は Pro の単価', urls.length === 2 && urls.every(u => /gemini-2\.5-pro/.test(u)) && Math.abs(d.costUsd - (2 * (100 * 1.25 + 10 * 10) / 1e6)) < 1e-9, { urls, cost: d.costUsd });
+sent.length = 0; urls.length = 0; replies = [C1, N(true)];
+({ status, d } = await call({ model: 'gpt-9' }));
+ck('知らない名前は Flash のまま', urls.every(u => !/pro/.test(u)), urls);
 
 console.log('④ お手本の形');
 const S = W.__SAMPLE;
-ck('お手本は見本の5パート・札つき・AI の補足に印', S.sections.length === 5 && S.sections.every(x => x.name && x.body && x.clips.length) && /\{\{/.test(S.title) && S.table.by === 'ai', S.sections.map(x => x.name));
+ck('お手本は見本の5パート・札つき・from つき・AI の補足に印', S.sections.length === 5 && S.sections.every(x => x.name && x.body && x.clips.length && x.from.length) && /\{\{/.test(S.title) && S.table.by === 'ai', S.sections.map(x => x.name));
 
 console.log(fail ? `\n✗ ${fail}件 失敗` : '\n✓ 解説ノートのサーバー: すべて通過');
 process.exit(fail ? 1 : 0);

@@ -908,7 +908,7 @@ async function _aiNote(env, body, title, channel, playlist) {
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
   const ctx = _ctxStr(title, channel, playlist);
   // v53.215 からは2段（_aiNoteTwoStep）。taste は受け取っても使わない（テイストの選択は無くした）
-  return _aiNoteTwoStep(env, ctx, text, range, clipped);
+  return _aiNoteTwoStep(env, ctx, text, range, clipped, body.model === 'pro' ? 'pro' : 'flash');
 }
 
 // ── 解説ノートの2段の作り方（v53.215・オーナー「結局良いアウトプットが全て。この作り方でやりなさい」）──
@@ -925,11 +925,11 @@ const AINOTE_SAMPLE = {
   table: { by: 'ai', cols: ['相手のパス', '通りたい空間', '閉め方'], rows: [['上・外を回る', '膝と肩の間', '膝を肩へ寄せる'], ['脚の下をくぐる', '脚と床の間', '背中をつけ腰を伸ばす']] },
   clips: [['3:15', '3:45', '空間という考え方']],
   sections: [
-    { name: '膝を開いて「膝を肩へ」', shot: '1:47', body: '膝を胸の真ん中にそろえると、{{両脚がひとかたまりの棒になり、}}横に倒すだけで処理されます。膝を外に開いて肩・二の腕へ向けると、{{土台が左右に広がって}}まとめて倒せません。正しくは「ニートゥショルダー」。', clips: [['1:28', '1:51', '膝を開く']] },
-    { name: '腹筋を入れて、肩が膝についていく', shot: '4:46', body: '{{守るのは膝と肩の **距離**。膝を引きはがされたら、肩の方から近づいても隙間は閉じます。}}腹筋が抜けると上半身が床に置き去りになります。アリが肩を浮かせて追う場面がまさにこれ。', clips: [['0:26', '0:41', '説明'], ['4:44', '4:50', '実戦の場面']] },
-    { name: '足を腰のラインより上に置く', shot: '2:27', body: '{{足が腰より低いと、押された力は「腰を潰す・膝を離す」方向へ。}}足が腰より高いと、同じ力が「膝をさらに曲げる」方向に変わり、守りを強める側に回ります。相手は真上に乗らないと剥がせず、その間に足を差し直せます。柔軟性は講師本人も取り組み中なので、できる範囲で高めに。', clips: [['1:54', '2:24', '足の高さ']] },
-    { name: '脚の下を狙われたら、逆に平らに', shot: '4:00', body: 'くぐられるときに丸まると、{{脚の下に **トンネルを作ってあげる** ことになります。}}背中をつけ腰を伸ばせば、脚と床の間しか残らず通れません。アリは膝を胸から押し離して相手の腕を潰し、反対の脚を差し直しています。', clips: [['3:40', '4:10', '説明'], ['5:27', '5:57', '実戦の場面']] },
-    { name: '相手を向く。でも横向きになりきらない', shot: '7:15', body: '「相手を向け」は「背を向けるな」の意味。真横になると下の脚を床に縫いつけられ、片側に固定されて反対側へのパスに遅れます。{{天井を向きつつ、少しだけ相手側へ。}}', clips: [['6:29', '6:59', '向きの加減']] },
+    { name: '膝を開いて「膝を肩へ」', shot: '1:47', body: '膝を胸の真ん中にそろえると、{{両脚がひとかたまりの棒になり、}}横に倒すだけで処理されます。膝を外に開いて肩・二の腕へ向けると、{{土台が左右に広がって}}まとめて倒せません。正しくは「ニートゥショルダー」。', clips: [['1:28', '1:51', '膝を開く']], from: [1] },
+    { name: '腹筋を入れて、肩が膝についていく', shot: '4:46', body: '{{守るのは膝と肩の **距離**。膝を引きはがされたら、肩の方から近づいても隙間は閉じます。}}腹筋が抜けると上半身が床に置き去りになります。アリが肩を浮かせて追う場面がまさにこれ。', clips: [['0:26', '0:41', '説明'], ['4:44', '4:50', '実戦の場面']], from: [2, 7] },
+    { name: '足を腰のラインより上に置く', shot: '2:27', body: '{{足が腰より低いと、押された力は「腰を潰す・膝を離す」方向へ。}}足が腰より高いと、同じ力が「膝をさらに曲げる」方向に変わり、守りを強める側に回ります。相手は真上に乗らないと剥がせず、その間に足を差し直せます。柔軟性は講師本人も取り組み中なので、できる範囲で高めに。', clips: [['1:54', '2:24', '足の高さ']], from: [3, 4] },
+    { name: '脚の下を狙われたら、逆に平らに', shot: '4:00', body: 'くぐられるときに丸まると、{{脚の下に **トンネルを作ってあげる** ことになります。}}背中をつけ腰を伸ばせば、脚と床の間しか残らず通れません。アリは膝を胸から押し離して相手の腕を潰し、反対の脚を差し直しています。', clips: [['3:40', '4:10', '説明'], ['5:27', '5:57', '実戦の場面']], from: [5, 8] },
+    { name: '相手を向く。でも横向きになりきらない', shot: '7:15', body: '「相手を向け」は「背を向けるな」の意味。真横になると下の脚を床に縫いつけられ、片側に固定されて反対側へのパスに遅れます。{{天井を向きつつ、少しだけ相手側へ。}}', clips: [['6:29', '6:59', '向きの加減']], from: [6] },
   ],
   pitfalls: ['膝を胸の真ん中にそろえて抱える → まとめて横に倒される', 'どんなパスにも膝を抱える → 下をくぐるパスには逆効果', '相手を向こうとして真横になる → 下の脚をピンされる'],
   check: [
@@ -938,22 +938,38 @@ const AINOTE_SAMPLE = {
     { q: '膝を引きはがされて戻せない。他に隙間を閉じる方法は？', a: '守るのは膝と肩の距離。腹筋を入れて、肩の方から膝についていく。' },
   ],
 };
+// v53.216: 1段目が「字幕を10秒ずつ訳して区切っただけ」（39件・文の途中で切れる）になっていた（オーナーの AI の返事で確認）。
+// 字幕を写させず、同じ主張を1つにまとめ、根拠の区間を複数持たせる（説明と実戦の両方を1つの主張に結べる）。
 function _aiNoteStep1Prompt(ctx, text, range) {
   return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の字幕です（[m:ss] は時刻）。
-解説はまだ書かないでください。講師が主張していることを、時刻つきで漏れなく一覧にしてください。
+解説はまだ書かないでください。まず字幕を最後まで読み、講師が主張していることを、時刻つきで漏れなく一覧にしてください。
 ${range ? `字幕は動画の ${range} の部分です。\n` : ''}${ctx ? `\n動画情報：\n${ctx}\n` : ''}
 決まり：
-・1項目につき1つの主張。講師の言葉に近い日本語で書き、開始と終了の時刻を付ける（時刻は字幕の行頭の m:ss をそのまま写す）。
-・種類を付ける：主張／実演／実戦／但し書き。失敗例の実演、実戦（スパー）映像の解説、柔軟性などの但し書きも別の項目にする。
-・字幕にないことは書かない。
-・最後に core として「この章で講師が一番伝えたいこと」を、講師の言葉を根拠に1文で書く（根拠の時刻と言葉も括弧で添える）。
-・出力は JSON のみ：{"claims":[["主張","m:ss","m:ss","主張|実演|実戦|但し書き"]],"core":""}
+・字幕を写したり、字幕を順に区切って訳したりしない。字幕の1行は主張の途中で切れていることが多い。
+・1項目＝完結した1つの主張。講師の言葉に近い日本語の1〜2文で、主語と結論まで書く（例「膝は胸の真ん中ではなく、外に開いて肩・二の腕へ寄せる。真ん中だと脚を片側にたたまれやすい」）。
+・同じ主張が何度も出てきたら1項目にまとめ、根拠の区間を全部 at に入れる（説明した所・実演した所・実戦で出た所）。
+・区間は字幕の行頭の m:ss をそのまま写す。1つの区間はその主張を言っている1〜3行ぶん（5〜30秒）にし、長い区間を作らない。
+・種類 kind：主張（原則・やり方）／実演（講師がやって見せる・失敗例を見せる）／実戦（スパー映像の解説）／但し書き（柔軟性・例外など）。
+  主張に実演や実戦の区間があるときは、主張として1項目にし、区間を at に足す。実戦の場面にしか出てこない学びは実戦として1項目にする。
+・目安は10〜20項目。字幕にないことは書かない。
+・core：この章で講師が一番伝えたいこと。講師が「最初に言ったように」「つまり」などと原則として言い直している所を優先して選び、
+  講師の言葉を根拠に1文で書く（根拠の時刻と言葉も括弧で添える）。字幕の最初の行だという理由で選ばない。
+・出力は JSON のみ：{"claims":[{"text":"","kind":"主張|実演|実戦|但し書き","at":[["m:ss","m:ss"]]}],"core":""}
 
 字幕：
 ${text}`;
 }
-function _aiNoteStep2Prompt(ctx, text, range, step1) {
-  const claims = (Array.isArray(step1.claims) ? step1.claims : []).map((c, i) => Array.isArray(c) ? `${i + 1}. [${c[1] || ''}–${c[2] || ''}]（${c[3] || '主張'}）${c[0] || ''}` : '').filter(Boolean).join('\n');
+// 1段目の返事を {text, kind, at:[[t,e]]} の並びにそろえる（v53.215 の配列の形 ["主張","m:ss","m:ss","種類"] も読む）
+function _aiNoteClaims(s1) {
+  return (Array.isArray(s1 && s1.claims) ? s1.claims : []).map(c => {
+    if (Array.isArray(c)) return c[0] ? { text: String(c[0]), kind: String(c[3] || '主張'), at: [[c[1], c[2]]] } : null;
+    if (!c || typeof c !== 'object' || !c.text) return null;
+    const at = (Array.isArray(c.at) ? c.at : []).map(x => Array.isArray(x) ? [x[0], x[1]] : (x && typeof x === 'object' ? [x.t, x.e] : null)).filter(x => x && x[0]);
+    return { text: String(c.text), kind: String(c.kind || '主張'), at };
+  }).filter(Boolean);
+}
+function _aiNoteStep2Prompt(ctx, text, range, step1, retry) {
+  const claims = _aiNoteClaims(step1).map((c, i) => `${i + 1}. （${c.kind}）${c.text}　区間: ${c.at.map(x => `${x[0] || ''}–${x[1] || ''}`).join(' / ')}`).join('\n');
   return `あなたは柔術の指導経験が豊富なコーチです。学ぶ人のための「解説ノート」を書いてください。要約ではありません。
 道場の先輩が横で解説してくれるような、咀嚼したノートです。
 ${range ? `対象は動画の ${range} の部分です。\n` : ''}${ctx ? `\n動画情報：\n${ctx}\n` : ''}
@@ -972,11 +988,15 @@ ${claims}
   body は3〜4文。「なぜそうなるか」を体の構造や力の向きまでさかのぼって説明し、間違えたらどうなるかを書く。
   講師が当たり前と思って言わなかった前提を補ってよい。例え話は1つまで、説明の中に溶かして使う（別の文にしない）。
   講師の実演や実戦の場面があれば「〜の場面がまさにこれ」とつなげる。講師の但し書き（柔軟性など）は残す。
-  clips は一覧の時刻から1〜3個。ラベルは「説明」「実戦の場面」「膝を開く」のように短く。説明と実戦があれば対にする。なるべく5〜30秒。
+  clips は、使った主張の区間から1〜3個をそのまま写す（区間をつないで長くしない）。ラベルは「説明」「実戦の場面」「膝を開く」のように短く。説明と実戦があれば対にする。
+  from に、そのパートで使った主張の番号を全部書く（例 [1, 4, 9]）。
+・主張（kind が主張・実演・実戦のもの）は、どれも必ずどこかのパートの from に入れる。入らない主張があれば、独立した1つの原則としてパートにする。
 ・pitfalls：「やりがちなこと → どうなるか」の1行。2〜4個。
 ・check：場面を出して、理屈で答えさせる問いを2〜4個。答えは理由まで書く。
 ・講師の発言と、あなたの補足（例え・整理・言い換えで講師が言っていない内容・補った前提）を区別する。
   title・lead・body・pitfalls の中で、あなたの補足の部分は {{ と }} で囲む。講師が言っていないことを講師の発言にしない。
+  一覧にある講師の主張と同じ内容は、言い換えていても {{ }} で囲まない。囲むのは一覧に無い内容だけ。
+${retry ? `\n前回の案では、次の主張がどのパートの from にも入っていませんでした。全部をどれかのパートに入れるか、独立したパートにして、ノート全体を書き直してください：\n${retry}\n` : ''}
 ・日本語。技名はカタカナで統一。です・ます調。
 ・時刻は必ず一覧か字幕にある時刻を使う（m:ss をそのまま写す）。
 ・出力は JSON のみ。形は下のお手本と同じ。
@@ -993,29 +1013,46 @@ function _aiNoteJson(s) {
   const m = t.match(/[\[{][\s\S]*[\]}]/); if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
   return null;
 }
-async function _aiNoteTwoStep(env, ctx, text, range, clipped) {
-  const opt = { json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' };
+// モデルの比較（v53.216・オーナー「プロとの比較をしてもいい」）: 画面が model:'pro' を送ったときだけ Pro。単価は100万トークンあたりのドル
+const AINOTE_MODELS = { flash: null, pro: { model: 'gemini-2.5-pro', price: { in: 1.25, out: 10 } } };
+async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
+  const M = AINOTE_MODELS[modelKey] || null;
+  const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.model, price: M.price } : {});
   // ① 講師の主張を抜き出す
   const r1 = await _geminiGenerate(env, [{ text: _aiNoteStep1Prompt(ctx, text, range) }], Object.assign({}, opt, { temperature: 0.2 }));
   if (r1.error) return jsonRes(r1, 502);
   let s1 = _aiNoteJson(r1.summary);
   if (Array.isArray(s1)) s1 = s1[0];
-  if (!s1 || !Array.isArray(s1.claims) || !s1.claims.length) {
+  if (!s1 || !_aiNoteClaims(s1).length) {
     // 2段目は呼ばない（料金をかけない）。生の返事は raw1 で返す（画面の「AI の返事を見る」）
     return jsonRes({ error: '講師の主張を抜き出せませんでした（1段目）', raw1: r1.summary, usage: r1.usage, costUsd: r1.costUsd, via: 'ainote', model: r1.model }, 502);
   }
   // ② 主張の一覧と字幕とお手本から、ノートを書く
-  const r2 = await _geminiGenerate(env, [{ text: _aiNoteStep2Prompt(ctx, text, range, s1) }], Object.assign({}, opt, { temperature: 0.5 }));
-  const usage = (a, b) => ({ promptTokenCount: (a?.promptTokenCount || 0) + (b?.promptTokenCount || 0), candidatesTokenCount: (a?.candidatesTokenCount || 0) + (b?.candidatesTokenCount || 0) });
-  const cost = (Number(r1.costUsd) || 0) + (Number(r2.costUsd) || 0);
+  const claims = _aiNoteClaims(s1);
+  const s2of = r => { let x = _aiNoteJson(r.summary); if (Array.isArray(x)) x = x[0]; return x && typeof x === 'object' && Array.isArray(x.sections) ? x : null; };
+  // どのパートの from にも入っていない主張（主張・実演・実戦。但し書きは本文に溶けていればよいので数えない）
+  const missed = s => { const used = new Set(); (s.sections || []).forEach(x => (Array.isArray(x && x.from) ? x.from : []).forEach(n => used.add(Number(n)))); return claims.map((c, i) => ({ c, n: i + 1 })).filter(o => o.c.kind !== '但し書き' && !used.has(o.n)); };
+  let r2 = await _geminiGenerate(env, [{ text: _aiNoteStep2Prompt(ctx, text, range, s1) }], Object.assign({}, opt, { temperature: 0.5 }));
+  const rs = [r1, r2];
+  const sumUsage = () => rs.reduce((u, r) => ({ promptTokenCount: u.promptTokenCount + (r.usage?.promptTokenCount || 0), candidatesTokenCount: u.candidatesTokenCount + (r.usage?.candidatesTokenCount || 0) }), { promptTokenCount: 0, candidatesTokenCount: 0 });
+  const sumCost = () => rs.reduce((n, r) => n + (Number(r.costUsd) || 0), 0);
   if (r2.error) return jsonRes(Object.assign({}, r2, { raw1: r1.summary }), 502);
+  let s2 = s2of(r2), raw2 = r2.summary, retried = 0, miss = s2 ? missed(s2) : [];
+  // 主張の取りこぼしがあれば1回だけ書き直しを頼む（v53.216・オーナー了承）。直らなければ1回目を使う（2回目が悪くなったときも）
+  if (s2 && miss.length) {
+    const r3 = await _geminiGenerate(env, [{ text: _aiNoteStep2Prompt(ctx, text, range, s1, miss.map(o => `${o.n}. （${o.c.kind}）${o.c.text}`).join('\n')) }], Object.assign({}, opt, { temperature: 0.5 }));
+    if (!r3.error) {
+      rs.push(r3); retried = 1;
+      const s3 = s2of(r3);
+      if (s3 && missed(s3).length < miss.length) { s2 = s3; r2 = r3; miss = missed(s3); raw2 = raw2 + '\n\n【書き直し】\n' + r3.summary; }
+      else raw2 = raw2 + '\n\n【書き直し（採らなかった）】\n' + r3.summary;
+    }
+  }
   // 途中で切れた返事を、黙って完成品として返さない
   const cut = r2.finish === 'MAX_TOKENS' ? '出力が上限に達しました' : (r2.cut || '');
-  let s2 = _aiNoteJson(r2.summary);
-  if (Array.isArray(s2)) s2 = s2[0];
   // 読めなければ生の返事のまま返す（画面の側が「AI の返事」で見せる）
-  const summary = s2 && typeof s2 === 'object' ? JSON.stringify(Object.assign({}, s2, { claims: s1.claims, core: String(s1.core || '') })) : r2.summary;
-  return jsonRes({ summary, raw1: r1.summary, raw2: r2.summary, usage: usage(r1.usage, r2.usage), costUsd: cost, via: 'ainote', clipped, cut, model: r2.model, steps: 2 });
+  const summary = s2 ? JSON.stringify(Object.assign({}, s2, { claims, core: String(s1.core || '') })) : r2.summary;
+  return jsonRes({ summary, raw1: r1.summary, raw2, usage: sumUsage(), costUsd: sumCost(), via: 'ainote', clipped, cut, model: r2.model, steps: rs.length, retried, missed: miss.map(o => o.n) });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。
