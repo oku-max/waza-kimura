@@ -835,99 +835,59 @@ ${_descRule(desc, 'text')}
   return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'bmdesc', clipped });
 }
 
-// ── 解説ノート（v53.200〜・v53.205 で作り直し）──
-// オーナー「動画の言ってること以外のプラスアルファで、違う解釈・言葉での表現で理解を進めたい。ただのまとめなら動画を見る」
-//        「文字だけだと分からないからインタラクティブに」「解説していることをピンポイントで示す短いループ。5分10分のループは意味がない」
-// 見本（オーナーが別のチャットで作った index3／index2）と同じ形: パートごとに「主張の見出し・場面写真1枚・解釈の段落・
-// 手順や要点1つずつに 5〜30 秒のループ」。動画は手段の1つ（選んだ範囲だけを渡し、実演の場面とループの位置を合わせるため）。
+// ── 解説ノート（v53.208・引き継ぎ書の仕様に戻した）──
+// 頼み方は引き継ぎ書「WAZA KIMURA：AI解説ノート機能」の「ノート生成」の文をそのまま使う
+// （オーナー「最初の主旨が理解できてない」。v53.205〜207 は私が書き直した頼み方で、型と番号付き手順が消えていた）。
+// 足したのはオーナーが後から頼んだものだけ: 範囲を選んで作る（v53.201）・テイスト3種類（v53.201）・ループは5〜30秒（「5分10分のループは意味ない」）。
+// 時刻は字幕の行頭の時刻をそのまま写させる（秒に計算させない）。字幕だけを渡す（映像はフェーズ2）。モデルはほかの AI 機能と同じ（オーナー決定 Flash）。
 // 受け取るのは字幕（[M:SS] 本文 の行）。返すのは下の形の JSON。サーバーは何も保存しない（画面の側が保存する）。
 // テイスト（画面の側 js/vp-ainote.js の TASTES と同じ3つの名前）
 const AINOTE_TASTES = {
-  deep:  '【テイスト: じっくり解説】体の構造・力の向き・相手の狙いまでさかのぼって「なぜそうなるのか」を順に説明する。body は4〜6文。落ち着いた「です・ます」。',
-  plain: '【テイスト: かみくだき】柔術を始めたばかりの人に話すつもりで。専門用語は必ず平たい言葉に言い換え、各パートに柔術以外の身近な例えを1つ入れ、例えのどこが技のどこに当たるかまで書く。短い文・話しかける口調。',
-  drill: '【テイスト: 練習向け】明日の練習でそのまま試せるように。points を細かく（手・足・頭・腰・体重をどうするか）、各パートで意識する1点と、よくある失敗の直し方を多めに。body は2〜3文。言い切りの短い文。',
+  deep:  'テイスト：じっくり解説。体の構造・力の向き・相手の狙いまでさかのぼって「なぜそうなるのか」を順に説明する。落ち着いた「です・ます」。',
+  plain: 'テイスト：かみくだき。柔術を始めたばかりの人に話すつもりで。専門用語は平たい言葉に言い換え、各パートに柔術以外の身近な例えを1つ入れ、例えのどこが技のどこに当たるかまで書く。',
+  drill: 'テイスト：練習向け。明日の練習でそのまま試せるように。手順を細かく（手・足・頭・腰・体重をどうするか）、意識する1点と、よくある失敗の直し方を多めに。',
 };
-function _aiNotePrompt(ctx, text, range, taste, video) {
-  return `あなたは柔術の指導経験が豊富なコーチで、教則動画を見た生徒の横で「つまりこういうことだよ」と解説する先輩です。
-${video ? 'この範囲の動画（映像と音声）と、その字幕を渡します。' : 'この範囲の字幕を渡します。'}字幕の各行の先頭 [M:SS] は、その発話が始まる時刻（動画全体の時刻）です。
-${range ? `範囲は動画の ${range} です。この範囲だけを解説し、範囲の外のことは書かないでください。\n` : ''}${ctx ? `\n【動画情報】\n${ctx}\n` : ''}
-【何を作るか】
-生徒は動画をもう見られます。だから講師の言ったことを短くまとめ直す必要はありません（それなら動画を見れば済む）。
-作るのは、講師の言葉に「プラスアルファ」を足して理解を進める解説ノートです。
-- 講師が当たり前として口にしていない前提を補う（体のどこが支えか・力がどちら向きか・相手は次に何をしたいのか）
-- 講師と違う言葉・違う切り口で言い直す。身近な例え・イメージを使う（例:「丸まると、脚の下にトンネルを作ってあげることになる」「両膝をそろえると1本の棒になり、横に倒すだけで処理される」）
-- 「〜する」で終わらせず、「〜すると相手は〜できない。だから〜」と因果で書く
-- 正しい形とやりがちな形を対比で見せる
-- 抽象語（コントロール・プレッシャー・接続 等）のまま置かず、体のどこを・どの向きに・どうするかに言い直す。講師独自の用語は、最初に出た所で平たい言葉に言い換える
-- 講師が言っていないことを講師の発言にしない。あなたの解釈・一般論は、そうと分かる書き方にする（「つまり」「一般的には」）
-悪い例（まとめ）:「相手が体にパーツを接続し続けると、モールディングになり自由を失う」
-良い例（解説）:「肘を脇腹に貼りつけたままだと、その腕はもう床を突いて体を支える“つっかえ棒”になれません。守っているつもりの腕が、体と一体の“かたまり”になっているからです。つっかえ棒の無い側へ押されれば、踏ん張る手段が無いので簡単に転がります。講師がモールディングと呼んでいるのはこれです」
-${video ? `
-【映像を使う】
-- 講師が言葉にしていない動き（手足の置き場所・体の向き・重心・相手の反応）を映像から読み取り、seen に書く。言葉の少ない実演・通しの実演・スパーの場面ほど、映像で何をやっているかを具体的に
-- 実演がいちばんよく見える瞬間を shot に選ぶ
-` : ''}
+function _aiNotePrompt(ctx, text, range, taste) {
+  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の字幕です（[m:ss] は時刻）。
+学ぶ人のために、要約ではなく「咀嚼した解説ノート」を作ってください。
+${range ? `字幕は動画の ${range} の部分です。この範囲だけを解説してください。\n` : ''}${ctx ? `\n動画情報：\n${ctx}\n` : ''}
+手順：
+1. 字幕を内容のまとまり（パート）に分け、各パートの型を判定する。
+   theory＝原則や理由の説明 / procedure＝技の手順 / live＝スパーや実戦の解説 / drill＝ドリル
+2. 型に合わせて書く。
+   theory：講師が言わなかった前提を補い、体の構造や力の向きまでさかのぼって「なぜ」を説明する。間違えやすい点と、理解を確かめる問いを付ける。
+   procedure：番号付きの手順にし、各ステップに開始・終了の時刻を付ける。「なぜこの順番・この形か」を一言添え、講師が実演する失敗例があれば時刻付きで入れる。
+   live：何が起きたか → どの原則が出ているか。
+   drill：やり方・回数・意識する点。
+3. 技が「前の技を防がれたら次」という順で並ぶ章なら map を true にし、各パートの trig に「使う場面（相手の反応）」を書く。
+
 ${AINOTE_TASTES[taste] || AINOTE_TASTES.deep}
 
-【組み立て】
-1. headline: この範囲を貫く「1つの考え」を一文で言い切る（題名・話題の名前にしない。例:「ニートゥチェストは『空間を先に埋める』の一形態」「ダックアンダーの仕上げは、相手の反応で選ぶ『順番』」）。lead はその考えを2〜3文で。大事な語は **で囲む**（太字になる）
-2. 2つ以上のやり方・状況を比べる話なら table に比べる表（cols＝見出し2〜4個・rows＝行）。比べる話でなければ null
-3. sections: 1つの技・1つの考えごとに1パート。title は話題の名前ではなく、主張・やることを言い切る短い文（悪い例「足の位置について」 良い例「足を腰のラインより上に置く」）
-   - when: 技が「前の技を防がれたら次」の順に並ぶ話なら、使う場面（相手の反応）を短く。そうでなければ ""
-   - shot: このパートの要点がいちばんよく分かる一瞬の時刻（場面写真になる）
-   - body: 上の【何を作るか】のとおりの解説の段落（理由・仕組み・例え・対比）。大事な語は **で囲む**
-   - points: 手順や要点を1つずつ（2〜6個）。text は「動作・要点＋そうすると何が起きるか」を1〜2文。番号は書かない
-   - ng: 講師が実演・説明している失敗例があれば {"text":"〜すると → 〜される","t","e"}。無ければ null
-4. pitfalls: 全体を通して間違えやすい点を0〜4個（「やりがちなこと → どうなるか」の1文）。数をそろえるために作らない
-   - from: 講師が字幕の中で実際に言っている・見せている失敗なら "video"、t / e にその発言の字幕の行頭の時刻（区間 5〜30 秒）
-   - あなたが一般論・推測で補ったものは from: "ai"、t / e は書かない。講師が言っていないことを "video" にしない
-5. common: 全体を通しての共通点を2〜5個（あれば）
-6. check: 理解を確かめる問いと答えを2〜4組。問いは場面で聞く（「相手が足を押し込んできた。足が腰より上と下で何が変わる？」）
+守ること：
+・日本語。技名はカタカナで統一。
+・講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く。
+・時刻は必ず字幕にある時刻を使う（行頭の m:ss をそのまま写す）。各パートの代表場面を shot に入れる。
+・時刻の区間（開始〜終了）は1つの動作・1つの要点だけにし、長さは5〜30秒にする。1分・5分の区間は作らない。
+・出力は指定の JSON のみ。
 
-【ループ（いちばん大事）】
-生徒は points・ng の札を押すと、その区間だけが動画でくり返し再生されます。その説明が「ここで見えるよ」とピンポイントで分かることが目的です。
-- t はその動作・話が始まる時刻、e は終わる時刻。**e − t は 5〜30 秒**。どうしても長いときも 45 秒まで。1分・5分の区間は作らない（長いループではどこがポイントか分からない）
-- 1つの区間に1つの動作・1つの要点だけ。講師が同じ動きを何度か見せるなら、いちばん分かりやすい1回を選ぶ
-- 時刻は字幕の行頭にある時刻をそのまま写す（M:SS または H:MM:SS）。映像から時刻を数えない。字幕に無い時刻を作らない${video ? '。実演の区間は、その実演が映っている間の字幕の行の時刻を使う' : ''}
-- 実演を抜かさない。言葉が少なく「like this」「here」「one more time」のような指し言葉ばかりの所こそ、生徒がくり返し見たい所です。前後の説明から何の実演かを判断して points に入れる
-- 範囲の最初から最後まで、内容のある所はどれかのパートに入れる（挨拶・宣伝は除いてよい）
+JSON の形（型ごとに使う欄だけ書く）：
+{"title":"章全体の核心を一文で","lead":"章全体の核心を2〜3文で","map":false,
+ "table":null,
+ "sections":[
+  {"type":"procedure","name":"技の名前","trig":"使う場面","shot":"m:ss","why":"なぜこの順番・この形か",
+   "steps":[["手順","m:ss","m:ss"]],"ng":["講師が実演する失敗例","m:ss","m:ss"]},
+  {"type":"theory","name":"","shot":"m:ss","why":"なぜそうなるか（前提・体の構造・力の向き）",
+   "points":[["説明","m:ss","m:ss"]]},
+  {"type":"live","name":"","shot":"m:ss","what":"何が起きたか","principle":"どの原則が出ているか","points":[["場面","m:ss","m:ss"]]},
+  {"type":"drill","name":"","shot":"m:ss","how":"やり方","reps":"回数","focus":"意識する点","points":[["場面","m:ss","m:ss"]]}],
+ "pitfalls":["間違えやすい点"],
+ "check":[{"q":"理解を確かめる問い","a":"答え"}],
+ "common":["全体を通しての共通点"]}
+・table は前提を比べる表があるときだけ {"cols":["",""],"rows":[["",""]]}。無ければ null
+・失敗例が無ければ ng は null。pitfalls・check・common は無ければ []
 
-【守ること】
-- 日本語。技名・柔術用語はカタカナで統一（ハーフガード、アンダーフック 等）
-- 字幕に無い技・場面をでっち上げない。パートは動画の順に並べる
-- 出力は次の JSON のみ。前置き・コードフェンスは書かない
-
-{"headline":"","lead":"",
- "table":{"cols":["",""],"rows":[["",""]]},
- "sections":[{"title":"","when":"","shot":"M:SS","body":"",${video ? '"seen":"映像から読み取れること",' : ''}
-   "points":[{"text":"","t":"M:SS","e":"M:SS"}],
-   "ng":{"text":"","t":"M:SS","e":"M:SS"}}],
- "pitfalls":[{"text":"","from":"video","t":"M:SS","e":"M:SS"}],"common":[""],"check":[{"q":"","a":""}]}
-
-【字幕】
+字幕：
 ${text}`;
-}
-// 解説ノートに渡す動画（v53.205）。選んだ範囲だけを渡す（videoMetadata で切り出す）。
-// YouTube は URL を、Drive は Files API へ中継して渡す。範囲があればその区間だけ（videoMetadata）。
-// 返すのは { part, cleanup, kind } か { error }。失敗しても解説は字幕だけで作る（呼び出し側）。
-async function _aiNoteVideoPart(env, body) {
-  const a = Math.max(0, Math.floor(Number(body.a))), b = Math.floor(Number(body.b));
-  const clip = Number.isFinite(a) && Number.isFinite(b) && b > a ? { startOffset: a + 's', endOffset: b + 's' } : null;
-  const ytId = String(body.ytId || '');
-  if (ytId) {
-    if (!/^[\w-]{6,20}$/.test(ytId)) return { error: 'ytId が不正です' };
-    const part = { fileData: { fileUri: `https://www.youtube.com/watch?v=${ytId}` } };
-    if (clip) part.videoMetadata = clip;
-    return { part, cleanup: () => {}, kind: 'youtube' };
-  }
-  if (body.gdFileId && body.accessToken) {
-    const up = await _gdriveToGemini(env, String(body.gdFileId), String(body.accessToken));
-    if (up.error) return up;
-    const part = { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } };
-    if (clip) part.videoMetadata = clip;
-    return { part, cleanup: () => _deleteGeminiFile(env.GEMINI_API_KEY, up.geminiName), kind: 'gdrive' };
-  }
-  return { error: '動画の指定がありません' };
 }
 async function _aiNote(env, body, title, channel, playlist) {
   let text = String(body.transcript || '').trim();
@@ -935,45 +895,13 @@ async function _aiNote(env, body, title, channel, playlist) {
   const clipped = text.length > CHAP_TRANSCRIPT_MAX; if (clipped) text = text.slice(0, CHAP_TRANSCRIPT_MAX);
   // 範囲を選んで作るとき（v53.201）: 画面の側がその範囲の字幕だけを送り、range に「2:00〜5:30」の形で範囲を書く
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
-  // 動画も渡す（v53.205）。渡せなければ字幕だけで作り、理由を返す（黙って字幕だけにしない）
-  let vp = null, videoFail = '';
-  if (body.video) {
-    try { vp = await _aiNoteVideoPart(env, body); } catch (e) { vp = { error: e?.message || String(e) }; }
-    if (vp.error) { videoFail = String(vp.error) + (vp.detail ? '（' + String(vp.detail).slice(0, 160) + '）' : ''); vp = null; }
-  }
-  try { return await _aiNoteRun(env, text, clipped, range, body, title, channel, playlist, vp, videoFail); }
-  finally { vp?.cleanup?.(); }
-}
-async function _aiNoteRun(env, text, clipped, range, body, title, channel, playlist, vp, videoFail) {
-  const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''), !!vp);
-  // 本文が長いので出力の枠を広く取る（2.5系は思考のぶんも枠を食う）
-  // 噛み砕くには考える量が要る（v53.201・オーナー「単なる要約じゃん」）。
-  // v53.203: 解説ノートだけ上のモデル（既定 gemini-2.5-pro。GEMINI_NOTE_MODEL で変えられる）。オーナー「肝心な部分が抜けてる」「すげーイマイチ」。
-  // 見本にした解説はもっと強いモデルが書いたもので、頼み方だけでは届かなかった。使えなければ（鍵が対応していない等）今までのモデルで作る。
-  const o = { json: true, maxOutputTokens: 65536, thinkingBudget: 16384, temperature: 0.5, what: '解説ノート' };
-  // 動画は低い解像度で渡す（10分で約5.7万トークン）。字幕は文字で別に渡しているので、映像は動きを見るためだけ
-  if (vp) o.mediaResolution = 'MEDIA_RESOLUTION_LOW';
-  const noteModel = env.GEMINI_NOTE_MODEL || 'gemini-2.5-pro';
-  const proPrice = /pro/.test(noteModel) ? { in: 1.25, out: 10 } : null;
-  const parts = vp ? [vp.part, { text: prompt }] : [{ text: prompt }];
-  let result = await _geminiGenerate(env, parts, { ...o, model: noteModel, price: proPrice });
-  let fellBack = '';
-  if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, parts, o); }
-  // 動画つきで作れなかったら、字幕だけでもう一度（理由は videoFail で返す）
-  if (result.error && !result.quota && vp) {
-    videoFail = '動画を読めませんでした: ' + String(result.detail || result.error).slice(0, 200);
-    const p2 = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''), false);
-    const o2 = { ...o }; delete o2.mediaResolution;
-    fellBack = '';
-    result = await _geminiGenerate(env, [{ text: p2 }], { ...o2, model: noteModel, price: proPrice });
-    if (result.error && !result.quota) { fellBack = String(result.detail || result.error).slice(0, 200); result = await _geminiGenerate(env, [{ text: p2 }], o2); }
-    vp = null;
-  }
-  if (result.error) return jsonRes({ ...result, videoFail }, 502);
+  const prompt = _aiNotePrompt(_ctxStr(title, channel, playlist), text, range, String(body.taste || ''));
+  // モデルはほかの AI 機能と同じ（GEMINI_MODEL・既定 gemini-2.5-flash）。本文が長いので出力の枠を広く取る（2.5系は思考のぶんも枠を食う）
+  const result = await _geminiGenerate(env, [{ text: prompt }], { json: true, maxOutputTokens: 65536, thinkingBudget: 4096, temperature: 0.4, what: '解説ノート' });
+  if (result.error) return jsonRes(result, 502);
   // 途中で切れた返事を、黙って完成品として返さない（後ろのパートが抜けた解説が保存される）
   const cut = result.finish === 'MAX_TOKENS' ? '出力が上限に達しました' : (result.cut || '');
-  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped, cut, model: result.model, fellBack,
-                   video: vp ? vp.kind : '', videoFail });
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'ainote', clipped, cut, model: result.model });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。

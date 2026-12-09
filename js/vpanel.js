@@ -10376,7 +10376,6 @@ window._vpNoteKit = {
   transcript: (v, gdToken) => _subTranscriptOf(v, gdToken),
   seek: sec => _seekTo(sec), nowSec: () => _getCurrentTime(), fmtSec: s => _fmtSec(s),
   isYt: v => !!_vYtId(v),
-  ytId: v => _vYtId(v) || '',
   // 解説ノートの写真（v53.204）。小さな JPEG（幅 480px まで）を文字列で返すだけ。動画にもメモにも書かない
   //   canAuto … 指定した時刻のコマを自動で撮れるか（Drive の動画を再生中）
   //   shotAt(秒の配列, onOne) … 見えない2つ目の <video> で1枚ずつ撮る（再生中の動画は動かさない）
