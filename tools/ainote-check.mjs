@@ -66,7 +66,7 @@ const errs = [];
 pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|YT is not|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
 let dialogs = 0; pg.on('dialog', d => { dialogs++; d.dismiss().catch(() => {}); });
 await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
-await pg.evaluate(() => localStorage.setItem('wk_ainoteModel', 'flash'));   // ①〜⑮ は1つのモデルで踏む（両方は ⑯）
+await pg.evaluate(() => { window.__wkAinoteModelDefault = 'flash'; });   // ①〜⑮ は1つのモデルで踏む（両方は ⑯）
 let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (d !== undefined && !ok ? '  → ' + JSON.stringify(d).slice(0, 500) : '')); if (!ok) fail++; };
 const wait = ms => pg.waitForTimeout(ms);
 const SHOT = process.env.SHOT; const shot = async n => { if (SHOT) { fs.mkdirSync(SHOT, { recursive: true }); await pg.screenshot({ path: path.join(SHOT, n + '.png') }); } };
@@ -400,7 +400,7 @@ const v16 = await pg.evaluate(() => {
 });
 ck('主張の新しい形（{text, kind, at:[…]}）を読み、区間ごとに札を出す', JSON.stringify(v16.k) === JSON.stringify(['主張:膝は肩へ', '但し書き:柔軟性']) && JSON.stringify(v16.chips) === '[2,1]', v16);
 // 範囲の窓にモデル（比較用）がある・既定は「両方」＝1回で Flash と Pro を同時に作り、別の欄に入る（v53.217）
-await pg.evaluate(() => localStorage.removeItem('wk_ainoteModel'));
+await pg.evaluate(() => { delete window.__wkAinoteModelDefault; localStorage.setItem('wk_ainoteModel', 'pro'); });   // 前の版が覚えた Pro が残っていても「両方」から（v53.224）
 const flashBefore = JSON.stringify((await fsGet('ainote_' + A)).parts.r0_100.note);
 await pg.evaluate(() => { window.__calls.length = 0; window.__reply = body => ({ summary: JSON.stringify({ title: body.model === 'pro' ? 'pro' : 'flash', sections: [{ name: '原則', body: body.model + ' の本文', clips: [['0:10', '0:20', '説明']] }], claims: [{ text: 'a', kind: '主張', at: [['0:10', '0:20']] }], core: 'c' }), raw1: '{}', raw2: 'R', costUsd: body.model === 'pro' ? 0.08 : 0.02 }); });
 const gp = pg.evaluate(id => window.wkAiNoteGen(id, { yes: true, silent: true }), A);
@@ -413,10 +413,10 @@ const ms16 = await pg.evaluate(() => window.__calls.map(c => c.model).sort().joi
 const d16 = await fsGet('ainote_' + A);
 ck('1回押すと Flash と Pro の両方を頼み、両方が別の欄に入る（Flash の動画全体は note・Pro は all_pro）', r16 && r16.ok && r16.n === 2 && ms16 === 'flash,pro' && d16.note.title === 'flash' && d16.noteModel === 'Flash' && d16.parts.all_pro.note.title === 'pro' && d16.parts.all_pro.model === 'Pro' && Math.abs(r16.cost - 0.1) < 1e-9, { r16, ms16, keys: Object.keys(d16.parts || {}) });
 ck('ほかの範囲の解説は書き換えない', JSON.stringify(d16.parts.r0_100.note) === flashBefore);
-const tab16 = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent }));
+const tab16 = await pg.evaluate(() => ({ tabs: [...document.querySelector('.an-mtabs').querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent }));
 ck('同じ範囲の Flash と Pro は1つにまとめ「Flash ｜ Pro」の切り替え・最初は Flash（v53.221）', tab16.tabs.join() === 'Flash*,Pro' && tab16.hl === 'flash', tab16);
 await pg.click('.an-mtabs button:nth-of-type(2)'); await wait(150);   // 本物のクリックで（v53.223）
-const tab16b = await pg.evaluate(() => ({ tabs: [...document.querySelectorAll('.an-mtabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent, model: document.querySelector('.an-mtabs + .an-part .an-model')?.textContent }));
+const tab16b = await pg.evaluate(() => ({ tabs: [...document.querySelector('.an-mtabs').querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent, model: document.querySelector('.an-mtabs + .an-part .an-model')?.textContent }));
 ck('Pro を押すと Pro の解説に切り替わる・データは変えない', tab16b.tabs.join() === 'Flash,Pro*' && tab16b.hl === 'pro' && tab16b.model === 'Pro', tab16b);
 // 片方だけ失敗しても、できた方は保存する
 await pg.evaluate(() => { window.__calls.length = 0; window.__reply = body => body.model === 'pro' ? { summary: '' , error: 'Pro は混んでいます' } : { summary: JSON.stringify({ title: 'f2', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.02 }; });
@@ -425,6 +425,21 @@ const d16b = await fsGet('ainote_' + A);
 ck('片方（Pro）が失敗しても Flash は保存し、失敗はどちらか名前で出す', r16b.ok && r16b.n === 1 && d16b.parts.r0_100.note.title === 'f2' && !d16b.parts.r0_100_pro && /Pro: /.test(r16b.errors.join()), r16b);
 const r16c = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 'x' }], model: 'pro', yes: true, silent: true }), A);
 ck('Pro だけも選べる', !!r16c, r16c);
+// v53.224: 範囲を両方で作った直後、リロードせずに「Flash ｜ Pro」が出て、ほかの範囲も消えない（前は画面の控えで最後の1つしか残らなかった）
+await pg.evaluate(() => { window.__reply = body => ({ summary: JSON.stringify({ title: body.model + '-rng', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.01 }); });
+const r16d = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 'x' }], model: 'both', yes: true, silent: true }), A);
+await wait(300);
+const live16 = await pg.evaluate(() => [...document.querySelectorAll('.an-mtabs')].map(t => [...t.querySelectorAll('button')].map(b => b.textContent).join('|')));
+ck('範囲を両方で作った直後（リロードなし）に、その範囲と動画全体の両方に「Flash ｜ Pro」が出る', r16d.ok && r16d.n === 2 && live16.filter(t => t === 'Flash|Pro').length === 2, { r16d, live16 });
+// v53.224: 片方しか無い範囲にも切り替えを出し、無い方は「◯◯で作る」
+await pg.evaluate(id => window.wkAiNoteDel(id, 'r0_100', { yes: true }), A); await wait(300);
+const one = await pg.evaluate(() => { const g = [...document.querySelectorAll('.an-mtabs')].find(t => /Proだけ/.test(t.textContent)); return g && [...g.querySelectorAll('button')].map(b => b.textContent + (b.dataset.anMk ? '(make)' : '')); });
+ck('Pro だけの範囲にも「Flashで作る ｜ Pro」が出る', one && one.join() === 'Flashで作る(make),Pro', one);
+await pg.evaluate(() => { window.__calls.length = 0; window.__reply = { summary: JSON.stringify({ title: 'f3', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.02 }; });
+await pg.click('.an-mtabs [data-an-mk$="|flash"]'); await wait(600);
+const mk16 = await pg.evaluate(() => ({ models: window.__calls.map(c => c.model), tabs: [...document.querySelectorAll('.an-mtabs')].map(t => [...t.querySelectorAll('button')].map(b => b.textContent).join('|')) }));
+const d16c = await fsGet('ainote_' + A);
+ck('「Flashで作る」を押すとその範囲を Flash だけで作り、切り替えが2つになる（Pro は書き換えない）', mk16.models.join() === 'flash' && d16c.parts.r0_100?.note?.title === 'f3' && !!d16c.parts.r0_100_pro && mk16.tabs.some(t => t === 'Flash|Pro'), { mk16, keys: Object.keys(d16c.parts || {}) });
 
 console.log('⑪ ⚙ の AI・オーナーでない人');
 const rows = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => res(get())).map(r => ({ k: r.k, dis: r.dis, go: r.go, st: r.st })); const r = get(); setTimeout(() => res(get()), 600); }), A);

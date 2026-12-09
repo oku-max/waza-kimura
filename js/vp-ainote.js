@@ -39,8 +39,8 @@
   const MODELS = { flash: 'Flash', pro: 'Pro' };
   const PICKS = { both: '両方（比べる）', flash: 'Flash', pro: 'Pro' };
   const modelsOf = k => k === 'both' ? ['flash', 'pro'] : [k];
-  const modelGet = () => { let k = ''; try { k = localStorage.getItem('wk_ainoteModel') || ''; } catch (_) {} return PICKS[k] ? k : 'both'; };
-  const modelSet = k => { if (PICKS[k]) try { localStorage.setItem('wk_ainoteModel', k); } catch (_) {} };
+  // v53.224: 選んだモデルを覚えるのはやめた（前に一度 Pro を選ぶと以後ずっと Pro だけになり、比べられなかった）。窓を開くたびに「両方」から
+  const modelGet = () => (PICKS[window.__wkAinoteModelDefault] ? window.__wkAinoteModelDefault : 'both');   // __wkAinoteModelDefault は検査用（ふだんは無い）
   const keyOfRange = (r, model) => (r.all ? (model === 'pro' ? 'all_pro' : 'all') : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`) + (model === 'pro' && !r.all ? '_pro' : '');
   // テイストの選択（v53.201〜214）は v53.215 で無くした（オーナーの見本の形1つ）。前に作った解説の taste は保存に残るが読まない
 
@@ -294,11 +294,17 @@
         const groups = [];
         parts.forEach(p => { const g = p.key.replace(/_pro$/, ''); const x = groups.find(o => o.g === g); if (x) x.ps.push(p); else groups.push({ g, ps: [p] }); });
         h += groups.map(({ g, ps }) => {
-          if (ps.length < 2) return partHTML(id, ps[0]);
           ps.sort((x, y) => (/_pro$/.test(x.key) ? 1 : 0) - (/_pro$/.test(y.key) ? 1 : 0));
           const cur = ps.find(p => p.key === mtab[id + '|' + g]) || ps[0];
-          return `<div class="an-mtabs">${ps.map(p => `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${esc(p.model || (/_pro$/.test(p.key) ? 'Pro' : 'Flash'))}</button>`).join('')}<small>同じ範囲を ${ps.map(p => esc(p.model || (/_pro$/.test(p.key) ? 'Pro' : 'Flash'))).join('と')}で作りました。押すと切り替わります</small></div>` + partHTML(id, cur);
-        }).join('');
+          const mOf = p => /_pro$/.test(p.key) ? 'pro' : 'flash';
+          // v53.224（オーナー「どこに切り替えボタンがあるんだ」）: 片方しか無い範囲にも「Flash ｜ Pro」を出し、無い方は押すとその範囲をそのモデルで作る
+          const btns = ['flash', 'pro'].map(m => {
+            const p = ps.find(x => mOf(x) === m);
+            return p ? `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${MODELS[m]}</button>`
+              : `<button type="button" class="an-mt-make" data-an-mk="${cur.key}|${m}" ${busy ? 'disabled' : ''}>${MODELS[m]}で作る</button>`;
+          }).join('');
+          const note = ps.length > 1 ? '同じ範囲を FlashとProで作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
+          return `<div class="an-mtabs">${btns}<small>${note}</small></div>` + partHTML(id, cur);        }).join('');
       }
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
       else if (st && st.load === 'err') h += `<div class="an-empty"><span>解説を読み込めませんでした。</span><button type="button" class="an-btn" data-an-retry>もう一度読み込む</button></div>`;
@@ -413,7 +419,7 @@
         const tn = e.target.closest('[data-tmnow]'); if (tn) { const c = Number(kit().nowSec?.()); if (isFinite(c)) { tm[tn.dataset.tmnow] = fmt(Math.floor(c)); draw(); } return; }
         
         const a = e.target.closest('[data-selall]'); if (a) { const arr = mode === 'div' ? D.divs : D.bms; sel[mode] = new Set(a.dataset.selall === '1' ? arr.map((_, i) => i) : []); return draw(); }
-        if (e.target.closest('[data-ok]')) { const rs = picked(); if (!rs.length) return; modelSet(model); return done({ ranges: rs, model }); }
+        if (e.target.closest('[data-ok]')) { const rs = picked(); if (!rs.length) return; return done({ ranges: rs, model }); }
       });
       // 打っている間は作り直さない（入力欄からカーソルが外れるため）。下の表示とボタンだけ合わせる
       bg.addEventListener('input', e => {
@@ -545,8 +551,10 @@
             // その範囲の欄だけを、全部そろえて書く（前の欄が残らない）。ほかの範囲・ほかの欄には触らない
             const base = { v: VER, vid: id, title: v.title || '', at };
             // 動画全体を Pro で作ったときも parts に入れる（all_pro・a=0／b=長さ）。Flash の動画全体（note）を消さない
-            const patch = key === 'all' ? Object.assign(base, { note, noteAt: at, noteModel: md, taste, clipped })
-              : Object.assign(base, { parts: { [key]: { a: r.all ? 0 : a, b: r.all ? Math.round(dur) : b, label: r.all ? '' : String(r.label || ''), at, taste, model: md, clipped, note } } });
+            // v53.224: base を書き換えない（前は Object.assign(base, …) で base に parts が入り、下の画面の控えでほかの範囲の解説が消えていた。
+            // クラウドは merge なので無事。画面だけ、リロードするまで最後に作った1つしか出なかった＝オーナー「リロードしないと表示されない」）
+            const patch = key === 'all' ? Object.assign({}, base, { note, noteAt: at, noteModel: md, taste, clipped })
+              : Object.assign({}, base, { parts: { [key]: { a: r.all ? 0 : a, b: r.all ? Math.round(dur) : b, label: r.all ? '' : String(r.label || ''), at, taste, model: md, clipped, note } } });
             await ref(u.uid, id).set(patch, { merge: true });
             const next = cur ? clone(cur) : {};
             if (key === 'all') Object.assign(next, patch); else { Object.assign(next, base); next.parts = Object.assign({}, next.parts, patch.parts); }
@@ -636,6 +644,8 @@
   document.addEventListener('click', e => {
     const box = e.target.closest?.('.vp-an[data-vid]'); if (!box) return;
     const id = box.dataset.vid, here = window.openVPanelId === id;
+    const mk = e.target.closest('[data-an-mk]');
+    if (mk) { const [k, m] = mk.dataset.anMk.split("|"); const p = partOf(stOf(id)?.doc, k); if (p) gen(id, { ranges: [(p.key === 'all' || p.key === 'all_pro') ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: m }); return; }
     const mt = e.target.closest('[data-an-mt]');
     if (mt) { const [g, k] = mt.dataset.anMt.split('|'); mtab[id + '|' + g] = k; render(id); return; }
     const lp = e.target.closest('[data-an-lp]');
