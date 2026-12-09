@@ -2261,8 +2261,6 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-an .an-chip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--blue);color:var(--blue);background:transparent;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.4;padding:3px 11px;margin:3px 4px 0 0;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;vertical-align:baseline;cursor:pointer;min-height:30px;box-sizing:border-box}
 .vp-an .an-chip::before{content:"";border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
 .vp-an .an-chip small{font-family:inherit;font-weight:400;color:var(--text2);font-size:10.5px}
-.vp-an .an-chip.an-long{border-style:dashed}
-.vp-an .an-chip.an-long small{color:var(--red)}
 .vp-an .an-chip.an-rg.on{background:var(--blue);color:var(--surface);border-color:var(--blue)}
 .vp-an .an-chip.an-rg.on small{color:var(--surface)}
 .vp-an .an-chip.an-rg.on::before{border:0;width:8px;height:8px;background:currentColor}

@@ -98,7 +98,6 @@
     const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/);
     return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
   }
-  const LOOP_MAX = 45;   // これより長いループは「長い」と札に出す（オーナー「5分も10分も長いループなんて意味ねえよ」）。黙って切らない
   const TYPES = ['theory', 'procedure', 'live', 'drill'];
   // lim: { dur, a, b }（動画の長さ・選んだ範囲）。範囲の外の時刻は使わない
   function normNote(raw, lim) {
@@ -168,7 +167,7 @@
   const loopOf = (t, e) => t == null ? null : [t, e != null && e > t ? e : t + 15];
   const chip = (t, e, label) => { const r = loopOf(t, e); if (!r) return '';
     const len = Math.round(r[1] - r[0]);
-    return `<button type="button" class="an-chip an-rg${len > LOOP_MAX ? ' an-long' : ''}" data-an-lp="${r[0]}|${r[1]}" title="この区間をくり返し再生（もう一度押すと止まる）">${fmt(r[0])}–${fmt(r[1])}<small>${len}秒${len > LOOP_MAX ? '・長い' : ''}</small>${label ? `<span ${U}>${esc(label)}</span>` : ''}</button><button type="button" class="an-sv" data-an-sv="${r[0]}|${r[1]}" title="この区間をループに保存">LOOPに保存</button>`; };
+    return `<button type="button" class="an-chip an-rg" data-an-lp="${r[0]}|${r[1]}" title="この区間をくり返し再生（もう一度押すと止まる）">${fmt(r[0])}–${fmt(r[1])}<small>${len}秒</small>${label ? `<span ${U}>${esc(label)}</span>` : ''}</button><button type="button" class="an-sv" data-an-sv="${r[0]}|${r[1]}" title="この区間をループに保存">LOOPに保存</button>`; };
   // 絵（手順のスクショ）は v53.211 で無くした（オーナー「じゃあ絵はいらない」。字幕だけでは、実演している時刻を確実には選べない）
   // AI の生の返事（画面の中だけ・オーナーが見てコピーするため）。動画id → 範囲のキー → { text, model, usage, cost, at, err }
   const raws = {};

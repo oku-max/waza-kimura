@@ -171,7 +171,7 @@ const h3 = await pg.evaluate(id => { const el = document.getElementById('vp-note
 ck('核心の一文・判断の地図（使う場面 → 技）・型ごとのパート・場面・太字・理解チェック・作り直す・AI の返事', h3.hl === '核心その1' && h3.secs === 2 && h3.titles.join() === '1. クロスカラー,2. 原則' && h3.map.join() === '最初の狙い>クロスカラー,押されたら>原則' && h3.types.join() === 'procedure,theory' && JSON.stringify(h3.shots) === '[]' && h3.shotS === 0 && !(await pg.$(`#vp-note-${A} .an-film`)) && h3.bold === '襟' && h3.q === 1 && h3.regen && h3.raw && h3.rate === 3, h3);
 ck('手順の型: 「なぜこの順番・この形か」・番号付き手順・よくある失敗（引き継ぎ書）', h3.why === 'なぜこの順番・この形か：' && h3.steps === 4 && h3.ngLb === 'よくある失敗：', h3);
 ck('前の版で足した「入っていない所」「映像から」「出どころの印」は出さない・区間ループは最初からオン', !h3.gone && h3.loopTog === true, h3);
-ck('ループの札: 要点1つずつ・終わりが無ければ15秒・長さの外は出さない・秒数を出す・45秒より長いものは「長い」', JSON.stringify(h3.rgs) === JSON.stringify(['90|105', '60|75', '10|130', '300|309']) && h3.ng === '300|309' && JSON.stringify(h3.long) === '["10|130"]' && h3.lens[0] === '15秒' && /120秒・長い/.test(h3.lens[2]), h3);
+ck('ループの札: 要点1つずつ・終わりが無ければ15秒・長さの外は出さない・秒数だけ出す（「長い」の印は出さない・v53.214）', JSON.stringify(h3.rgs) === JSON.stringify(['90|105', '60|75', '10|130', '300|309']) && h3.ng === '300|309' && JSON.stringify(h3.long) === '[]' && h3.lens[0] === '15秒' && h3.lens[2] === '120秒' && !h3.lens.some(x => /長い/.test(x)), h3);
 
 await shot('1-pc-section');
 console.log('④ 押す');
