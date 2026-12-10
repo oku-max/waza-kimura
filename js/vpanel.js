@@ -3773,17 +3773,30 @@ window.wkSubDiag = async function() {
 function _gdSubDecode(buf) {
   const bytes = new Uint8Array(buf);
   if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
-    return new TextDecoder('utf-8').decode(bytes.subarray(3));
+    return _cjkJoin(new TextDecoder('utf-8').decode(bytes.subarray(3)));
   }
   const utf8 = new TextDecoder('utf-8').decode(bytes);
   if (utf8.includes('\uFFFD')) {
     try {
       const sjis = new TextDecoder('shift_jis').decode(bytes);
-      if (!sjis.includes('\uFFFD')) return sjis;
+      if (!sjis.includes('\uFFFD')) return _cjkJoin(sjis);
     } catch(e) {}
   }
-  return utf8;
+  return _cjkJoin(utf8);
 }
+
+// 音声認識（AssemblyAI）の日本語の SRT は、語のかけらを半角の空白でつないで返す
+// （「ショ ル ダ ーブ リ ッ ジ」）。日本語・中国語の文字（かな・漢字・全角の記号）の
+// 隣の半角の空白だけを取る。英語の語どうしの空白と、韓国語（ハングルは対象外）は触らない。
+// 読むたびに直すだけで、Drive の字幕ファイルは書き換えない。
+const _CJK = '\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef';
+const _CJK_AFTER  = new RegExp('([' + _CJK + ']) +(?=\\S)', 'g');
+const _CJK_BEFORE = new RegExp('(\\S) +(?=[' + _CJK + '])', 'g');
+function _cjkJoin(text) {
+  if (!text || !/[\u3040-\u30ff\u3400-\u9fff]/.test(text)) return text;
+  return text.replace(_CJK_AFTER, '$1').replace(_CJK_BEFORE, '$1');
+}
+window._cjkJoin = _cjkJoin;
 
 // SRT → WebVTT（ブラウザは WebVTT しか解釈しない）
 function _srtToVtt(text) {
@@ -5323,7 +5336,7 @@ async function _asrGenerateAndSave(ctx) {
   const chars = lang === 'ja' ? (o.maxCharsJa * (o.maxLines || 1)) : (o.maxCharsEn * (o.maxLines || 1));
   setBtn('⏳ 取得中…');
   const srtRes = await fetch(`/api/asr-srt?id=${encodeURIComponent(startD.id)}&chars=${chars}`);
-  const srt    = await srtRes.text();
+  const srt    = _cjkJoin(await srtRes.text());
   if (!srtRes.ok || !_looksLikeSrt(srt)) throw new Error('字幕を取得できませんでした');
 
   // 4. 保存先の名前は「実際に話されていた言語」で決める。
