@@ -435,7 +435,7 @@
     document.getElementById('vp-an-raw')?.remove();
     const bg = document.createElement('div'); bg.id = 'vp-an-raw'; bg.className = 'an-pick-bg';
     const meta = [r.model && `モデル: ${r.model}`,
-      r.usage && `トークン: 入力 ${r.usage.promptTokenCount || '?'} ／ 出力 ${r.usage.candidatesTokenCount || '?'}`, r.cost && `概算 $${Number(r.cost).toFixed(3)}`, r.err && `読み取れなかった理由: ${r.err}`].filter(Boolean);
+      r.usage && `トークン: 入力 ${r.usage.promptTokenCount || '?'} ／ 出力 ${r.usage.candidatesTokenCount || '?'}`, r.cost && `概算 $${Number(r.cost).toFixed(3)}`, r.timing && r.timing.length && `かかった時間: ${r.timing.map(x => `${x.step} ${Math.round(x.ms / 1000)}秒（出力 ${x.out}）${x.err ? '・失敗' : ''}`).join(' → ')}`, r.err && `読み取れなかった理由: ${r.err}`].filter(Boolean);
     bg.innerHTML = `<div class="an-pick" role="dialog"><div class="an-pick-hd"><b>AI の返事（そのまま）</b><small>${meta.map(esc).join('<br>')}</small></div>
       <div class="an-pick-sc"><textarea class="an-raw-ta" readonly ${U}>${esc(r.text || '')}</textarea></div>
       <div class="an-pick-ft"><span class="an-pick-sum"></span><button type="button" class="an-btn" data-cancel>閉じる</button><button type="button" class="an-btn an-go" data-copy>コピー</button></div></div>`;
@@ -702,7 +702,7 @@
               title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '' }),
           });
           const d = await res.json().catch(() => ({}));
-          (raws[id] || (raws[id] = {}))[rkey] = { text: d.raw1 ? `【1段目：講師の主張の抜き出し】\n${d.raw1}\n\n【2段目：ノート】\n${d.raw2 || d.summary || d.error || ''}` : String(d.summary || d.error || ''), model: d.model || '', usage: d.usage || null, cost: d.costUsd || 0, at: Date.now(), err: '' };
+          (raws[id] || (raws[id] = {}))[rkey] = { text: d.raw1 ? `【1段目：講師の主張の抜き出し】\n${d.raw1}\n\n【2段目：ノート】\n${d.raw2 || d.summary || d.error || ''}` : String(d.summary || d.error || ''), model: d.model || '', usage: d.usage || null, cost: d.costUsd || 0, timing: Array.isArray(d.timing) ? d.timing : null, at: Date.now(), err: '' };
           if (!res.ok || !d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
           if (d.cut) throw new Error('AI の返事が途中で切れました（' + d.cut + '）。範囲を短くして作り直してください');
           if (d.model) console.log('[ainote] model:', d.model);

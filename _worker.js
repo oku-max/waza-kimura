@@ -1135,7 +1135,8 @@ async function _claudeGenerate(env, parts, o, model, price) {
   // Sonnet 5.5 は安全の判定で断られたとき、ほかのモデルで答え直す（server-side fallback）。Haiku 5.5 には無い
   if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   // v53.232: Haiku 5.5 の考える量の既定は medium。解説ノートは high で考えさせる（オーナー決定）
-  if (/haiku/.test(model)) body.output_config = { effort: 'high' };
+  // v53.236: 1段目（抜き出し）と見直しは medium（o.effort）。ノートを書く段は high のまま（4分以上かかったため）
+  if (/haiku/.test(model)) body.output_config = { effort: o.effort || 'high' };
   let res;
   try { res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) }); }
   catch (e) { return { error: 'Claude への接続に失敗しました', detail: (e && e.message) || String(e) }; }
@@ -1163,9 +1164,17 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const M = AINOTE_MODELS[modelKey] || null;
   const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price } : {});
   // ① 講師の主張を抜き出す（Pro はモデルが使えなければ次の候補へ。決まったモデルを②③でも使う）
-  const ask = (p, o) => M && M.claude ? _claudeGenerate(env, p, o, o.model, M.price) : _geminiGenerate(env, p, o);
+  // v53.236: 段ごとのかかった時間と出力トークンを記録して返す（どこが遅いかを画面の「AI の返事」で見る）
+  const timing = [];
+  let stepName = '1段目';
+  const ask = async (p, o) => {
+    const t0 = Date.now();
+    const r = await (M && M.claude ? _claudeGenerate(env, p, o, o.model, M.price) : _geminiGenerate(env, p, o));
+    timing.push({ step: stepName, ms: Date.now() - t0, out: (r && r.usage && r.usage.candidatesTokenCount) || 0, err: r && r.error ? 1 : 0 });
+    return r;
+  };
   const p1 = [{ text: _aiNoteStep1Prompt(ctx, text, range) }];
-  const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA });
+  const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA, effort: 'medium' });
   let r1 = await ask(p1, o1());
   for (let i = 1; M && i < M.models.length && _aiNoteNoModel(r1); i++) {
     opt.model = M.models[i];
@@ -1173,26 +1182,28 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   }
   // 形の指定（schema）を Google が受け付けなかった（4xx・何も書かれていない）ときだけ、指定なしで1回呼び直す（Claude には形を指定していない）
   if (!(M && M.claude) && r1.error && !r1.quota && r1.status >= 400 && r1.status < 500 && !_aiNoteNoModel(r1)) r1 = await ask(p1, Object.assign({}, opt, { temperature: 0.2 }));
-  if (r1.error) return jsonRes(r1, 502);
+  if (r1.error) return jsonRes(Object.assign({}, r1, { timing }), 502);
   let s1 = _aiNoteJson(r1.summary);
   if (Array.isArray(s1)) s1 = s1[0];
   if (!s1 || !_aiNoteClaims(s1).length) {
     // 2段目は呼ばない（料金をかけない）。生の返事は raw1 で返す（画面の「AI の返事を見る」）
-    return jsonRes({ error: '講師の主張を抜き出せませんでした（1段目）', raw1: r1.summary, usage: r1.usage, costUsd: r1.costUsd, via: 'ainote', model: r1.model }, 502);
+    return jsonRes({ error: '講師の主張を抜き出せませんでした（1段目）', raw1: r1.summary, usage: r1.usage, costUsd: r1.costUsd, via: 'ainote', model: r1.model, timing }, 502);
   }
   // ② 主張の一覧と字幕とお手本から、ノートを書く
   const claims = _aiNoteClaims(s1);
   const s2of = r => { let x = _aiNoteJson(r.summary); if (Array.isArray(x)) x = x[0]; return x && typeof x === 'object' && Array.isArray(x.sections) ? x : null; };
   // どのパートの from にも入っていない主張（主張・実演・実戦。但し書きは本文に溶けていればよいので数えない）
   const missed = s => { const used = new Set(); (s.sections || []).forEach(x => (Array.isArray(x && x.from) ? x.from : []).forEach(n => used.add(Number(n)))); return claims.map((c, i) => ({ c, n: i + 1 })).filter(o => o.c.kind !== '但し書き' && !used.has(o.n)); };
+  stepName = '2段目';
   let r2 = await ask([{ text: _aiNoteStep2Prompt(ctx, text, range, s1) }], Object.assign({}, opt, { temperature: 0.5 }));
   const rs = [r1, r2];
   const sumUsage = () => rs.reduce((u, r) => ({ promptTokenCount: u.promptTokenCount + (r.usage?.promptTokenCount || 0), candidatesTokenCount: u.candidatesTokenCount + (r.usage?.candidatesTokenCount || 0) }), { promptTokenCount: 0, candidatesTokenCount: 0 });
   const sumCost = () => rs.reduce((n, r) => n + (Number(r.costUsd) || 0), 0);
-  if (r2.error) return jsonRes(Object.assign({}, r2, { raw1: r1.summary }), 502);
+  if (r2.error) return jsonRes(Object.assign({}, r2, { raw1: r1.summary, timing }), 502);
   let s2 = s2of(r2), raw2 = r2.summary, retried = 0, miss = s2 ? missed(s2) : [];
   // 主張の取りこぼしがあれば1回だけ書き直しを頼む（v53.216・オーナー了承）。直らなければ1回目を使う（2回目が悪くなったときも）
   if (s2 && miss.length) {
+    stepName = '書き直し';
     const r3 = await ask([{ text: _aiNoteStep2Prompt(ctx, text, range, s1, miss.map(o => `${o.n}. （${o.c.kind}）${o.c.text}`).join('\n')) }], Object.assign({}, opt, { temperature: 0.5 }));
     if (!r3.error) {
       rs.push(r3); retried = 1;
@@ -1204,7 +1215,8 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   // ③ Haiku だけ見直す（v53.234）。読めない・切れた・主張の取りこぼしが増えた見直しは採らず、前の案のまま
   let reviewed = 0;
   if (modelKey === 'haiku' && s2 && r2.finish !== 'MAX_TOKENS') {
-    const r4 = await ask([{ text: _aiNoteReviewPrompt(ctx, text, range, s1, s2) }], Object.assign({}, opt, { temperature: 0.3 }));
+    stepName = '見直し';
+    const r4 = await ask([{ text: _aiNoteReviewPrompt(ctx, text, range, s1, s2) }], Object.assign({}, opt, { temperature: 0.3, effort: 'medium' }));
     if (!r4.error) {
       rs.push(r4);
       const s4 = s2of(r4);
@@ -1216,7 +1228,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const cut = r2.finish === 'MAX_TOKENS' ? '出力が上限に達しました' : (r2.cut || '');
   // 読めなければ生の返事のまま返す（画面の側が「AI の返事」で見せる）
   const summary = s2 ? JSON.stringify(Object.assign({}, s2, { claims, core: String(s1.core || '') })) : r2.summary;
-  return jsonRes({ summary, raw1: r1.summary, raw2, usage: sumUsage(), costUsd: sumCost(), via: 'ainote', clipped, cut, model: r2.model, steps: rs.length, retried, reviewed, missed: miss.map(o => o.n) });
+  return jsonRes({ summary, raw1: r1.summary, raw2, usage: sumUsage(), costUsd: sumCost(), via: 'ainote', clipped, cut, model: r2.model, steps: rs.length, retried, reviewed, missed: miss.map(o => o.n), timing });
 }
 
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。
