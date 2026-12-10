@@ -1095,7 +1095,9 @@ async function _claudeGenerate(env, parts, o, model, price) {
   const key = env.ANTHROPIC_API_KEY;
   if (!key) return { error: 'ANTHROPIC_API_KEY が設定されていません', status: 500 };
   const text = parts.map(p => (p && p.text) || '').join('\n');
-  const body = { model, max_tokens: 32000, stream: true, messages: [{ role: 'user', content: text }] };
+  // v53.233: 32000 だと、考える量 high の Haiku が2段目で上限まで考えて本文を1文字も書かずに終わった（オーナーの画面: 出力 41772・2段目が空）。
+  // 考えた分も上限に数えられるので、Haiku 5.5・Sonnet 5.5 の上限 128000 にする（stream で受けているので時間切れにはならない）
+  const body = { model, max_tokens: 128000, stream: true, messages: [{ role: 'user', content: text }] };
   const headers = { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
   // Sonnet 5.5 は安全の判定で断られたとき、ほかのモデルで答え直す（server-side fallback）。Haiku 5.5 には無い
   if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }

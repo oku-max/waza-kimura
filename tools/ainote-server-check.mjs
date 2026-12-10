@@ -126,6 +126,7 @@ console.log('⑨ Claude（Haiku・Sonnet）で作る（v53.230）');
   ck('Haiku: 2段の頼み方は同じ（1段目に字幕・2段目に一覧と形）', /解説はまだ書かないでください/.test(cl[0].body.messages[0].content) && cl[1].body.messages[0].content.includes(JSON.stringify(W.__FORM)), '');
   ck('Haiku: 料金は Haiku の単価で2回ぶん（入力1000・出力2000 ×2）', Math.abs(dc.costUsd - 2 * (1000 * 0.10 + 2000 * 0.50) / 1e6) < 1e-12 && dc.usage.promptTokenCount === 2000 && dc.model === 'claude-haiku-5-5', { c: dc.costUsd, u: dc.usage });
   ck('v53.232: Haiku は考える量 high（output_config.effort）', cl.every(c => c.body.output_config && c.body.output_config.effort === 'high'), cl.map(c => c.body.output_config));
+  ck('v53.233: 出力の上限は 128000（考えた分で上限に達して本文が空にならない）', cl.every(c => c.body.max_tokens === 128000), cl.map(c => c.body.max_tokens));
   const nb = JSON.parse(dc.summary || '{}');
   ck('Haiku: 返すノートは Gemini のときと同じ形（主張の一覧つき）', Array.isArray(nb.sections) && Array.isArray(nb.claims) && nb.claims.length === 3, nb);
   cl.length = 0; clReplies = [C1, N(true)];
