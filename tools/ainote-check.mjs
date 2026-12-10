@@ -441,6 +441,67 @@ const mk16 = await pg.evaluate(() => ({ models: window.__calls.map(c => c.model)
 const d16c = await fsGet('ainote_' + A);
 ck('「Flashで作る」を押すとその範囲を Flash だけで作り、切り替えが2つになる（Pro は書き換えない）', mk16.models.join() === 'flash' && d16c.parts.r0_100?.note?.title === 'f3' && !!d16c.parts.r0_100_pro && mk16.tabs.some(t => t === 'Flash|Pro'), { mk16, keys: Object.keys(d16c.parts || {}) });
 
+console.log('⑰ v53.228: 場面写真（Drive）: 候補を数で絞り、AI が1枚選び、写真と時刻を保存・選び直さない・手で差し替え・戻す');
+const r17 = await pg.evaluate(() => {
+  const K = window._wkAiNoteKit;
+  // 数だけの決まり: 暗い・ブレ・場面の切り替わりを外し、くっきり＆止まっているものから最大8枚（時刻の順）
+  const fr = [];
+  for (let k = 0; k <= 16; k++) fr.push({ t: k / 2, mean: k < 2 ? 3 : 100, sharp: k < 2 ? 400 : k === 5 ? 5 : 200 + k, dPrev: k ? (k === 9 ? 90 : k <= 2 || (k >= 11 && k <= 14) ? 1 : 8) : null, dNext: k < 16 ? (k === 8 ? 90 : k <= 1 || (k >= 10 && k <= 13) ? 1 : 8) : null });   // 暗いコマはくっきり・止まっていても外れること
+  const top = K.rankFrames(fr).map(f => f.t);
+  return { top };
+});
+ck('暗いコマ（0・0.5秒）・ブレたコマ（2.5秒）・場面の切り替わり（4・4.5秒）を外し、止まっているコマ（5〜7秒）を含む8枚以下を時刻の順で', r17.top.length === 8 && !r17.top.some(t => t < 1 || t === 2.5 || t === 4 || t === 4.5) && [5.5, 6, 6.5].every(t => r17.top.includes(t)) && r17.top.every((t, i, a) => !i || a[i - 1] < t), r17);
+const G = 'gd-SHOT1';
+await pg.evaluate(G => {
+  window.videos.push({ id: G, pt: 'gdrive', title: 'ドライブの教則', duration: 600, memo: '<div>メモ</div>', bookmarks: [{ time: 0, label: 'b' }], tb: [], cat: [], pos: [], tags: [] });
+  window.getDriveTokenIfAvailable = () => 'gdtok';
+  // 偽の撮影: t<31 は真っ黒、それ以外は市松模様（33〜35秒は止まっていて、それ以外は毎回ずれる）
+  const paint = t => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d');
+    if (t < 31) { x.fillStyle = '#000'; x.fillRect(0, 0, 320, 180); return c; }
+    const sh = t >= 33 && t <= 35 ? 0 : Math.round(t * 10) % 16;
+    for (let y = 0; y < 180; y += 8) for (let xx = 0; xx < 320; xx += 8) { x.fillStyle = ((xx + y + sh) / 8) % 2 ? '#fff' : '#333'; x.fillRect(xx, y, 8, 8); } return c; };
+  window.__grabs = [];
+  Object.assign(window._vpNoteKit, { gdVideo: async () => ({ duration: 600, pause() {}, removeAttribute() {}, load() {}, remove() {} }), grab: async (v, t) => { window.__grabs.push(t); return paint(t); },
+    liveGrab: async () => ({ canvas: paint(42), t: 42.3 }) });
+  window.__fs.set('ainote_' + G, { v: 5, vid: G, title: 'ドライブの教則', at: 1000, noteAt: 1000, note: { title: 'T', lead: '', sections: [
+    { type: 'principle', name: '膝を肩へ', shot: 30, why: '本文', clips: [{ text: 'x', t: 30, e: 40 }] },
+    { type: 'principle', name: '足を高く', shot: 100, why: '本文2', clips: [{ text: 'y', t: 100, e: 110 }] }], pitfalls: [], check: [], common: [], clips: [], claims: [], core: '' } });
+  window.__toastUndo = null; window.toastUndo = (m, fn) => { window.__toasts.push(String(m)); window.__toastUndo = fn; };
+  window.__calls.length = 0;
+  window.__reply = body => body.source === 'ainoteshot' ? (body.name === '足を高く' ? { error: '混んでいます' } : { index: 2, reason: '膝と肩が見える', costUsd: 0.003 }) : { error: 'x' };
+}, G);
+const vb17 = await vids();
+await pg.evaluate(async G => { await window._wkAiNoteKit.load(G, true); window._wkAiNoteKit.queueShots(G, ['all']); }, G);
+for (let i = 0; i < 60 && await pg.evaluate(() => window._wkAiNoteKit.shotPending('gd-SHOT1', 'all', 0) || window._wkAiNoteKit.shotPending('gd-SHOT1', 'all', 1)); i++) await wait(150);
+await wait(300);
+const d17 = await fsGet('ainote_' + G);
+const sc17 = await pg.evaluate(() => window.__calls.filter(c => c.source === 'ainoteshot').map(c => ({ n: c.images.length, name: c.name, body: c.body })));
+const gr17 = await pg.evaluate(() => window.__grabs.slice());
+const s0 = d17.note.sections[0], s1b = d17.note.sections[1];
+const img0 = s0.img ? await fsGet(s0.img) : null;
+ck('shot から +0〜+8 秒を 0.5 秒ごとに撮る（1パート17コマ＋選んだ1枚）', gr17.filter(t => t >= 30 && t <= 38).length >= 17 && [30, 30.5, 34, 38].every(t => gr17.includes(t)), gr17.slice(0, 20));
+ck('AI には候補を8枚以下・パートの名前と本文を送る（真っ黒なコマは送らない）', sc17.length === 2 && sc17.every(c => c.n >= 1 && c.n <= 8) && sc17[0].name === '膝を肩へ' && sc17[0].body === '本文', sc17);
+ck('AI が選んだコマの時刻を shot に・shotBy=ai・写真の文書を img に（真っ黒の 30〜30.5 秒は選ばない）', s0.shotBy === 'ai' && s0.shot >= 31 && s0.shot <= 38 && /^ainoteimg_/.test(s0.img || '') && img0 && /^data:image\/jpeg/.test(img0.img), { s0, img: !!img0 });
+ck('AI が答えなければ、数がいちばん良いコマ（shotBy=score）', s1b.shotBy === 'score' && s1b.shot >= 100 && s1b.shot <= 108 && !!s1b.img, s1b);
+ck('写真の欄のほか（名前・本文・区間・解説の題）は変えない・動画のデータも変えない', s0.name === '膝を肩へ' && s0.why === '本文' && s0.clips.length === 1 && d17.note.title === 'T' && d17.noteAt === 1000 && await vids() === vb17);
+await pg.evaluate(() => { window.__calls.length = 0; window.__grabs.length = 0; });
+await pg.evaluate(G => window._wkAiNoteKit.queueShots(G, ['all']), G); await wait(400);
+ck('一度選んだパートは選び直さない（AI も撮影も呼ばない）', await pg.evaluate(() => window.__calls.length === 0 && window.__grabs.length === 0));
+await open(G); await wait(600);
+const ph17 = await pg.evaluate(G => { const el = document.getElementById('vp-note-' + G); const im = el?.querySelector('.an-ph img'); return { img: !!im && /^data:image/.test(im.src), w: im ? im.getBoundingClientRect().width : 0, btn: el?.querySelectorAll('[data-an-setshot]').length }; }, G);
+ck('ノートに小さく出る（幅160px以下）・パートごとに「この場面をサムネにする」', ph17.img && ph17.w > 0 && ph17.w <= 160 && ph17.btn === 2, ph17);
+await pg.click(`#vp-note-${G} .an-ph`); await wait(150);
+ck('写真を押すと大きく見る', await pg.evaluate(() => { const z = document.getElementById('vp-an-zoom'); return !!z && /^data:image/.test(z.querySelector('img').src); }));
+await pg.click('#vp-an-zoom'); await wait(100);
+const prevImg = s0.img;
+await pg.click(`#vp-note-${G} [data-an-setshot="all|0"]`); await wait(500);
+const d17b = await fsGet('ainote_' + G);
+ck('「この場面をサムネにする」で、再生中のコマ（42.3秒）・shotBy=hand・新しい写真（前の写真の文書は残す）', d17b.note.sections[0].shot === 42.3 && d17b.note.sections[0].shotBy === 'hand' && d17b.note.sections[0].img !== prevImg && !!(await fsGet(prevImg)), d17b.note.sections[0]);
+await pg.evaluate(() => window.__toastUndo && window.__toastUndo()); await wait(400);
+const d17c = await fsGet('ainote_' + G);
+ck('元に戻すと前の写真・時刻・選び方に戻る', d17c.note.sections[0].img === prevImg && d17c.note.sections[0].shotBy === 'ai' && d17c.note.sections[0].shot === s0.shot, d17c.note.sections[0]);
+ck('ここまで動画のデータは1文字も変えない', await vids() === vb17);
+
 console.log('⑪ ⚙ の AI・オーナーでない人');
 const rows = await pg.evaluate(id => new Promise(res => { const get = () => window.wkAiRows(id, () => res(get())).map(r => ({ k: r.k, dis: r.dis, go: r.go, st: r.st })); const r = get(); setTimeout(() => res(get()), 600); }), A);
 const rn = rows.find(r => r.k === 'note');

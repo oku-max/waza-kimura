@@ -389,6 +389,7 @@ async function handleAiSummary(request, env) {
 
   // 解説ノート（v53.200・js/vp-ainote.js）: 字幕から「咀嚼した解説」を JSON で返す。サーバーは何も保存しない。メモには書かない。
   if (source === 'ainote') return _streamJson(() => _aiNote(env, body, title, channel, playlist));
+  if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
 
   // すでにあるブックマークの一覧（名前と時刻）だけを読んで、大きな区切り（仕切り）を探す経路（v52.953）。
   // 動画も字幕も送らない。ブックマークを作り直さず、仕切りだけを後から入れるためのもの。
@@ -1125,6 +1126,34 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
 // ブックマークの一覧から仕切り（大きな区切り）を探す。返すのは「何番の前に、どんな見出しを入れるか」だけ。
 // 番号で返させるので、仕切りは必ず実在するブックマークの頭に入る（時刻を推測させない）。
 const BMLIST_MAX = 400;
+// ── 解説ノートの場面写真を選ぶ（v53.228・オーナー指定の手順） ──
+// 画面の側が、各パートの shot から +0〜+8 秒のコマのうち「くっきりして動きが止まっている」上位8枚を長辺512pxで送る。
+// AI は番号を1つ返すだけ（時刻は推測させない）。写真そのものは画面の側が撮って保存する
+const _AINOTE_SHOT_SCHEMA = { type: 'OBJECT', properties: { index: { type: 'INTEGER' }, reason: { type: 'STRING' } }, required: ['index', 'reason'], propertyOrdering: ['index', 'reason'] };
+function _aiNoteShotPrompt(name, text, steps, n) {
+  return `柔術の技の解説ノート用の写真を選びます。説明の内容が一番はっきり見える1枚の番号を答えてください。講師がカメラに向かって話しているだけのコマ、2人の体が重なって要点が見えないコマ、動きの途中でブレたコマは避けてください。JSON で {"index": 番号, "reason": "理由"} だけを返してください。
+
+セクションの名前：${name}
+説明：${text}${steps.length ? `\n手順：\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : ''}
+
+写真は ${n} 枚です。番号は 1〜${n}（各写真の直前に書いてあります）。`;
+}
+async function _aiNoteShot(env, body) {
+  const imgs = (Array.isArray(body.images) ? body.images : []).filter(s => typeof s === 'string' && s.length < 600000 && /^[A-Za-z0-9+/=]+$/.test(s)).slice(0, 8);
+  if (!imgs.length) return jsonRes({ error: '候補の写真がありません' }, 400);
+  const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+  const name = cut(body.name, 120), text = cut(String(body.body || '').replace(/\{\{|\}\}|\*\*/g, ''), 1200);
+  const steps = (Array.isArray(body.steps) ? body.steps : []).map(s => cut(String(s || '').replace(/\{\{|\}\}|\*\*/g, ''), 200)).filter(Boolean).slice(0, 10);
+  const parts = [{ text: _aiNoteShotPrompt(name, text, steps, imgs.length) }];
+  imgs.forEach((b, i) => { parts.push({ text: `写真${i + 1}` }); parts.push({ inlineData: { mimeType: 'image/jpeg', data: b } }); });
+  const r = await _geminiGenerate(env, parts, { json: true, schema: _AINOTE_SHOT_SCHEMA, maxOutputTokens: 1024, thinkingBudget: 512, what: '解説ノートの写真' });
+  if (r.error) return jsonRes(r, 502);
+  const j = _aiNoteJson(r.summary);
+  const idx = Number(j && j.index);
+  if (!(Number.isInteger(idx) && idx >= 1 && idx <= imgs.length)) return jsonRes({ error: '写真の番号を読み取れませんでした', raw: r.summary, usage: r.usage, costUsd: r.costUsd }, 502);
+  return jsonRes({ index: idx, reason: cut(j.reason, 300), usage: r.usage, costUsd: r.costUsd, model: r.model });
+}
+
 async function _aiDividersFromBookmarks(env, items, title, channel, playlist) {
   const list = (Array.isArray(items) ? items : []).slice(0, BMLIST_MAX).map((it, i) => {
     const t = Math.max(0, Math.round(Number(it?.t) || 0));

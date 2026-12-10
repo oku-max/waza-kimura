@@ -52,6 +52,176 @@
   let clock = null;
   const stOf = id => { const u = user(); return u ? S.get(u.uid + '|' + id) || null : null; };
 
+  // ── 場面写真（v53.228・オーナー指定の手順。Drive の動画だけ） ──
+  // ① 各パートの shot から +0〜+8 秒を 0.5 秒ごとに撮る ② くっきり（ラプラシアン分散）・動き（前後のコマとの差）を数え、
+  //    暗いコマ・ブレたコマ・場面の切り替わりを外して上位8枚 ③ AI が1枚の番号を返す ④ そのコマを撮って保存・shot をその時刻に・shotBy で選び済み
+  // 写真は1枚ずつ別の文書 users/{uid}/data/ainoteimg_…（{img: dataURL, vid, key, i, t, at}）。解説の文書には文書の名前だけ（img）を書く。
+  // 書くのは、そのパートの sections の写真の欄（shot・shotBy・img）だけ。動画・メモ・ブックマーク・スナップショットには触らない
+  const IMGP = 'ainoteimg_';
+  const imgRef = (uid, docId) => db().collection('users').doc(uid).collection('data').doc(docId);
+  const imgs = new Map();         // 文書の名前 → dataURL | 'ing' | 'err'（画面の中だけ）
+  const shotQ = [];               // [{ id, key, at }]
+  const shotWait = new Set();     // 動画id|範囲|パート番号（選んでいる途中）
+  let shotRunning = false;
+  const shotPending = (id, key, i) => shotWait.has(id + '|' + key + '|' + i);
+  function loadImgs(id) {
+    const u = user(); if (!u) return;
+    const box = document.getElementById('vp-note-' + id); if (!box) return;
+    box.querySelectorAll('[data-an-zoom]').forEach(b => {
+      const k = b.dataset.anZoom; if (imgs.has(k)) return;
+      imgs.set(k, 'ing');
+      imgRef(u.uid, k).get().then(sn => { const d = sn.exists ? sn.data() : null; imgs.set(k, d && typeof d.img === 'string' && d.img.startsWith('data:image/') ? d.img : 'err'); })
+        .catch(() => imgs.set(k, 'err')).then(() => render(id));
+    });
+  }
+  // 数だけで決める部分（検査で直接呼ぶ）。fr: [{ t, mean, sharp, dPrev, dNext }]
+  function rankFrames(fr) {
+    const med = a => { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    fr.forEach(f => { const ds = [f.dPrev, f.dNext].filter(x => x != null); f.motion = ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length : 0; f.jump = ds.length ? Math.max(...ds) : 0; });
+    const lit = fr.filter(f => f.mean >= 12);                                    // 真っ黒・暗転
+    const mS = med(lit.map(f => f.sharp)), mD = med(lit.map(f => f.motion));
+    let ok = lit.filter(f => f.sharp >= mS * 0.5 && !(f.jump > Math.max(30, mD * 4)));   // ブレ・場面の切り替わり
+    if (!ok.length) ok = lit.slice();
+    const maxS = Math.max(1e-6, ...ok.map(f => f.sharp)), maxM = Math.max(1e-6, ...ok.map(f => f.motion));
+    ok.forEach(f => { f.score = f.sharp / maxS - f.motion / maxM; });          // くっきりして、動きが止まっている
+    return ok.sort((a, b) => b.score - a.score).slice(0, 8).sort((a, b) => a.t - b.t);
+  }
+  function grayOf(c) {
+    const W = 160, H = Math.max(1, Math.round(c.height * W / c.width));
+    const k = document.createElement('canvas'); k.width = W; k.height = H;
+    const x = k.getContext('2d'); x.drawImage(c, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H); let sum = 0;
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { g[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; sum += g[j]; }
+    return { g, W, H, mean: sum / (W * H) };
+  }
+  function lapVar(o) {
+    const { g, W, H } = o; let s = 0, s2 = 0, n = 0;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; const v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W]; s += v; s2 += v * v; n++; }
+    if (!n) return 0; const m = s / n; return s2 / n - m * m;
+  }
+  const gdiff = (a, b) => { if (!a || !b || a.g.length !== b.g.length) return null; let s = 0; for (let i = 0; i < a.g.length; i++) s += Math.abs(a.g[i] - b.g[i]); return s / a.g.length; };
+  async function shotCands(vel, t0, dur) {
+    const fr = [];
+    for (let k = 0; k <= 16; k++) {
+      const t = Math.round((t0 + k * 0.5) * 10) / 10; if (dur && t > dur - 0.2) break;
+      const c = await kit().grab(vel, t, 512); if (!c) continue;
+      const g = grayOf(c); fr.push({ t, c, g, mean: g.mean, sharp: lapVar(g) });
+    }
+    fr.forEach((f, j) => { f.dPrev = j ? gdiff(fr[j - 1].g, f.g) : null; f.dNext = j < fr.length - 1 ? gdiff(f.g, fr[j + 1].g) : null; });
+    return rankFrames(fr);
+  }
+  async function askShot(u, s, cands) {
+    const res = await fetch('/api/ai-summary', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainoteshot',
+        images: cands.map(f => f.c.toDataURL('image/jpeg', 0.8).split(',')[1]),
+        name: s.name, body: s.why || s.what || s.how || '', steps: [...(s.steps || []), ...(s.points || [])].map(x => x.text) }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.index) throw new Error(d.error || ('HTTP ' + res.status));
+    const f = cands[d.index - 1]; if (!f) throw new Error('番号が候補の外です');
+    console.log('[ainote] 写真:', fmt(f.t), d.reason || '', '/ 概算 $', d.costUsd);
+    return f;
+  }
+  // そのパートの1つの section の写真の欄だけを書く。check(今の section) が偽なら書かない（その後に作り直された・手で変えた）
+  async function writeSec(uid, id, key, i, at0, check, mut) {
+    if (user()?.uid !== uid) return false;
+    const sn = await ref(uid, id).get(); const d = sn.exists ? sn.data() : null;
+    const raw = !d ? null : key === 'all' ? d.note : (d.parts && d.parts[key] && d.parts[key].note);
+    const rawAt = !d ? null : key === 'all' ? (d.noteAt || d.at) : (d.parts && d.parts[key] && d.parts[key].at);
+    if (!raw || rawAt !== at0 || !Array.isArray(raw.sections) || !raw.sections[i] || !check(raw.sections[i])) return false;
+    const secs = clone(raw.sections); mut(secs[i]);
+    await ref(uid, id).update({ [key === 'all' ? 'note.sections' : `parts.${key}.note.sections`]: secs });
+    const st = S.get(uid + '|' + id);
+    if (st && st.doc) {
+      const nd = clone(st.doc), tgt = key === 'all' ? nd.note : (nd.parts && nd.parts[key] && nd.parts[key].note);
+      if (tgt && Array.isArray(tgt.sections) && tgt.sections[i]) mut(tgt.sections[i]);
+      S.set(uid + '|' + id, { load: 'ok', doc: nd, p: Promise.resolve(nd) });
+    }
+    render(id);
+    return true;
+  }
+  async function saveShot(uid, id, key, i, at0, o, onlyEmpty) {
+    const docId = (IMGP + keyOf(id) + '_' + key + '_' + i + '_' + Date.now().toString(36)).slice(0, 230);
+    await imgRef(uid, docId).set({ img: o.url, vid: id, key, i, t: o.t, at: Date.now() });
+    imgs.set(docId, o.url);
+    let prev = null;
+    const ok = await writeSec(uid, id, key, i, at0, s => !onlyEmpty || !s.shotBy, s => {
+      if (!prev) prev = { shot: s.shot, shotBy: s.shotBy, img: s.img };
+      s.shot = o.t; s.shotBy = o.by; s.img = docId;
+    });
+    return ok ? { docId, prev } : null;
+  }
+  function queueShots(id, keys) {
+    const v = video(id); if (!v || v.pt !== 'gdrive' || !isOwner() || !kit().gdVideo) return;
+    const doc = stOf(id)?.doc;
+    keys.forEach(key => {
+      const p = partOf(doc, key); if (!p) return;
+      p.note.sections.forEach((s, i) => { if (s.shot != null && !s.shotBy && !s.img) shotWait.add(id + '|' + key + '|' + i); });
+      shotQ.push({ id, key, at: p.at });
+    });
+    render(id); runShots();
+  }
+  async function runShots() {
+    if (shotRunning) return; shotRunning = true;
+    let vel = null, velId = null;
+    const closeVel = () => { if (vel) { try { vel.pause(); vel.removeAttribute('src'); vel.load(); vel.remove(); } catch (_) {} } vel = null; velId = null; };
+    try {
+      while (shotQ.length) {
+        const job = shotQ.shift(), { id, key } = job;
+        const u = user(), v = video(id);
+        const idxs = [...shotWait].filter(k => k.startsWith(id + '|' + key + '|')).map(k => Number(k.split('|').pop()));
+        const clear = i => { shotWait.delete(id + '|' + key + '|' + i); render(id); };
+        if (!u || !v || !idxs.length) { idxs.forEach(clear); continue; }
+        if (velId !== id) {
+          closeVel();
+          const token = window.getDriveTokenIfAvailable?.();
+          vel = token ? await kit().gdVideo(v, token) : null; velId = vel ? id : null;
+        }
+        if (!vel) { console.warn('[ainote] 写真: 動画を読み込めませんでした'); idxs.forEach(clear); continue; }
+        const dur = Number(vel.duration) || Number(v.duration) || 0;
+        for (const i of idxs) {
+          try {
+            if (!shotPending(id, key, i)) continue;   // 手で決めた
+            const p = partOf(stOf(id)?.doc, key), s = p && p.at === job.at ? p.note.sections[i] : null;
+            if (!s || s.shotBy || s.shot == null) continue;
+            const cands = await shotCands(vel, s.shot, dur); if (!cands.length) continue;
+            let pick = null, by = 'ai';
+            try { pick = await askShot(u, s, cands); } catch (e) { console.warn('[ainote] 写真を AI が選べませんでした:', e); }
+            if (!pick) { pick = cands.slice().sort((a, b) => b.score - a.score)[0]; by = 'score'; }   // AI が答えなければ、数がいちばん良いコマ
+            if (!shotPending(id, key, i)) continue;
+            const big = await kit().grab(vel, pick.t, 960);
+            await saveShot(u.uid, id, key, i, job.at, { t: pick.t, by, url: (big || pick.c).toDataURL('image/jpeg', 0.75) }, true);
+          } catch (e) { console.warn('[ainote] 写真:', e); }
+          finally { clear(i); }
+        }
+      }
+    } finally { closeVel(); shotRunning = false; }
+  }
+  // 手で差し替える: 動画パネルで再生中のコマ（v53.228 ③）。前の写真の文書は消さない（元に戻すため）
+  async function setShot(id, key, i) {
+    const u = user(), v = video(id); if (!u || !isOwner() || !v) return;
+    const p = partOf(stOf(id)?.doc, key); if (!p || !p.note.sections[i]) return;
+    const g = await kit().liveGrab?.(v, 960);
+    if (!g) { window.toast?.('今のコマを撮れませんでした。動画を一度再生してから押してください', 6000); return; }
+    shotWait.delete(id + '|' + key + '|' + i);
+    let r = null;
+    try { r = await saveShot(u.uid, id, key, i, p.at, { t: Math.round(g.t * 10) / 10, by: 'hand', url: g.canvas.toDataURL('image/jpeg', 0.75) }); } catch (e) { console.warn('[ainote] 写真:', e); }
+    if (!r) { window.toast?.('写真を保存できませんでした（解説が作り直されたか、通信に失敗しました）', 7000); render(id); return; }
+    const back = () => writeSec(u.uid, id, key, i, p.at, s => s.img === r.docId, s => { ['shot', 'shotBy', 'img'].forEach(k => { if (r.prev[k] === undefined) delete s[k]; else s[k] = r.prev[k]; }); })
+      .then(ok => window.toast?.(ok ? '↩ 前の写真に戻しました' : '戻せませんでした（その後に変わっています）')).catch(e => window.toast?.('戻せませんでした: ' + (e?.message || e), 7000));
+    (window.toastUndo || window.toast)?.('📷 このパートの写真を変えました', back);
+  }
+  function zoom(src) {
+    document.getElementById('vp-an-zoom')?.remove();
+    const bg = document.createElement('div'); bg.id = 'vp-an-zoom';
+    bg.innerHTML = `<img src="${src}" alt="">`;
+    const close = () => { bg.remove(); document.removeEventListener('keydown', onKey, true); };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    bg.addEventListener('click', close); document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(bg);
+  }
+
   // ── 保存の形から、解説の並びを取り出す（読むだけ） ──
   const okNote = n => !!(n && Array.isArray(n.sections) && n.sections.length);
   function partsOf(doc) {
@@ -163,6 +333,9 @@
       let shot = T(s.shot); if (shot == null) shot = ([...clips, ...steps, ...points].find(p => p.t != null) || {}).t ?? a ?? null;
       const o = { type, name, trig: str(s.trig != null ? s.trig : s.when, 140), shot, why, steps, points, ng, what, principle, how, reps, focus, a, b };
       if (isP) o.clips = clips;
+      // 場面写真（v53.228）: 選び方（ai／hand／score）と写真の文書の名前。読み直しても落とさない
+      if (['ai', 'hand', 'score'].includes(s.shotBy)) o.shotBy = s.shotBy;
+      if (typeof s.img === 'string' && /^ainoteimg_[\w-]{1,220}$/.test(s.img)) o.img = s.img;
       return o;
     }).filter(Boolean);
     if (!sections.length) return null;
@@ -204,8 +377,14 @@
   const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map(x => `<li><span ${U}>${rich(x.text)}</span>${chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
   const clipRow = arr => arr && arr.length ? `<div class="an-clips">${arr.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : '';
   const box = (lb, txt, cls) => txt ? `<div class="${cls || 'an-why'}"><b>${lb}</b><span ${U}>${rich(txt)}</span></div>` : '';
-  function secHTML(id, s, i, n) {
-    const head = `<h4 class="an-st" ${U}>${n > 1 ? `${i + 1}. ` : ''}${esc(s.name)}</h4>`;
+  function secHTML(id, s, i, n, key) {
+    // 場面写真（v53.228）: 小さく右に。押すと大きく見る（ほかは何もしない）。Drive の動画だけ
+    const gd = video(id)?.pt === 'gdrive';
+    const src = s.img ? imgs.get(s.img) : null;
+    const ph = s.img ? `<button type="button" class="an-ph" data-an-zoom="${esc(s.img)}" title="大きく見る">${typeof src === 'string' && src.startsWith('data:') ? `<img src="${src}" alt="">` : `<span class="an-ph-ld">${src === 'err' ? '写真を読めませんでした' : '…'}</span>`}</button>`
+      : gd && shotPending(id, key, i) ? '<span class="an-ph an-ph-wait">写真を選んでいます…</span>' : '';
+    const setBtn = gd && isOwner() && window.openVPanelId === id ? `<button type="button" class="an-ph-set" data-an-setshot="${key}|${i}" title="再生中のコマを、このパートの写真にする">この場面をサムネにする</button>` : '';
+    const head = `${ph}<h4 class="an-st" ${U}>${n > 1 ? `${i + 1}. ` : ''}${esc(s.name)}</h4>${setBtn}`;
     const trig = s.trig ? `<p class="an-when"><b>使う場面</b><span ${U}>${esc(s.trig)}</span></p>` : '';
     const ng = s.ng ? `<div class="an-ng"><b>よくある失敗：</b><span ${U}>${rich(s.ng.text)}</span>${chip(s.ng.t, s.ng.e)}</div>` : '';
     let body = '';
@@ -235,7 +414,7 @@
       ${clipRow(n.clips)}
       ${map}
       <div class="an-rate"><span>速度</span>${[0.5, 0.75, 1].map(r => `<button type="button" data-an-rate="${r}" class="${rate === r ? 'on' : ''}">${r}×</button>`).join('')}<button type="button" data-an-looptog class="${loopOn ? 'on' : ''}">区間ループ</button></div>
-      ${S.map((s, i) => secHTML(id, s, i, S.length)).join('')}
+      ${S.map((s, i) => secHTML(id, s, i, S.length, K)).join('')}
       ${n.pitfalls.length ? `<div class="an-pitbox"><h4>間違えやすいポイント</h4><ul>${n.pitfalls.map(x => `<li ${U}>${rich(typeof x === 'string' ? x : x.text || '')}</li>`).join('')}</ul></div>` : ''}
       ${n.check.length ? `<h4>理解チェック${n.claims && n.claims.length ? ' <small class="an-by">問いは AI が作ったもの</small>' : ''}</h4>${n.check.map(c => `<details class="an-q"><summary ${U}>${esc(c.q)}</summary><p ${U}>${rich(c.a)}</p></details>`).join('')}` : ''}
       ${n.common.length ? `<h4>全体を通しての共通点</h4><ul class="an-com">${n.common.map(c => `<li ${U}>${rich(c)}</li>`).join('')}</ul>` : ''}
@@ -312,7 +491,7 @@
       if (parts.length) h += `<div class="an-ft"><span>字幕から AI が再構成した解説です。講師の言葉そのものではありません。</span></div>`;
     }
     if (el._h !== h) { el._h = h; el.innerHTML = h; }
-    foldSum(id); markLoop();
+    foldSum(id); markLoop(); if (show) loadImgs(id);
     if (busy && !clock) clock = setInterval(() => {
       if (!busy) { clearInterval(clock); clock = null; return; }
       document.querySelectorAll('.vp-an .an-el').forEach(e => { e.textContent = fmt((Date.now() - busy.start) / 1000); });
@@ -340,6 +519,7 @@
 
   // 動画パネルを開いたとき（vpanel.js から）
   window.wkAiNoteMount = function (id) {
+    imgs.forEach((v, k) => { if (v === 'err') imgs.delete(k); });   // 読めなかった写真は開き直したときに読み直す
     render(id);
     if (!user()) { [1500, 5000].forEach(ms => setTimeout(() => { if (window.openVPanelId === id && user() && !stOf(id)) window.wkAiNoteMount(id); }, ms)); return; }
     load(id).then(() => {
@@ -565,7 +745,7 @@
       }
     } catch (e) { console.warn('[ainote] 失敗:', e); errs.push(e?.message || String(e)); }
     busy = null;
-    if (made.length) writeIndex(u.uid, id);
+    if (made.length) { writeIndex(u.uid, id); queueShots(id, made.map(m => m.key)); }   // 場面写真は作った直後に裏で選ぶ（v53.228）
     if (errs.length) fail[id] = errs.join(' ／ ') + (made.length ? '' : (partsOf(doc0).length ? '（今の解説はそのままです）' : ''));
     // 作り直した範囲は、前の解説に戻せる（今の解説がこの回のもののままのときだけ）
     const redo = made.filter(m => m.prev);
@@ -638,7 +818,7 @@
     return { has: !!(st && st.doc), loaded: !!st && st.load === 'ok', busy: busy ? { id: busy.id, start: busy.start } : null };
   };
   // 検査用（読むだけ）
-  window._wkAiNoteKit = { normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, pick: pickDialog, partHTML };
+  window._wkAiNoteKit = { rankFrames, queueShots, setShot, shotPending, normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, pick: pickDialog, partHTML };
 
   // ── 押したとき（欄の中だけ） ──
   document.addEventListener('click', e => {
@@ -646,6 +826,10 @@
     const id = box.dataset.vid, here = window.openVPanelId === id;
     const mk = e.target.closest('[data-an-mk]');
     if (mk) { const [k, m] = mk.dataset.anMk.split("|"); const p = partOf(stOf(id)?.doc, k); if (p) gen(id, { ranges: [(p.key === 'all' || p.key === 'all_pro') ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: m }); return; }
+    const zm = e.target.closest('[data-an-zoom]');
+    if (zm) { const src = imgs.get(zm.dataset.anZoom); if (typeof src === 'string' && src.startsWith('data:')) zoom(src); return; }
+    const ssh = e.target.closest('[data-an-setshot]');
+    if (ssh) { const [k, i] = ssh.dataset.anSetshot.split('|'); setShot(id, k, Number(i)); return; }
     const mt = e.target.closest('[data-an-mt]');
     if (mt) { const [g, k] = mt.dataset.anMt.split('|'); mtab[id + '|' + g] = k; render(id); return; }
     const lp = e.target.closest('[data-an-lp]');

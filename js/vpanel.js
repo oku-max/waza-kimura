@@ -10380,10 +10380,41 @@ window._vpAiKit = {
 // v53.199 で無くした（オーナー決定「今後 AI にはメモには一切触らせない」「要約っていう概念はなくなります」）。
 // すでにメモに入っている要約は消さない（開閉・再生中の印は今までどおり）。
 // ── 解説ノート（js/vp-ainote.js）が使う読み出し口。読むだけ・再生位置を動かすだけ ──
+// 解説ノートの場面写真（v53.228）: Drive の動画から指定秒のコマを canvas で取る。見えない <video> は今までの撮影と同じ /api/drive（_makeOffscreenGdVideo）
+async function _noteGrab(video, sec, maxSide) {
+  if (!video) return null;
+  if (sec != null) {
+    if (!video._wkKicked) { video._wkKicked = true; try { await video.play(); video.pause(); } catch (e) {} }   // 一度デコードさせる（見えない <video> は seek だけでは黒いことがある）
+    await new Promise(resolve => {
+      let done = false;
+      const fin = () => { if (done) return; done = true; video.removeEventListener('seeked', fin); resolve(); };
+      video.addEventListener('seeked', fin);
+      try { video.currentTime = sec; } catch (e) { fin(); }
+      setTimeout(fin, 4000);
+    });
+    await _waitForPresentedFrame(video);
+  }
+  const w = video.videoWidth, h = video.videoHeight; if (!w || !h) return null;
+  try {
+    const s = Math.min(1, (maxSide || 512) / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    return c;
+  } catch (e) { console.warn('[noteGrab]', e); return null; }
+}
 window._vpNoteKit = {
   transcript: (v, gdToken) => _subTranscriptOf(v, gdToken),
   seek: sec => _seekTo(sec), nowSec: () => _getCurrentTime(), fmtSec: s => _fmtSec(s),
   isYt: v => !!_vYtId(v),
+  gdVideo: (v, token) => _makeOffscreenGdVideo(String(v.id || '').replace(/^gd-/, ''), token),
+  grab: (video, sec, maxSide) => _noteGrab(video, sec, maxSide),
+  // 動画パネルで再生中のコマ（その動画を開いているときだけ）。{ canvas, t }
+  liveGrab: async (v, maxSide) => {
+    const fid = String(v?.id || '').replace(/^gd-/, '');
+    if (!_gdVideoEl || _gdFileId !== fid) return null;
+    const t = Number(_gdVideoEl.currentTime); const canvas = await _noteGrab(_gdVideoEl, null, maxSide);
+    return canvas ? { canvas, t } : null;
+  },
 };
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),

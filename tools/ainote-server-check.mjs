@@ -10,15 +10,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = fs.readFileSync(path.join(ROOT, '_worker' + '.js'), 'utf8');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ainote-srv-')), 'w.mjs');
-fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE, _estimateCostUsd as __cost, AINOTE_FORM as __FORM };\n');
+fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE, _estimateCostUsd as __cost, AINOTE_FORM as __FORM, _aiNoteShot as __shot };\n');
 let fail = 0;
 const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`); if (!ok) { fail++; if (info !== undefined) console.log('    ', JSON.stringify(info).slice(0, 600)); } };
 
 const sent = [];
 let replies = [];
-const temps = [], cfgs = []; let deny = null;   // deny: このモデル名を呼ぶと「新しい利用者には出さない」の 404 を返す
+const temps = [], cfgs = [], bodies = []; let deny = null;   // deny: このモデル名を呼ぶと「新しい利用者には出さない」の 404 を返す
 globalThis.fetch = async (url, o) => {
-  const body = JSON.parse(o.body);
+  const body = JSON.parse(o.body); bodies.push(body);
   if (deny && String(url).includes('/models/' + deny + ':')) return new Response(JSON.stringify({ error: { message: `This model models/${deny} is no longer available to new users.` } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
   sent.push(body.contents[0].parts[0].text); temps.push(body.generationConfig.temperature); cfgs.push(body.generationConfig);
   const text = replies.shift();
@@ -99,6 +99,20 @@ const SB = (() => { try { return JSON.parse(d.summary); } catch (_) { return {};
 ck('閉じかっこが1つ足りない1段目でも主張を読み、2段目へ進む', status === 200 && sent.length === 2 && Array.isArray(SB.claims) && SB.claims.length === 2 && /7:28/.test(JSON.stringify(SB.claims[1])), { status, d: d.error || SB.claims });
 ck('文字列の中のかっこは触らない（core はそのまま）', SB.core === 'スペースを占有させない（3:15「…だからこそ、常に膝を]}を…」）', SB.core);
 ck('1段目は形を指定して頼む（responseSchema・主張の種類は4つだけ）', !!(cfgs[0] && cfgs[0].responseSchema && cfgs[0].responseSchema.properties.claims && /但し書き/.test(JSON.stringify(cfgs[0].responseSchema))) && !(cfgs[1] && cfgs[1].responseSchema), cfgs.map(c => !!c.responseSchema));
+
+console.log('⑧ 場面写真を選ぶ（v53.228）');
+sent.length = 0; cfgs.length = 0; bodies.length = 0; replies = [JSON.stringify({ index: 3, reason: '膝と肩が見える' })];
+let rs = await W.__shot(env, { images: ['QUJD', 'REVG', 'R0hJ'], name: '膝を肩へ', body: '本文 {{補足}}', steps: ['手順1'] });
+let ds = await rs.json();
+const pp = bodies[0]?.contents[0].parts || [];
+ck('頼む文はオーナーの指定どおり・名前と説明と手順つき', /柔術の技の解説ノート用の写真を選びます。説明の内容が一番はっきり見える1枚の番号を答えてください。講師がカメラに向かって話しているだけのコマ、2人の体が重なって要点が見えないコマ、動きの途中でブレたコマは避けてください。JSON で \{"index": 番号, "reason": "理由"\} だけを返してください。/.test(pp[0]?.text || '') && /膝を肩へ/.test(pp[0].text) && /本文 補足/.test(pp[0].text) && /1\. 手順1/.test(pp[0].text), pp[0]?.text);
+ck('写真は番号の札と一緒に画像として渡す・形を指定（index と reason）', pp.length === 7 && pp[1].text === '写真1' && pp[2].inlineData?.mimeType === 'image/jpeg' && pp[2].inlineData.data === 'QUJD' && !!cfgs[0]?.responseSchema?.properties?.index, pp.map(x => x.text || 'img'));
+ck('番号を返す', rs.status === 200 && ds.index === 3 && ds.reason === '膝と肩が見える', ds);
+replies = [JSON.stringify({ index: 9, reason: 'x' })];
+rs = await W.__shot(env, { images: ['QUJD'], name: 'n', body: 'b' }); ds = await rs.json();
+ck('候補の外の番号は受け取らない', rs.status === 502 && !ds.index, ds);
+rs = await W.__shot(env, { images: [], name: 'n' }); ck('写真が無ければ AI を呼ばない', rs.status === 400);
+rs = await W.__shot(env, { images: ['<script>'], name: 'n' }); ck('画像でない文字は送らない', rs.status === 400);
 
 console.log('④ お手本の形');
 const S = W.__SAMPLE;
