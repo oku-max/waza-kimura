@@ -1,6 +1,6 @@
 import json,sys,re,subprocess,os
 S='/tmp/claude-0/s/625137063437/scratchpad'
-C=json.load(open(S+'/clips.json'))
+C={n:[None,v['lang'],v['title']] for n,v in json.load(open(os.path.join(os.path.dirname(__file__),'ids.json'))).items()}  # 音声の Drive の id は片付け済み
 PR="Martial arts (Brazilian jiu-jitsu) instructional video. An instructor explains and demonstrates techniques to the camera, naming positions, grips and body parts."
 env=dict(os.environ,OUT=S+'/out/',NODE_USE_ENV_PROXY='1')
 procs=[]

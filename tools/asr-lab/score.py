@@ -1,5 +1,6 @@
 import re,unicodedata,sys
-S='/tmp/claude-0/s/625137063437/scratchpad/'
+import os
+S=os.environ.get('LAB','./asr-out')+'/'
 CF=sys.argv[1:] or ['base','lang','prompt','kt','both']
 def norm(t,ja):
   t=unicodedata.normalize('NFKC',t).lower()
