@@ -2205,7 +2205,7 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 #vpanelInner.vp-note-focus [id^="vp-snap-section-"]{display:none !important}
 #vpanelInner.vp-note-focus .vp-an{font-size:14.5px;line-height:1.8}
 #vpanelInner.vp-note-focus .vp-an h3.an-hl{font-size:19px}
-#vpanelInner.vp-note-focus .vp-note-body{padding:4px 6px 24px 8px;max-width:760px}
+#vpanelInner.vp-note-focus .vp-note-body{padding:4px 6px 24px 8px}
 #vpanelInner.vp-note-focus.is-portrait #vpanel-skip-area,
 #vpanelInner.vp-note-focus.is-portrait #vpanel-ctrl-row2{display:none !important}
 #vpanelInner.vp-note-focus.is-portrait #vpanel-iframe-container{aspect-ratio:auto !important;height:min(56.25vw, calc(var(--zvh-100,100vh) * .3)) !important}
