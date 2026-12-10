@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = fs.readFileSync(path.join(ROOT, '_worker' + '.js'), 'utf8');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'asr-terms-')), 'w.mjs');
-fs.writeFileSync(tmp, src + '\nexport { handleAsrStart as __start, handleAsrStatus as __status, _asrTerms as __terms };\n');
+fs.writeFileSync(tmp, src + '\nexport { handleAsrStart as __start, handleAsrStatus as __status, _asrTerms as __terms, _asrTitleTerms as __title };\n');
 let fail = 0;
 const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`); if (!ok) { fail++; if (info !== undefined) console.log('    ', JSON.stringify(info).slice(0, 600)); } };
 
@@ -61,7 +61,7 @@ ck('返事に渡した語の数', r.status === 200 && r.d.id === 'tr1' && r.d.kt
 console.log('③ 4xx で断られたとき');
 posts = []; plan = [400, 200];
 r = await start({ fileId: 'f', token: 'tk', langCode: 'en', terms: ALL });
-ck('指定なしで1回だけ頼み直す', posts.length === 2 && posts[0].keyterms_prompt && !('keyterms_prompt' in posts[1]) && posts[1].language_code === 'en', posts.map(p => Object.keys(p)));
+ck('指定なしで1回だけ頼み直す（語も説明も外す）', posts.length === 2 && posts[0].keyterms_prompt && posts[0].prompt && !('keyterms_prompt' in posts[1]) && !('prompt' in posts[1]) && posts[1].language_code === 'en', posts.map(p => Object.keys(p)));
 ck('字幕の依頼はできる・断られたことを返す', r.status === 200 && r.d.id === 'tr1' && r.d.kt === 0 && /not supported/.test(r.d.ktDropped || ''), r.d);
 posts = []; plan = [400, 400];
 r = await start({ fileId: 'f', token: 'tk', terms: ALL });
@@ -70,10 +70,24 @@ posts = []; plan = [500];
 r = await start({ fileId: 'f', token: 'tk', terms: ALL });
 ck('5xx は頼み直さない（向こうの障害）', posts.length === 1 && r.status === 502);
 
-console.log('④ 語が無いとき');
+console.log('④ 題名の語と音声の説明（v53.242）');
+posts = []; plan = [200];
+r = await start({ fileId: 'f', token: 'tk', title: '4.07_Seated Guard Kuzushi_ 2 on 1 Wrist' });
+ck('題名の語を渡す（番号は捨て、英語は語のまとまりのまま）', JSON.stringify(posts[0].keyterms_prompt) === JSON.stringify(['Seated Guard Kuzushi', '2 on 1 Wrist']), posts[0].keyterms_prompt);
+ck('音声の説明1文を渡す・言語は自動判定のまま', /jiu-jitsu/.test(posts[0].prompt || '') && posts[0].language_detection === true && r.d.prompt === true && r.d.kt === 2, posts[0]);
+const TT = [
+  ['08-Quick3 ハイポスチャー vs ダブルグリップ', ['ハイポスチャー', 'ダブルグリップ']],
+  ['05-Quick3. ウエイター→ニーロックスイープ、Xガードトランジション', ['ウエイター', 'ニーロックスイープ', 'Xガードトランジション']],
+  ['28-Quick2. ウィンドミル式パスガード vs ディープハーフ .mp4', ['ウィンドミル式パスガード', 'ディープハーフ']],
+  ['4.09_Recumbent Guard Kuzushi_ Inside Hook Stomp', ['Recumbent Guard Kuzushi', 'Inside Hook Stomp']],
+];
+for (const [ti, want] of TT) ck('題名 ' + ti, JSON.stringify(W.__terms(W.__title(ti))) === JSON.stringify(want), W.__terms(W.__title(ti)));
 posts = []; plan = [200];
 r = await start({ fileId: 'f', token: 'tk' });
-ck('今までと同じ頼み方（keyterms_prompt なし・1回）', posts.length === 1 && !('keyterms_prompt' in posts[0]) && r.d.kt === 0);
+ck('題名が無くても説明は渡す（語は無し）', posts.length === 1 && !('keyterms_prompt' in posts[0]) && posts[0].prompt && r.d.kt === 0);
+posts = []; plan = [200];
+r = await start({ fileId: 'f', token: 'tk', title: '08-Quick2 スピニングアームスロー', plain: true });
+ck('plain:true なら今までと同じ頼み方（語も説明も無し・1回）', posts.length === 1 && !('keyterms_prompt' in posts[0]) && !('prompt' in posts[0]) && r.d.kt === 0 && r.d.prompt === false, posts[0]);
 
 console.log('⑤ 状態の確認');
 const s = await (await W.__status(new Request('https://x/api/asr-status?id=tr1'), env)).json();
@@ -83,6 +97,9 @@ console.log('⑥ 画面');
 const vp = fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8');
 ck('画面は技の名前を渡さない（v53.240 で戻した: AssemblyAI の頼み方の上限 2672 トークンを超えて書き起こしが失敗した）', !/terms:\s*\[\]\.concat\(\.\.\.\(window\.SEARCH_DICT/.test(vp));
 ck('モデルと語の数をコンソールに出す', /\[asr\] 書き起こし: モデル/.test(vp));
+ck('画面は動画の名前を渡す', /title:\s*base,\s*plain/.test(vp));
+ck('手がかりを付けた書き起こしが途中で失敗したら、付けずに1回だけ頼み直す（v53.240 の失敗の形）',
+  /attempt < 2/.test(vp) && /st\.status === 'error' && !plain && \(startD\.kt \|\| startD\.prompt\)/.test(vp));
 
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部通りました');
 process.exit(fail ? 1 : 0);
