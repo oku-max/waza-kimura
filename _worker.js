@@ -2045,6 +2045,7 @@ async function handleAsrStart(request, env) {
   try { body = await request.json(); } catch { return jsonRes({ error: 'リクエストが不正です' }, 400); }
   const { fileId, token, langCode } = body || {};
   if (!fileId || !token) return jsonRes({ error: 'fileId と token が必要です' }, 400);
+  const terms = _asrTerms(body && body.terms);
 
   // 30分あれば取り込みは終わる。Driveのアクセストークン自体の寿命より短くする。
   const sealed = await _seal(env, { fileId, token }, 30 * 60);
@@ -2054,9 +2055,22 @@ async function handleAsrStart(request, env) {
   if (langCode) payload.language_code = langCode;   // 未指定なら向こうが自動判定
   else payload.language_detection = true;
 
-  let res;
+  // 技の名前の一覧（検索辞書 SEARCH_DICT の呼び名）を渡して、聞き取りの手がかりにする。
+  // 向こうがこの指定を受け付けなかった（4xx）ときは、指定なしで1回だけ頼み直す
+  // （今までと同じ頼み方に戻るだけ。字幕が作れなくなることはない）。
+  const post = (p) => fetch(`${AAI}/transcript`, { method: 'POST', headers: _aaiHeaders(env), body: JSON.stringify(p) });
+  let res, ktDropped = null;
   try {
-    res = await fetch(`${AAI}/transcript`, { method: 'POST', headers: _aaiHeaders(env), body: JSON.stringify(payload) });
+    if (terms.length) {
+      res = await post({ ...payload, keyterms_prompt: terms });
+      if (res.status >= 400 && res.status < 500) {
+        ktDropped = await res.text().catch(() => '') || ('HTTP ' + res.status);
+        console.warn('[asr] 技の名前の指定を受け付けなかったので、指定なしで頼み直します:', ktDropped.slice(0, 300));
+        res = await post(payload);
+      }
+    } else {
+      res = await post(payload);
+    }
   } catch (e) {
     return jsonRes({ error: '書き起こしサービスへの接続に失敗しました', detail: String(e && e.message || e) }, 502);
   }
@@ -2066,7 +2080,30 @@ async function handleAsrStart(request, env) {
     return jsonRes({ error: '書き起こしを依頼できませんでした',
                      detail: String(r.data?.error || _httpErrText(res.status)) }, 502);
   }
-  return jsonRes({ id: r.data.id, status: r.data.status });
+  return jsonRes({ id: r.data.id, status: r.data.status,
+                   kt: ktDropped == null ? terms.length : 0,
+                   ktDropped: ktDropped == null ? null : String(ktDropped).slice(0, 300) });
+}
+
+// 聞き取りの手がかりにする語（keyterms_prompt）を整える。
+// 向こうの上限: 1000語まで・1語は6単語まで。広すぎる短い英単語（half・open 等）は
+// 普通の会話の聞き取りをゆがめるので入れない（呼び名の一覧の中の判断で、動画ごとの調整ではない）。
+function _asrTerms(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [], seen = new Set();
+  for (const x of raw) {
+    const t = String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+    if (!t || t.length > 60) continue;
+    if (t.split(' ').length > 6) continue;
+    const ascii = /^[\x20-\x7e]+$/.test(t);
+    if (ascii && !t.includes(' ') && t.replace(/[^a-z]/gi, '').length < 6) continue;  // half / dlr / x-guard の類
+    if (!ascii && t.length < 3) continue;                                              // 短すぎる日本語
+    const k = t.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(t);
+    if (out.length >= 1000) break;
+  }
+  return out;
 }
 
 // ② 待つ: 状態だけ返す。動画の長さも返るので、あとで見積りに使える。
@@ -2084,6 +2121,7 @@ async function handleAsrStatus(request, env) {
     error:  d.error || null,
     sec:    d.audio_duration || null,
     lang:   d.language_code || null,
+    model:  d.speech_model_used || d.speech_model || null,   // 実際に書き起こしたモデル（観測用）
   });
 }
 

@@ -5296,7 +5296,8 @@ async function _asrGenerateAndSave(ctx) {
   setBtn('⏳ 依頼中…');
   const startRes = await fetch('/api/asr-start', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null }),
+    body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null,
+                           terms: [].concat(...(window.SEARCH_DICT || [])) }),
   });
   const startD = await startRes.json().catch(() => ({}));
   if (!startRes.ok || !startD.id) {
@@ -5315,6 +5316,7 @@ async function _asrGenerateAndSave(ctx) {
     setBtn(`⏳ 書き起こし中… ${el}秒`);
   }
   if (!st || st.status !== 'completed') throw new Error('書き起こしが時間内に終わりませんでした');
+  console.info('[asr] 書き起こし: モデル', st.model || '不明', '・技の名前', startD.kt || 0, '語', startD.ktDropped ? ('（受け付けられず指定なし: ' + startD.ktDropped + '）') : '');
 
   // 3. SRTを取る。1キューの最大文字数は言語に応じて渡すだけ（折り返しは向こうの仕事）
   const o     = subOpts();
