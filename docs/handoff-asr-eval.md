@@ -39,3 +39,14 @@
 ## 試しの音声
 Drive の Quick の動画（1本1分前後・10MB 未満ならコネクタで落とせる）。例: 08-Quick2〜5、09-Quick3・5。
 英語は前の解説ノートの実験の動画。動画・音声はリポジトリに入れない。
+
+## 2026-12-10 続き（2つ目のセッション）
+- **この環境からは AssemblyAI に音声を送れない**（確かめた）。プロキシが api.assemblyai.com への
+  authorization ヘッダーを、こちらが付けた値ごと「Bearer <ネットワークのシークレット>」で上書きする
+  （でたらめな鍵を付けても一覧の取得は 200）。`/v2/upload` は Bearer を受け付けないので必ず「Invalid API key」。
+  前のセッションも upload は一度も通っていない（向こうの履歴は example.com の失敗1件だけ）。
+  環境変数の鍵を使うには、ネットワークのシークレットを外して api.assemblyai.com を許可するホストに入れる必要がある。
+- Node の fetch は `NODE_USE_ENV_PROXY=1` を付けないとプロキシを通らない。
+- 道具: `tools/asr-lab/aai.mjs`（頼み方を変えて書き起こす）・`tools/asr-lab/cer.mjs`（文字誤り率）。
+- 試しの日本語の音声4本（08-Quick2 25秒・09-Quick5 46秒・04-Quick1 49秒・08-Quick5 59秒）は Drive のコネクタで取れた。
+- `ANTHROPIC_API_KEY` はこのセッションには無かった（Haiku の後直しは試せない）。
