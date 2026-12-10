@@ -7,12 +7,13 @@ const OUT = process.env.OUT || './asr-out/';
 const AAI = 'https://api.assemblyai.com/v2';
 const [file, name, cfg, extra = '{}'] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
-const H = { authorization: KEY };
+const H = KEY ? { authorization: KEY } : {}; // 鍵が無ければプロキシが付ける
 
 // 同じ音声は1回だけ送る
 const upCache = OUT + name + '.upload.json';
 let url;
-if (fs.existsSync(upCache)) url = JSON.parse(fs.readFileSync(upCache, 'utf8')).upload_url;
+if (/^https?:/.test(file)) url = file; // 公開の URL を直接読ませる（upload を通らない）
+else if (fs.existsSync(upCache)) url = JSON.parse(fs.readFileSync(upCache, 'utf8')).upload_url;
 else {
   const r = await fetch(AAI + '/upload', { method: 'POST', headers: H, body: fs.readFileSync(file) });
   const j = await r.json(); if (!r.ok) { console.log('upload', r.status, JSON.stringify(j).slice(0, 300)); process.exit(1); }
