@@ -429,6 +429,15 @@ v53.223 の Flash と Pro を比べて決めた（Pro は5パート全部に例�
   ③ 形の指定を Google が受け付けなかったら（4xx）指定なしで1回呼び直す。あわせて `_geminiGenerate` が 2.5 に落とすのは「そのモデルが無い」と言われたときだけにした（前は 4xx なら何でも落としていた＝形の指定の 400 で全部の AI 機能が 2.5 になりえた）。
   検査 `ainote-server-check` ⑦ がオーナーの返事と同じ崩れで踏む。Gemini が入れ子の配列（`at`）の指定を受け付けるかはこの環境から未確認（受け付けなければ③で今までどおり）。
 
+## 解説ノートを4つのモデルで比べる（v53.230・オーナー「haiku, sonnet 両方いれてぜんぶで4つで比較したい」）
+解説ノートは字幕の文字だけを渡すので、Gemini でなくても作れる。Claude のキーは前から入っている（`ANTHROPIC_API_KEY`・昔の `/api/ai-group` が使っていた）。
+- サーバー: `AINOTE_MODELS` に `haiku`（claude-haiku-5-5・$0.10/$0.50）と `sonnet`（claude-sonnet-5-5・$2/$10）。`_claudeGenerate` が Gemini と同じ形の返事で返す（stream で受ける・temperature は送らない・考えるのは既定の adaptive・max_tokens 32000）。
+  2段の頼み方・書き直し・読み方は Gemini と同じ（`_aiNoteTwoStep` の `ask`）。1段目の形の指定（responseSchema）は Claude には送らない（崩れたかっこは `_jsonBalance` で読む）。
+  Sonnet は断られたときほかのモデルで答え直す（`fallbacks:'default'`・beta `server-side-fallback-2026-07-01`）。Haiku にはその仕組みが無いので、断られたら失敗として返す。キーが無ければ Claude を呼ばずに理由を返す。
+- 画面: モデルの選択は「4つ全部（比べる）」が既定・Flash／Pro／Haiku／Sonnet だけも選べる。範囲の欄の名前は `_pro`／`_haiku`／`_sonnet`（動画全体は `all_haiku` 等）。切り替えは「Flash ｜ Pro ｜ Haiku ｜ Sonnet」・無いものは「◯◯で作る」。前の版の呼び方 `both`（Flash と Pro）も読む。
+- 料金は4つぶん（1ノート合わせて30円前後の見込み・未確認）。Claude の単価は 2026-11 の公式の表。**実際の Claude の返事・料金は未確認**（この環境から呼べない）。キーが今も Cloudflare に入っているかも未確認。
+- 検査 `ainote-check` ⑯（4つの切り替え・別々の欄）と `ainote-server-check` ⑨（Claude を呼ぶ・Gemini を呼ばない・単価・fallbacks・断られたとき・キーが無いとき）。
+
 ## 解説ノートの日本語（v53.229・オーナー決定 B「無理に表現をつくるくらいなら字幕の類似表現、字幕をよりやさしい表現にかえる。より易しく、が基本」）
 v53.228 の Flash は Pro とほぼ同じ中身だが、題に造語（「隙間を潰し分ける」）・本文が硬い（「〜が求められます」）。Pro に替えず、頼み方に足した（2段目 `_aiNoteStep2Prompt`）:
 - 基本は「より易しく」。辞書に無い言葉・造語の複合動詞を作らず、字幕で講師が使っている言い方（に近い言い方）をやさしく言い換えて使う。

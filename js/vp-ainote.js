@@ -36,12 +36,17 @@
   // モデルの比較（v53.216・オーナー「プロとの比較をしてもいい」）: 作る前の窓で Flash／Pro。選んだものはこの端末だけ（wk_ainoteModel）。
   // Pro で作った解説は範囲の欄の名前に _pro を付けて別に持つ（同じ範囲の Flash の解説を消さない＝並べて比べられる）
   // v53.217（オーナー「めんどくさいから1回でできるようにしろ」）: 「両方」を足して既定にした。1回押すと同じ範囲を Flash と Pro で同時に作る（料金は両方ぶん）
-  const MODELS = { flash: 'Flash', pro: 'Pro' };
-  const PICKS = { both: '両方（比べる）', flash: 'Flash', pro: 'Pro' };
-  const modelsOf = k => k === 'both' ? ['flash', 'pro'] : [k];
+  // v53.230（オーナー「haiku, sonnet 両方いれてぜんぶで4つで比較したい」）: Claude の Haiku・Sonnet を足して4つ。範囲の欄の名前は _pro／_haiku／_sonnet
+  const MODELS = { flash: 'Flash', pro: 'Pro', haiku: 'Haiku', sonnet: 'Sonnet' };
+  const MORDER = ['flash', 'pro', 'haiku', 'sonnet'];
+  const PICKS = { all4: '4つ全部（比べる）', flash: 'Flash', pro: 'Pro', haiku: 'Haiku', sonnet: 'Sonnet' };
+  const modelsOf = k => k === 'all4' ? MORDER.slice() : k === 'both' ? ['flash', 'pro'] : [k];   // both は前の版の呼び方（Flash と Pro）
+  const SFX = /_(pro|haiku|sonnet)$/;
+  const mOfKey = k => (String(k).match(SFX) || [])[1] || 'flash';
+  const baseOfKey = k => String(k).replace(SFX, '');
   // v53.224: 選んだモデルを覚えるのはやめた（前に一度 Pro を選ぶと以後ずっと Pro だけになり、比べられなかった）。窓を開くたびに「両方」から
-  const modelGet = () => (PICKS[window.__wkAinoteModelDefault] ? window.__wkAinoteModelDefault : 'both');   // __wkAinoteModelDefault は検査用（ふだんは無い）
-  const keyOfRange = (r, model) => (r.all ? (model === 'pro' ? 'all_pro' : 'all') : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`) + (model === 'pro' && !r.all ? '_pro' : '');
+  const modelGet = () => (PICKS[window.__wkAinoteModelDefault] || window.__wkAinoteModelDefault === 'both' ? window.__wkAinoteModelDefault : 'all4');   // __wkAinoteModelDefault は検査用（ふだんは無い）
+  const keyOfRange = (r, model) => (r.all ? 'all' : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`) + (MODELS[model] && model !== 'flash' ? '_' + model : '');
   // テイストの選択（v53.201〜214）は v53.215 で無くした（オーナーの見本の形1つ）。前に作った解説の taste は保存に残るが読まない
 
   // ── 状態（画面の中だけ） ──
@@ -232,8 +237,8 @@
     if (okNote(doc.note)) out.push({ key: 'all', a: null, b: null, label: '', at: doc.noteAt || doc.at || 0, taste: doc.taste || '', model: doc.noteModel || '', clipped: !!doc.clipped, note: nz(doc.note) });
     const P = doc.parts && typeof doc.parts === 'object' ? doc.parts : {};
     Object.keys(P).forEach(k => { const p = P[k]; if (p && okNote(p.note)) out.push({ key: k, a: Number(p.a) || 0, b: Number(p.b) || 0, label: String(p.label || ''), at: p.at || 0, taste: p.taste || '', model: p.model || '', clipped: !!p.clipped, note: nz(p.note) }); });
-    const head = k => k === 'all' ? 0 : k === 'all_pro' ? 1 : 2;
-    return out.sort((x, y) => head(x.key) - head(y.key) || x.a - y.a || x.b - y.b || (/_pro$/.test(x.key) ? 1 : 0) - (/_pro$/.test(y.key) ? 1 : 0));
+    const head = k => baseOfKey(k) === 'all' ? 0 : 1, mi = k => MORDER.indexOf(mOfKey(k));
+    return out.sort((x, y) => head(x.key) - head(y.key) || x.a - y.a || x.b - y.b || mi(x.key) - mi(y.key));
   }
   const partOf = (doc, key) => partsOf(doc).find(p => p.key === key) || null;
 
@@ -399,7 +404,7 @@
     const n = p.note, K = p.key, S = n.sections;
     const d = new Date(p.at || 0);
     const when = p.at ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : '';
-    const range = (K === 'all' || K === 'all_pro') ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
+    const range = baseOfKey(K) === 'all' ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
     const tb = n.table;
     const rw = raws[id] && raws[id][K];
     // 判断の地図（map のとき・各パートの使う場面 → 技の名前。押すとそのパートへ）
@@ -466,23 +471,23 @@
     let h = '';
     if (show) {
       if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '講師の主張を抜き出してから書くので、2〜5分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
-      else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${/^all/.test(k) ? (k === 'all_pro' ? '（Pro）' : '') : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜' + (/_pro$/.test(k) ? '・Pro' : '') + '）'}</button>`).join('') : ''}</div>`;
+      else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${baseOfKey(k) === 'all' ? (mOfKey(k) !== 'flash' ? '（' + MODELS[mOfKey(k)] + '）' : '') : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜' + (mOfKey(k) !== 'flash' ? '・' + MODELS[mOfKey(k)] : '') + '）'}</button>`).join('') : ''}</div>`;
       // 同じ範囲の Flash と Pro は1つにまとめ、上の「Flash ｜ Pro」で切り替える（v53.221・オーナー「両方作れって依頼したのにプロしか出てないぞ」。
       // 縦に2つ並べていたので、長い方の下に隠れて見えなかった）。どちらを見ているかは画面の中だけ（mtab）
       if (parts.length) {
         const groups = [];
-        parts.forEach(p => { const g = p.key.replace(/_pro$/, ''); const x = groups.find(o => o.g === g); if (x) x.ps.push(p); else groups.push({ g, ps: [p] }); });
+        parts.forEach(p => { const g = baseOfKey(p.key); const x = groups.find(o => o.g === g); if (x) x.ps.push(p); else groups.push({ g, ps: [p] }); });
         h += groups.map(({ g, ps }) => {
-          ps.sort((x, y) => (/_pro$/.test(x.key) ? 1 : 0) - (/_pro$/.test(y.key) ? 1 : 0));
+          ps.sort((x, y) => MORDER.indexOf(mOfKey(x.key)) - MORDER.indexOf(mOfKey(y.key)));
           const cur = ps.find(p => p.key === mtab[id + '|' + g]) || ps[0];
-          const mOf = p => /_pro$/.test(p.key) ? 'pro' : 'flash';
+          const mOf = p => mOfKey(p.key);
           // v53.224（オーナー「どこに切り替えボタンがあるんだ」）: 片方しか無い範囲にも「Flash ｜ Pro」を出し、無い方は押すとその範囲をそのモデルで作る
-          const btns = ['flash', 'pro'].map(m => {
+          const btns = MORDER.map(m => {
             const p = ps.find(x => mOf(x) === m);
             return p ? `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${MODELS[m]}</button>`
               : `<button type="button" class="an-mt-make" data-an-mk="${cur.key}|${m}" ${busy ? 'disabled' : ''}>${MODELS[m]}で作る</button>`;
           }).join('');
-          const note = ps.length > 1 ? '同じ範囲を FlashとProで作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
+          const note = ps.length > 1 ? '同じ範囲を複数のモデルで作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
           return `<div class="an-mtabs">${btns}<small>${note}</small></div>` + partHTML(id, cur);        }).join('');
       }
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
@@ -584,7 +589,7 @@
             <div class="an-pick-list">${list}</div>
             <div class="an-pick-lb">モデル（比較用）</div>
             <div class="an-pick-seg">${Object.keys(PICKS).map(k => `<button type="button" data-model="${k}" class="${model === k ? 'on' : ''}">${PICKS[k]}</button>`).join('')}</div>
-            <small class="an-pick-note">${model === 'both' ? '同じ範囲を Flash と Pro で同時に作り、並べて出します。料金は両方ぶんかかります。' : 'Pro で作った解説は Flash の解説と別に残ります（同じ範囲を並べて比べられます）。Pro は料金が高めです。'}</small>
+            <small class="an-pick-note">${model === 'all4' ? '同じ範囲を Flash・Pro・Haiku・Sonnet の4つで同時に作り、切り替えて比べられます。料金は4つぶんかかります（1ノートで合わせて30円前後の見込み）。' : 'モデルごとに別に残ります（同じ範囲を切り替えて比べられます）。'}</small>
           </div>
           <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
@@ -647,7 +652,7 @@
     if (stOf(id)?.load !== 'ok') return say('今の解説を確かめられませんでした。通信を確かめて、もう一度お試しください');
     if (busy) return say('解説を作成中です');
     let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = '';   // v53.215 からテイストは選ばない
-    let model = PICKS[opt.model] ? opt.model : modelGet();
+    let model = PICKS[opt.model] || opt.model === 'both' ? opt.model : modelGet();
     if (!ranges) {
       const pick = await pickDialog(id); if (!pick) return { ok: false, skipped: true };
       ranges = pick.ranges; if (PICKS[pick.model]) model = pick.model;
@@ -825,7 +830,7 @@
     const box = e.target.closest?.('.vp-an[data-vid]'); if (!box) return;
     const id = box.dataset.vid, here = window.openVPanelId === id;
     const mk = e.target.closest('[data-an-mk]');
-    if (mk) { const [k, m] = mk.dataset.anMk.split("|"); const p = partOf(stOf(id)?.doc, k); if (p) gen(id, { ranges: [(p.key === 'all' || p.key === 'all_pro') ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: m }); return; }
+    if (mk) { const [k, m] = mk.dataset.anMk.split("|"); const p = partOf(stOf(id)?.doc, k); if (p) gen(id, { ranges: [baseOfKey(p.key) === 'all' ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: m }); return; }
     const zm = e.target.closest('[data-an-zoom]');
     if (zm) { const src = imgs.get(zm.dataset.anZoom); if (typeof src === 'string' && src.startsWith('data:')) zoom(src); return; }
     const ssh = e.target.closest('[data-an-setshot]');
@@ -860,7 +865,7 @@
     if (go) { e.preventDefault(); const sec = go.closest('.an-part')?.querySelectorAll('.an-sec')[Number(go.dataset.anGo)]; sec?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-an-gen]')) { gen(id); return; }
     const rg = e.target.closest('[data-an-regen]');
-    if (rg) { const p = partOf(doc, rg.dataset.anRegen); if (p) gen(id, { ranges: [(p.key === 'all' || p.key === 'all_pro') ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: /_pro$/.test(p.key) ? 'pro' : 'flash', confirm: true }); return; }
+    if (rg) { const p = partOf(doc, rg.dataset.anRegen); if (p) gen(id, { ranges: [baseOfKey(p.key) === 'all' ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: mOfKey(p.key), confirm: true }); return; }
     const dl = e.target.closest('[data-an-del]');
     if (dl) { del(id, dl.dataset.anDel); return; }
     if (e.target.closest('[data-an-retry]')) { load(id, true); render(id); return; }

@@ -909,7 +909,7 @@ async function _aiNote(env, body, title, channel, playlist) {
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
   const ctx = _ctxStr(title, channel, playlist);
   // v53.215 からは2段（_aiNoteTwoStep）。taste は受け取っても使わない（テイストの選択は無くした）
-  return _aiNoteTwoStep(env, ctx, text, range, clipped, body.model === 'pro' ? 'pro' : 'flash');
+  return _aiNoteTwoStep(env, ctx, text, range, clipped, ['pro', 'haiku', 'sonnet'].includes(body.model) ? body.model : 'flash');
 }
 
 // ── 解説ノートの2段の作り方（v53.215・オーナー「結局良いアウトプットが全て。この作り方でやりなさい」）──
@@ -1077,21 +1077,58 @@ const _AINOTE_S1_SCHEMA = {
 // v53.218: gemini-2.5-pro は Google が新しい利用者に出さなくなった（オーナーの画面の返事「This model … is no longer available to new users」）。
 // 候補を順に試す。使えないモデルの返事（エラー）は何も書かれていないので、次を試しても料金は増えない。
 // 名前と単価は Google のページの検索結果から（この環境から Google のページを開けず未確認）。単価は概算の表示にだけ使う
-const AINOTE_MODELS = { flash: null, pro: { models: ['gemini-3.1-pro-preview', 'gemini-pro-latest'], price: { in: 2, out: 12 } } };
+const AINOTE_MODELS = { flash: null, pro: { models: ['gemini-3.1-pro-preview', 'gemini-pro-latest'], price: { in: 2, out: 12 } },
+  // v53.230（オーナー「haiku, sonnet 両方いれてぜんぶで4つで比較したい」）: 文字だけなので Claude でも作れる。キーは前から入っている ANTHROPIC_API_KEY。
+  // 単価は 2026-11 の公式の表（100万トークンあたり。Haiku 5.5 は入力10万トークンまでの値）
+  haiku: { claude: true, models: ['claude-haiku-5-5'], price: { in: 0.10, out: 0.50 } },
+  sonnet: { claude: true, models: ['claude-sonnet-5-5'], price: { in: 2, out: 10 } } };
+// Claude を _geminiGenerate と同じ形の返事で呼ぶ（{summary, usage:{promptTokenCount, candidatesTokenCount}, costUsd, model, finish, error, status}）。
+// 長い返事が切れないように stream で受ける。temperature は送らない（Sonnet 5.5・Haiku 5.5 は既定以外を受け付けない）。考えるのは既定の adaptive。
+async function _claudeGenerate(env, parts, o, model, price) {
+  const key = env.ANTHROPIC_API_KEY;
+  if (!key) return { error: 'ANTHROPIC_API_KEY が設定されていません', status: 500 };
+  const text = parts.map(p => (p && p.text) || '').join('\n');
+  const body = { model, max_tokens: 32000, stream: true, messages: [{ role: 'user', content: text }] };
+  const headers = { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
+  // Sonnet 5.5 は安全の判定で断られたとき、ほかのモデルで答え直す（server-side fallback）。Haiku 5.5 には無い
+  if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+  let res;
+  try { res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) }); }
+  catch (e) { return { error: 'Claude への接続に失敗しました', detail: (e && e.message) || String(e) }; }
+  if (!res.ok) { const raw = await res.text().catch(() => ''); return { error: 'Claude API error', detail: raw.slice(0, 600) || ('HTTP ' + res.status), status: res.status }; }
+  let out = '', inTok = 0, outTok = 0, stop = '', used = model, buf = '';
+  const take = line => {
+    if (!line.startsWith('data:')) return;
+    let j; try { j = JSON.parse(line.slice(5).trim()); } catch (_) { return; }
+    if (j.type === 'message_start' && j.message) { used = j.message.model || used; inTok = (j.message.usage && j.message.usage.input_tokens) || 0; }
+    else if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta') out += j.delta.text || '';
+    else if (j.type === 'message_delta') { if (j.delta && j.delta.stop_reason) stop = j.delta.stop_reason; if (j.usage && j.usage.output_tokens != null) outTok = j.usage.output_tokens; if (j.usage && j.usage.input_tokens) inTok = j.usage.input_tokens; }
+    else if (j.type === 'error') stop = 'error:' + ((j.error && j.error.message) || '');
+  };
+  const dec = new TextDecoder(), rd = res.body.getReader();
+  for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i).trimEnd()); buf = buf.slice(i + 1); } }
+  if (buf) take(buf.trim());
+  const usage = { promptTokenCount: inTok, candidatesTokenCount: outTok };
+  const costUsd = (inTok * price.in + outTok * price.out) / 1e6;
+  if (stop === 'refusal') return { error: 'Claude が答えませんでした（安全の判定で断られました）', usage, costUsd, model: used };
+  if (/^error:/.test(stop)) return { error: 'Claude API error', detail: stop.slice(6), usage, costUsd, model: used };
+  return { summary: out, usage, costUsd, model: used, finish: stop === 'max_tokens' ? 'MAX_TOKENS' : stop };
+}
 const _aiNoteNoModel = r => !!(r && r.error && /no longer available|not found|is not supported|does not exist|404/i.test(String(r.detail || '') + ' ' + String(r.error || '')));
 async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const M = AINOTE_MODELS[modelKey] || null;
   const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price } : {});
   // ① 講師の主張を抜き出す（Pro はモデルが使えなければ次の候補へ。決まったモデルを②③でも使う）
+  const ask = (p, o) => M && M.claude ? _claudeGenerate(env, p, o, o.model, M.price) : _geminiGenerate(env, p, o);
   const p1 = [{ text: _aiNoteStep1Prompt(ctx, text, range) }];
   const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA });
-  let r1 = await _geminiGenerate(env, p1, o1());
+  let r1 = await ask(p1, o1());
   for (let i = 1; M && i < M.models.length && _aiNoteNoModel(r1); i++) {
     opt.model = M.models[i];
-    r1 = await _geminiGenerate(env, p1, o1());
+    r1 = await ask(p1, o1());
   }
-  // 形の指定（schema）を Google が受け付けなかった（4xx・何も書かれていない）ときだけ、指定なしで1回呼び直す
-  if (r1.error && !r1.quota && r1.status >= 400 && r1.status < 500 && !_aiNoteNoModel(r1)) r1 = await _geminiGenerate(env, p1, Object.assign({}, opt, { temperature: 0.2 }));
+  // 形の指定（schema）を Google が受け付けなかった（4xx・何も書かれていない）ときだけ、指定なしで1回呼び直す（Claude には形を指定していない）
+  if (!(M && M.claude) && r1.error && !r1.quota && r1.status >= 400 && r1.status < 500 && !_aiNoteNoModel(r1)) r1 = await ask(p1, Object.assign({}, opt, { temperature: 0.2 }));
   if (r1.error) return jsonRes(r1, 502);
   let s1 = _aiNoteJson(r1.summary);
   if (Array.isArray(s1)) s1 = s1[0];
@@ -1104,7 +1141,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const s2of = r => { let x = _aiNoteJson(r.summary); if (Array.isArray(x)) x = x[0]; return x && typeof x === 'object' && Array.isArray(x.sections) ? x : null; };
   // どのパートの from にも入っていない主張（主張・実演・実戦。但し書きは本文に溶けていればよいので数えない）
   const missed = s => { const used = new Set(); (s.sections || []).forEach(x => (Array.isArray(x && x.from) ? x.from : []).forEach(n => used.add(Number(n)))); return claims.map((c, i) => ({ c, n: i + 1 })).filter(o => o.c.kind !== '但し書き' && !used.has(o.n)); };
-  let r2 = await _geminiGenerate(env, [{ text: _aiNoteStep2Prompt(ctx, text, range, s1) }], Object.assign({}, opt, { temperature: 0.5 }));
+  let r2 = await ask([{ text: _aiNoteStep2Prompt(ctx, text, range, s1) }], Object.assign({}, opt, { temperature: 0.5 }));
   const rs = [r1, r2];
   const sumUsage = () => rs.reduce((u, r) => ({ promptTokenCount: u.promptTokenCount + (r.usage?.promptTokenCount || 0), candidatesTokenCount: u.candidatesTokenCount + (r.usage?.candidatesTokenCount || 0) }), { promptTokenCount: 0, candidatesTokenCount: 0 });
   const sumCost = () => rs.reduce((n, r) => n + (Number(r.costUsd) || 0), 0);
@@ -1112,7 +1149,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   let s2 = s2of(r2), raw2 = r2.summary, retried = 0, miss = s2 ? missed(s2) : [];
   // 主張の取りこぼしがあれば1回だけ書き直しを頼む（v53.216・オーナー了承）。直らなければ1回目を使う（2回目が悪くなったときも）
   if (s2 && miss.length) {
-    const r3 = await _geminiGenerate(env, [{ text: _aiNoteStep2Prompt(ctx, text, range, s1, miss.map(o => `${o.n}. （${o.c.kind}）${o.c.text}`).join('\n')) }], Object.assign({}, opt, { temperature: 0.5 }));
+    const r3 = await ask([{ text: _aiNoteStep2Prompt(ctx, text, range, s1, miss.map(o => `${o.n}. （${o.c.kind}）${o.c.text}`).join('\n')) }], Object.assign({}, opt, { temperature: 0.5 }));
     if (!r3.error) {
       rs.push(r3); retried = 1;
       const s3 = s2of(r3);

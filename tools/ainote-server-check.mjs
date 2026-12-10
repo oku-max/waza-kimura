@@ -101,6 +101,41 @@ ck('閉じかっこが1つ足りない1段目でも主張を読み、2段目へ�
 ck('文字列の中のかっこは触らない（core はそのまま）', SB.core === 'スペースを占有させない（3:15「…だからこそ、常に膝を]}を…」）', SB.core);
 ck('1段目は形を指定して頼む（responseSchema・主張の種類は4つだけ）', !!(cfgs[0] && cfgs[0].responseSchema && cfgs[0].responseSchema.properties.claims && /但し書き/.test(JSON.stringify(cfgs[0].responseSchema))) && !(cfgs[1] && cfgs[1].responseSchema), cfgs.map(c => !!c.responseSchema));
 
+console.log('⑨ Claude（Haiku・Sonnet）で作る（v53.230）');
+{
+  const cl = []; let clStop = 'end_turn', clReplies = [];
+  const gf = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    if (!String(url).includes('api.anthropic.com')) return gf(url, o);
+    const body = JSON.parse(o.body); cl.push({ body, headers: o.headers });
+    const text = clReplies.shift() || '';
+    const ev = [{ type: 'message_start', message: { model: body.model, usage: { input_tokens: 1000 } } },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: text.slice(0, 5) } },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: text.slice(5) } },
+      { type: 'message_delta', delta: { stop_reason: clStop }, usage: { output_tokens: 2000 } }];
+    return new Response(ev.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  };
+  const envC = { GEMINI_API_KEY: 'x', ANTHROPIC_API_KEY: 'k' };
+  const callC = async b => { const r = await W.__aiNote(envC, Object.assign({ transcript: '[0:10] knee to shoulder\n[3:15] occupy the space' }, b), '教則', 'ch', 'pl'); return { status: r.status, d: await r.json() }; };
+  sent.length = 0; clReplies = [C1, N(true)];
+  let { status: st, d: dc } = await callC({ model: 'haiku' });
+  ck('Haiku: Claude を2回呼び Gemini は呼ばない・モデル名・キー・temperature を送らない・stream', st === 200 && cl.length === 2 && sent.length === 0 && cl.every(c => c.body.model === 'claude-haiku-5-5' && c.headers['x-api-key'] === 'k' && c.body.temperature === undefined && c.body.stream === true && !c.body.fallbacks), { st, n: cl.length, g: sent.length, e: dc.error });
+  ck('Haiku: 2段の頼み方は同じ（1段目に字幕・2段目に一覧と形）', /解説はまだ書かないでください/.test(cl[0].body.messages[0].content) && cl[1].body.messages[0].content.includes(JSON.stringify(W.__FORM)), '');
+  ck('Haiku: 料金は Haiku の単価で2回ぶん（入力1000・出力2000 ×2）', Math.abs(dc.costUsd - 2 * (1000 * 0.10 + 2000 * 0.50) / 1e6) < 1e-12 && dc.usage.promptTokenCount === 2000 && dc.model === 'claude-haiku-5-5', { c: dc.costUsd, u: dc.usage });
+  const nb = JSON.parse(dc.summary || '{}');
+  ck('Haiku: 返すノートは Gemini のときと同じ形（主張の一覧つき）', Array.isArray(nb.sections) && Array.isArray(nb.claims) && nb.claims.length === 3, nb);
+  cl.length = 0; clReplies = [C1, N(true)];
+  ({ status: st, d: dc } = await callC({ model: 'sonnet' }));
+  ck('Sonnet: claude-sonnet-5-5・断られたときはほかのモデルで答え直す（fallbacks）・Sonnet の単価', st === 200 && cl.every(c => c.body.model === 'claude-sonnet-5-5' && c.body.fallbacks === 'default' && /server-side-fallback/.test(c.headers['anthropic-beta'] || '')) && Math.abs(dc.costUsd - 2 * (1000 * 2 + 2000 * 10) / 1e6) < 1e-12, { st, c: dc.costUsd });
+  cl.length = 0; clStop = 'refusal'; clReplies = ['{}'];
+  ({ status: st, d: dc } = await callC({ model: 'haiku' }));
+  ck('断られたら失敗として返し、2段目を呼ばない', st === 502 && cl.length === 1 && /断られました/.test(dc.error || ''), { st, dc });
+  clStop = 'end_turn'; cl.length = 0;
+  const rN = await W.__aiNote({ GEMINI_API_KEY: 'x' }, { transcript: '[0:10] x', model: 'haiku' }, 't', '', ''); const dN = await rN.json();
+  ck('キーが無ければ Claude を呼ばずに理由を返す', rN.status === 502 && cl.length === 0 && /ANTHROPIC_API_KEY/.test(dN.error || ''), dN);
+  globalThis.fetch = gf;
+}
+
 console.log('⑧ 場面写真を選ぶ（v53.228）');
 sent.length = 0; cfgs.length = 0; bodies.length = 0; replies = [JSON.stringify({ index: 3, reason: '膝と肩が見える' })];
 let rs = await W.__shot(env, { images: ['QUJD', 'REVG', 'R0hJ'], name: '膝を肩へ', body: '本文 {{補足}}', steps: ['手順1'] });
