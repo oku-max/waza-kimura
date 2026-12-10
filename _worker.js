@@ -45,6 +45,7 @@ async function handleApi(request, env, path) {
       case '/api/asr-status':  return await handleAsrStatus(request, env);
       case '/api/asr-srt':     return await handleAsrSrt(request, env);
       case '/api/asr-sentences': return await handleAsrSentences(request, env);
+      case '/api/lab-asr':     return await handleLabAsr(request, env);   // 試し（一時）: 字幕の書き起こしの比べ
       case '/api/translate':   return await handleTranslate(request, env);
       case '/api/yt-transcript': return await handleYtTranscript(request, env);
       default:                 return new Response('Not found', { status: 404 });
@@ -2224,6 +2225,26 @@ async function handleAsrStatus(request, env) {
     lang:   d.language_code || null,
     model:  d.speech_model_used || d.speech_model || null,   // 実際に書き起こしたモデル（観測用）
   });
+}
+
+// 試し（一時・2026-12-10）: Gemini に短い音声（1MB まで）を書き起こさせて、AssemblyAI と誤りの数を比べる。
+// 開発の環境からだけ呼ぶ。合言葉のハッシュが合わなければ何もしない（合言葉そのものはコードに置かない）。
+// 比べ終わったら消す。動画・字幕・ユーザーのデータには触らない。
+const LAB_TOKEN_SHA256 = '29dc4b006a123f92faca52376b7226c6caf9b5682682c6d0ed61f4ade6d891ba';
+async function handleLabAsr(request, env) {
+  if (request.method !== 'POST') return jsonRes({ error: 'POSTしてください' }, 405);
+  let b; try { b = await request.json(); } catch { return jsonRes({ error: 'bad json' }, 400); }
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(b && b.token || '')));
+  const hex = [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
+  if (hex !== LAB_TOKEN_SHA256) return jsonRes({ error: 'forbidden' }, 403);
+  const b64 = String(b.b64 || '');
+  if (!b64 || b64.length > 1400000) return jsonRes({ error: 'audio too large' }, 400);
+  const model = ['gemini-3.8-flash', 'gemini-3.1-pro-preview', 'gemini-2.5-flash'].includes(b.model) ? b.model : 'gemini-3.8-flash';
+  const r = await _geminiGenerate(env, [
+    { inlineData: { mimeType: b.mime || 'audio/mpeg', data: b64 } },
+    { text: String(b.prompt || '').slice(0, 4000) },
+  ], { model, maxOutputTokens: 16384, what: '試しの書き起こし' });
+  return jsonRes(r);
 }
 
 // ③ SRTを取る: 1キューあたりの最大文字数は向こうに任せる（自前で折り返さない）
