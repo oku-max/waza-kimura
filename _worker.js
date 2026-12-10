@@ -1135,8 +1135,7 @@ async function _claudeGenerate(env, parts, o, model, price) {
   // Sonnet 5.5 は安全の判定で断られたとき、ほかのモデルで答え直す（server-side fallback）。Haiku 5.5 には無い
   if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   // v53.232: Haiku 5.5 の考える量の既定は medium。解説ノートは high で考えさせる（オーナー決定）
-  // v53.236: 1段目（抜き出し）と見直しは medium（o.effort）。ノートを書く段は high のまま（4分以上かかったため）
-  if (/haiku/.test(model)) body.output_config = { effort: o.effort || 'high' };
+  if (/haiku/.test(model)) body.output_config = { effort: 'high' };
   let res;
   try { res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) }); }
   catch (e) { return { error: 'Claude への接続に失敗しました', detail: (e && e.message) || String(e) }; }
@@ -1174,7 +1173,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
     return r;
   };
   const p1 = [{ text: _aiNoteStep1Prompt(ctx, text, range) }];
-  const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA, effort: 'medium' });
+  const o1 = () => Object.assign({}, opt, { temperature: 0.2, schema: _AINOTE_S1_SCHEMA });
   let r1 = await ask(p1, o1());
   for (let i = 1; M && i < M.models.length && _aiNoteNoModel(r1); i++) {
     opt.model = M.models[i];
@@ -1216,7 +1215,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   let reviewed = 0;
   if (modelKey === 'haiku' && s2 && r2.finish !== 'MAX_TOKENS') {
     stepName = '見直し';
-    const r4 = await ask([{ text: _aiNoteReviewPrompt(ctx, text, range, s1, s2) }], Object.assign({}, opt, { temperature: 0.3, effort: 'medium' }));
+    const r4 = await ask([{ text: _aiNoteReviewPrompt(ctx, text, range, s1, s2) }], Object.assign({}, opt, { temperature: 0.3 }));
     if (!r4.error) {
       rs.push(r4);
       const s4 = s2of(r4);
