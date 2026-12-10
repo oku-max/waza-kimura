@@ -2098,7 +2098,11 @@ async function handleAsrStart(request, env) {
   try { body = await request.json(); } catch { return jsonRes({ error: 'リクエストが不正です' }, 400); }
   const { fileId, token, langCode } = body || {};
   if (!fileId || !token) return jsonRes({ error: 'fileId と token が必要です' }, 400);
-  const terms = _asrTerms(body && body.terms);
+  // 手がかり（v53.242）: 動画の題名の語（keyterms_prompt）と、音声の説明1文（prompt）。
+  // plain:true なら何も付けない（書き起こしの途中で失敗したときの頼み直し）。
+  const plain = !!(body && body.plain);
+  const terms = plain ? [] : _asrTerms([..._asrTitleTerms(body && body.title), ...(Array.isArray(body && body.terms) ? body.terms : [])]);
+  const prompt = plain ? '' : ASR_PROMPT;
 
   // 30分あれば取り込みは終わる。Driveのアクセストークン自体の寿命より短くする。
   const sealed = await _seal(env, { fileId, token }, 30 * 60);
@@ -2114,8 +2118,11 @@ async function handleAsrStart(request, env) {
   const post = (p) => fetch(`${AAI}/transcript`, { method: 'POST', headers: _aaiHeaders(env), body: JSON.stringify(p) });
   let res, ktDropped = null;
   try {
-    if (terms.length) {
-      res = await post({ ...payload, keyterms_prompt: terms });
+    if (terms.length || prompt) {
+      const hint = {};
+      if (terms.length) hint.keyterms_prompt = terms;
+      if (prompt) hint.prompt = prompt;
+      res = await post({ ...payload, ...hint });
       if (res.status >= 400 && res.status < 500) {
         ktDropped = await res.text().catch(() => '') || ('HTTP ' + res.status);
         console.warn('[asr] 技の名前の指定を受け付けなかったので、指定なしで頼み直します:', ktDropped.slice(0, 300));
@@ -2135,6 +2142,7 @@ async function handleAsrStart(request, env) {
   }
   return jsonRes({ id: r.data.id, status: r.data.status,
                    kt: ktDropped == null ? terms.length : 0,
+                   prompt: ktDropped == null && !!prompt,
                    ktDropped: ktDropped == null ? null : String(ktDropped).slice(0, 300) });
 }
 
@@ -2145,6 +2153,33 @@ async function handleAsrStart(request, env) {
 // 日本語は1文字1トークン、英語は3.5文字で1トークンと見積もり、1500 で切る（上限の6割弱）。
 // 並びは渡された順（画面は各行の日本語の名前 → 英語の名前 → ほかの書き方の順で渡す）。
 const ASR_TERM_BUDGET = 1500;
+
+// 音声の説明（prompt）。どの言語の動画にも同じ1文を渡す（言語ごとの決め打ちをしない）。
+// 2026-12-10 の比べ（日本語5本・英語5本・言語は自動判定のまま・題名の語と合わせて）:
+// 日本語の文字誤り 3.20% → 1.87%。英語はもともと 0.3% 前後で、変わったのは口癖の拾い方くらい。
+const ASR_PROMPT = 'Martial arts (Brazilian jiu-jitsu) instructional video. An instructor explains and demonstrates techniques to the camera, naming positions, grips and body parts.';
+
+// 動画の題名から、聞き取りの手がかりにする語を取り出す。
+// 区切り（_ / | ・ 、 → 括弧 vs 等）で分け、番号（08-Quick2. ・ 4.09 ・ Part2）と拡張子は捨てる。
+// 英語は語のまとまり（Recumbent Guard Kuzushi）のまま、日本語は空白でも分ける。
+// 短すぎる語・広すぎる語は _asrTerms が落とす。
+const ASR_TITLE_SPLIT = /[_/|・、,，→⇒>＞<＜()（）\[\]【】「」『』&＆+＋:：;；!！?？~〜]+|\s+vs\.?\s+/i;
+function _asrTitleTerms(title) {
+  const t = String(title == null ? '' : title).replace(/\.(mp4|mov|m4v|mkv|webm|avi)\s*$/i, '').slice(0, 300);
+  const out = [];
+  for (let c of t.split(ASR_TITLE_SPLIT)) {
+    c = c.replace(/\s+/g, ' ').trim();
+    if (!c) continue;
+    const parts = /^[\x20-\x7e]+$/.test(c) ? [c] : c.split(' ');
+    for (let x of parts) {
+      x = x.replace(/^\d+[.\-][\d.\-]*\s*/, '').replace(/[.\-\s]+$/, '').trim();
+      if (!x) continue;
+      if (/^[\x20-\x7e]+$/.test(x) && !x.includes(' ') && /\d/.test(x)) continue;   // Quick2・Part1 のような番号
+      out.push(x);
+    }
+  }
+  return out;
+}
 function _asrTermCost(t) {
   const ja = t.replace(/[\x20-\x7e]/g, '').length;
   return ja + (t.length - ja) / 3.5 + 1;

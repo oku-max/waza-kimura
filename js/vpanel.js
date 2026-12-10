@@ -5306,29 +5306,41 @@ async function _asrGenerateAndSave(ctx) {
   }
 
   // 1. 依頼する（すぐIDが返る。ここで待たされないので100秒制限に当たらない）
-  setBtn('⏳ 依頼中…');
-  const startRes = await fetch('/api/asr-start', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null }),
-  });
-  const startD = await startRes.json().catch(() => ({}));
-  if (!startRes.ok || !startD.id) {
-    throw new Error((startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
-  }
+  //    聞き取りの手がかり（v53.242）: 動画の名前を渡すと、サーバーが題名の語と音声の説明1文を付ける。
+  //    手がかりを付けた書き起こしが途中で失敗したら、付けずに1回だけ頼み直す
+  //    （v53.240 は依頼の後の書き起こしの途中で失敗し、字幕が作れなくなった）。
+  let startD = null, st = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const plain = attempt > 0;
+    setBtn(plain ? '⏳ 手がかりなしで依頼し直し中…' : '⏳ 依頼中…');
+    const startRes = await fetch('/api/asr-start', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain }),
+    });
+    startD = await startRes.json().catch(() => ({}));
+    if (!startRes.ok || !startD.id) {
+      throw new Error((startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
+    }
 
-  // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）
-  let st = null;
-  for (let i = 0; i < 720; i++) {
-    await new Promise(r => setTimeout(r, 5000));
-    const sr = await fetch('/api/asr-status?id=' + encodeURIComponent(startD.id));
-    st = await sr.json().catch(() => ({}));
-    if (st.status === 'completed') break;
-    if (st.status === 'error') throw new Error('書き起こしに失敗しました' + (st.error ? `（${st.error}）` : ''));
-    const el = Math.round((Date.now() - t0) / 1000);
-    setBtn(`⏳ 書き起こし中… ${el}秒`);
+    // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）
+    st = null;
+    for (let i = 0; i < 720; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      const sr = await fetch('/api/asr-status?id=' + encodeURIComponent(startD.id));
+      st = await sr.json().catch(() => ({}));
+      if (st.status === 'completed' || st.status === 'error') break;
+      const el = Math.round((Date.now() - t0) / 1000);
+      setBtn(`⏳ 書き起こし中… ${el}秒`);
+    }
+    if (st && st.status === 'error' && !plain && (startD.kt || startD.prompt)) {
+      console.warn('[asr] 手がかりを付けた書き起こしが失敗したので、付けずに頼み直します:', st.error);
+      continue;
+    }
+    break;
   }
+  if (st && st.status === 'error') throw new Error('書き起こしに失敗しました' + (st.error ? `（${st.error}）` : ''));
   if (!st || st.status !== 'completed') throw new Error('書き起こしが時間内に終わりませんでした');
-  console.info('[asr] 書き起こし: モデル', st.model || '不明', '・技の名前', startD.kt || 0, '語', startD.ktDropped ? ('（受け付けられず指定なし: ' + startD.ktDropped + '）') : '');
+  console.info('[asr] 書き起こし: モデル', st.model || '不明', '・題名の語', startD.kt || 0, '語・説明', startD.prompt ? 'あり' : 'なし', startD.ktDropped ? ('（受け付けられず指定なし: ' + startD.ktDropped + '）') : '');
 
   // 3. SRTを取る。1キューの最大文字数は言語に応じて渡すだけ（折り返しは向こうの仕事）
   const o     = subOpts();

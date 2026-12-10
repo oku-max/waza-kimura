@@ -23,7 +23,7 @@ function ed(a, b) { // 編集距離と、ずれた箇所
   }
   flush(); return { dist: d[n][m], ops: ops.reverse() };
 }
-const cfgs = ['auto', 'lang', 'lang+kt', 'lang+prompt', 'lang+prompt+kt'];
+const cfgs = ['auto', 'lang', 'lang+kt', 'lang+prompt', 'lang+prompt+kt', 'auto+prompt+kt'];
 const tot = { ja: {}, en: {} };
 for (const [id, ref] of Object.entries(refs)) {
   const ja = isJa(ref), norm = ja ? normJa : normEn, R = norm(ref), sep = ja ? '' : ' ';
