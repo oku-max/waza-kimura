@@ -2088,9 +2088,18 @@ async function handleAsrStart(request, env) {
 // 聞き取りの手がかりにする語（keyterms_prompt）を整える。
 // 向こうの上限: 1000語まで・1語は6単語まで。広すぎる短い英単語（half・open 等）は
 // 普通の会話の聞き取りをゆがめるので入れない（呼び名の一覧の中の判断で、動画ごとの調整ではない）。
+// 向こうの頼み方の上限は約2672トークン（実測: 545語で 2681 と言われて書き起こしが失敗した・v53.239）。
+// 日本語は1文字1トークン、英語は3.5文字で1トークンと見積もり、1500 で切る（上限の6割弱）。
+// 並びは渡された順（画面は各行の日本語の名前 → 英語の名前 → ほかの書き方の順で渡す）。
+const ASR_TERM_BUDGET = 1500;
+function _asrTermCost(t) {
+  const ja = t.replace(/[\x20-\x7e]/g, '').length;
+  return ja + (t.length - ja) / 3.5 + 1;
+}
 function _asrTerms(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [], seen = new Set();
+  let used = 0;
   for (const x of raw) {
     const t = String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
     if (!t || t.length > 60) continue;
@@ -2100,7 +2109,9 @@ function _asrTerms(raw) {
     if (!ascii && t.length < 3) continue;                                              // 短すぎる日本語
     const k = t.toLowerCase();
     if (seen.has(k)) continue;
-    seen.add(k); out.push(t);
+    const c = _asrTermCost(t);
+    if (used + c > ASR_TERM_BUDGET) continue;   // 入らない長い語は飛ばし、短い語は続けて入れる
+    seen.add(k); out.push(t); used += c;
     if (out.length >= 1000) break;
   }
   return out;
