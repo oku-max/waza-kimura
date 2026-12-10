@@ -139,6 +139,13 @@ console.log('⑨ Claude（Haiku・Sonnet）で作る（v53.230）');
   ({ status: st, d: dc } = await callC({ model: 'sonnet' }));
   ck('v53.234: Sonnet は見直さない（2回だけ）', cl.length === 2 && !dc.reviewed, cl.length);
   ck('Sonnet: claude-sonnet-5-5・断られたときはほかのモデルで答え直す（fallbacks）・Sonnet の単価', st === 200 && cl.every(c => c.body.model === 'claude-sonnet-5-5' && c.body.fallbacks === 'default' && /server-side-fallback/.test(c.headers['anthropic-beta'] || '') && !c.body.output_config) && Math.abs(dc.costUsd - 2 * (1000 * 2 + 2000 * 10) / 1e6) < 1e-12, { st, c: dc.costUsd });
+  // v53.238（オーナー「3通りできるようにしろ」）: Haiku 考え少なめ＝全段 medium・見直しあり／Haiku 見直しなし＝全段 high・2回だけ
+  cl.length = 0; clReplies = [C1, N(true), NR];
+  ({ status: st, d: dc } = await callC({ model: 'haikum' }));
+  ck('v53.238: Haiku 考え少なめは全段 effort medium・見直しの段あり・Haiku のモデルと単価', st === 200 && cl.length === 3 && cl.every(c => c.body.model === 'claude-haiku-5-5' && c.body.output_config && c.body.output_config.effort === 'medium') && dc.reviewed === 1 && Math.abs(dc.costUsd - 3 * (1000 * 0.10 + 2000 * 0.50) / 1e6) < 1e-12, cl.map(c => c.body.output_config));
+  cl.length = 0; clReplies = [C1, N(true), NR];
+  ({ status: st, d: dc } = await callC({ model: 'haikunr' }));
+  ck('v53.238: Haiku 見直しなしは全段 effort high・2回だけ（見直さない）', st === 200 && cl.length === 2 && cl.every(c => c.body.output_config && c.body.output_config.effort === 'high') && !dc.reviewed && dc.timing.map(x => x.step).join() === '1段目,2段目', { n: cl.length, t: dc.timing });
   cl.length = 0; clReplies = [C1, N(true), N(false)];
   ({ status: st, d: dc } = await callC({ model: 'haiku' }));
   ck('v53.234: 見直しで主張の取りこぼしが増えたら採らず、前の案のまま', st === 200 && cl.length === 3 && !dc.reviewed && JSON.parse(dc.summary).sections.length === 2 && /【見直し（採らなかった）】/.test(dc.raw2 || ''), { r: dc.reviewed });

@@ -909,7 +909,7 @@ async function _aiNote(env, body, title, channel, playlist) {
   const range = String(body.range || '').replace(/[^0-9:〜]/g, '').slice(0, 30);
   const ctx = _ctxStr(title, channel, playlist);
   // v53.215 からは2段（_aiNoteTwoStep）。taste は受け取っても使わない（テイストの選択は無くした）
-  return _aiNoteTwoStep(env, ctx, text, range, clipped, ['pro', 'haiku', 'sonnet'].includes(body.model) ? body.model : 'flash');
+  return _aiNoteTwoStep(env, ctx, text, range, clipped, ['pro', 'haiku', 'haikum', 'haikunr', 'sonnet'].includes(body.model) ? body.model : 'flash');
 }
 
 // ── 解説ノートの2段の作り方（v53.215・オーナー「結局良いアウトプットが全て。この作り方でやりなさい」）──
@@ -1120,7 +1120,10 @@ const _AINOTE_S1_SCHEMA = {
 const AINOTE_MODELS = { flash: null, pro: { models: ['gemini-3.1-pro-preview', 'gemini-pro-latest'], price: { in: 2, out: 12 } },
   // v53.230（オーナー「haiku, sonnet 両方いれてぜんぶで4つで比較したい」）: 文字だけなので Claude でも作れる。キーは前から入っている ANTHROPIC_API_KEY。
   // 単価は 2026-11 の公式の表（100万トークンあたり。Haiku 5.5 は入力10万トークンまでの値）
-  haiku: { claude: true, models: ['claude-haiku-5-5'], price: { in: 0.10, out: 0.50 } },
+  // effort＝考える量・review＝見直しの段（Haiku だけ）。v53.238（オーナー「3通りできるようにしろ」）: 時間を縮める2つの案を、今のままと並べて比べる
+  haiku: { claude: true, models: ['claude-haiku-5-5'], price: { in: 0.10, out: 0.50 }, effort: 'high', review: true },
+  haikum: { claude: true, models: ['claude-haiku-5-5'], price: { in: 0.10, out: 0.50 }, effort: 'medium', review: true },
+  haikunr: { claude: true, models: ['claude-haiku-5-5'], price: { in: 0.10, out: 0.50 }, effort: 'high', review: false },
   sonnet: { claude: true, models: ['claude-sonnet-5-5'], price: { in: 2, out: 10 } } };
 // Claude を _geminiGenerate と同じ形の返事で呼ぶ（{summary, usage:{promptTokenCount, candidatesTokenCount}, costUsd, model, finish, error, status}）。
 // 長い返事が切れないように stream で受ける。temperature は送らない（Sonnet 5.5・Haiku 5.5 は既定以外を受け付けない）。考えるのは既定の adaptive。
@@ -1135,7 +1138,8 @@ async function _claudeGenerate(env, parts, o, model, price) {
   // Sonnet 5.5 は安全の判定で断られたとき、ほかのモデルで答え直す（server-side fallback）。Haiku 5.5 には無い
   if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   // v53.232: Haiku 5.5 の考える量の既定は medium。解説ノートは high で考えさせる（オーナー決定）
-  if (/haiku/.test(model)) body.output_config = { effort: 'high' };
+  // v53.238: どのモデルにするかは AINOTE_MODELS の effort で決める（Haiku 3通り）
+  if (o && o.effort) body.output_config = { effort: o.effort };
   let res;
   try { res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) }); }
   catch (e) { return { error: 'Claude への接続に失敗しました', detail: (e && e.message) || String(e) }; }
@@ -1161,7 +1165,7 @@ async function _claudeGenerate(env, parts, o, model, price) {
 const _aiNoteNoModel = r => !!(r && r.error && /no longer available|not found|is not supported|does not exist|404/i.test(String(r.detail || '') + ' ' + String(r.error || '')));
 async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   const M = AINOTE_MODELS[modelKey] || null;
-  const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price } : {});
+  const opt = Object.assign({ json: true, maxOutputTokens: 65536, thinkingBudget: 4096, what: '解説ノート' }, M ? { model: M.models[0], price: M.price, effort: M.effort || '' } : {});
   // ① 講師の主張を抜き出す（Pro はモデルが使えなければ次の候補へ。決まったモデルを②③でも使う）
   // v53.236: 段ごとのかかった時間と出力トークンを記録して返す（どこが遅いかを画面の「AI の返事」で見る）
   const timing = [];
@@ -1213,7 +1217,7 @@ async function _aiNoteTwoStep(env, ctx, text, range, clipped, modelKey) {
   }
   // ③ Haiku だけ見直す（v53.234）。読めない・切れた・主張の取りこぼしが増えた見直しは採らず、前の案のまま
   let reviewed = 0;
-  if (modelKey === 'haiku' && s2 && r2.finish !== 'MAX_TOKENS') {
+  if (M && M.review && s2 && r2.finish !== 'MAX_TOKENS') {
     stepName = '見直し';
     const r4 = await ask([{ text: _aiNoteReviewPrompt(ctx, text, range, s1, s2) }], Object.assign({}, opt, { temperature: 0.3 }));
     if (!r4.error) {
