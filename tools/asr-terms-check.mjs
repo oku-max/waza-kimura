@@ -78,7 +78,7 @@ ck('実際のモデルを返す', s.model === 'universal-x' && s.lang === 'ja', 
 
 console.log('⑥ 画面');
 const vp = fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8');
-ck('依頼に SEARCH_DICT を渡す', /terms:\s*\[\]\.concat\(\.\.\.\(window\.SEARCH_DICT/.test(vp));
+ck('画面は技の名前を渡さない（v53.240 で戻した: AssemblyAI の頼み方の上限 2672 トークンを超えて書き起こしが失敗した）', !/terms:\s*\[\]\.concat\(\.\.\.\(window\.SEARCH_DICT/.test(vp));
 ck('モデルと語の数をコンソールに出す', /\[asr\] 書き起こし: モデル/.test(vp));
 
 console.log(fail ? `\n✗ ${fail} 件` : '\n✓ 全部通りました');

@@ -5296,8 +5296,7 @@ async function _asrGenerateAndSave(ctx) {
   setBtn('⏳ 依頼中…');
   const startRes = await fetch('/api/asr-start', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null,
-                           terms: [].concat(...(window.SEARCH_DICT || [])) }),
+    body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null }),
   });
   const startD = await startRes.json().catch(() => ({}));
   if (!startRes.ok || !startD.id) {
