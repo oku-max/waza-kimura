@@ -1937,7 +1937,9 @@ async function _aiSubFix(env, body, title, channel, playlist) {
   let r;
   try {
     r = await _geminiGenerate(env, [
-      { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } },
+      // 聞き直しに要るのは音だけ。映像のコマが料金の9割（7分半で4.1万トークン）を食っていたので、
+      // 20秒に1枚まで落とす（音声は間引かれない）。
+      { fileData: { mimeType: up.mimeType, fileUri: up.fileUri }, videoMetadata: { fps: 0.05 } },
       { text: _subFixPrompt(_ctxStr(title, channel, playlist), cues) },
     ], { json: true, maxOutputTokens: 32768, mediaResolution: 'MEDIA_RESOLUTION_LOW', what: '字幕の聞き直し' });
   } finally {
