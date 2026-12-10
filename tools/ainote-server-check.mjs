@@ -43,7 +43,7 @@ const leak = sent.flatMap((t, i) => SAMPLE_WORDS.filter(w => t.replace(/字幕[^
 ck('頼み方の文に見本の中身（技・例え・言葉）が入っていない（v53.222・字幕と1段目の一覧の部分は除く）', leak.length === 0, leak);
 ck('命令口調にしない（v53.223）: 「命令形」で書けと頼まず、命令形を使わないと頼む', !/実行できる命令形/.test(sent[1]) && /命令形（〜しろ・〜になれ・〜するな）と呼びかけ（〜しましょう）は使わない/.test(sent[1]) && /命令形にしない/.test(sent[1]));
 ck('2段目は見本の中身ではなく形（AINOTE_FORM）を渡す', !sent[1].includes('ニートゥチェスト') && sent[1].includes(JSON.stringify(W.__FORM)) && /字幕に出てこない技・姿勢・場面を書かない/.test(sent[1]));
-ck('v53.232: 例え話はノート全体で1〜2つ（0にしない・全部のパートに入れない）', /例え話は、ノート全体で1〜2つ入れる（0にしない/.test(sent[1]) && /ほかのパートには入れない/.test(sent[1]));
+ck('v53.235: 例え話は0〜2つ・すぐ場面が浮かぶものだけ・無理に作らない', /例え話は、ノート全体で0〜2つ/.test(sent[1]) && /すぐ場面を思い浮かべられるものだけ/.test(sent[1]) && /無理に作らない/.test(sent[1]) && !/0にしない/.test(sent[1]));
 ck('v53.232: 表は場面ごと（相手の動き → とる形 → なぜ）・3行以上を目安・2択だけで終わらせない', /場面ごとの表にする/.test(sent[1]) && /相手の動き・場面 → とる形 → なぜ/.test(sent[1]) && /3行以上/.test(sent[1]) && /2択の比べだけで終わらせない/.test(sent[1]));
 ck('v53.232: 実演・実戦のパートは「m:ss の場面で〜」を1文・体の部位と向きを残す', /m:ss の場面で〜している/.test(sent[1]) && /体の部位・向き・力の方向/.test(sent[1]));
 ck('v53.234: 本文の時刻は「m:ss の場面で〜」の1文だけ・パンメル等のカタカナ語にも日本語', /この「m:ss の場面で〜」の1文だけ/.test(sent[1]) && /「（m:ss）」を付けない/.test(sent[1]) && /パンメル・アーム/.test(sent[1]));
@@ -130,7 +130,7 @@ console.log('⑨ Claude（Haiku・Sonnet）で作る（v53.230）');
   ck('v53.232: Haiku は考える量 high（output_config.effort）', cl.every(c => c.body.output_config && c.body.output_config.effort === 'high'), cl.map(c => c.body.output_config));
   ck('v53.233: 出力の上限は 128000（考えた分で上限に達して本文が空にならない）', cl.every(c => c.body.max_tokens === 128000), cl.map(c => c.body.max_tokens));
   const rv = cl[2].body.messages[0].content;
-  ck('v53.234: 見直しの段に、案・主張の一覧・字幕・点検の項目（食い違い・表・例え・場面の1文・私・文の長さ・取りこぼし）を渡す', /校正係/.test(rv) && rv.includes(N(true).slice(0, 30)) && /膝は外に開いて肩へ寄せる/.test(rv) && /knee to shoulder/.test(rv) && /食い違う説明/.test(rv) && /場面ごとの表/.test(rv) && /例え話がノート全体で1〜2つ/.test(rv) && /本文の時刻はその1文だけ/.test(rv) && /「私」/.test(rv) && /40字/.test(rv) && /from に入っているか/.test(rv), rv.slice(0, 200));
+  ck('v53.234: 見直しの段に、案・主張の一覧・字幕・点検の項目（食い違い・表・例え・場面の1文・私・文の長さ・取りこぼし）を渡す', /校正係/.test(rv) && rv.includes(N(true).slice(0, 30)) && /膝は外に開いて肩へ寄せる/.test(rv) && /knee to shoulder/.test(rv) && /食い違う説明/.test(rv) && /場面ごとの表/.test(rv) && /読んですぐ場面が浮かぶか/.test(rv) && /例えは0〜2つ/.test(rv) && /本文の時刻はその1文だけ/.test(rv) && /「私」/.test(rv) && /40字/.test(rv) && /from に入っているか/.test(rv), rv.slice(0, 200));
   ck('v53.234: 見直した案を採る（reviewed・生の返事に【見直し】）', dc.reviewed === 1 && JSON.parse(dc.summary).title === '見直した' && /【見直し】/.test(dc.raw2 || ''), { r: dc.reviewed });
   const nb = JSON.parse(dc.summary || '{}');
   ck('Haiku: 返すノートは Gemini のときと同じ形（主張の一覧つき）', Array.isArray(nb.sections) && Array.isArray(nb.claims) && nb.claims.length === 3, nb);
