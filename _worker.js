@@ -2240,7 +2240,7 @@ async function _elGet(env, tid) {
 //   ・1秒以上の間（無音）で切る
 //   ・maxChars を超えるなら、手前の読点・空白（後半寄り）で切る。無ければそこで切る
 // 時刻は1枚目の語の start ～ 最後の語の end（実測値そのまま）。
-const EL_END = /[。．.！!？?]$/, EL_SOFT = /[、，,]$/;
+const EL_END = /[。．.！!？?]$/, EL_SOFT = /[、，,]$/, EL_PUNCT = /^[\s。．.、，,！!？?」』）)]+$/;
 function _elTokens(words) {
   const out = [];
   for (const w of (Array.isArray(words) ? words : [])) {
@@ -2271,6 +2271,18 @@ function _elCues(words, maxChars, opts) {
     if (text) cues.push({ start: part[0].start, end: Math.max(part[part.length - 1].end, part[0].start + 0.2), text });
   };
   for (const t of toks) {
+    // 句読点だけのかけら（「。」）は、間が空いていても前の文にくっつける。
+    // ElevenLabs は句点に自分の時刻を付けて返すことがあり、間で切ると「。」だけの行ができていた（v53.248）
+    if (EL_PUNCT.test(t.text)) {
+      if (cur.length) {
+        const p = cur[cur.length - 1];
+        // 時刻は間が空いていないときだけ句点の終わりまで延ばす（間の先まで前の文を出し続けない）
+        cur[cur.length - 1] = Object.assign({}, p, { text: p.text + t.text.trim(), sp: t.sp, end: t.start - p.end < 1 ? Math.max(p.end, t.end) : p.end });
+        if (EL_END.test(t.text)) flush();
+      }
+      else if (cues.length) cues[cues.length - 1].text += t.text.trim();
+      continue;
+    }
     if (cur.length && t.start - cur[cur.length - 1].end >= (sentencesOnly ? 2 : 1)) flush();
     cur.push(t);
     if (len(cur) > max) {

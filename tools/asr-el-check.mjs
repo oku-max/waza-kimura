@@ -25,7 +25,9 @@ const WORDS = [
   ...ja('相手がサイドコントロール。', 2.3),
   { text: '(拍手)', start: 3.7, end: 3.9, type: 'audio_event' },
   ...ja('一、二のタイミングで襟を持って、相手のズボンも捉えておきますね。', 4.0),   // 32文字
-  ...ja('もう一度', 12.0), // 1秒以上の間の後・句点なしで終わる
+  ...ja('もう一度', 12.0), // 1秒以上の間の後
+  { text: '。', start: 13.6, end: 13.6, type: 'word' }, // 句点だけが間を置いて自分の時刻で来る（2026-12-10 実物）
+  ...ja('はい', 13.65),
 ];
 let calls = [], elMode = 'ok', elLang = 'jpn';
 globalThis.fetch = async (url, o = {}) => {
@@ -99,11 +101,13 @@ ck('文の終わりで切る', cues[0].text === 'クイックレビューを行�
 ck('時刻は語の時刻そのまま（最初の文字の start ～ 最後の文字の end）', Math.abs(cues[0].s - 0.2) < 0.001 && Math.abs(cues[0].e - 1.6) < 0.001 && Math.abs(cues[1].s - 2.3) < 0.001, cues.slice(0, 2));
 ck('文字数（20）を超えない・読点で切る', cues.every(c => c.text.length <= 20) && cues.some(c => /持って、$/.test(c.text)), cues.map(c => c.text));
 ck('1文字ずつ空白で区切らない・音の印（拍手）を入れない', cues.every(c => !/[ァ-ン] [ァ-ン]/.test(c.text) && !/拍手/.test(c.text)), cues.map(c => c.text));
-ck('1秒以上の間で切る（句点の無い最後の語も落とさない）', cues[cues.length - 1].text === 'もう一度' && Math.abs(cues[cues.length - 1].s - 12) < 0.001, cues.slice(-1));
+ck('1秒以上の間で切る', cues[cues.length - 2].text.startsWith('もう一度') && Math.abs(cues[cues.length - 2].s - 12) < 0.001, cues.slice(-2));
+ck('間を置いて来た「。」だけの行を作らず、前の文にくっつける（v53.248）', cues.every(c => !/^[。、]+$/.test(c.text)) && cues[cues.length - 2].text === 'もう一度。', cues.map(c => c.text));
+ck('句点の無い最後の語も落とさない', cues[cues.length - 1].text === 'はい', cues.slice(-1));
 ck('時刻が前へ戻らない・重ならない', cues.every((c, i) => c.e > c.s && (i === 0 || c.s >= cues[i - 1].e - 1e-9)), cues);
 g = await get(W.__sent, 'id=el_abc123');
 const sents = JSON.parse(g.text).sentences;
-ck('文は句点で区切り、文字数では切らない', sents.length === 4 && sents[2].text === '一、二のタイミングで襟を持って、相手のズボンも捉えておきますね。' && sents[3].text === 'もう一度', sents);
+ck('文は句点で区切り、文字数では切らない', sents.length === 5 && sents[2].text === '一、二のタイミングで襟を持って、相手のズボンも捉えておきますね。' && sents[3].text === 'もう一度。' && sents[4].text === 'はい', sents);
 
 console.log('⑥ 指定');
 s = await start(EENV, { engine: 'aai' });
