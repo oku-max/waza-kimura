@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '⏳ 書き起こし中…': '⏳ Transcribing...',
     '字幕を音で聞き直す':'Re-check subtitles by audio','動画の音を聞いて、字幕の聞き間違いを探します。':'Listens to the video and finds misheard words in the subtitles.','試し: 見つけた直しを別のファイルに残すだけで、字幕は変えません。':'Trial: the fixes are saved to a separate file. The subtitles are not changed.','字幕を音で聞き直しています':'Re-checking subtitles by audio','数分かかります':'Takes a few minutes','字幕は変えていません':'The subtitles were not changed','聞き直せませんでした':'Could not re-check','字幕の聞き直し':'Subtitle re-check','いま別の動画の字幕を聞き直しています':'Another video is being re-checked','Google Drive の動画で使えます':'Works for Google Drive videos','ログインと Drive の認証が必要です':'Sign-in and Drive authorization are needed','字幕が見つかりませんでした':'No subtitles found','字幕の形を読めませんでした':'Could not read the subtitle format','保存先のフォルダを取得できませんでした':'Could not get the save folder',   // 字幕を音で聞き直す（試し・2026-12-10）
     // ブックマークの説明・説明の分量（v53.199）
     '説明の分量':'Description length','ブックマークごとに入る説明の長さ':'How long the description on each bookmark is','短く':'Short','ふつう':'Medium','くわしく':'Detailed','説明は入れません（ブックマークの名前だけ）':'No description (bookmark names only)',

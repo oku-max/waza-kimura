@@ -5312,20 +5312,27 @@ async function _asrGenerateAndSave(ctx) {
   let startD = null, st = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const plain = attempt > 0;
-    setBtn(plain ? '⏳ 手がかりなしで依頼し直し中…' : '⏳ 依頼中…');
-    const startRes = await fetch('/api/asr-start', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain }),
-    });
-    startD = await startRes.json().catch(() => ({}));
+    // ElevenLabs はこの依頼の中で書き起こしまで終える（長い動画は数分）。経過を出しておく。
+    const tReq = Date.now();
+    setBtn(plain ? '⏳ 手がかりなしで依頼し直し中…' : '⏳ 書き起こし中…');
+    const reqTick = setInterval(() => setBtn(`⏳ 書き起こし中… ${Math.round((Date.now() - tReq) / 1000)}秒`), 1000);
+    let startRes;
+    try {
+      startRes = await fetch('/api/asr-start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain }),
+      });
+      startD = await startRes.json().catch(() => ({}));
+    } finally { clearInterval(reqTick); }
     if (!startRes.ok || !startD.id) {
       throw new Error((startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
     }
+    if (startD.elFailed) console.warn('[asr] ElevenLabs で書き起こせず AssemblyAI で作りました:', startD.elFailed);
 
-    // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）
+    // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）。ElevenLabs は依頼の時点で終わっている。
     st = null;
     for (let i = 0; i < 720; i++) {
-      await new Promise(r => setTimeout(r, 5000));
+      if (!(i === 0 && startD.status === 'completed')) await new Promise(r => setTimeout(r, 5000));
       const sr = await fetch('/api/asr-status?id=' + encodeURIComponent(startD.id));
       st = await sr.json().catch(() => ({}));
       if (st.status === 'completed' || st.status === 'error') break;

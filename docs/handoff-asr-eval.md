@@ -98,3 +98,22 @@ ElevenLabs の書き起こしも多数決に入っているので、**ElevenLabs
 - **Gemini は冒頭の「クイックレビューを行います」を、聞こえていない技の名前に書き換えた**（Flash: ギロチンチョーク・テイクダウン／Pro: 首投げ・フックレッグスイープ・クイックダースクレイドル）。5本中 Pro 4本・Flash 3本。誤りの数は少なくても、**作り話をする**ので字幕には使えない。
 - ElevenLabs は文字ごとの時刻（`words[].start/end`）を返す＝字幕（SRT）を自分で組める。
 - 試していない: ElevenLabs の英語・韓国語、keyterms（ElevenLabs にもある・$0.05/時）、長い動画（1本 1分前後でしか測っていない）、OpenAI・Google の書き起こし専用モデル（鍵が無い）。
+
+## 結果（2026-12-10 深夜・英語と「言いよどみを書かない」）
+- ElevenLabs の `no_verbatim=true`（uh・like・えー・言い直しを書かない）で、日本語は **0.88%**（10/1135）。v3 そのまま 1.32% より良い。
+- 英語5本（e304・e310・e402・e409・e502・計約9分）: 正解の文は作っていない（口癖の有無は音を聞かないと決められない）。
+  AssemblyAI（auto+prompt+kt）と ElevenLabs v3（no_verbatim）が**意味のある語で食い違った所だけ**を、Whisper と文脈で判定した:
+  - ElevenLabs が正しい: 講師の名字（AssemblyAI は V で始まる別の綴り）・hands on the wall（on が抜けた）・amplify this（effect を足した）・to a compromised position の言い直し
+  - AssemblyAI が正しい: the wedgie from hell（ElevenLabs は a little wacky）・great（right）・I mean（but）
+  - 決められない: De La Riva grip／guard
+  - **英語は互角**（どちらも 99% 以上）。no_verbatim を付けると ElevenLabs も AssemblyAI と同じく口癖を書かない。
+- 書き起こし: `tools/asr-lab/by-ja-2026-12-10.json`・`tools/asr-lab/by-en-2026-12-10.json`
+
+## 入れた（v53.247）: 字幕生成を ElevenLabs に
+- サーバー（`_worker.js`）: `ELEVENLABS_API_KEY` があれば `/api/asr-start` は ElevenLabs（scribe_v3・no_verbatim・動画は今までと同じ封筒の URL `/api/asr-src` を cloud_storage_url で渡す）。
+  ElevenLabs は書き終えるまで返事をしない（非同期の受け取りは管理画面で webhook を作らないと使えない＝実測で確認）ので、待つ間は空白を流して最後に JSON を書く（`_keepAliveJson`・100秒で切れないため）。
+  失敗したら・空なら AssemblyAI で頼み直す（今までの頼み方そのまま・`elFailed` に理由）。鍵が無ければ今までどおり AssemblyAI だけ。
+- id は `el_<transcription_id>`。状態・字幕・文は `GET /v1/speech-to-text/transcripts/{id}` で取り直して作る（こちらに何も保存しない）。
+- 字幕は ElevenLabs の SRT を使わない（日本語を1文字ずつ空白で区切り、語の途中で折る＝実物で確認）。1文字・1語ごとの時刻をそのまま使い、
+  文の終わり・1秒以上の間・文字数（画面の設定）で区切るだけ（`_elCues`）。時刻は作らない・ずらさない。
+- 検査 `tools/asr-el-check.mjs`。**本物の ElevenLabs が Drive の封筒の URL から動画を取れるかは未確認**（鍵が Worker に入ってから、オーナーの1本で確かめる）。取れなければ AssemblyAI に落ちるだけ。

@@ -2091,9 +2091,11 @@ function _aaiGuard(env) {
   return null;
 }
 
-// ① 投げる: Driveの動画IDを受け取り、封筒URLを作ってAssemblyAIに渡す
+// ① 投げる: Driveの動画IDを受け取り、封筒URLを作って書き起こしに渡す
+//   ElevenLabs の鍵（ELEVENLABS_API_KEY）があれば ElevenLabs、無ければ・失敗したら AssemblyAI（今まで）。
+//   2026-12-10 の比べ（日本語5本）: ElevenLabs Scribe v3 1.32% / AssemblyAI 3.4%（docs/handoff-asr-eval.md）。
 async function handleAsrStart(request, env) {
-  const bad = _aaiGuard(env); if (bad) return bad;
+  if (!env.ELEVENLABS_API_KEY) { const bad = _aaiGuard(env); if (bad) return bad; }
   if (request.method !== 'POST') return jsonRes({ error: 'POSTしてください' }, 405);
 
   let body;
@@ -2110,6 +2112,25 @@ async function handleAsrStart(request, env) {
   const sealed = await _seal(env, { fileId, token }, 30 * 60);
   const srcUrl = new URL(request.url).origin + '/api/asr-src?t=' + sealed;
 
+  if (env.ELEVENLABS_API_KEY && !(body && body.engine === 'aai')) {
+    // ElevenLabs は書き終えるまで返事をしない（非同期の受け取り口は管理画面で webhook を作らないと使えない）。
+    // 長い動画で 100 秒を超えても切れないよう、待っている間は空白を流し、最後に JSON を書く
+    // （画面は res.json() で読む。前の空白は JSON として読み飛ばされる）。
+    return _keepAliveJson(async () => {
+      const el = await _elStart(env, srcUrl, langCode);
+      if (el.id) return el;
+      console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
+      if (!env.ASSEMBLYAI_API_KEY) return el;
+      const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
+      return Object.assign(r.data, { elFailed: [el.error, el.detail].filter(Boolean).join('：').slice(0, 300) });
+    });
+  }
+  const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
+  return jsonRes(r.data, r.status);
+}
+
+// AssemblyAI に頼む（今までの頼み方そのまま）。返すのは { status, data }。
+async function _aaiStart(env, srcUrl, langCode, terms, prompt) {
   const payload = { audio_url: srcUrl };
   if (langCode) payload.language_code = langCode;   // 未指定なら向こうが自動判定
   else payload.language_detection = true;
@@ -2134,18 +2155,147 @@ async function handleAsrStart(request, env) {
       res = await post(payload);
     }
   } catch (e) {
-    return jsonRes({ error: '書き起こしサービスへの接続に失敗しました', detail: String(e && e.message || e) }, 502);
+    return { status: 502, data: { error: '書き起こしサービスへの接続に失敗しました', detail: String(e && e.message || e) } };
   }
   const r = await _jsonOrErr(res, '書き起こしの依頼');
-  if (r.error) return jsonRes(r, 502);
+  if (r.error) return { status: 502, data: r };
   if (!res.ok) {
-    return jsonRes({ error: '書き起こしを依頼できませんでした',
-                     detail: String(r.data?.error || _httpErrText(res.status)) }, 502);
+    return { status: 502, data: { error: '書き起こしを依頼できませんでした',
+                                  detail: String(r.data?.error || _httpErrText(res.status)) } };
   }
-  return jsonRes({ id: r.data.id, status: r.data.status,
+  return { status: 200, data: { id: r.data.id, status: r.data.status, engine: 'assemblyai',
                    kt: ktDropped == null ? terms.length : 0,
                    prompt: ktDropped == null && !!prompt,
-                   ktDropped: ktDropped == null ? null : String(ktDropped).slice(0, 300) });
+                   ktDropped: ktDropped == null ? null : String(ktDropped).slice(0, 300) } };
+}
+
+// ── ElevenLabs（Scribe）────────────────────────────────────────
+// id は 'el_' + ElevenLabs の transcription_id。状態・字幕・文は、その id で書き起こしを取り直して作る
+// （こちらには何も保存しない）。時刻は ElevenLabs が音から測った1語（日本語は1文字）ごとの値をそのまま使い、
+// こちらは「どこで区切るか」だけを決める（時刻を作らない・ずらさない）。
+// ElevenLabs が作る SRT は日本語を1文字ずつ空白で区切り、語の途中で行を折るので使わない（2026-12-10 実物で確認）。
+const EL = 'https://api.elevenlabs.io/v1';
+const EL_MODEL = 'scribe_v3';
+// ElevenLabs は言語を3文字（ISO 639-3）で返す。字幕のファイル名・画面は2文字で扱う。
+const EL_LANG2 = { jpn: 'ja', eng: 'en', kor: 'ko', zho: 'zh', cmn: 'zh', yue: 'zh', spa: 'es', por: 'pt', fra: 'fr',
+                   deu: 'de', ita: 'it', rus: 'ru', nld: 'nl', pol: 'pl', tur: 'tr', ara: 'ar', hin: 'hi', tha: 'th',
+                   vie: 'vi', ind: 'id', ukr: 'uk', swe: 'sv' };
+function _elLang2(c) { c = String(c || '').toLowerCase(); return EL_LANG2[c] || (c.length === 2 ? c : c.slice(0, 2)); }
+function _elId(id) { const m = /^el_([A-Za-z0-9_-]{4,100})$/.exec(String(id || '')); return m ? m[1] : null; }
+
+// 返事を待つ間、空白を流して接続を保つ。最後に JSON を1つ書く（状態はいつも 200・失敗は error で伝える）。
+function _keepAliveJson(run) {
+  const { readable, writable } = new TransformStream();
+  const w = writable.getWriter(), enc = new TextEncoder();
+  const tick = setInterval(() => { w.write(enc.encode(' ')).catch(() => {}); }, 15000);
+  (async () => {
+    let out;
+    try { out = await run(); } catch (e) { out = { error: '書き起こしに失敗しました', detail: String(e && e.message || e) }; }
+    clearInterval(tick);
+    try { await w.write(enc.encode(JSON.stringify(out))); await w.close(); } catch (_) {}
+  })();
+  return new Response(readable, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+async function _elStart(env, srcUrl, langCode) {
+  const fd = new FormData();
+  fd.append('model_id', EL_MODEL);
+  fd.append('cloud_storage_url', srcUrl);
+  fd.append('tag_audio_events', 'false');
+  fd.append('timestamps_granularity', 'word');
+  // 言いよどみ（uh・like・えー・言い直し）を書かない。今までの AssemblyAI の字幕と同じ読みやすさになり、
+  // 日本語5本の文字誤りも 1.32% → 0.88% に下がった（2026-12-10）。
+  fd.append('no_verbatim', 'true');
+  if (langCode) fd.append('language_code', langCode === 'en' ? 'eng' : String(langCode));   // 無ければ向こうが自動判定
+  let res;
+  try {
+    res = await fetch(`${EL}/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY }, body: fd });
+  } catch (e) {
+    return { error: '書き起こしサービスへの接続に失敗しました', detail: String(e && e.message || e) };
+  }
+  const r = await _jsonOrErr(res, '書き起こしの依頼');
+  if (r.error) return r;
+  if (!res.ok) {
+    const d = r.data && r.data.detail;
+    return { error: '書き起こしを依頼できませんでした', detail: String((d && (d.message || d)) || _httpErrText(res.status)).slice(0, 300) };
+  }
+  const tid = r.data && r.data.transcription_id;
+  if (!tid || !Array.isArray(r.data.words) || !r.data.words.length) {
+    return { error: '書き起こしが空でした', detail: '音声が聞き取れなかった可能性があります' };
+  }
+  return { id: 'el_' + tid, status: 'completed', engine: 'elevenlabs', model: EL_MODEL, kt: 0, prompt: false,
+           lang: _elLang2(r.data.language_code), sec: r.data.audio_duration_secs || null };
+}
+
+async function _elGet(env, tid) {
+  const res = await fetch(`${EL}/speech-to-text/transcripts/${encodeURIComponent(tid)}`, { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } });
+  const r = await _jsonOrErr(res, '書き起こしの取得');
+  if (r.error) return r;
+  if (!res.ok) return { error: '書き起こしを取得できませんでした', detail: _httpErrText(res.status) };
+  return { data: r.data };
+}
+
+// 語（日本語は1文字）を、表示の1枚（cue）に分ける。どの言語でも同じ決まり:
+//   ・文の終わり（。．.！!？?）で切る
+//   ・1秒以上の間（無音）で切る
+//   ・maxChars を超えるなら、手前の読点・空白（後半寄り）で切る。無ければそこで切る
+// 時刻は1枚目の語の start ～ 最後の語の end（実測値そのまま）。
+const EL_END = /[。．.！!？?]$/, EL_SOFT = /[、，,]$/;
+function _elTokens(words) {
+  const out = [];
+  for (const w of (Array.isArray(words) ? words : [])) {
+    if (!w || w.type === 'audio_event') continue;
+    const text = String(w.text == null ? '' : w.text);
+    if (w.type === 'spacing') { if (out.length) out[out.length - 1].sp = true; continue; }
+    if (!text.trim()) continue;
+    out.push({ text, start: Number(w.start) || 0, end: Number(w.end) || Number(w.start) || 0, sp: false });
+  }
+  return out;
+}
+function _elJoin(toks) {
+  let s = '';
+  toks.forEach((t, i) => { s += t.text; if (t.sp && i < toks.length - 1) s += ' '; });
+  return s.trim();
+}
+function _elCues(words, maxChars, opts) {
+  const sentencesOnly = !!(opts && opts.sentences);
+  const max = sentencesOnly ? Infinity : Math.max(8, Math.min(200, Number(maxChars) || 40));
+  const toks = _elTokens(words), cues = [];
+  let cur = [];
+  const len = a => _elJoin(a).length;
+  const flush = (upto) => {
+    const n = upto == null ? cur.length : upto;
+    if (!n) return;
+    const part = cur.slice(0, n); cur = cur.slice(n);
+    const text = _elJoin(part);
+    if (text) cues.push({ start: part[0].start, end: Math.max(part[part.length - 1].end, part[0].start + 0.2), text });
+  };
+  for (const t of toks) {
+    if (cur.length && t.start - cur[cur.length - 1].end >= (sentencesOnly ? 2 : 1)) flush();
+    cur.push(t);
+    if (len(cur) > max) {
+      // 後半寄りの読点・空白で切る（前半で切ると細切れになる）
+      let cut = -1;
+      for (let i = cur.length - 2; i >= 1; i--) {
+        if ((EL_SOFT.test(cur[i].text) || cur[i].sp) && len(cur.slice(0, i + 1)) >= max * 0.4) { cut = i + 1; break; }
+      }
+      flush(cut > 0 ? cut : cur.length - 1);
+    }
+    if (EL_END.test(t.text)) flush();
+  }
+  flush();
+  // 重なりだけ整える（隣と食い合うと表示がちらつく）
+  for (let i = 0; i < cues.length - 1; i++) if (cues[i].end > cues[i + 1].start) cues[i].end = Math.max(cues[i].start + 0.2, cues[i + 1].start);
+  return cues;
+}
+function _srtTc(sec) {
+  const ms = Math.max(0, Math.round(sec * 1000));
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, f = ms % 1000;
+  const p = (n, k) => String(n).padStart(k, '0');
+  return `${p(h, 2)}:${p(m, 2)}:${p(s, 2)},${p(f, 3)}`;
+}
+function _elSrt(words, maxChars) {
+  return _elCues(words, maxChars).map((c, i) => `${i + 1}\n${_srtTc(c.start)} --> ${_srtTc(c.end)}\n${c.text}\n`).join('\n');
 }
 
 // 聞き取りの手がかりにする語（keyterms_prompt）を整える。
@@ -2209,8 +2359,16 @@ function _asrTerms(raw) {
 
 // ② 待つ: 状態だけ返す。動画の長さも返るので、あとで見積りに使える。
 async function handleAsrStatus(request, env) {
-  const bad = _aaiGuard(env); if (bad) return bad;
   const id = new URL(request.url).searchParams.get('id');
+  const elId = _elId(id);
+  if (elId) {
+    if (!env.ELEVENLABS_API_KEY) return jsonRes({ error: '字幕の書き起こしサービスが未設定です', detail: 'ELEVENLABS_API_KEY が Worker に設定されていません' }, 500);
+    const g = await _elGet(env, elId);
+    if (g.error) return jsonRes(g, 502);
+    return jsonRes({ status: 'completed', error: null, sec: g.data.audio_duration_secs || null,
+                     lang: _elLang2(g.data.language_code), model: EL_MODEL });
+  }
+  const bad = _aaiGuard(env); if (bad) return bad;
   if (!id) return jsonRes({ error: 'id が必要です' }, 400);
 
   const res = await fetch(`${AAI}/transcript/${encodeURIComponent(id)}`, { headers: _aaiHeaders(env) });
@@ -2228,11 +2386,20 @@ async function handleAsrStatus(request, env) {
 
 // ③ SRTを取る: 1キューあたりの最大文字数は向こうに任せる（自前で折り返さない）
 async function handleAsrSrt(request, env) {
-  const bad = _aaiGuard(env); if (bad) return bad;
   const q  = new URL(request.url).searchParams;
   const id = q.get('id');
-  if (!id) return jsonRes({ error: 'id が必要です' }, 400);
   const chars = Number(q.get('chars')) || 0;
+  const elId = _elId(id);
+  if (elId) {
+    if (!env.ELEVENLABS_API_KEY) return jsonRes({ error: '字幕の書き起こしサービスが未設定です' }, 500);
+    const g = await _elGet(env, elId);
+    if (g.error) return jsonRes(g, 502);
+    const srt = _elSrt(g.data.words, chars || 40);
+    if (!srt) return jsonRes({ error: '字幕を取得できませんでした', detail: '書き起こしが空でした' }, 502);
+    return new Response(srt, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+  const bad = _aaiGuard(env); if (bad) return bad;
+  if (!id) return jsonRes({ error: 'id が必要です' }, 400);
 
   const u = `${AAI}/transcript/${encodeURIComponent(id)}/srt`
           + (chars > 0 ? `?chars_per_caption=${Math.min(200, Math.max(8, Math.round(chars)))}` : '');
@@ -2577,8 +2744,15 @@ function _ytTrCues(data) {
 // 文単位なら文が完結しているので、次の行から借りる必要がない。
 // 時刻も AssemblyAI が単語単位で実測した文の開始・終了をそのまま使える。
 async function handleAsrSentences(request, env) {
-  const bad = _aaiGuard(env); if (bad) return bad;
   const id = new URL(request.url).searchParams.get('id');
+  const elId = _elId(id);
+  if (elId) {
+    if (!env.ELEVENLABS_API_KEY) return jsonRes({ error: '字幕の書き起こしサービスが未設定です' }, 500);
+    const g = await _elGet(env, elId);
+    if (g.error) return jsonRes(g, 502);
+    return jsonRes({ sentences: _elCues(g.data.words, 0, { sentences: true }) });
+  }
+  const bad = _aaiGuard(env); if (bad) return bad;
   if (!id) return jsonRes({ error: 'id が必要です' }, 400);
 
   const res = await fetch(`${AAI}/transcript/${encodeURIComponent(id)}/sentences`,

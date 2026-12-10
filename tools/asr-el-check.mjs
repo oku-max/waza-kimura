@@ -1,0 +1,115 @@
+// 字幕の書き起こしを ElevenLabs で作る経路（v53.247）を、ElevenLabs と AssemblyAI を偽物にして踏む。無料・AI 呼び出しなし。
+// node tools/asr-el-check.mjs
+// ① 鍵が無ければ今までどおり AssemblyAI だけ（ElevenLabs を呼ばない）
+// ② 鍵があれば ElevenLabs（scribe_v3・動画は封筒の URL で渡す・AssemblyAI を呼ばない）。待つ間は空白を流し、最後に JSON
+// ③ ElevenLabs が失敗したら AssemblyAI で頼み直す（elFailed に理由）。AssemblyAI の鍵も無ければ失敗を返す
+// ④ 状態・字幕・文は el_ の id で書き起こしを取り直して作る。言語は2文字に直す
+// ⑤ 字幕は語の時刻そのまま・文の終わりと1秒以上の間で切る・文字数を超えない・1文字ずつ空白で区切らない
+// ⑥ engine:'aai' なら AssemblyAI。英語の指定は eng で渡す
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const src = fs.readFileSync(path.join(ROOT, '_worker' + '.js'), 'utf8');
+const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'asr-el-')), 'w.mjs');
+fs.writeFileSync(tmp, src + '\nexport { handleAsrStart as __start, handleAsrStatus as __status, handleAsrSrt as __srt, handleAsrSentences as __sent };\n');
+let fail = 0;
+const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`); if (!ok) { fail++; if (info !== undefined) console.log('    ', JSON.stringify(info).slice(0, 600)); } };
+
+// 日本語は1文字ずつ・英語は語ごとに時刻が付く（ElevenLabs の実物と同じ形）
+const ja = (s, t0, step = 0.1) => [...s].map((c, i) => ({ text: c, start: +(t0 + i * step).toFixed(2), end: +(t0 + (i + 1) * step).toFixed(2), type: 'word' }));
+const WORDS = [
+  ...ja('クイックレビューを行います。', 0.2),
+  { text: ' ', start: 1.6, end: 1.7, type: 'spacing' },
+  ...ja('相手がサイドコントロール。', 2.3),
+  { text: '(拍手)', start: 3.7, end: 3.9, type: 'audio_event' },
+  ...ja('一、二のタイミングで襟を持って、相手のズボンも捉えておきますね。', 4.0),   // 32文字
+  ...ja('もう一度', 12.0), // 1秒以上の間の後・句点なしで終わる
+];
+let calls = [], elMode = 'ok', elLang = 'jpn';
+globalThis.fetch = async (url, o = {}) => {
+  url = String(url); calls.push({ url, o });
+  if (url.startsWith('https://api.elevenlabs.io/v1/speech-to-text/transcripts/')) {
+    return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
+  }
+  if (url === 'https://api.elevenlabs.io/v1/speech-to-text') {
+    if (elMode === 'fail') return Response.json({ detail: { message: 'Failed to download the file' } }, { status: 400 });
+    if (elMode === 'empty') return Response.json({ language_code: 'jpn', text: '', words: [], transcription_id: 'zzz999' });
+    return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
+  }
+  if (url.startsWith('https://api.assemblyai.com/v2/transcript')) return Response.json({ id: 'aai-1', status: 'queued' });
+  throw new Error('想定外の呼び出し ' + url);
+};
+const W = await import(pathToFileURL(tmp).href);
+const BASE = { URL_SIGNING_KEY: 'k', ASSEMBLYAI_API_KEY: 'a' };
+const start = async (env, b = {}) => {
+  calls = [];
+  const r = await W.__start(new Request('https://wk.example/api/asr-start', { method: 'POST', body: JSON.stringify(Object.assign({ fileId: 'F1', token: 'T', title: '08-Quick2 アームスロー.mp4' }, b)) }), env);
+  const raw = await r.text();
+  return { status: r.status, raw, d: JSON.parse(raw) };
+};
+const hosts = () => calls.map(c => new URL(c.url).host);
+
+console.log('① 鍵が無ければ今までどおり AssemblyAI');
+let s = await start(BASE);
+ck('AssemblyAI だけを呼ぶ', hosts().length === 1 && hosts()[0] === 'api.assemblyai.com', hosts());
+ck('返事は今までと同じ形（id・題名の語・説明）', s.status === 200 && s.d.id === 'aai-1' && s.d.engine === 'assemblyai' && s.d.kt > 0 && s.d.prompt === true, s.d);
+
+console.log('② 鍵があれば ElevenLabs');
+const EENV = Object.assign({ ELEVENLABS_API_KEY: 'e' }, BASE);
+s = await start(EENV);
+ck('ElevenLabs だけを呼ぶ', hosts().length === 1 && hosts()[0] === 'api.elevenlabs.io', hosts());
+const fd = calls[0].o.body;
+ck('scribe_v3・動画は封筒の URL（/api/asr-src?t=）・音の印なし・語ごとの時刻', fd.get('model_id') === 'scribe_v3' && /^https:\/\/wk\.example\/api\/asr-src\?t=/.test(fd.get('cloud_storage_url')) && fd.get('tag_audio_events') === 'false' && fd.get('timestamps_granularity') === 'word' && fd.get('no_verbatim') === 'true' && !fd.get('file'), [...fd.keys()]);
+ck('Drive の鍵（token）を URL に生のまま出さない', !String(fd.get('cloud_storage_url')).includes('T&') && !/token=/.test(fd.get('cloud_storage_url')));
+ck('言語を指定しなければ language_code を送らない（向こうが判定）', !fd.has('language_code'));
+ck('鍵は xi-api-key で送る', calls[0].o.headers['xi-api-key'] === 'e');
+ck('返事: el_ の id・終わっている・言語は2文字', s.status === 200 && s.d.id === 'el_abc123' && s.d.status === 'completed' && s.d.engine === 'elevenlabs' && s.d.lang === 'ja', s.d);
+ck('JSON として読める（前の空白は読み飛ばせる）', JSON.parse('   ' + s.raw).id === 'el_abc123');
+
+console.log('③ 失敗したら AssemblyAI で頼み直す');
+elMode = 'fail'; s = await start(EENV);
+ck('ElevenLabs → AssemblyAI の順に呼ぶ', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io', 'api.assemblyai.com']), hosts());
+ck('AssemblyAI の id で返し、ElevenLabs の失敗の理由を添える', s.d.id === 'aai-1' && /Failed to download/.test(s.d.elFailed), s.d);
+elMode = 'empty'; s = await start(EENV);
+ck('空の書き起こしも失敗として AssemblyAI へ', s.d.id === 'aai-1' && /空/.test(s.d.elFailed || ''), s.d);
+elMode = 'fail'; s = await start({ URL_SIGNING_KEY: 'k', ELEVENLABS_API_KEY: 'e' });
+ck('AssemblyAI の鍵も無ければ失敗を返す（id なし）', !s.d.id && s.d.error && hosts().length === 1, s.d);
+elMode = 'ok';
+
+console.log('④ 状態・字幕・文');
+const get = async (fn, q) => { calls = []; const r = await fn(new Request('https://wk.example/api/x?' + q), EENV); return { status: r.status, text: await r.text() }; };
+let g = await get(W.__status, 'id=el_abc123');
+let st = JSON.parse(g.text);
+ck('状態: completed・秒・言語 ja・モデル', st.status === 'completed' && st.sec === 13.5 && st.lang === 'ja' && st.model === 'scribe_v3', st);
+ck('取り直しは transcripts/{id}', calls.length === 1 && calls[0].url.endsWith('/speech-to-text/transcripts/abc123'), calls.map(c => c.url));
+elLang = 'eng'; st = JSON.parse((await get(W.__status, 'id=el_abc123')).text); elLang = 'jpn';
+ck('eng → en', st.lang === 'en', st);
+g = await get(W.__status, 'id=aai-1');
+ck('el_ でない id は今までどおり AssemblyAI', calls.length === 1 && calls[0].url.includes('assemblyai'), calls.map(c => c.url));
+g = await get(W.__status, 'id=el_../../x');
+ck('形のおかしい el_ の id は ElevenLabs に送らない', !calls.some(c => c.url.includes('elevenlabs')), calls.map(c => c.url));
+
+console.log('⑤ 字幕の区切り');
+g = await get(W.__srt, 'id=el_abc123&chars=20');
+const cues = g.text.trim().split(/\n\n+/).map(b => { const l = b.split('\n'); const m = l[1].match(/(\d+):(\d+):(\d+),(\d+) --> (\d+):(\d+):(\d+),(\d+)/); const t = (h, mi, se, ms) => +h * 3600 + +mi * 60 + +se + +ms / 1000; return { n: l[0], s: t(m[1], m[2], m[3], m[4]), e: t(m[5], m[6], m[7], m[8]), text: l.slice(2).join('\n') }; });
+ck('SRT の形（番号・時刻・本文）', g.status === 200 && cues.length >= 5 && cues.every((c, i) => c.n === String(i + 1)), g.text.slice(0, 300));
+ck('文の終わりで切る', cues[0].text === 'クイックレビューを行います。' && cues[1].text === '相手がサイドコントロール。', cues.slice(0, 2));
+ck('時刻は語の時刻そのまま（最初の文字の start ～ 最後の文字の end）', Math.abs(cues[0].s - 0.2) < 0.001 && Math.abs(cues[0].e - 1.6) < 0.001 && Math.abs(cues[1].s - 2.3) < 0.001, cues.slice(0, 2));
+ck('文字数（20）を超えない・読点で切る', cues.every(c => c.text.length <= 20) && cues.some(c => /持って、$/.test(c.text)), cues.map(c => c.text));
+ck('1文字ずつ空白で区切らない・音の印（拍手）を入れない', cues.every(c => !/[ァ-ン] [ァ-ン]/.test(c.text) && !/拍手/.test(c.text)), cues.map(c => c.text));
+ck('1秒以上の間で切る（句点の無い最後の語も落とさない）', cues[cues.length - 1].text === 'もう一度' && Math.abs(cues[cues.length - 1].s - 12) < 0.001, cues.slice(-1));
+ck('時刻が前へ戻らない・重ならない', cues.every((c, i) => c.e > c.s && (i === 0 || c.s >= cues[i - 1].e - 1e-9)), cues);
+g = await get(W.__sent, 'id=el_abc123');
+const sents = JSON.parse(g.text).sentences;
+ck('文は句点で区切り、文字数では切らない', sents.length === 4 && sents[2].text === '一、二のタイミングで襟を持って、相手のズボンも捉えておきますね。' && sents[3].text === 'もう一度', sents);
+
+console.log('⑥ 指定');
+s = await start(EENV, { engine: 'aai' });
+ck("engine:'aai' なら AssemblyAI", hosts().length === 1 && hosts()[0] === 'api.assemblyai.com', hosts());
+s = await start(EENV, { langCode: 'en' });
+ck('英語の指定は eng で渡す', calls[0].o.body.get('language_code') === 'eng');
+
+console.log(fail ? `\n✗ ${fail}件` : '\n✓ 全部通りました');
+process.exit(fail ? 1 : 0);
