@@ -10348,6 +10348,63 @@ window._vpDrillKit = {
 // （Drive＝同じフォルダの字幕ファイル、YouTube＝このアプリが作った字幕）で見る。
 // 返り値 { ok:true, labels:[…] } / { ok:false, why:'login'|'drive'|'error'|'none' }。
 // 「確かめられなかった」を「字幕なし」と言わない（v52.988 の教訓）。
+// ── 字幕を音で聞き直す（試し・2026-12-10）──
+// 今ある字幕（Drive の .srt）と動画をサーバーに渡し、Gemini が音で確かめた聞き間違いの一覧を受け取る。
+// 試しの間は字幕を書き換えない。見つけた直しは同じフォルダの「字幕の名前.fix.json」に保存するだけ（.srt/.vtt ではないので字幕としては読まれない）。
+// 動画のデータ・メモ・ブックマークには触らない。
+let _subFixBusy = null;
+window.vpSubFixBusy = () => _subFixBusy;
+window.vpSubListenFix = async function (id) {
+  if (_subFixBusy) { toast('いま別の動画の字幕を聞き直しています'); return { ok: false }; }
+  const v = (window.videos || []).find(x => x.id === id);
+  const user = window._firebaseCurrentUser?.();
+  const token = window.getDriveTokenIfAvailable?.();
+  if (!v || v.pt !== 'gdrive') { toast('Google Drive の動画で使えます'); return { ok: false }; }
+  if (!user || !token) { toast('ログインと Drive の認証が必要です'); return { ok: false }; }
+  const fileId = (v.id || '').replace(/^gd-/, '');
+  const J = window.wkAiJobs;
+  const start = Date.now();
+  _subFixBusy = { id, start };
+  J?.set('fix', { phase: 'run', head: '字幕を音で聞き直しています', label: '数分かかります', title: v.title || '', vid: id, start, go: '', onGo: null });
+  try {
+    const found = await _gdFindSubtitleFiles(fileId, token);
+    const sub = found[0];
+    if (!sub) throw new Error('字幕が見つかりませんでした');
+    const res0 = await fetch(`/api/drive?fileId=${encodeURIComponent(sub.id)}&token=${encodeURIComponent(token)}`);
+    if (!res0.ok) throw new Error('字幕を読めませんでした（HTTP ' + res0.status + '）');
+    const srt = _gdSubDecode(await res0.arrayBuffer());
+    if (!_looksLikeSrt(srt)) throw new Error('字幕の形を読めませんでした');
+    const idToken = await user.getIdToken();
+    const res = await fetch('/api/ai-summary', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, source: 'subfix', gdFileId: fileId, accessToken: token, srt,
+        title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '' }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
+    let parsed = null;
+    try { parsed = JSON.parse(String(d.summary).replace(/^```[a-z]*\n?/i, '').replace(/\n?```\s*$/, '').trim()); } catch (e) {}
+    const meta = await _driveApiGet(`files/${encodeURIComponent(fileId)}?fields=parents`, token);
+    const parent = meta?.parents?.[0];
+    if (!parent) throw new Error('保存先のフォルダを取得できませんでした');
+    const name = sub.name.replace(/\.(srt|vtt)$/i, '') + '.fix.json';
+    const q = `'${parent.replace(/'/g, "\\'")}' in parents and trashed=false and name='${name.replace(/'/g, "\\'")}'`;
+    const dup = await _driveApiGet(`files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`, token);
+    const out = { at: new Date().toISOString(), video: v.title || '', sub: sub.name, model: d.model || '', costUsd: d.costUsd, usage: d.usage,
+      cues: d.cues, durationSec: d.durationSec, cut: d.cut || '', result: parsed, raw: parsed ? undefined : String(d.summary) };
+    await _driveUploadText(token, { name, parentId: parent, text: JSON.stringify(out, null, 1), existingId: dup?.files?.[0]?.id });
+    const n = Array.isArray(parsed?.fix) ? parsed.fix.length : 0;
+    console.info('[subfix]', name, '直し', n, '件・概算 $', d.costUsd, d.usage);
+    J?.set('fix', { phase: 'done', head: `聞き直しが終わりました（直し ${n} 件）`, label: '字幕は変えていません', title: v.title || '', go: '', ttl: 30000 });
+    return { ok: true, n, name };
+  } catch (e) {
+    J?.set('fix', { phase: 'fail', head: '聞き直せませんでした', label: e?.message || String(e), title: v.title || '', go: '' });
+    return { ok: false, error: e?.message || String(e) };
+  } finally {
+    _subFixBusy = null;
+  }
+};
+
 window._vpAiKit = {
   async subsOf(id) {
     const v = (window.videos || []).find(x => x.id === id);

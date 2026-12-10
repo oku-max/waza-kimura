@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '字幕を音で聞き直す':'Re-check subtitles by audio','動画の音を聞いて、字幕の聞き間違いを探します。':'Listens to the video and finds misheard words in the subtitles.','試し: 見つけた直しを別のファイルに残すだけで、字幕は変えません。':'Trial: the fixes are saved to a separate file. The subtitles are not changed.','字幕を音で聞き直しています':'Re-checking subtitles by audio','数分かかります':'Takes a few minutes','字幕は変えていません':'The subtitles were not changed','聞き直せませんでした':'Could not re-check','字幕の聞き直し':'Subtitle re-check','いま別の動画の字幕を聞き直しています':'Another video is being re-checked','Google Drive の動画で使えます':'Works for Google Drive videos','ログインと Drive の認証が必要です':'Sign-in and Drive authorization are needed','字幕が見つかりませんでした':'No subtitles found','字幕の形を読めませんでした':'Could not read the subtitle format','保存先のフォルダを取得できませんでした':'Could not get the save folder',   // 字幕を音で聞き直す（試し・2026-12-10）
     // ブックマークの説明・説明の分量（v53.199）
     '説明の分量':'Description length','ブックマークごとに入る説明の長さ':'How long the description on each bookmark is','短く':'Short','ふつう':'Medium','くわしく':'Detailed','説明は入れません（ブックマークの名前だけ）':'No description (bookmark names only)',
     '遠い側の襟を取り、相手を自分の方へ引き寄せてサイドに入る。':'Take the far collar, pull the opponent toward you and move to side control.',
@@ -2265,6 +2266,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '聞き直しが終わりました（直し #件）':'Re-check finished (# fixes)','字幕を読めませんでした（HTTP #）':'Could not read the subtitles (HTTP #)',
     '講師の主張（#件）':'Instructor’s claims (#)',
     'モデル: #':'Model: #','渡したもの: #':'Sent: #','映像を渡せなかった理由: #':'Why the footage was not sent: #','トークン: 入力 # ／ 出力 #':'Tokens: in # / out #','概算 $#':'About $#','読み取れなかった理由: #':'Why it could not be read: #','Drive の認証が無いので映像を渡せませんでした':'No Drive sign-in, so the footage could not be sent','#秒':'#s','#秒・長い':'#s · long','AI の返事を見る（#〜）':'See the AI reply (#–)',   // 解説ノート（v53.205）
     '#件は作れませんでした':'# could not be made',' #件は作れませんでした':' # could not be made','#件 #件は作れませんでした':'# made, # could not be made',
