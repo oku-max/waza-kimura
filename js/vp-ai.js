@@ -65,7 +65,7 @@
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
   }
-  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', bulk: '一括作成' };
+  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', bulk: '一括作成', rlab: '講師の上下（試し）' };
   function set(kind, o) {
     jobs[kind] = Object.assign({ name: NAME[kind], dock: true }, jobs[kind] && jobs[kind].phase === o.phase ? jobs[kind] : {}, o);
     clearTimeout(jobs[kind]._t);
@@ -190,6 +190,18 @@
       rows.push({ k: 'desc', ic: '📝', nm: 'ブックマークの説明', ds: '各ブックマークで語られていることを、説明に入れます。', st, cls, btn,
         dis: !!(dis || mine), busy: !!mine, start: mine ? bj.start : 0 });
     }
+    if (K.isOwner?.() && isGd && window.vpRoleLab) {
+      // 試し（一時・2026-12-11）: 動画を Gemini に見せて、講師が上か下かを時間ごとに書き出させる。結果は Drive の「動画名.roles.txt」に残すだけ。何も書き換えない
+      const rb = window.vpRoleLabBusy?.();
+      const mine = rb && rb.id === id;
+      let st = '試し: 結果を別のファイルに残すだけで、解説・字幕・動画は変えません。', dis = false;
+      if (block) { st = block; dis = true; }
+      if (rb && !mine) dis = true;
+      const btn = mine ? `<button class="vp-ai-run busy" disabled><span class="vp-flow-spin"></span>${el(rb.start)}</button>`
+        : `<button class="vp-ai-run" data-run="rlab" ${dis ? 'disabled' : ''}>実行</button>`;
+      rows.push({ k: 'rlab', ic: '🎥', nm: '講師の上下を映像で見る（試し）', ds: '動画を見せて、講師が上にいるか下にいるかを時間ごとに書き出します。', st, cls: '', btn,
+        dis: !!(dis || mine), busy: !!mine, start: mine ? rb.start : 0 });
+    }
     if (K.isOwner?.() && window.wkAiNoteState) {
       // 解説ノート（v53.200）: 字幕から「咀嚼した解説」を作って、動画パネルの「解説」の欄に出す。メモには書かない。
       // 解説がもうあれば、押すと開いて見せるだけ（作り直すのは欄の中の「作り直す」）。無くて字幕も無ければ押せない
@@ -226,6 +238,7 @@
     else if (k === 'chap') window.vpGenChapters?.(vid);
     else if (k === 'desc') window.vpBmDescAuto?.(vid);
     else if (k === 'note') window.wkAiNoteGo?.(vid);
+    else if (k === 'rlab') window.vpRoleLab?.(vid);
   }
   // ⚙ の引き出し（js/vp-drawer.js）から: 字幕の有無を確かめ（同じ動画なら1回だけ）、行の中身を返す。確かめ終わったら onReady
   const subsCache = {};

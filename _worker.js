@@ -392,6 +392,8 @@ async function handleAiSummary(request, env) {
   if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
   // 解説ノートの新しい作り方（v53.249）: 段ごとに1回ずつ頼む（画面が段をつなぐ）
   if (source === 'ainote2') return _streamJson(() => _aiNote2Step(env, body));
+  // 試し（一時・2026-12-11）: 動画を見せて講師が上か下かを時間ごとに書き出す。サーバーは何も保存しない
+  if (source === 'rolelab') return _streamJson(() => _aiRoleLab(env, body));
 
   // すでにあるブックマークの一覧（名前と時刻）だけを読んで、大きな区切り（仕切り）を探す経路（v52.953）。
   // 動画も字幕も送らない。ブックマークを作り直さず、仕切りだけを後から入れるためのもの。
@@ -436,6 +438,42 @@ async function handleAiSummary(request, env) {
 // クライアントの res.json() はそのまま動く（クライアント変更不要・PWAキャッシュの影響なし）。
 // ステータスは常に200になるため、成否は本文の error フィールドで伝える
 // （クライアントは元々 d.summary / d.error を見て判定している）。
+// ── 試し（一時・2026-12-11・オーナー「試してみろ」）: 講師が上か下かを映像から取る ──
+// 解説ノートの役の段は、講師がどちらの役かを字幕から推測していて、トップとボトムを取り違えた（2.ラッソーXガードからのリアスイープ）。
+// 字幕は渡さない（字幕からの推測と独立に、映像と声だけで決めさせる）。書き出しを返すだけ。比べ終わったら消す。
+const ROLELAB_PROMPT = `添付は柔術（BJJ）の教則動画です。説明している講師と、技を受けるもう一人が映っています。
+動画を見て、時間ごとに「講師がどの位置にいるか」を書き出してください。
+
+決まり：
+・講師は、声で説明している人です。話している人の口の動き・カメラに向かって説明している人で決めてください。決められなければ instructor にその理由を書く。
+・position は次のどれか1つ：
+  "top"（相手の上・相手の外側から抑える／パスする側。膝立ち・立って相手のガードの前にいる場合も含む）
+  "bottom"（背中かお尻をマットにつけ、脚で相手に対している側＝ガードの側）
+  "standing"（二人とも立っていて、どちらも寝ていない）
+  "none"（講師が技を見せていない・説明だけ・組んでいない）
+  "unsure"（映像から決められない）
+・区切りは講師の position が変わるところ。動画の最初から最後まで、すき間なく。
+・see は映像で実際に見えたことだけを短く（講師の道着の色、どちらが寝ているか）。見えないことを推測で書かない。
+・時刻は動画の経過時間 m:ss。
+出力は JSON のみ：{"instructor":"講師の見た目","partner":"もう一人の見た目","segments":[{"t":"m:ss","e":"m:ss","position":"...","see":"..."}]}`;
+async function _aiRoleLab(env, body) {
+  const { gdFileId, accessToken } = body || {};
+  if (!gdFileId || !accessToken) return jsonRes({ error: 'gdFileId と accessToken が必要です' }, 400);
+  const up = await _gdriveToGemini(env, gdFileId, accessToken);
+  if (up.error) { const { status, ...e } = up; return jsonRes(e, status || 502); }
+  let r;
+  try {
+    r = await _geminiGenerate(env, [
+      { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } },
+      { text: ROLELAB_PROMPT },
+    ], { json: true, maxOutputTokens: 16384, mediaResolution: 'MEDIA_RESOLUTION_LOW', what: '講師の上下（試し）' });
+  } finally {
+    _deleteGeminiFile(env.GEMINI_API_KEY, up.geminiName);
+  }
+  if (r.error) return jsonRes(r, 502);
+  return jsonRes({ summary: r.summary, usage: r.usage, costUsd: r.costUsd, model: r.model, cut: r.cut || '', durationSec: up.durationSec });
+}
+
 function _streamJson(run) {
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
