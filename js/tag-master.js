@@ -543,7 +543,7 @@ const SEARCH_DICT = [
   ['50/50','50-50','5050','フィフティフィフティ','fifty fifty'],
   ['スパイダーガード','spider guard','spider','スパイダ'],
   ['インバーテッドスパイダー','inverted spider'],
-  ['ラッソーガード','lasso guard','lasso','ラッソ'],
+  ['ラッソーガード','lasso guard','lasso','ラッソ','ラッソー'],
   ['シャローラッソー','shallow lasso'],
   ['片襟片袖','collar sleeve','collar and sleeve','collar sleeve guard','カラースリーブ'],
   ['ラペルガード','lapel guard','lapel','ラペル'],
@@ -606,6 +606,8 @@ const SEARCH_DICT = [
   ['リバースベリンボロ','reverse berimbolo'],
   ['クラブライド','crab ride'],
   ['キスオブザドラゴン','kiss of the dragon'],
+  ['ベイビーボロ','baby bolo','ベビーボロ'],
+  ['バックロール','back roll','backroll'],
   // ── 極め（絞め・関節） ──
   ['サブミッション','submission','submissions','サブミ'],
   ['アームバー','armbar','arm bar','juji gatame','腕十字'],
@@ -693,7 +695,10 @@ const SEARCH_DICT = [
   // ── そのほかよく使う言葉 ──
   ['バックテイク','back take','taking the back','バックを取る'],
   ['スクランブル','scramble'],
-  ['グリップブレイク','grip break','grip breaking','グリップブレイキング'],
+  ['シートベルト','seatbelt','seat belt'],
+  ['コンバットベース','combat base'],
+  ['パンツグリップ','pants grip'],
+  ['グリップブレイク','grip break','grip breaking','グリップブレイキング','グリップカット','grip cut'],
   ['ノーギ','no gi','nogi','no-gi','ノーギー'],
 ];
 window.SEARCH_DICT = SEARCH_DICT;

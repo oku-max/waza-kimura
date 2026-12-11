@@ -2,7 +2,7 @@
 
 検索が引く表はこれ1枚だけです（`js/tag-master.js` の `SEARCH_DICT`）。
 
-**全 164 行（書き方は延べ 577 通り）**
+**全 169 行（書き方は延べ 593 通り）**
 
 - **1行＝同じもの。** 先頭が代表表記、その後ろは同じものの別の書き方（日本語・英語・略称）
 - 打った語がこの行のどれかに一致すると、**同じ行の全部の書き方で**タイトル・チャンネル・プレイリスト・タグ・メモを探します
@@ -35,7 +35,7 @@
 | 18 | **50/50** | 50-50 / 5050 / フィフティフィフティ / fifty fifty |
 | 19 | **スパイダーガード** | spider guard / spider / スパイダ |
 | 20 | **インバーテッドスパイダー** | inverted spider |
-| 21 | **ラッソーガード** | lasso guard / lasso / ラッソ |
+| 21 | **ラッソーガード** | lasso guard / lasso / ラッソ / ラッソー |
 | 22 | **シャローラッソー** | shallow lasso |
 | 23 | **片襟片袖** | collar sleeve / collar and sleeve / collar sleeve guard / カラースリーブ |
 | 24 | **ラペルガード** | lapel guard / lapel / ラペル |
@@ -110,112 +110,117 @@
 | 78 | **リバースベリンボロ** | reverse berimbolo |
 | 79 | **クラブライド** | crab ride |
 | 80 | **キスオブザドラゴン** | kiss of the dragon |
+| 81 | **ベイビーボロ** | baby bolo / ベビーボロ |
+| 82 | **バックロール** | back roll / backroll |
 
 ## 極め（絞め・関節）
 
 | # | 代表表記 | 同じものの別の書き方 |
 |---|---|---|
-| 81 | **サブミッション** | submission / submissions / サブミ |
-| 82 | **アームバー** | armbar / arm bar / juji gatame / 腕十字 |
-| 83 | **三角絞め** | triangle choke / triangle / 三角締め / トライアングル |
-| 84 | **リアトライアングル** | rear triangle / back triangle / バックトライアングル |
-| 85 | **サイドトライアングル** | side triangle |
-| 86 | **モノプラッタ** | monoplata |
-| 87 | **オモプラッタ** | omoplata / オモプラータ |
-| 88 | **キムラ** | kimura / 腕緘 / 腕がらみ |
-| 89 | **アメリカーナ** | americana |
-| 90 | **肩固め** | kata gatame / katagatame / arm triangle / head and arm choke / アームトライアングル |
-| 91 | **ギロチン** | guillotine |
-| 92 | **アームインギロチン** | arm in guillotine / arm-in guillotine |
-| 93 | **ブラボーチョーク** | bravo choke |
-| 94 | **ダース** | darce / d'arce |
-| 95 | **アナコンダ** | anaconda |
-| 96 | **ジャパニーズネクタイ** | japanese necktie |
-| 97 | **ペルビアンネクタイ** | peruvian necktie |
-| 98 | **リアネイキドチョーク** | rear naked choke / rnc / mata leao / 裸絞め / 裸絞 / リアネイキド / マタレオン |
-| 99 | **ボーアンドアロー** | bow and arrow / 弓矢絞め |
-| 100 | **クロスチョーク** | cross choke / cross collar choke / 十字絞め |
-| 101 | **ループチョーク** | loop choke |
-| 102 | **エゼキエル** | ezekiel / ezequiel / 袖車 |
-| 103 | **ベースボールチョーク** | baseball choke / baseball bat choke / ベースボールバットチョーク |
-| 104 | **ペーパーカッター** | paper cutter |
-| 105 | **ノースサウスチョーク** | north south choke |
-| 106 | **ショートチョーク** | short choke |
-| 107 | **ラペルチョーク** | lapel choke |
-| 108 | **ゴゴプラッタ** | gogoplata |
-| 109 | **ツイスター** | twister |
-| 110 | **ネッククランク** | neck crank / ネックロック |
-| 111 | **リストロック** | wrist lock / wristlock / 手首関節 |
-| 112 | **バイセップスライサー** | bicep slicer / biceps slicer / bicep crush / バイセップススライサー |
-| 113 | **カーフスライサー** | calf slicer / calf crush / カーフクラッシュ |
-| 114 | **バナナスプリット** | banana split |
-| 115 | **エレクトリックチェア** | electric chair |
+| 83 | **サブミッション** | submission / submissions / サブミ |
+| 84 | **アームバー** | armbar / arm bar / juji gatame / 腕十字 |
+| 85 | **三角絞め** | triangle choke / triangle / 三角締め / トライアングル |
+| 86 | **リアトライアングル** | rear triangle / back triangle / バックトライアングル |
+| 87 | **サイドトライアングル** | side triangle |
+| 88 | **モノプラッタ** | monoplata |
+| 89 | **オモプラッタ** | omoplata / オモプラータ |
+| 90 | **キムラ** | kimura / 腕緘 / 腕がらみ |
+| 91 | **アメリカーナ** | americana |
+| 92 | **肩固め** | kata gatame / katagatame / arm triangle / head and arm choke / アームトライアングル |
+| 93 | **ギロチン** | guillotine |
+| 94 | **アームインギロチン** | arm in guillotine / arm-in guillotine |
+| 95 | **ブラボーチョーク** | bravo choke |
+| 96 | **ダース** | darce / d'arce |
+| 97 | **アナコンダ** | anaconda |
+| 98 | **ジャパニーズネクタイ** | japanese necktie |
+| 99 | **ペルビアンネクタイ** | peruvian necktie |
+| 100 | **リアネイキドチョーク** | rear naked choke / rnc / mata leao / 裸絞め / 裸絞 / リアネイキド / マタレオン |
+| 101 | **ボーアンドアロー** | bow and arrow / 弓矢絞め |
+| 102 | **クロスチョーク** | cross choke / cross collar choke / 十字絞め |
+| 103 | **ループチョーク** | loop choke |
+| 104 | **エゼキエル** | ezekiel / ezequiel / 袖車 |
+| 105 | **ベースボールチョーク** | baseball choke / baseball bat choke / ベースボールバットチョーク |
+| 106 | **ペーパーカッター** | paper cutter |
+| 107 | **ノースサウスチョーク** | north south choke |
+| 108 | **ショートチョーク** | short choke |
+| 109 | **ラペルチョーク** | lapel choke |
+| 110 | **ゴゴプラッタ** | gogoplata |
+| 111 | **ツイスター** | twister |
+| 112 | **ネッククランク** | neck crank / ネックロック |
+| 113 | **リストロック** | wrist lock / wristlock / 手首関節 |
+| 114 | **バイセップスライサー** | bicep slicer / biceps slicer / bicep crush / バイセップススライサー |
+| 115 | **カーフスライサー** | calf slicer / calf crush / カーフクラッシュ |
+| 116 | **バナナスプリット** | banana split |
+| 117 | **エレクトリックチェア** | electric chair |
 
 ## レッグロック（足関節）
 
 | # | 代表表記 | 同じものの別の書き方 |
 |---|---|---|
-| 116 | **レッグロック** | leg lock / leglock / 足関節 / アシカン |
-| 117 | **ヒールフック** | heel hook / heelhook |
-| 118 | **インサイドヒールフック** | inside heel hook / inside heelhook / インサイドヒール |
-| 119 | **アウトサイドヒールフック** | outside heel hook / outside heelhook / アウトサイドヒール |
-| 120 | **ニーバー** | kneebar / knee bar / 膝十字 |
-| 121 | **トーホールド** | toe hold / toehold |
-| 122 | **アンクルロック** | ankle lock / straight ankle / footlock / foot lock / achilles lock / フットロック / アキレス腱固め |
-| 123 | **エスティマロック** | estima lock / estima |
-| 124 | **サドル** | saddle / 411 / 4-11 / inside sankaku / インサイドサンカク / honey hole / ハニーホール |
-| 125 | **アシガラミ** | ashi garami / ashigarami / 足絡み |
+| 118 | **レッグロック** | leg lock / leglock / 足関節 / アシカン |
+| 119 | **ヒールフック** | heel hook / heelhook |
+| 120 | **インサイドヒールフック** | inside heel hook / inside heelhook / インサイドヒール |
+| 121 | **アウトサイドヒールフック** | outside heel hook / outside heelhook / アウトサイドヒール |
+| 122 | **ニーバー** | kneebar / knee bar / 膝十字 |
+| 123 | **トーホールド** | toe hold / toehold |
+| 124 | **アンクルロック** | ankle lock / straight ankle / footlock / foot lock / achilles lock / フットロック / アキレス腱固め |
+| 125 | **エスティマロック** | estima lock / estima |
+| 126 | **サドル** | saddle / 411 / 4-11 / inside sankaku / インサイドサンカク / honey hole / ハニーホール |
+| 127 | **アシガラミ** | ashi garami / ashigarami / 足絡み |
 
 ## エスケープ・ディフェンス
 
 | # | 代表表記 | 同じものの別の書き方 |
 |---|---|---|
-| 126 | **エスケープ** | escape / escapes |
-| 127 | **エルボーエスケープ** | elbow escape / knee elbow escape / エルボーニーエスケープ |
-| 128 | **ヒップエスケープ** | hip escape / shrimping / shrimp escape |
-| 129 | **ブリッジアンドロール** | bridge and roll / upa / ブリッジ＆ロール / ウパ |
-| 130 | **グランビーロール** | granby roll / granby / グランビー |
-| 131 | **ヒッチハイカーエスケープ** | hitchhiker escape |
-| 132 | **テクニカルスタンドアップ** | technical stand up / technical standup / テクニカルリフト |
-| 133 | **ガードリテンション** | guard retention / retention / リテンション |
-| 134 | **ガードリカバリー** | guard recovery |
-| 135 | **フレーム** | frame / framing / フレーミング |
-| 136 | **スプロール** | sprawl |
+| 128 | **エスケープ** | escape / escapes |
+| 129 | **エルボーエスケープ** | elbow escape / knee elbow escape / エルボーニーエスケープ |
+| 130 | **ヒップエスケープ** | hip escape / shrimping / shrimp escape |
+| 131 | **ブリッジアンドロール** | bridge and roll / upa / ブリッジ＆ロール / ウパ |
+| 132 | **グランビーロール** | granby roll / granby / グランビー |
+| 133 | **ヒッチハイカーエスケープ** | hitchhiker escape |
+| 134 | **テクニカルスタンドアップ** | technical stand up / technical standup / テクニカルリフト |
+| 135 | **ガードリテンション** | guard retention / retention / リテンション |
+| 136 | **ガードリカバリー** | guard recovery |
+| 137 | **フレーム** | frame / framing / フレーミング |
+| 138 | **スプロール** | sprawl |
 
 ## テイクダウン・立ち技
 
 | # | 代表表記 | 同じものの別の書き方 |
 |---|---|---|
-| 137 | **テイクダウン** | takedown / takedowns |
-| 138 | **スタンディング** | standing / stand up / 立ち技 |
-| 139 | **引き込み** | guard pull / pull guard / pulling guard / プルガード |
-| 140 | **シングルレッグタックル** | single leg takedown / single leg tackle / 片足タックル |
-| 141 | **ダブルレッグ** | double leg takedown / 両足タックル |
-| 142 | **ハイクラッチ** | high crotch |
-| 143 | **ニーピック** | knee pick |
-| 144 | **アンクルピック** | ankle pick |
-| 145 | **アームドラッグ** | arm drag / armdrag |
-| 146 | **カラードラッグ** | collar drag / 襟ドラッグ |
-| 147 | **スナップダウン** | snap down / snapdown |
-| 148 | **ダックアンダー** | duck under / duckunder |
-| 149 | **ロシアンタイ** | russian tie / two on one |
-| 150 | **スープレックス** | suplex |
-| 151 | **内股** | uchi mata / uchimata |
-| 152 | **大外刈り** | osoto gari / osotogari / 大外刈 |
-| 153 | **大内刈り** | ouchi gari / ouchigari / 大内刈 |
-| 154 | **小内刈り** | kouchi gari / kouchigari / 小内刈 |
-| 155 | **背負投** | seoi nage / seoinage / 背負い投げ |
-| 156 | **一本背負い** | ippon seoi nage / ippon seoinage / 一本背負 |
-| 157 | **巴投げ** | tomoe nage / tomoenage / 巴投 |
-| 158 | **払腰** | harai goshi / haraigoshi / 払い腰 |
-| 159 | **体落** | tai otoshi / taiotoshi / 体落とし |
-| 160 | **肩車** | kata guruma / fireman carry / fireman's carry / ファイヤーマンズキャリー |
+| 139 | **テイクダウン** | takedown / takedowns |
+| 140 | **スタンディング** | standing / stand up / 立ち技 |
+| 141 | **引き込み** | guard pull / pull guard / pulling guard / プルガード |
+| 142 | **シングルレッグタックル** | single leg takedown / single leg tackle / 片足タックル |
+| 143 | **ダブルレッグ** | double leg takedown / 両足タックル |
+| 144 | **ハイクラッチ** | high crotch |
+| 145 | **ニーピック** | knee pick |
+| 146 | **アンクルピック** | ankle pick |
+| 147 | **アームドラッグ** | arm drag / armdrag |
+| 148 | **カラードラッグ** | collar drag / 襟ドラッグ |
+| 149 | **スナップダウン** | snap down / snapdown |
+| 150 | **ダックアンダー** | duck under / duckunder |
+| 151 | **ロシアンタイ** | russian tie / two on one |
+| 152 | **スープレックス** | suplex |
+| 153 | **内股** | uchi mata / uchimata |
+| 154 | **大外刈り** | osoto gari / osotogari / 大外刈 |
+| 155 | **大内刈り** | ouchi gari / ouchigari / 大内刈 |
+| 156 | **小内刈り** | kouchi gari / kouchigari / 小内刈 |
+| 157 | **背負投** | seoi nage / seoinage / 背負い投げ |
+| 158 | **一本背負い** | ippon seoi nage / ippon seoinage / 一本背負 |
+| 159 | **巴投げ** | tomoe nage / tomoenage / 巴投 |
+| 160 | **払腰** | harai goshi / haraigoshi / 払い腰 |
+| 161 | **体落** | tai otoshi / taiotoshi / 体落とし |
+| 162 | **肩車** | kata guruma / fireman carry / fireman's carry / ファイヤーマンズキャリー |
 
 ## そのほかよく使う言葉
 
 | # | 代表表記 | 同じものの別の書き方 |
 |---|---|---|
-| 161 | **バックテイク** | back take / taking the back / バックを取る |
-| 162 | **スクランブル** | scramble |
-| 163 | **グリップブレイク** | grip break / grip breaking / グリップブレイキング |
-| 164 | **ノーギ** | no gi / nogi / no-gi / ノーギー |
+| 163 | **バックテイク** | back take / taking the back / バックを取る |
+| 164 | **スクランブル** | scramble |
+| 165 | **シートベルト** | seatbelt / seat belt |
+| 166 | **コンバットベース** | combat base |
+| 167 | **パンツグリップ** | pants grip |
+| 168 | **グリップブレイク** | grip break / grip breaking / グリップブレイキング / グリップカット / grip cut |
+| 169 | **ノーギ** | no gi / nogi / no-gi / ノーギー |
