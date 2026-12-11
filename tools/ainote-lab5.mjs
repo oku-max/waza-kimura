@@ -35,10 +35,14 @@ const TIERS = {
   // C（2026-12-11 オーナー決定「Haiku 一本で、多少スカスカでも間違いがない方がいい」）: 全部 Haiku。講師が言ったことだけを出典（項目の番号）つきで書き、
   //   点検は文ごとに「その文が引いた項目とその引用」だけで確かめる。抜き出しの点検は主語に加えて「引用と合っているか」も見る。例え・補足（{{ }}）は無し
   C: { ex: ['haiku', 'medium'], rc: ['haiku', 'medium'], wr: ['haiku', 'high'], ck: ['haiku', 'medium'], strict: true },
+  // D（2026-12-12 オーナー「嘘が5分あたり1個以下・Haiku だけ・しょぼくていいが嘘は無し」）: C から、嘘の入り口を減らすものだけ変える。
+  //   抜き出しは訳さない（講師の言葉を字幕の言語のまま写す）／日本語にするのは書く段の1回だけ／点検は日本語の文を講師の原文と直に比べる／
+  //   主語を直すための役の点検は無くす（訳さないので要らない）／書く段の考える量は medium
+  D: { ex: ['haiku', 'medium'], rc: null, wr: ['haiku', 'medium'], ck: ['haiku', 'medium'], strict: true, raw: true },
 };
 const TIER = TIERS[opt.tier];
-if (!TIER) { console.log('--tier は A・B・C'); process.exit(1); }
-const STRICT = !!TIER.strict;
+if (!TIER) { console.log('--tier は A・B・C・D'); process.exit(1); }
+const STRICT = !!TIER.strict, RAW = !!TIER.raw;
 
 // ── 字幕 ──
 const fmt = s => { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -73,7 +77,6 @@ function rolesBlock() {
   return `主語（誰が動くか）の決まり：
 ・この動画の2人は「講師」（説明している人）と「受けの人」（技を受ける相手）。文の主語はこの2つだけで書く。「トップ」「ボトム」「自分」「相手」「私」「僕」「こちら」を主語に使わない。
 ・字幕の 僕・私・こっち・I・me・my は講師。受け・受けの人・相手・he・she・名前で呼ばれた人は受けの人。
-・講師が受けの側を演じて見せている場面（「今は自分が下の人」「こうすると自分が倒れる」のように、受けの人の動きを自分の体でやって見せる所）では、I・僕 は演じている役（受けの人）の動きとして書く。
 ・誰の動きか字幕で確かめられなければ、主語を補わない。${positions.length ? `
 講師の位置（映像から・動画の経過時間）：
 ${positions.map(posLine).join('\n')}
@@ -107,6 +110,20 @@ const PROMPTS = {
 ${rolesBlock()}${glossBlock()}
 字幕：
 ${b.text}`,
+  // ① 抜き出し（D）: 訳さない・言い換えない。講師の言葉を字幕の言語のまま写す
+  exRaw: b => `下に柔術の教則動画の字幕（担当の部分とその前後）があります。あなたの担当は ${b.a}〜${b.b || '最後'} の部分だけです。
+その部分で講師が言っていることを、1項目ずつ抜き出してください。訳さない・言い換えない・まとめない。字幕の言語のまま、講師の言葉を写します。前後は、どこからどこまでが1つの話かをつかむためだけに読む。
+・1項目＝講師が言った1つのこと（やり方の1手順／原則／理由／条件／失敗例／例外）。
+・say：その部分の講師の言葉を、字幕からそのまま写す（1〜2文）。言い淀み（uh・um・you know・えー・あの）と言い直しだけ落とす。語を足さない・入れ替えない・訳さない。
+・日本語の字幕は音声認識なので誤字がある。技名・用語の誤字は、文脈で確かに分かるときだけ直す。意味が取れない所は項目にしない（少なくてよい）。
+・講師が言い直した・撤回した所は、最後の言い方だけを写す。
+・質疑応答は、質問の言葉も同じ項目に入れる。
+・kind：手順（やり方・動きの順番）／原則（考え方・概念・なぜ）／失敗（やってはいけないこと・よくある誤り）／但し書き（例外・条件）／雑談（あいさつ・宣伝・技の中身でないもの）。
+・t, e：区間。行頭の m:ss をそのまま写す（5〜30秒）。
+・出力は JSON のみ：{"items":[{"say":"","kind":"","t":"m:ss","e":"m:ss"}]}
+
+字幕：
+${b.text}`,
   // ①' 役の点検（lab4 の段。誰が動いたかだけを見て、合わなければ直す。消すのは決められないときだけ）
   rc: b => STRICT ? `下は柔術の教則動画から抜き出した項目です。各項目について、文（ja）がその引用（原文）と合っているかを、字幕で確かめてください。
 各項目について次を書く：
@@ -137,14 +154,14 @@ ${b.win}`,
   wr: b => `あなたは柔術の指導経験が豊富なコーチです。学ぶ人のための「解説ノート」を書いてください。要約ではありません。道場の先輩が横で解説してくれるような、咀嚼したノートです。
 
 材料は2つだけ：
-・講師が言ったことの一覧（字幕から抜き出し、確かめたもの。番号つき）
+・講師が言ったことの一覧（${RAW ? '講師の言葉を字幕の言語のまま写したもの。番号つき。日本語にするのはあなたの仕事で、主語・条件・程度（often・usually・might・if／〜が多い・〜こともある などの強さ）を変えずに日本語にする' : '字幕から抜き出し、確かめたもの。番号つき'}）
 ・字幕（時刻と細部の確認用）
 
 書き方：
 ・title：章の核を一言で。20字まで。話題の名前ではなく主張にする。「です・ます」で終えない。
 ・lead：${STRICT ? 'この章の核心を1〜2文。一覧の項目の言い換えだけで書く（「意外な点」のような評価は書かない）。' : 'この章の核心・意外な点を1〜2文。'}要の語は **語** で囲む。
 ・table：講師が場面（相手の動き・状況）ごとにやり方を変えて話しているときだけ、場面ごとの表にする（列は「場面 → とる形 → なぜ」）。行は講師が話した場面だけ。${STRICT ? '「なぜ」は講師が言った理由だけ。言っていなければその欄は空（""）にする。各行の最後の欄の終わりに、その行のもとにした項目の番号を [3] の形で付ける。' : ''}無ければ null。by は "ai"。
-・sections：${b.nSec}パート前後。1パート＝1つのまとまった教え（原則、または1つの技の流れ）。並びは理解しやすい順。
+・sections：${RAW ? '最大' + b.nSec + 'パート' : b.nSec + 'パート前後'}。1パート＝1つのまとまった教え（原則、または1つの技の流れ）。並びは理解しやすい順。
   name：そのパートの中身を、学ぶ人がそのまま実行できる言い切りで（「〜する」「〜しない」。命令形・呼びかけは使わない）。**name は、そのパートの body に書いた中身だけを言う**（body に無いことを見出しにしない）。
   body：3〜5文の、つながった文章（箇条書きにしない）。何をするか・なぜそうなるか・間違えるとどうなるか。${STRICT ? '因果（だから・ため・ので）は、一覧の項目に理由が書かれているときだけ。' : '文と文を「だから」「そうすると」「ただし」でつなぐ。'}
 ${STRICT ? `    使ってよい事実は一覧の項目だけ。各文の終わりに、その文のもとにした項目の番号を [3] や [7,8] の形で付ける。番号を付けられない文（一覧に無いこと）は書かない。
@@ -169,7 +186,7 @@ ${b.cl}
 字幕：
 ${b.text}`,
   // ③ 点検（変えること2: 直す。消すのは直した文を作れないときだけ。「迷ったら drop」は無い。主語は抜き出し・映像の上下と合うかを見る）
-  ck: b => STRICT ? `あなたは柔術の解説ノートの事実確認係です。下の「パート」の各項目を、その項目が引いた「材料」（番号つき・講師の言葉の引用つき）だけで確かめてください。字幕は、材料の前後の様子を見るためだけに使います。
+  ck: b => STRICT ? `あなたは柔術の解説ノートの事実確認係です。下の「パート」の各項目を、その項目が引いた「材料」（番号つき・講師の言葉の引用つき）だけで確かめてください。字幕は、材料の前後の様子を見るためだけに使います。${RAW ? '\n材料は講師の言葉そのまま（英語の動画なら英語）です。日本語の文が、材料の言葉と同じことを言っているかを1文ずつ比べます。often・usually・might・if（〜が多い・〜こともある・もし〜なら）が落ちて言い切りになっていないか、I・you・he・she が誰かも見ます。' : ''}
 各項目について：
 ・ok：材料の内容と合っている（言い換えは可）。
 ・fix：主語（講師か受けの人か）・左右・上下・順序・条件・体の部位・程度（断定・強め）が材料と違う、または材料に無いこと（理由・場面・効果・評価）が入っている。from に元の文、why に問題、fix に材料の言い方に合わせて直した文を書く（材料に無い部分は外す）。
@@ -271,16 +288,16 @@ const CH = Math.max(90, Math.ceil(dur / 16));
 const chunks = [];
 for (let i = 0; i < cues.length;) { const a = cues[i].t; let j = i; while (j < cues.length && cues[j].t < a + CH) j++; chunks.push([i, j]); i = j; }
 const exs = await Promise.all(chunks.map(([i, j], k) => { const a = cues[i].t, b = j < cues.length ? cues[j].t : null;
-  return ask('ex', '抜き出し' + (k + 1), PROMPTS.ex({ a: fmt(a), b: b == null ? '' : fmt(b), text: span(a - 180, (b == null ? 1e9 : b) + 180) })); }));
+  return ask('ex', '抜き出し' + (k + 1), PROMPTS[RAW ? 'exRaw' : 'ex']({ a: fmt(a), b: b == null ? '' : fmt(b), text: span(a - 180, (b == null ? 1e9 : b) + 180) })); }));
 const seen = new Set();
-let claims = exs.flatMap(x => (x && Array.isArray(x.items) ? x.items : [])).filter(c => c && c.ja && c.kind !== '雑談' && !isNaN(tsec(c.t)))
+let claims = exs.flatMap(x => (x && Array.isArray(x.items) ? x.items : [])).map(c => RAW && c ? { ja: String(c.say || '').trim(), quote: '', kind: c.kind, t: c.t, e: c.e } : c).filter(c => c && c.ja && c.kind !== '雑談' && !isNaN(tsec(c.t)))
   .filter(c => { const k = String(c.quote || c.ja).toLowerCase().replace(/[\s、。,.!?「」『』（）()\-—…]/g, '').slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; })
   .sort((x, y) => tsec(x.t) - tsec(y.t));
 if (!claims.length) throw new Error('講師が言ったことを字幕から抜き出せませんでした');
 const nClaims0 = claims.length;
 // ①' 役の点検（区切りごとに同時に）: 誰が動いたかだけを確かめ、直す／決められなければ消す
 const rcLog = [];
-{
+if (TIER.rc) {
   const groups = chunks.map(([i, j]) => { const a = cues[i].t, b = j < cues.length ? cues[j].t : 1e9; return claims.map((c, n) => ({ n, c })).filter(({ c }) => tsec(c.t) >= a && tsec(c.t) < b); }).filter(g => g.length);
   const vs = await Promise.all(groups.map((g, k) => { const ts = g.map(({ c }) => tsec(c.t));
     return ask('rc', '役の点検' + (k + 1), PROMPTS.rc({ items: g.map(({ n, c }) => `${n + 1}. [${c.t}] ${c.ja}　原文 "${c.quote || ''}"`).join('\n'), win: span(Math.min(...ts) - 60, Math.max(...ts) + 60) })).catch(e => ({ v: [], err: e.message })); }));
@@ -290,7 +307,7 @@ const rcLog = [];
     else if (x.r === 'drop') { rcLog.push({ id: x.id, who: x.who, from: c.ja, to: '（消した）' }); drop.add(c); } }));
   claims = claims.filter(c => !drop.has(c));
 }
-const cl = claims.map((c, i) => `${i + 1}. （${c.kind}）${c.ja}　${c.t}–${c.e}　原文 "${c.quote || ''}"`).join('\n');
+const cl = claims.map((c, i) => `${i + 1}. （${c.kind}）${c.ja}　${c.t}–${c.e}${c.quote ? `　原文 "${c.quote}"` : ''}`).join('\n');
 const tEx = (Date.now() - T0) / 1000;
 
 // ── ② 書く（範囲全体を1回で） ──
@@ -329,9 +346,29 @@ function splitSrc(t) {
   return res.filter(x => x.text);
 }
 const stripSrc = t => { const r = splitSrc(t); return { text: r.map(x => x.text).join(''), src: [...new Set(r.flatMap(x => x.src))] }; };
-const matLines = ids => ids.map(n => `${n}. （${claims[n - 1].kind}）${claims[n - 1].ja}　${claims[n - 1].t}–${claims[n - 1].e}　原文 "${claims[n - 1].quote || ''}"`).join('\n');
+const matLines = ids => ids.map(n => `${n}. （${claims[n - 1].kind}）${claims[n - 1].ja}　${claims[n - 1].t}–${claims[n - 1].e}${claims[n - 1].quote ? `　原文 "${claims[n - 1].quote}"` : ''}`).join('\n');
+// 表・よくある失敗・理解チェックもまとめて点検（同じ決まり: 直す・直せなければ消す）
+const rowsIn = (draft.table && Array.isArray(draft.table.rows) ? draft.table.rows : []).map(r => (Array.isArray(r) ? r : (r && r.c) || []).map(c => stripSrc(String(c == null ? '' : c))));
+const rows0 = rowsIn.map(r => r.map(c => c.text));
+const rowSrc = rowsIn.map(r => [...new Set(r.flatMap(c => c.src))]);
+const pit0 = STRICT ? [] : (Array.isArray(draft.pitfalls) ? draft.pitfalls : []).map(p => stripSrc(p));
+const chk0 = STRICT ? [] : (Array.isArray(draft.check) ? draft.check : []).map(q => ({ q: stripSrc(q && q.q).text, a: stripSrc(q && q.a) }));
+const extra = [...rows0.map((r, i) => ({ id: 't' + (i + 1), text: r.join(' ／ ') + (STRICT && rowSrc[i].length ? ` ← ${rowSrc[i].join(',')}` : '') })),
+  ...pit0.map((p, i) => ({ id: 'p' + (i + 1), text: p.text + (STRICT && p.src.length ? ` ← ${p.src.join(',')}` : '') })),
+  ...chk0.map((q, i) => ({ id: 'q' + (i + 1), text: `問い：${q.q}　答え：${q.a.text}` + (STRICT && q.a.src.length ? ` ← ${q.a.src.join(',')}` : '') }))];
+const extraLog = [];
+let rows = rows0, pitfalls = pit0.map(p => p.text), check = chk0.map(q => ({ q: q.q, a: q.a.text }));
+const extraP = (async () => { if (!extra.length) return;
+  const citedX = [...new Set([...rowSrc.flat(), ...pit0.flatMap(p => p.src), ...chk0.flatMap(q => q.a.src)])];
+  const matX = STRICT ? matLines(citedX.length ? citedX : claims.map((_, i) => i + 1)) : cl;
+  let ex2 = { v: [] }; try { ex2 = await ask('ck', '点検（表・失敗・問い）', PROMPTS.ck({ items: extra.map(x => `${x.id}: ${x.text}`).join('\n'), mat: matX, win: ALL })); } catch (e) { ex2 = { v: [], err: e.message }; }
+  const m2 = new Map((Array.isArray(ex2.v) ? ex2.v : []).map(x => [x && x.id, x]));
+  rows = rows0.map((r, i) => { const t = applyV(m2, 't' + (i + 1), r.join(' ／ '), extraLog); if (!t) return null; const parts = t.split(' ／ '); return parts.length === r.length ? parts : r; }).filter(Boolean);
+  pitfalls = pitfalls.map((p, i) => stripSrc(applyV(m2, 'p' + (i + 1), p, extraLog)).text).filter(Boolean);
+  check = check.map((q, i) => { const t = applyV(m2, 'q' + (i + 1), `問い：${q.q}　答え：${q.a}`, extraLog); if (!t) return null; const mm = t.match(/^問い：([\s\S]*?)　答え：([\s\S]*)$/); return mm ? { q: mm[1].trim(), a: stripSrc(mm[2]).text } : q; }).filter(Boolean);
+})();
 let noSrc = 0;
-const checked = await Promise.all(secsIn.map(async (s, k) => {
+const checkedP = Promise.all(secsIn.map(async (s, k) => {
   const bodyS = splitSrc(s.body);
   if (STRICT) noSrc += bodyS.filter(x => !x.src.length).length;
   const cited = [...new Set(bodyS.flatMap(x => x.src))];
@@ -347,26 +384,8 @@ const checked = await Promise.all(secsIn.map(async (s, k) => {
   out.clips = (Array.isArray(s.clips) ? s.clips : []).map((c, i) => { const t = applyV(m, 'c' + (i + 1), `${c[0]}–${c[1]} ${c[2] || ''}`, changes); if (!t) return null; return [c[0], c[1], t.replace(/^\S+–\S+\s*/, '')]; }).filter(Boolean);
   return out;
 }));
-// 表・よくある失敗・理解チェックもまとめて点検（同じ決まり: 直す・直せなければ消す）
-const rowsIn = (draft.table && Array.isArray(draft.table.rows) ? draft.table.rows : []).map(r => (Array.isArray(r) ? r : (r && r.c) || []).map(c => stripSrc(String(c == null ? '' : c))));
-const rows0 = rowsIn.map(r => r.map(c => c.text));
-const rowSrc = rowsIn.map(r => [...new Set(r.flatMap(c => c.src))]);
-const pit0 = STRICT ? [] : (Array.isArray(draft.pitfalls) ? draft.pitfalls : []).map(p => stripSrc(p));
-const chk0 = STRICT ? [] : (Array.isArray(draft.check) ? draft.check : []).map(q => ({ q: stripSrc(q && q.q).text, a: stripSrc(q && q.a) }));
-const extra = [...rows0.map((r, i) => ({ id: 't' + (i + 1), text: r.join(' ／ ') + (STRICT && rowSrc[i].length ? ` ← ${rowSrc[i].join(',')}` : '') })),
-  ...pit0.map((p, i) => ({ id: 'p' + (i + 1), text: p.text + (STRICT && p.src.length ? ` ← ${p.src.join(',')}` : '') })),
-  ...chk0.map((q, i) => ({ id: 'q' + (i + 1), text: `問い：${q.q}　答え：${q.a.text}` + (STRICT && q.a.src.length ? ` ← ${q.a.src.join(',')}` : '') }))];
-const extraLog = [];
-let rows = rows0, pitfalls = pit0.map(p => p.text), check = chk0.map(q => ({ q: q.q, a: q.a.text }));
-if (extra.length) {
-  const citedX = [...new Set([...rowSrc.flat(), ...pit0.flatMap(p => p.src), ...chk0.flatMap(q => q.a.src)])];
-  const matX = STRICT ? matLines(citedX.length ? citedX : claims.map((_, i) => i + 1)) : cl;
-  let ex2 = { v: [] }; try { ex2 = await ask('ck', '点検（表・失敗・問い）', PROMPTS.ck({ items: extra.map(x => `${x.id}: ${x.text}`).join('\n'), mat: matX, win: ALL })); } catch (e) { ex2 = { v: [], err: e.message }; }
-  const m2 = new Map((Array.isArray(ex2.v) ? ex2.v : []).map(x => [x && x.id, x]));
-  rows = rows0.map((r, i) => { const t = applyV(m2, 't' + (i + 1), r.join(' ／ '), extraLog); if (!t) return null; const parts = t.split(' ／ '); return parts.length === r.length ? parts : r; }).filter(Boolean);
-  pitfalls = pitfalls.map((p, i) => stripSrc(applyV(m2, 'p' + (i + 1), p, extraLog)).text).filter(Boolean);
-  check = check.map((q, i) => { const t = applyV(m2, 'q' + (i + 1), `問い：${q.q}　答え：${q.a}`, extraLog); if (!t) return null; const mm = t.match(/^問い：([\s\S]*?)　答え：([\s\S]*)$/); return mm ? { q: mm[1].trim(), a: stripSrc(mm[2]).text } : q; }).filter(Boolean);
-}
+const checked = await checkedP;
+await extraP;
 const tCk = (Date.now() - T0) / 1000;
 
 // ── 1文だけになったパートは隣にまとめる（前のパートへ・先頭なら次へ）。本文が空になったパートは消す ──
@@ -419,10 +438,10 @@ console.log(`${opt.tier}: ${fmt(wall)}・入力 ${inTok}・出力 ${outTok}・$$
 function mock(prompt, model) {
   const J = o => ({ text: JSON.stringify(o), inT: 1000, outT: 200, used: model, cost: 0 });
   if (prompt.startsWith('下に柔術の教則動画の字幕')) { const a = prompt.match(/担当は (\S+)〜/)[1]; const s = tsec(a);
-    return J({ items: [{ ja: 'トップは右足を前に出します。', quote: 'q1', kind: '手順', t: fmt(s), e: fmt(s + 10) }, { ja: '講師は左足を差し込みます。', quote: 'q2', kind: '手順', t: fmt(s + 10), e: fmt(s + 20) }, { ja: 'こんにちは', quote: 'hi', kind: '雑談', t: fmt(s), e: fmt(s) }] }); }
+    return J({ items: [{ say: 'トップは右足を前に出します。', ja: 'トップは右足を前に出します。', quote: 'q1', kind: '手順', t: fmt(s), e: fmt(s + 10) }, { say: '講師は左足を差し込みます。', ja: '講師は左足を差し込みます。', quote: 'q2', kind: '手順', t: fmt(s + 10), e: fmt(s + 20) }, { say: 'こんにちは', ja: 'こんにちは', quote: 'hi', kind: '雑談', t: fmt(s), e: fmt(s) }] }); }
   if (prompt.startsWith('下は柔術の教則動画から抜き出した項目')) { const ids = [...prompt.matchAll(/^(\d+)\. \[/gm)].map(m => +m[1]);
     return J({ v: ids.map(id => (id % 2 ? { id, who: '受けの人', r: 'fix', fix: '受けの人は右足を前に出します。' } : { id, who: '講師', r: 'ok', fix: '' })) }); }
-  if (prompt.startsWith('あなたは柔術の指導経験が豊富なコーチ')) { const n = +prompt.match(/sections：(\d+)パート/)[1];
+  if (prompt.startsWith('あなたは柔術の指導経験が豊富なコーチ')) { const n = +prompt.match(/sections：(?:最大)?(\d+)パート/)[1];
     return J({ title: '題', lead: '導入', table: { by: 'ai', cols: ['場面', '形', 'なぜ'], rows: [['A', 'B', 'C'], ['D', 'E', 'F']] },
       sections: Array.from({ length: n }, (_, i) => ({ name: '見出し' + (i + 1), body: i === 1 ? '一文だけです。' + (/番号を付けられない文/.test(prompt) ? ' [1]' : '') : /番号を付けられない文/.test(prompt) ? 'トップは右足を前に出します。[1] 講師は左足を差し込みます。[2]そうすると崩れます[1,2]。' : 'トップは右足を前に出します。講師は左足を差し込みます。そうすると崩れます。', clips: [['0:00', '0:10', '札' + (i + 1)]], from: [1, 2] })),
       pitfalls: ['やりがち → こうなる [2]', 'もう1つ → こうなる'], check: [{ q: '問い1', a: '答え1 [1]' }] }); }

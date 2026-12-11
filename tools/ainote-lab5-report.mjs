@@ -10,14 +10,14 @@ const [dir, outPath] = pos;
 if (!dir || !outPath) { console.log('使い方: node tools/ainote-lab5-report.mjs <結果のディレクトリ> <出力.html> [--title 動画名]'); process.exit(1); }
 const rd = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 const T = {};
-const KS = ['A', 'B', 'C'].filter(k => fs.existsSync(path.join(dir, k, 'note.json')) || fs.existsSync(path.join(dir, k, 'error.txt')));
+const KS = ['A', 'B', 'C', 'D'].filter(k => fs.existsSync(path.join(dir, k, 'note.json')) || fs.existsSync(path.join(dir, k, 'error.txt')));
 for (const k of KS) T[k] = { note: rd(path.join(dir, k, 'note.json')), judge: rd(path.join(dir, k, 'judge.json')), err: fs.existsSync(path.join(dir, k, 'error.txt')) ? fs.readFileSync(path.join(dir, k, 'error.txt'), 'utf8') : '' };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rich = s => esc(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="add" title="講師が言っていない補足">$1</span>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const fmt = s => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const usd = x => `$${(Number(x) || 0).toFixed(3)}`;
 const name = title || (T.A.note && T.A.note.name) || (T.B.note && T.B.note.name) || path.basename(dir);
-const LABEL = { A: 'A：全部 Haiku', B: 'B：抜き出しと役の点検だけ Sonnet、書く・点検は Haiku', C: 'C：全部 Haiku・講師が言ったことだけを出典つきで書く・点検は出典と突き合わせ・例えと補足なし' };
+const LABEL = { A: 'A：全部 Haiku', B: 'B：抜き出しと役の点検だけ Sonnet、書く・点検は Haiku', C: 'C：全部 Haiku・講師が言ったことだけを出典つきで書く・点検は出典と突き合わせ・例えと補足なし', D: 'D：全部 Haiku・抜き出しは訳さず講師の言葉のまま・日本語にするのは書く段だけ・点検は原文と直に比べる' };
 
 function statRows() {
   const rows = [];
@@ -29,7 +29,7 @@ function statRows() {
   add('抜き出した項目', n => `${n.stats.nClaims0} → ${n.stats.nClaims}（役の点検で直し ${n.stats.rcFixed}・消し ${n.stats.rcDropped}）`);
   add('パート', n => `下書き ${n.stats.secDraft} → ${n.stats.secFinal}（本文が空で消えた ${n.stats.secEmpty}）`);
   add('1文だけのパート', n => `点検の後 ${n.stats.singleBefore} → まとめた後 ${n.stats.singleAfter}（まとめた数 ${n.stats.merged}）`);
-  add('点検（本文・見出し・札・表・失敗・問い）', n => `直し ${n.stats.ckFixed}・消し ${n.stats.ckDropped}` + (n.stats.noSrc != null && n.tier === 'C' ? `・出典の無い文 ${n.stats.noSrc}` : ''));
+  add('点検（本文・見出し・札・表・失敗・問い）', n => `直し ${n.stats.ckFixed}・消し ${n.stats.ckDropped}` + (n.stats.noSrc != null && (n.tier === 'C' || n.tier === 'D') ? `・出典の無い文 ${n.stats.noSrc}` : ''));
   add('採点: 字幕との食い違い（本文／補足）', (n, j) => j && j.sum ? `${j.sum.errBase} ／ ${j.sum.errExtra}` : '未採点');
   add('採点: 誰が動いたかの取り違え', (n, j) => j && j.sum ? String(j.sum.swaps) : '未採点');
   add('採点: 見出しと中身の不一致', (n, j) => j && j.sum ? String(j.sum.heads) : '未採点');
