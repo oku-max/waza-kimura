@@ -388,7 +388,10 @@
   // AI の生の返事（画面の中だけ・オーナーが見てコピーするため）。動画id → 範囲のキー → { text, model, usage, cost, at, err }
   const raws = {};
   // 型ごとの描き方（見本 index2＝手順・index3＝理論から移した。引き継ぎ書の「ノートの型」）
-  const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map(x => `<li><span ${U}>${rich(x.text)}</span>${chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
+  // v53.261（オーナー「同じループが２つ３つ連続ででてくる意味ねーだろ」）: 続く行が同じ区間なら、札はその続きの最後の行に1つだけ。
+  // 時刻は根拠にした字幕の区間なので、1つの区間から何文も書くと同じ区間が並ぶ（文ごとの細かい時刻は字幕に無い）。描き方だけ・保存は変えない
+  const sameR = (x, y) => { const a = loopOf(x && x.t, x && x.e), b = loopOf(y && y.t, y && y.e); return !!a && !!b && a[0] === b[0] && a[1] === b[1]; };
+  const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map((x, i) => `<li><span ${U}>${rich(x.text)}</span>${sameR(x, arr[i + 1]) ? '' : chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
   const clipRow = arr => arr && arr.length ? `<div class="an-clips">${arr.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : '';
   const box = (lb, txt, cls) => txt ? `<div class="${cls || 'an-why'}"><b>${lb}</b><span ${U}>${rich(txt)}</span></div>` : '';
   function secHTML(id, s, i, n, key) {
@@ -495,19 +498,9 @@
       if (parts.length) {
         const groups = [];
         parts.forEach(p => { const g = baseOfKey(p.key); const x = groups.find(o => o.g === g); if (x) x.ps.push(p); else groups.push({ g, ps: [p] }); });
-        h += groups.map(({ g, ps }) => {
-          ps.sort((x, y) => MORDER.indexOf(mOfKey(x.key)) - MORDER.indexOf(mOfKey(y.key)));
-          const cur = ps.find(p => p.key === mtab[id + '|' + g]) || ps[0];
-          const mOf = p => mOfKey(p.key);
-          // v53.224（オーナー「どこに切り替えボタンがあるんだ」）: 片方しか無い範囲にも「Flash ｜ Pro」を出し、無い方は押すとその範囲をそのモデルで作る
-          // v53.249: 「◯◯で作る」は今の作り方（split）だけ。前のモデルで作った解説は、あるものだけ切り替えで出す
-          const btns = MORDER.map(m => {
-            const p = ps.find(x => mOf(x) === m);
-            return p ? `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${MODELS[m]}</button>`
-              : m === 'split' ? `<button type="button" class="an-mt-make" data-an-mk="${cur.key}|${m}" ${busy ? 'disabled' : ''}>${MODELS[m]}で作る</button>` : '';
-          }).join('');
-          const note = ps.length > 1 ? '同じ範囲を複数の作り方で作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
-          return `<div class="an-mtabs">${btns}<small>${note}</small>${statHTML(cur)}</div>` + partHTML(id, cur);        }).join('');
+        // v53.261（オーナー「分けて作るってなんだ」「なんにもいらね」）: 作り方の切り替えの行は出さない。
+        // 同じ範囲に前の比べで作った解説が残っていれば、いちばん新しく作ったものだけを出す（ほかは保存したまま・消さない）
+        h += groups.map(({ ps }) => partHTML(id, ps.reduce((x, y) => ((y.at || 0) > (x.at || 0) ? y : x)))).join('');
       }
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
       else if (st && st.load === 'err') h += `<div class="an-empty"><span>解説を読み込めませんでした。</span><button type="button" class="an-btn" data-an-retry>もう一度読み込む</button></div>`;

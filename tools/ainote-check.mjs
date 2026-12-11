@@ -353,6 +353,13 @@ const gdv = await pg.evaluate(() => {
   window.videos.pop();
   return { film: !!box.querySelector('.an-film, .an-shot, img'), steps: box.querySelectorAll('ol.an-steps li').length };
 });
+const dup = await pg.evaluate(() => {
+  const K = window._wkAiNoteKit;
+  const n = K.normNote({ title: 't', sections: [{ type: 'procedure', name: '技', steps: [['一', '2:57', '3:09'], ['二', '2:57', '3:09'], ['三', '2:57', '3:09'], ['四', '3:20', '3:30'], ['五', '2:57', '3:09']] }] }, { dur: 600 });
+  const box = document.createElement('div'); box.innerHTML = K.partHTML('AAAAAAAAAAA', { key: 'all', note: n });
+  return [...box.querySelectorAll('ol.an-steps li')].map(li => li.querySelector('[data-an-lp]')?.dataset.anLp || '');
+});
+ck('続く行が同じ区間なら、札は続きの最後の行に1つだけ（v53.261・オーナー「同じループが２つ３つ連続ででてくる意味ねーだろ」）', JSON.stringify(dup) === JSON.stringify(['', '', '177|189', '200|210', '177|189']), dup);
 ck('絵は出さない（v53.211・オーナー「じゃあ絵はいらない」）・手順はそのまま', !gdv.film && gdv.steps === 2 && !(await pg.evaluate(() => 'shotsOf' in window._wkAiNoteKit || 'shotAt' in (window._vpNoteKit || {}))), gdv);
 const t14 = await pg.evaluate(() => {
   const K = window._wkAiNoteKit;
@@ -425,11 +432,9 @@ const ms16 = await pg.evaluate(() => window.__calls.map(c => c.model).sort().joi
 const d16 = await fsGet('ainote_' + A);
 ck('1回押すと4つを頼み、別々の欄に入る（Flash の動画全体は note・ほかは all_pro／all_haiku／all_sonnet）', r16 && r16.ok && r16.n === 4 && ms16 === 'flash,haiku,pro,sonnet' && d16.note.title === 'flash' && d16.noteModel === 'Flash' && d16.parts.all_pro.note.title === 'pro' && d16.parts.all_pro.model === 'Pro' && d16.parts.all_haiku.note.title === 'haiku' && d16.parts.all_haiku.model === 'Haiku' && d16.parts.all_sonnet.note.title === 'sonnet' && d16.parts.all_sonnet.model === 'Sonnet' && Math.abs(r16.cost - 0.14) < 1e-9, { r16, ms16, keys: Object.keys(d16.parts || {}) });
 ck('ほかの範囲の解説は書き換えない', JSON.stringify(d16.parts.r0_100.note) === flashBefore);
-const tab16 = await pg.evaluate(() => ({ tabs: [...document.querySelector('.an-mtabs').querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent }));
-ck('同じ範囲の4つは1つにまとめて切り替え・最初は Flash・「◯◯で作る」は今の作り方だけ（v53.249）', tab16.tabs.join() === 'Haiku（分けて作る）で作る,Flash*,Pro,Haiku,Sonnet' && tab16.hl === 'flash', tab16);
-await pg.click('.an-mtabs [data-an-mt$="_pro"]'); await wait(150);   // 本物のクリックで（v53.223）
-const tab16b = await pg.evaluate(() => ({ tabs: [...document.querySelector('.an-mtabs').querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), hl: document.querySelector('.an-mtabs + .an-part .an-hl')?.textContent, model: document.querySelector('.an-mtabs + .an-part .an-model')?.textContent }));
-ck('Pro を押すと Pro の解説に切り替わる・データは変えない', tab16b.tabs.join() === 'Haiku（分けて作る）で作る,Flash,Pro*,Haiku,Sonnet' && tab16b.hl === 'pro' && tab16b.model === 'Pro', tab16b);
+// v53.261（オーナー「分けて作るってなんだ」「なんにもいらね」）: 作り方の切り替えの行は出さない。同じ範囲は、いちばん新しく作ったものだけを出す
+const tab16 = await pg.evaluate(() => ({ tabs: document.querySelectorAll('.an-mtabs').length, parts: document.querySelectorAll('.an-part').length, txt: document.querySelector('.vp-an')?.textContent || '' }));
+ck('作り方の切り替えの行は出ない・1つの範囲には解説1つ（作り方の名前も出さない）', tab16.tabs === 0 && tab16.parts === 2 && !/分けて作る|だけです|切り替わります/.test(tab16.txt), tab16);
 // 片方だけ失敗しても、できた方は保存する
 await pg.evaluate(() => { window.__calls.length = 0; window.__reply = body => body.model === 'pro' ? { summary: '' , error: 'Pro は混んでいます' } : { summary: JSON.stringify({ title: 'f2', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.02 }; });
 const r16b = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 'x' }], model: 'both', yes: true, silent: true }), A);
@@ -441,12 +446,10 @@ ck('Pro だけも選べる', !!r16c, r16c);
 await pg.evaluate(() => { window.__reply = body => ({ summary: JSON.stringify({ title: body.model + '-rng', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: 0.01 }); });
 const r16d = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 'x' }], model: 'both', yes: true, silent: true }), A);
 await wait(300);
-const live16 = await pg.evaluate(() => [...document.querySelectorAll('.an-mtabs')].map(t => [...t.querySelectorAll('button')].map(b => b.textContent).join('|')));
-ck('範囲を両方で作った直後（リロードなし）に、その範囲と動画全体の両方に Flash と Pro の切り替えが出る', r16d.ok && r16d.n === 2 && live16.filter(t => /Flash\|Pro/.test(t)).length === 2, { r16d, live16 });
-// v53.224: 片方しか無い範囲にも切り替えを出し、無い方は「◯◯で作る」
+const live16 = await pg.evaluate(() => ({ tabs: document.querySelectorAll('.an-mtabs').length, parts: document.querySelectorAll('.an-part').length }));
+ck('範囲を2つの作り方で作った直後（リロードなし）も、その範囲と動画全体が1つずつ出る（ほかの範囲も消えない）', r16d.ok && r16d.n === 2 && live16.tabs === 0 && live16.parts === 2, { r16d, live16 });
 await pg.evaluate(id => window.wkAiNoteDel(id, 'r0_100', { yes: true }), A); await wait(300);
-const one = await pg.evaluate(() => { const g = [...document.querySelectorAll('.an-mtabs')].find(t => /Proだけ/.test(t.textContent)); return g && [...g.querySelectorAll('button')].map(b => b.textContent + (b.dataset.anMk ? '(make)' : '')); });
-ck('Pro だけの範囲には「今の作り方で作る ｜ Pro」だけが出る（前のモデルで作るボタンは無い・v53.249）', one && one.join() === 'Haiku（分けて作る）で作る(make),Pro', one);
+ck('同じ範囲の1つを消しても、残っている方が出る', await pg.evaluate(() => document.querySelectorAll('.an-part').length === 2));
 
 // v53.238（オーナー「3通りできるようにしろ」）: Haiku 3通りを同時に頼み、別々の欄に入り、かかった時間・料金がその解説と一緒に残って見出しに出る
 await pg.evaluate(() => { window.__calls.length = 0; window.__reply = body => ({ summary: JSON.stringify({ title: body.model + '-h3', sections: [{ name: '原則', body: 'b', clips: [['0:10', '0:20', 'x']] }] }), costUsd: body.model === 'haikum' ? 0.01 : 0.04, usage: { promptTokenCount: 100, candidatesTokenCount: body.model === 'haikum' ? 20000 : 80000 }, timing: [{ step: '1段目', ms: 30000, out: 1 }, { step: '2段目', ms: body.model === 'haikum' ? 60000 : 150000, out: 1 }].concat(body.model === 'haikunr' ? [] : [{ step: '見直し', ms: 90000, out: 1 }]) }); });
@@ -455,8 +458,7 @@ await wait(300);
 const d38 = await fsGet('ainote_' + A);
 const ms38 = await pg.evaluate(() => window.__calls.map(c => c.model).sort().join());
 ck('Haiku 3通り: haiku・haikum・haikunr を頼み、r0_90_haiku／_haikum／_haikunr に入る・時間と料金も残る', r38.ok && r38.n === 3 && ms38 === 'haiku,haikum,haikunr' && d38.parts.r0_90_haiku?.note?.title === 'haiku-h3' && d38.parts.r0_90_haikum?.model === 'Haiku 考え少なめ' && d38.parts.r0_90_haikunr?.model === 'Haiku 見直しなし' && d38.parts.r0_90_haiku.stat.sec === 270 && d38.parts.r0_90_haikunr.stat.sec === 180 && d38.parts.r0_90_haikum.stat.out === 20000 && d38.parts.r0_90_haiku.stat.steps.length === 3, { r38, ms38, keys: Object.keys(d38.parts || {}), st: d38.parts.r0_90_haiku?.stat });
-const tab38 = await pg.evaluate(() => { const g = [...document.querySelectorAll('.an-mtabs')].find(t => /Haiku 考え少なめ/.test(t.textContent) && !/考え少なめで作る/.test(t.textContent)); return g && { tabs: [...g.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), stat: g.querySelector('.an-stat')?.textContent }; });
-ck('切り替えに Haiku の3つが並び、見出しにかかった時間・出力・料金・段ごとの時間が出る', tab38 && tab38.tabs.slice(1, 4).join() === 'Haiku*,Haiku 考え少なめ,Haiku 見直しなし' && /4:30/.test(tab38.stat) && /80,000/.test(tab38.stat) && /\$0\.040/.test(tab38.stat) && /見直し 1:30/.test(tab38.stat), tab38);
+ck('3通り作っても、画面に出るのは1つの範囲につき1つ', await pg.evaluate(() => document.querySelectorAll('.an-mtabs').length === 0));
 
 console.log('⑱ v53.249: 新しい作り方（抜き出し → 骨組み → 土台 → 点検 → 補足）');
 // 段ごとの偽の AI: 抜き出しは区切りの頭の時刻で1項目、点検は「〇〇しない」の文だけ ng、補足は1つ・補足の点検は通す
@@ -480,8 +482,8 @@ ck('段ごとに source:ainote2 で頼む（役 → 抜き出し → 骨組み �
 ck('r0_100_split に入る・点検で ng の文は残らない・雑談は入らない・補足は別枠', !!p18 && p18.model === 'Haiku（分けて作る）' && p18.note.sections[0].type === 'procedure' && p18.note.sections[0].steps.map(x => x.text).join() === '足を上げます。' && p18.note.sections[0].points.length === 1 && p18.note.sections[0].extra === '例えです。' && !JSON.stringify(p18.note).includes('相手を押さない') && !JSON.stringify(p18.note.claims).includes('あいさつ') && /^手順\d+割/.test(p18.note.mix), p18 && p18.note);
 ck('文の時刻は根拠の項目の区間・かかった時間と料金・消した文の数が残る', p18 && p18.note.sections[0].steps[0].t != null && p18.note.sections[0].steps[0].e === p18.note.sections[0].steps[0].t + 10 && p18.stat && p18.stat.dropped === 1 && p18.stat.steps.length === 3 && p18.stat.cost > 0, p18 && { st: p18.stat, s: p18.note.sections[0].steps });
 ck('前に作った解説（ほかの欄）は書き換えない・動画のデータは変えない・動画の保存を呼ばない', JSON.stringify(d18.note) === JSON.stringify(d16c0) && await vids() === vids18 && await saves() === sv18, Object.keys(d18.parts || {}));
-const h18 = await pg.evaluate(() => { const g = document.querySelector('[data-an-mt$="|r0_100_split"]')?.closest('.an-mtabs'); const part = g && g.nextElementSibling; return g && { on: g.querySelector('button.on')?.textContent, x: part?.querySelector('.an-xtra')?.textContent, mix: part?.querySelector('.an-mix')?.textContent, legend: !!part?.querySelector('.an-legend') }; });
-ck('画面: 今の作り方の解説が出て、補足は「補足（AI）」として本文と分けて出る・中身の配合', h18 && h18.on === 'Haiku（分けて作る）' && /補足（AI）例えです。/.test(h18.x || '') && /手順\d+割・原則\d+割/.test(h18.mix || '') && h18.legend, h18);
+const h18 = await pg.evaluate(() => { const part = [...document.querySelectorAll('.an-part')].find(p => p.querySelector('.an-xtra')); return part && { on: 'ok', x: part?.querySelector('.an-xtra')?.textContent, mix: part?.querySelector('.an-mix')?.textContent, legend: !!part?.querySelector('.an-legend') }; });
+ck('画面: 今の作り方の解説が出て、補足は「補足（AI）」として本文と分けて出る・中身の配合', h18 &&  /補足（AI）例えです。/.test(h18.x || '') && /手順\d+割・原則\d+割/.test(h18.mix || '') && h18.legend, h18);
 const noRole18 = await pg.evaluate(() => window.__calls.filter(c => ['ex', 'wr', 'ck'].includes(c.step)).every(c => !c.roles));
 ck('役を決められなければ（v53.259）、抜き出し・土台・点検に役を渡さない（今までの頼み方のまま）', noRole18, null);
 // 役が決まれば（v53.259）、抜き出し・土台・点検に同じ役と場面を渡し、解説に役の名前を残す
