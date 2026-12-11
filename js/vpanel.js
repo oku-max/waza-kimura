@@ -10900,7 +10900,10 @@ export const _chapDivTest = { review: _chapReviewDialog, divAuto: _divAutoDialog
   let tries = 0;
   const go = async () => {
     const tok = window.getDriveTokenIfAvailable?.();
-    if (!(window.wkIsOwner?.() && tok && window.SEARCH_DICT)) { if (++tries < 90) return setTimeout(go, 2000); return say('試し: ログインと Drive の認証が必要です（動画を1本再生してから開き直してください）'); }
+    if (!(window.wkIsOwner?.() && tok && window.SEARCH_DICT)) {
+      // 何を待っているかをすぐ出す（v53.252・前は3分黙っていた。Drive の認証は1時間ほどで切れる）
+      if (tries === 0 || tries === 5) say(!window.wkIsOwner?.() ? '試し: ログインを待っています…' : !tok ? '試し: Drive の認証が切れています。何か Drive の動画を1本再生してください（再生できたら自動で始まります）' : '試し: 準備中…');
+      if (++tries < 150) return setTimeout(go, 2000); return say('試し: 始められませんでした（ログインと Drive の認証を確かめて、開き直してください）'); }
     const done = [];
     say('試し: 動画の名前とフォルダの名前に出てくる技の名前だけを渡して、3本を書き起こします（数分かかります。画面は閉じないでください）');
     for (const [fileId, name] of FILES) {
