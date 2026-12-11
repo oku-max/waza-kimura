@@ -1,0 +1,126 @@
+{
+ "model": "claude-opus-5-5",
+ "usage": {
+  "input_tokens": 19322,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "cache_creation": {
+   "ephemeral_5m_input_tokens": 0,
+   "ephemeral_1h_input_tokens": 0
+  },
+  "output_tokens": 10162,
+  "output_tokens_details": {
+   "thinking_tokens": 8768
+  },
+  "service_tier": "standard",
+  "inference_geo": "global",
+  "speed": "standard"
+ },
+ "sum": {
+  "errBase": 7,
+  "errExtra": 0,
+  "swaps": 2,
+  "heads": 0,
+  "P": "15/18",
+  "X": 2,
+  "extras": {
+   "total": 0,
+   "good": 0
+  },
+  "readability": 3,
+  "cost": 1.05198
+ },
+ "judge": {
+  "errors": [
+   {
+    "q": "相手は肘と体のつながりを失い、腕を伸ばせる",
+    "why": "字幕では、腕を伸ばすのは講師の側である（we're going to learn to push the shoulder back and straighten the arm）。受けの人は腕を伸ばされる側で、自分から伸ばせるわけではない。主語が入れ替わっている。",
+    "where": "本文"
+   },
+   {
+    "q": "膝立ちには3つの局面があり、相手が膝で圧を止める形や、両足を立てて伸び上がる形も含まれる",
+    "why": "字幕の3つの局面は、カラースリーブ全体のもの（in collar sleeve, there's going to be 3 different parts）。中身は膝立ち・片膝・両足を上げる形で、両足を上げる形は膝立ちではない。",
+    "where": "本文"
+   },
+   {
+    "q": "他の人が強く引くのを見て、講師は体の位置を重視した",
+    "why": "字幕の理由は、講師自身が力が弱く苦労したこと（I never was strong… I always felt like very weak… So it made me have to perfect how to do this without strength）。他人を見たことだけを理由にしており、因果がずれている。",
+    "where": "本文"
+   },
+   {
+    "q": "このシリーズでは受けの人が肩を前に出すと肘と体のつながりが切れる",
+    "why": "字幕では、受けの人が肩を前に出してくるのに対して、講師が肩を後ろに押して腕を伸ばす。その結果として肘と体のつながりが切れる。受けの人が肩を前に出すこと自体が原因ではなく、因果が逆になっている。",
+    "where": "本文"
+   },
+   {
+    "q": "腕が伸びると受けの人の体が講師に入り、講師の肩は後ろに残る",
+    "why": "字幕の 'our shoulder is back' は、デモ中の受けの人の肩を指す（直前の 'our elbow is aligned with our arm' も受けの人のこと）。後ろにあるのは講師が押し戻した受けの人の肩で、講師の肩ではない。",
+    "where": "本文"
+   },
+   {
+    "q": "受けの人が姿勢をとると、グリップを切るなど障害が多くなる",
+    "why": "字幕は、カラースリーブではグリップを切られるなどの障害がたくさんある、と述べているだけ。姿勢をとると障害が増えるという因果は言っていない。",
+    "where": "本文"
+   },
+   {
+    "q": "16:09の場面のように体重のない側が空き、受けの人は倒れる",
+    "why": "字幕では、体重を前に戻したとき『上半身が出る、または肘を閉じる』とあり、倒れるのは肘を閉じた場合。この条件と、もう一方の結果（上半身が出る）が抜けて、無条件に倒れるように書かれている。",
+    "where": "本文"
+   }
+  ],
+  "swaps": [
+   {
+    "q": "相手は肘と体のつながりを失い、腕を伸ばせる",
+    "why": "字幕 'we're going to learn to push the shoulder back and straighten the arm'：腕を伸ばす動作をするのは講師で、受けの人ではない。"
+   },
+   {
+    "q": "講師の肩は後ろに残る",
+    "why": "字幕 'look how her body can come into me and look how our shoulder is back'：直前に講師が受けの人の肩を後ろに押しており、後ろにあるのは受けの人の肩。"
+   }
+  ],
+  "heads": [],
+  "P": {
+   "P1": 1,
+   "P2": 1,
+   "P3": 1,
+   "P4": 1,
+   "P5": 1,
+   "P6": 1,
+   "P7": 1,
+   "P8": 1,
+   "P9": 1,
+   "P10": 1,
+   "P11": 0,
+   "P12": 1,
+   "P13": 1,
+   "P14": 0,
+   "P15": 0,
+   "P16": 1,
+   "P17": 1,
+   "P18": 1
+  },
+  "X": {
+   "X1": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X2": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X3": {
+    "hit": 1,
+    "ev": "頭と脚が越えると、その方向にも倒れ始める／体重のない側が空き"
+   },
+   "X4": {
+    "hit": 1,
+    "ev": "このシリーズでは受けの人が肩を前に出すと肘と体のつながりが切れる"
+   }
+  },
+  "extras": {
+   "total": 0,
+   "good": 0
+  },
+  "readability": 3
+ }
+}
