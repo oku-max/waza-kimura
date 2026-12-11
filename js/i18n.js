@@ -202,7 +202,7 @@
     '講師が言ったことを字幕から抜き出し、字幕で確かめられる文だけで書きます。例え・言い換えは本文と分けて出します。1〜2分かかります。': 'Pulls out what the instructor said from the subtitles and writes only sentences the subtitles confirm. Analogies and rephrasings are shown apart from the main text. Takes 1–2 minutes.',
     '講師が言ったことを抜き出し、字幕で確かめてから書くので、1〜2分かかります。ほかの操作をしていて大丈夫です。': 'Pulling out what the instructor said and checking it against the subtitles takes 1–2 minutes. You can keep using the app.',
     '補足（AI）': 'Note (AI)',
-    '抜き出し': 'Extracting',
+    '抜き出し': 'Extracting', '役': 'Roles', '役・抜き出し': 'Roles and extracting',
     '骨組み': 'Outlining',
     '書く・点検': 'Writing & checking',
     '講師が言ったことを字幕から抜き出せませんでした': 'Could not pull out what the instructor said from the subtitles',

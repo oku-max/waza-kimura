@@ -368,6 +368,8 @@
       common: (Array.isArray(root.common) ? root.common : []).map(x => str(x, 300)).filter(Boolean).slice(0, 8),
       clips: clipList(root.clips, 3), claims: claimList(root.claims), core: str(root.core, 400),
       mix: str(root.mix, 40),
+      // 役の名前（v53.259・誰が動くかをこの名前で書いた）。無い解説には付けない
+      ...(Array.isArray(root.roles) && root.roles.length ? { roles: root.roles.slice(0, 2).map(r => ({ name: str(r && r.name, 12), desc: str(r && r.desc, 80) })).filter(r => r.name) } : {}),
     };
   }
 
@@ -675,13 +677,23 @@
       throw new Error(label + ': JSON が読めませんでした');
     };
     const dur = cues[cues.length - 1].t - cues[0].t;
+    // ⓪ 役（v53.259）: 技をかけ合う2人の役の名前（トップ／ボトム など）と、講師が場面ごとにどちらを演じているか。
+    //   誰が動くかを「自分／相手」ではなく役の名前で書かせる（取り違えが 9件 → 3件・4本×3回の試し）。決められなければ今までの頼み方のまま
+    prog && prog('役');
+    let R = {};
+    try {
+      const ro = await ask('role', '役', { text: span(cues[0].t - 180, cues[cues.length - 1].t + 180) });
+      const roles = (Array.isArray(ro && ro.roles) ? ro.roles : []).filter(x => x && x.name).slice(0, 2).map(x => ({ name: String(x.name).slice(0, 12), desc: String(x.desc || '').slice(0, 80) }));
+      const scenes = (Array.isArray(ro && ro.scenes) ? ro.scenes : []).filter(x => x && x.speaker).slice(0, 200).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), speaker: String(x.speaker) }));
+      if (roles.length === 2) R = { roles, scenes };
+    } catch (_) { R = {}; }
     // ① 抜き出し
     const CH = Math.max(90, Math.ceil(dur / 16));
     const chunks = [];
     for (let i = 0; i < cues.length;) { const x = cues[i].t; let j = i; while (j < cues.length && cues[j].t < x + CH) j++; chunks.push([i, j]); i = j; }
     prog && prog('抜き出し');
     const exs = await Promise.all(chunks.map(([i, j], k) => { const x = cues[i].t, y = j < cues.length ? cues[j].t : (b != null ? b : null);
-      return ask('ex', '抜き出し' + (k + 1), { a: fmt(x), b: y != null ? fmt(y) : '', text: span(x - 180, (y != null ? y : x + CH) + 180) }); }));
+      return ask('ex', '抜き出し' + (k + 1), Object.assign({ a: fmt(x), b: y != null ? fmt(y) : '', text: span(x - 180, (y != null ? y : x + CH) + 180) }, R)); }));
     const seen = new Set();
     const lo = a == null ? -1 : a - 10, hi = b == null ? Infinity : b + 10;
     const claims = exs.flatMap(x => (x && Array.isArray(x.items) ? x.items : [])).filter(c => c && c.ja && c.kind !== '雑談' && !isNaN(tsec(c.t)) && tsec(c.t) >= lo && tsec(c.t) <= hi)
@@ -705,10 +717,10 @@
     const mat = ids => ids.map(n => { const c = claims[n - 1]; return `${n}. （${c.kind}）${c.ja}　${c.t}–${c.e}　原文 "${c.quote || ''}"`; }).join('\n');
     const win = ids => { const ts = ids.flatMap(n => [tsec(claims[n - 1].t), tsec(claims[n - 1].e)]).filter(x => !isNaN(x)); return span(Math.min(...ts) - 20, Math.max(...ts) + 20); };
     const secs = await Promise.all(ol.sections.map(async (s, k) => {
-      let d = null; try { d = await ask('wr', '土台' + (k + 1), { name: s.name, type: s.type, mat: mat(s.from), win: win(s.from) }); } catch (e) { return { err: e.message }; }
+      let d = null; try { d = await ask('wr', '土台' + (k + 1), Object.assign({ name: s.name, type: s.type, mat: mat(s.from), win: win(s.from) }, R)); } catch (e) { return { err: e.message }; }
       const lines = [...(Array.isArray(d.steps) ? d.steps : []).map((x, i) => ({ id: 's' + (i + 1), ...x })), ...(Array.isArray(d.points) ? d.points : []).map((x, i) => ({ id: 'p' + (i + 1), ...x }))].filter(x => x && x.text);
       if (!lines.length) return { steps: [], points: [], dropped: [] };
-      let v = null; try { v = await ask('ck', '点検' + (k + 1), { lines: lines.map(x => `${x.id}: ${x.text}`).join('\n'), win: win(s.from) }); } catch (_) { v = { v: [] }; }   // 点検できなければ全部消す（確かめていない文は出さない）
+      let v = null; try { v = await ask('ck', '点検' + (k + 1), Object.assign({ lines: lines.map(x => `${x.id}: ${x.text}`).join('\n'), win: win(s.from) }, R)); } catch (_) { v = { v: [] }; }   // 点検できなければ全部消す（確かめていない文は出さない）
       const okMap = new Map((Array.isArray(v && v.v) ? v.v : []).map(x => [x && x.id, x]));
       const keep = x => okMap.has(x.id) && okMap.get(x.id).ok === true;
       const c = { steps: lines.filter(x => x.id[0] === 's' && keep(x)), points: lines.filter(x => x.id[0] === 'p' && keep(x)), dropped: lines.filter(x => !keep(x)).map(x => ({ text: x.text, why: (okMap.get(x.id) || {}).why || '判定なし' })) };
@@ -729,10 +741,10 @@
     const sections = ol.sections.map((s, k) => { const c = secs[k] || {}; return { name: s.name, type: s.type === '手順' ? 'procedure' : 'theory', steps: (c.steps || []).map(L), points: (c.points || []).map(L), extra: c.extra || '' }; }).filter(s => s.steps.length || s.points.length);
     const nP = ol.sections.reduce((n, s, k) => n + (s.type === '手順' ? tot(secs[k] || {}) : 0), 0), nA = secs.reduce((n, c) => n + tot(c || {}), 0);
     const mixP = Math.round(10 * nP / Math.max(1, nA));
-    const note = { title: String(ol.title || ''), mix: `手順${mixP}割・原則${10 - mixP}割`, sections,
+    const note = { title: String(ol.title || ''), mix: `手順${mixP}割・原則${10 - mixP}割`, sections, roles: R.roles || [],
       claims: claims.map(c => ({ text: c.ja, k: c.kind, t: c.t, e: c.e })) };
     const dropped = secs.flatMap(c => (c && c.dropped) || []), errs = secs.filter(c => c && c.err).map(c => c.err);
-    return { note, cost, out, sec: (Date.now() - T0) / 1000, steps: [{ step: '抜き出し', sec: tEx }, { step: '骨組み', sec: tOl - tEx }, { step: '書く・点検・補足', sec: (Date.now() - T0) / 1000 - tOl }],
+    return { note, cost, out, sec: (Date.now() - T0) / 1000, steps: [{ step: '役・抜き出し', sec: tEx }, { step: '骨組み', sec: tOl - tEx }, { step: '書く・点検・補足', sec: (Date.now() - T0) / 1000 - tOl }],
       log, dropped, errs, nClaims: claims.length, nChunks: chunks.length };
   }
   window._wkAiNoteRun2 = run2;   // 検査・比べる道具から同じ手順を呼ぶため（画面からは gen を通る）

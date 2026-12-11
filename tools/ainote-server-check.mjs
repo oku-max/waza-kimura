@@ -206,6 +206,15 @@ console.log('⑩ 新しい作り方（v53.249・source:ainote2）: 1回の呼び
     const exL = body('const exPrompt').replace('${fmt(a)}', 'AA').replace("${j < cues.length ? fmt(b) : '最後'}", 'BB').replace('${span(a - V.ctxSec, b + V.ctxSec)}', 'TT');
     ck('抜き出しの頼み方は実験と1文字も違わない', p === exL, { p: p.slice(0, 80), exL: exL.slice(0, 80) });
   } else console.log('  - 実験の道具が無いので、頼み方の1文字ずつの比べは飛ばしました');
+  // 役（v53.259）: 役の段があり、役を渡したときだけ抜き出し・土台・点検に役の決まりが入る。渡さなければ今までの文のまま
+  const RB = { roles: [{ name: 'トップ', desc: 'パスする人' }, { name: 'ボトム', desc: 'ガードの人' }], scenes: [{ t: '0:10', e: '0:40', speaker: 'トップ' }] };
+  const rp = W.__p2('role', { text: 'TT' });
+  ck('役の段: トップ／ボトム → 攻める人／守る人 → その動画の役目、の順で名付けを頼み、講師が演じている役を場面ごとに返させる', /「トップ」と「ボトム」/.test(rp) && /「攻める人」と「守る人」/.test(rp) && /scenes/.test(rp) && rp.includes('TT'));
+  const withR = ['ex', 'wr', 'ck'].map(st => W.__p2(st, Object.assign({ a: 'AA', b: 'BB', text: 'TT', name: 'n', type: '手順', mat: 'M', win: 'W', lines: 'L' }, RB)));
+  const noR = ['ex', 'wr', 'ck'].map(st => W.__p2(st, { a: 'AA', b: 'BB', text: 'TT', name: 'n', type: '手順', mat: 'M', win: 'W', lines: 'L' }));
+  ck('役を渡すと、抜き出し・土台・点検のどれにも役・場面・「自分／相手を主語に使わない」が入る', withR.every(p => /・トップ：パスする人/.test(p) && /0:10〜0:40 講師＝トップ/.test(p) && /「自分」「相手」「私」「僕」「こちら」を主語に使わない/.test(p)) && /誰が（役の名前）/.test(withR[1]) && /違えば ng/.test(withR[2]));
+  ck('役を渡さなければ、役の決まりは入らない（今までの頼み方）', noR.every(p => !/役の名前/.test(p) && !/講師＝/.test(p)) && /誰が（自分／相手）/.test(noR[1]));
+  ck('役が1つしか無ければ渡さないのと同じ', !/講師＝/.test(W.__p2('ex', { a: 'AA', text: 'TT', roles: [{ name: 'トップ' }] })));
 }
 console.log(fail ? `\n✗ ${fail}件 失敗` : '\n✓ 解説ノートのサーバー: すべて通過');
 process.exit(fail ? 1 : 0);

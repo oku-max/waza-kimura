@@ -467,12 +467,23 @@ const r18 = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b:
 await wait(300);
 const c18 = await pg.evaluate(() => window.__calls.map(c => c.step));
 const d18 = await fsGet('ainote_' + A), p18 = d18.parts && d18.parts.r0_100_split;
-ck('段ごとに source:ainote2 で頼む（抜き出し → 骨組み → 土台 → 点検 → 補足 → 補足の点検）', r18.ok && c18[0] === 'ex' && c18.includes('ol') && c18.includes('wr') && c18.includes('ck') && c18.includes('ad') && c18.includes('adck') && c18.indexOf('ol') > c18.lastIndexOf('ex'), { r18, c18 });
+ck('段ごとに source:ainote2 で頼む（役 → 抜き出し → 骨組み → 土台 → 点検 → 補足 → 補足の点検）', r18.ok && c18[0] === 'role' && c18[1] === 'ex' && c18.includes('ol') && c18.includes('wr') && c18.includes('ck') && c18.includes('ad') && c18.includes('adck') && c18.indexOf('ol') > c18.lastIndexOf('ex'), { r18, c18 });
 ck('r0_100_split に入る・点検で ng の文は残らない・雑談は入らない・補足は別枠', !!p18 && p18.model === 'Haiku（分けて作る）' && p18.note.sections[0].type === 'procedure' && p18.note.sections[0].steps.map(x => x.text).join() === '足を上げます。' && p18.note.sections[0].points.length === 1 && p18.note.sections[0].extra === '例えです。' && !JSON.stringify(p18.note).includes('相手を押さない') && !JSON.stringify(p18.note.claims).includes('あいさつ') && /^手順\d+割/.test(p18.note.mix), p18 && p18.note);
 ck('文の時刻は根拠の項目の区間・かかった時間と料金・消した文の数が残る', p18 && p18.note.sections[0].steps[0].t != null && p18.note.sections[0].steps[0].e === p18.note.sections[0].steps[0].t + 10 && p18.stat && p18.stat.dropped === 1 && p18.stat.steps.length === 3 && p18.stat.cost > 0, p18 && { st: p18.stat, s: p18.note.sections[0].steps });
 ck('前に作った解説（ほかの欄）は書き換えない・動画のデータは変えない・動画の保存を呼ばない', JSON.stringify(d18.note) === JSON.stringify(d16c0) && await vids() === vids18 && await saves() === sv18, Object.keys(d18.parts || {}));
 const h18 = await pg.evaluate(() => { const g = document.querySelector('[data-an-mt$="|r0_100_split"]')?.closest('.an-mtabs'); const part = g && g.nextElementSibling; return g && { on: g.querySelector('button.on')?.textContent, x: part?.querySelector('.an-xtra')?.textContent, mix: part?.querySelector('.an-mix')?.textContent, legend: !!part?.querySelector('.an-legend') }; });
 ck('画面: 今の作り方の解説が出て、補足は「補足（AI）」として本文と分けて出る・中身の配合', h18 && h18.on === 'Haiku（分けて作る）' && /補足（AI）例えです。/.test(h18.x || '') && /手順\d+割・原則\d+割/.test(h18.mix || '') && h18.legend, h18);
+const noRole18 = await pg.evaluate(() => window.__calls.filter(c => ['ex', 'wr', 'ck'].includes(c.step)).every(c => !c.roles));
+ck('役を決められなければ（v53.259）、抜き出し・土台・点検に役を渡さない（今までの頼み方のまま）', noRole18, null);
+// 役が決まれば（v53.259）、抜き出し・土台・点検に同じ役と場面を渡し、解説に役の名前を残す
+await pg.evaluate(() => { const f = window.__reply; window.__calls.length = 0; window.__reply = body => body.step === 'role'
+  ? { json: { roles: [{ name: 'トップ', desc: '上からパスする人' }, { name: 'ボトム', desc: 'ガードの人' }, { name: '3人目', desc: 'x' }], scenes: [{ t: '0:00', e: '1:40', speaker: 'トップ' }] }, costUsd: 0.001, ms: 500 } : f(body); });
+const r18r = await pg.evaluate(id => window.wkAiNoteGen(id, { ranges: [{ a: 0, b: 100, label: 's' }], model: 'split', yes: true, silent: true }), A);
+await wait(300);
+const cr = await pg.evaluate(() => window.__calls.filter(c => ['ex', 'wr', 'ck'].includes(c.step)).map(c => ({ s: c.step, r: (c.roles || []).map(x => x.name).join('/'), sc: (c.scenes || []).length })));
+const roleTxt = await pg.evaluate(() => window.__calls.find(c => c.step === 'role')?.text || '');
+const p18r = (await fsGet('ainote_' + A)).parts.r0_100_split;
+ck('役の段は範囲の字幕を読む・役は2つだけ・抜き出し／土台／点検のどれにも同じ役と場面を渡す・解説に役の名前を残す', r18r.ok && /\[0:/.test(roleTxt) && cr.length >= 3 && cr.every(x => x.r === 'トップ/ボトム' && x.sc === 1) && ['ex', 'wr', 'ck'].every(s => cr.some(x => x.s === s)) && JSON.stringify(p18r.note.roles.map(x => x.name)) === '["トップ","ボトム"]', { r18r, cr });
 // 点検を1つも通らなければ保存しない（確かめていない文は出さない）
 await pg.evaluate(() => { const f = window.__reply; window.__reply = body => body.step === 'ck' ? { json: { v: [] }, costUsd: 0.001 } : f(body); });
 const keep18 = JSON.stringify(await fsGet('ainote_' + A));
