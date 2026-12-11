@@ -359,6 +359,13 @@ const dup = await pg.evaluate(() => {
   const box = document.createElement('div'); box.innerHTML = K.partHTML('AAAAAAAAAAA', { key: 'all', note: n });
   return [...box.querySelectorAll('ol.an-steps li')].map(li => li.querySelector('[data-an-lp]')?.dataset.anLp || '');
 });
+const subj = await pg.evaluate(() => {
+  const K = window._wkAiNoteKit;
+  const n = K.normNote({ title: 't', roles: [{ name: 'トップ', desc: '' }, { name: 'ボトム', desc: '' }], sections: [{ type: 'procedure', name: '技', steps: [['ボトムは、右足を当てる。', '0:01', '0:05'], ['ボトムは左足を差し込む。', '0:05', '0:08'], ['トップが右足を前に出す。', '0:12', '0:17'], ['ボトムは右手を通す。', '0:29', '0:33'], ['ボトムの左足は深い。', '0:21', '0:25']] }] }, { dur: 600 });
+  const box = document.createElement('div'); box.innerHTML = K.partHTML('AAAAAAAAAAA', { key: 'all', note: n });
+  return { shown: [...box.querySelectorAll('ol.an-steps li > span')].map(x => x.textContent), saved: n.sections[0].steps.map(x => x.text) };
+});
+ck('続く行が前の行と同じ役の主語なら出さない・主語が変わる行と「ボトムの」はそのまま・保存は変えない（v53.264）', JSON.stringify(subj.shown) === JSON.stringify(['ボトムは、右足を当てる。', '左足を差し込む。', 'トップが右足を前に出す。', 'ボトムは右手を通す。', 'ボトムの左足は深い。']) && subj.saved[1] === 'ボトムは左足を差し込む。', subj);
 ck('続く行が同じ区間なら、札は続きの最後の行に1つだけ（v53.261・オーナー「同じループが２つ３つ連続ででてくる意味ねーだろ」）', JSON.stringify(dup) === JSON.stringify(['', '', '177|189', '200|210', '177|189']), dup);
 ck('絵は出さない（v53.211・オーナー「じゃあ絵はいらない」）・手順はそのまま', !gdv.film && gdv.steps === 2 && !(await pg.evaluate(() => 'shotsOf' in window._wkAiNoteKit || 'shotAt' in (window._vpNoteKit || {}))), gdv);
 const t14 = await pg.evaluate(() => {

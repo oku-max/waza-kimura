@@ -392,7 +392,12 @@
   // v53.261（オーナー「同じループが２つ３つ連続ででてくる意味ねーだろ」）: 続く行が同じ区間なら、札はその続きの最後の行に1つだけ。
   // 時刻は根拠にした字幕の区間なので、1つの区間から何文も書くと同じ区間が並ぶ（文ごとの細かい時刻は字幕に無い）。描き方だけ・保存は変えない
   const sameR = (x, y) => { const a = loopOf(x && x.t, x && x.e), b = loopOf(y && y.t, y && y.e); return !!a && !!b && a[0] === b[0] && a[1] === b[1]; };
-  const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map((x, i) => `<li><span ${U}>${rich(x.text)}</span>${sameR(x, arr[i + 1]) ? '' : chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
+  // v53.264（オーナー「なんだこれ」＝全部の行が「ボトムは」で始まる）: 続く行が前の行と同じ役の主語「◯◯は」で始まるなら、その主語は出さない。
+  //   役の名前は解説に残した roles（無ければトップ／ボトム）。主語が変わる行・「ボトムの」のような主語でない書き方はそのまま。描き方だけ・保存は変えない
+  let curRoles = ['トップ', 'ボトム'];
+  const subjOf = t => { const m = String(t || '').match(/^(.{1,12}?)は、?/); return m && curRoles.includes(m[1]) ? m : null; };
+  const dropSubj = (x, prev) => { const m = subjOf(x && x.text), pm = subjOf(prev && prev.text); return m && pm && m[1] === pm[1] ? String(x.text).slice(m[0].length) : x.text; };
+  const lineList = (arr, ol) => arr.length ? `<${ol ? 'ol' : 'ul'} class="an-steps">${arr.map((x, i) => `<li><span ${U}>${rich(dropSubj(x, arr[i - 1]))}</span>${sameR(x, arr[i + 1]) ? '' : chip(x.t, x.e)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
   const clipRow = arr => arr && arr.length ? `<div class="an-clips">${arr.map(c => chip(c.t, c.e, c.text)).join('')}</div>` : '';
   const box = (lb, txt, cls) => txt ? `<div class="${cls || 'an-why'}"><b>${lb}</b><span ${U}>${rich(txt)}</span></div>` : '';
   function secHTML(id, s, i, n, key) {
@@ -416,6 +421,7 @@
   }
   function partHTML(id, p) {
     const n = p.note, K = p.key, S = n.sections;
+    curRoles = (Array.isArray(n.roles) && n.roles.length ? n.roles.map(r => r && r.name).filter(Boolean) : ['トップ', 'ボトム']);
     const d = new Date(p.at || 0);
     const when = p.at ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : '';
     const range = baseOfKey(K) === 'all' ? '<b>動画全体</b>' : `<b ${U}>${esc(p.label || '')}</b><em>${fmt(p.a)}–${fmt(p.b)}</em>`;
