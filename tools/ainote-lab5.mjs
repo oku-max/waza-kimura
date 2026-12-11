@@ -63,6 +63,8 @@ if (opt.positions) {
   const arr = Array.isArray(raw) ? raw : Array.isArray(raw.segments) ? raw.segments : [];
   positions = arr.filter(x => x && (x.position === 'top' || x.position === 'bottom')).map(x => ({ t: tsec(x.t), e: tsec(x.e), p: x.position })).filter(x => !isNaN(x.t) && !isNaN(x.e) && x.e > x.t);
 }
+const GLOSS = fs.existsSync(new URL('../docs/ainote-trial-2026-12-11/用語カタカナ.txt', import.meta.url)) ? fs.readFileSync(new URL('../docs/ainote-trial-2026-12-11/用語カタカナ.txt', import.meta.url), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).join('\n') : '';
+const glossBlock = () => STRICT && GLOSS ? `\n柔術の英語の用語は訳さず、下のカタカナのまま書く（説明を足さない。一覧に無い技・動きの名前も、字幕の呼び方をカタカナにするだけで訳さない）：\n${GLOSS}\n` : '';
 const posLine = x => `${fmt(x.t)}〜${fmt(x.e)} 講師が${x.p === 'top' ? '上' : '下'}（受けの人が${x.p === 'top' ? '下' : '上'}）`;
 
 // ── 頼み方の文（採ると決まったら _worker.js にそのまま写す） ──
@@ -71,6 +73,7 @@ function rolesBlock() {
   return `主語（誰が動くか）の決まり：
 ・この動画の2人は「講師」（説明している人）と「受けの人」（技を受ける相手）。文の主語はこの2つだけで書く。「トップ」「ボトム」「自分」「相手」「私」「僕」「こちら」を主語に使わない。
 ・字幕の 僕・私・こっち・I・me・my は講師。受け・受けの人・相手・he・she・名前で呼ばれた人は受けの人。
+・講師が受けの側を演じて見せている場面（「今は自分が下の人」「こうすると自分が倒れる」のように、受けの人の動きを自分の体でやって見せる所）では、I・僕 は演じている役（受けの人）の動きとして書く。
 ・誰の動きか字幕で確かめられなければ、主語を補わない。${positions.length ? `
 講師の位置（映像から・動画の経過時間）：
 ${positions.map(posLine).join('\n')}
@@ -93,7 +96,7 @@ const PROMPTS = {
 いちばん大事な決まり：字幕に書かれていないことを足さない。推測・一般論・あなたの知識で補わない。聞き取れない・意味が取れない所は項目にしない（少なくてよい）。
 ・1項目＝講師が言った1つのこと（やり方の1手順／原則／理由／条件／失敗例／例外）。
 ・quote：根拠の講師の言葉を字幕からそのまま写す（短く・語を変えない）。
-・ja：quote の意味を日本語1文で。主語（誰が動くか）は「講師」か「受けの人」で書く（下の決まり）。条件・順序・左右・上下・向き・体の部位は字幕のとおり。講師が理由を言っていなければ理由を書かない。英語の語を残さない。日本語の字幕なら音声認識の誤字・言い淀みだけを直す。
+・ja：quote の意味を日本語1文で。主語（誰が動くか）は「講師」か「受けの人」で書く（下の決まり）。条件・順序・左右・上下・向き・体の部位は字幕のとおり。講師が理由を言っていなければ理由を書かない。${STRICT ? '英語の語は残さない（柔術の用語は下の一覧のカタカナ）。' : '英語の語を残さない。'}日本語の字幕なら音声認識の誤字・言い淀みだけを直す。
 ・日本語の字幕は音声認識なので誤字が多い。技名・用語の誤字は、文脈で確かに分かるときだけ柔術の正しい用語に直す（分からなければその項目は書かない）。誤字のまま書かない。
 ・講師が言い直した・撤回した所は、最後の言い方だけを使う。可能性・例の話（〜することもある）を、決まり・禁止に変えない。
 ・質疑応答は、質問の場面・条件（どんなときの話か）を同じ項目に入れる。
@@ -101,8 +104,7 @@ const PROMPTS = {
 ・t, e：区間。行頭の m:ss をそのまま写す（5〜30秒）。
 ・出力は JSON のみ：{"items":[{"ja":"","quote":"","kind":"","t":"m:ss","e":"m:ss"}]}
 
-${rolesBlock()}
-
+${rolesBlock()}${glossBlock()}
 字幕：
 ${b.text}`,
   // ①' 役の点検（lab4 の段。誰が動いたかだけを見て、合わなければ直す。消すのは決められないときだけ）
@@ -151,18 +153,16 @@ ${STRICT ? `    使ってよい事実は一覧の項目だけ。各文の終わ�
   clips：使った材料の区間から1〜3個をそのまま写す。ラベルは、その区間で何が分かるかが読める10〜20字（「説明」「実戦の場面」だけにしない）。
   from：そのパートで使った一覧の番号を全部。
 ・一覧の項目（手順・原則・失敗・但し書き）は、どれも必ずどこかのパートの from に入れる。
-${STRICT ? `・pitfalls：種類が「失敗」「但し書き」の項目からだけ、「やりがちなこと → どうなるか」の形で。各項目の終わりに番号を付ける。無ければ []。
-・check：問い2〜3個。答えは一覧の項目の文だけで書き、終わりに番号を付ける。理由は講師が言ったものだけ。` : `・pitfalls：「やりがちなこと → どうなるか」2〜4個（一覧の失敗・講師の注意から）。
+${STRICT ? `・pitfalls と check は作らない（[] にする）。` : `・pitfalls：「やりがちなこと → どうなるか」2〜4個（一覧の失敗・講師の注意から）。
 ・check：場面を出して理屈で答えさせる問い2〜3個。答えは理由まで。
 ・例え話はノート全体で0〜2つ。すぐ場面が浮かぶものだけ。無理に作らない。`}
-・日本語・です・ます調・やさしい言葉・1文は40字前後。説明書や論文のような硬い言い回しを避ける。${STRICT ? 'カタカナ語（技の名前）は講師の言い方のまま書き、説明を足さない。' : 'カタカナ語には意味の分かる日本語を添える。'}講師の「私」は書かない。
+・日本語・です・ます調・やさしい言葉・1文は40字前後。説明書や論文のような硬い言い回しを避ける。${STRICT ? '柔術の用語は訳さず、下の一覧のカタカナのまま書き、説明を足さない。' : 'カタカナ語には意味の分かる日本語を添える。'}講師の「私」は書かない。
 ・誰が動くかは「講師」「受けの人」で書く。ただし同じ人の動きが続く文では主語をくり返さない（日本語として自然に省く）。
 ・時刻は一覧か字幕にある m:ss をそのまま写す。字幕に出てこない技・姿勢・場面を書かない。
 ・出力は JSON のみ。形は下のとおり（〔 〕は何を書くかの説明。〔 〕ごと中身に置き換える）：
-${JSON.stringify(STRICT ? { title: FORM.title, lead: '〔核心を1〜2文。一覧の項目の言い換えだけ。要の語は **語** で囲む〕', table: FORM.table, sections: [Object.assign({}, FORM.sections[0], { body: '〔3〜5文。講師が言ったことだけ。各文の終わりに、もとにした項目の番号を [3] の形で付ける。実演・実戦があれば「m:ss の場面で〜」とつなげる〕' })], pitfalls: ['〔やりがちなこと〕 → 〔どうなるか〕 [番号]'], check: [{ q: '〔問い〕', a: '〔一覧の項目の文だけで書いた答え〕 [番号]' }] } : { title: FORM.title, lead: FORM.lead, table: FORM.table, sections: FORM.sections, pitfalls: FORM.pitfalls, check: FORM.check })}
+${JSON.stringify(STRICT ? { title: FORM.title, lead: '〔核心を1〜2文。一覧の項目の言い換えだけ。要の語は **語** で囲む〕', table: FORM.table, sections: [Object.assign({}, FORM.sections[0], { body: '〔3〜5文。講師が言ったことだけ。各文の終わりに、もとにした項目の番号を [3] の形で付ける。実演・実戦があれば「m:ss の場面で〜」とつなげる〕' })], pitfalls: [], check: [] } : { title: FORM.title, lead: FORM.lead, table: FORM.table, sections: FORM.sections, pitfalls: FORM.pitfalls, check: FORM.check })}
 
-${rolesBlock()}
-
+${rolesBlock()}${glossBlock()}
 講師が言ったことの一覧：
 ${b.cl}
 
@@ -351,8 +351,8 @@ const checked = await Promise.all(secsIn.map(async (s, k) => {
 const rowsIn = (draft.table && Array.isArray(draft.table.rows) ? draft.table.rows : []).map(r => (Array.isArray(r) ? r : (r && r.c) || []).map(c => stripSrc(String(c == null ? '' : c))));
 const rows0 = rowsIn.map(r => r.map(c => c.text));
 const rowSrc = rowsIn.map(r => [...new Set(r.flatMap(c => c.src))]);
-const pit0 = (Array.isArray(draft.pitfalls) ? draft.pitfalls : []).map(p => stripSrc(p));
-const chk0 = (Array.isArray(draft.check) ? draft.check : []).map(q => ({ q: stripSrc(q && q.q).text, a: stripSrc(q && q.a) }));
+const pit0 = STRICT ? [] : (Array.isArray(draft.pitfalls) ? draft.pitfalls : []).map(p => stripSrc(p));
+const chk0 = STRICT ? [] : (Array.isArray(draft.check) ? draft.check : []).map(q => ({ q: stripSrc(q && q.q).text, a: stripSrc(q && q.a) }));
 const extra = [...rows0.map((r, i) => ({ id: 't' + (i + 1), text: r.join(' ／ ') + (STRICT && rowSrc[i].length ? ` ← ${rowSrc[i].join(',')}` : '') })),
   ...pit0.map((p, i) => ({ id: 'p' + (i + 1), text: p.text + (STRICT && p.src.length ? ` ← ${p.src.join(',')}` : '') })),
   ...chk0.map((q, i) => ({ id: 'q' + (i + 1), text: `問い：${q.q}　答え：${q.a.text}` + (STRICT && q.a.src.length ? ` ← ${q.a.src.join(',')}` : '') }))];

@@ -1,0 +1,33 @@
+# 柔術の英語の用語は訳さずカタカナのまま書く（1行＝同じもの。左が字幕の英語、右がカタカナ）。説明は足さない。
+# オーナーが一度目を通す下書き（2026-12-11）。足す・直す・消すは自由。
+frame = フレーム
+pummel / pummeling = パメル
+post / posting = ポスト
+base = ベース
+pass / passing = パス
+sweep = スイープ
+underhook = アンダーフック
+overhook = オーバーフック
+grip = グリップ
+guard = ガード
+mount = マウント
+back / back control = バック
+hook = フック
+knee cut = ニーカット
+knee shield = ニーシールド
+clear (the legs) = クリア
+escape = エスケープ
+recover / recovery = リカバリー
+bridge = ブリッジ
+shrimp = シュリンプ
+roll / rolling = ローリング
+drill / drilling = ドリル
+submission = サブミッション
+pin = ピン
+control = コントロール
+pressure = プレッシャー
+posture = ポスチャー
+lasso = ラッソー
+De La Riva = デラヒーバ
+X guard = Xガード
+collar sleeve = カラースリーブ
