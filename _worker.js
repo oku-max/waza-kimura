@@ -2216,7 +2216,15 @@ async function handleAsrStart(request, env) {
     // 長い動画で 100 秒を超えても切れないよう、待っている間は空白を流し、最後に JSON を書く
     // （画面は res.json() で読む。前の空白は JSON として読み飛ばされる）。
     return _keepAliveJson(async () => {
-      const el = await _elStart(env, srcUrl, langCode);
+      // 技の名前の一覧（v53.256・オーナー決定「265語を渡すようにして」）: 画面が検索辞書の日本語の呼び名を elTerms で渡す。
+      // ElevenLabs の keyterms にだけ使う（AssemblyAI には渡さない＝v53.240 の上限越えを繰り返さない）。
+      // 語を付けて断られたら、付けずに ElevenLabs へ1回だけ頼み直す（今までの頼み方）。
+      const elTerms = plain ? [] : _elKeyterms(body && body.elTerms);
+      let el = await _elStart(env, srcUrl, langCode, elTerms);
+      if (!el.id && elTerms.length) {
+        console.warn('[asr] 技の名前を付けた ElevenLabs が失敗したので、付けずに頼み直します:', el.error, el.detail || '');
+        el = await _elStart(env, srcUrl, langCode);
+      } else if (el.id) el.kt = elTerms.length;
       if (el.id) return el;
       console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
       if (!env.ASSEMBLYAI_API_KEY) return el;
@@ -2296,7 +2304,14 @@ function _keepAliveJson(run) {
   return new Response(readable, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
-async function _elStart(env, srcUrl, langCode) {
+// ElevenLabs の keyterms（1語50文字まで・重ねない・1000語まで）
+function _elKeyterms(a) {
+  const out = [], seen = new Set();
+  for (const x of (Array.isArray(a) ? a : [])) { const t = String(x || '').trim(); if (!t || t.length > 50 || seen.has(t)) continue; seen.add(t); out.push(t); if (out.length >= 1000) break; }
+  return out;
+}
+
+async function _elStart(env, srcUrl, langCode, keyterms) {
   const fd = new FormData();
   fd.append('model_id', EL_MODEL);
   fd.append('cloud_storage_url', srcUrl);
@@ -2306,6 +2321,7 @@ async function _elStart(env, srcUrl, langCode) {
   // 日本語5本の文字誤りも 1.32% → 0.88% に下がった（2026-12-10）。
   fd.append('no_verbatim', 'true');
   if (langCode) fd.append('language_code', langCode === 'en' ? 'eng' : String(langCode));   // 無ければ向こうが自動判定
+  for (const t of (Array.isArray(keyterms) ? keyterms : [])) fd.append('keyterms', t);   // 技の名前（渡されたときだけ）
   let res;
   try {
     res = await fetch(`${EL}/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY }, body: fd });

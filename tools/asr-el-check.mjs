@@ -36,6 +36,7 @@ globalThis.fetch = async (url, o = {}) => {
     return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
   }
   if (url === 'https://api.elevenlabs.io/v1/speech-to-text') {
+    if (elMode === 'failkt' && o.body.getAll('keyterms').length) return Response.json({ detail: { message: 'keyterms rejected' } }, { status: 422 });
     if (elMode === 'fail') return Response.json({ detail: { message: 'Failed to download the file' } }, { status: 400 });
     if (elMode === 'empty') return Response.json({ language_code: 'jpn', text: '', words: [], transcription_id: 'zzz999' });
     return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
@@ -114,6 +115,24 @@ s = await start(EENV, { engine: 'aai' });
 ck("engine:'aai' なら AssemblyAI", hosts().length === 1 && hosts()[0] === 'api.assemblyai.com', hosts());
 s = await start(EENV, { langCode: 'en' });
 ck('英語の指定は eng で渡す', calls[0].o.body.get('language_code') === 'eng');
+
+console.log('⑦ 技の名前（keyterms・v53.256）');
+elMode = 'ok';
+const KT = ['デラヒーバ', 'ラッソーガード', 'デラヒーバ', '', 'x'.repeat(51)];
+s = await start(EENV, { elTerms: KT });
+ck('keyterms で1語ずつ渡す（空・重なり・50文字超えは外す）', JSON.stringify(calls[0].o.body.getAll('keyterms')) === JSON.stringify(['デラヒーバ', 'ラッソーガード']) && s.d.kt === 2, calls[0].o.body.getAll('keyterms'));
+s = await start(EENV, { elTerms: KT, plain: true });
+ck('plain:true なら付けない', calls[0].o.body.getAll('keyterms').length === 0);
+s = await start(EENV);
+ck('渡されなければ付けない（今までと同じ）', calls[0].o.body.getAll('keyterms').length === 0);
+elMode = 'failkt'; s = await start(EENV, { elTerms: KT });
+ck('付けて断られたら、付けずに ElevenLabs へ1回だけ頼み直す（AssemblyAI へは行かない）', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io', 'api.elevenlabs.io']) && calls[1].o.body.getAll('keyterms').length === 0 && s.d.id === 'el_abc123', hosts());
+elMode = 'fail'; s = await start(EENV, { elTerms: KT });
+const aaiBody = JSON.parse(calls.find(c => c.url.includes('assemblyai')).o.body);
+ck('AssemblyAI には技の名前の一覧を渡さない（題名の語だけ）', !(aaiBody.keyterms_prompt || []).includes('ラッソーガード'), aaiBody.keyterms_prompt);
+elMode = 'ok';
+const vp = fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8');
+ck('画面は検索辞書の日本語の呼び名を elTerms で渡す・英語を選んだら渡さない', /elTerms: subLang === 'en' \? \[\] : _elKeytermsOf\(\)/.test(vp) && /window\.SEARCH_DICT/.test(vp.slice(vp.indexOf('const _elKeytermsOf'), vp.indexOf('const _elKeytermsOf') + 400)));
 
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ 全部通りました');
 process.exit(fail ? 1 : 0);

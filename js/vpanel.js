@@ -5305,6 +5305,13 @@ async function _asrGenerateAndSave(ctx) {
     }
   }
 
+  // 技の名前（v53.256）: 検索辞書の日本語の呼び名（3〜50文字・英字だけの語は除く）を ElevenLabs の keyterms に渡す。
+  // 2026-12-11 の比べ（デラヒーバ・BR・SD）で ラスト→ラッソー・キムラ・三輪・レッグドラッグ・ショルダードライブ が直った。
+  // 英語を選んだときは渡さない（日本語の語で英語の字幕が崩れないか確かめていない）。
+  const _elKeytermsOf = () => { const out = [], seen = new Set();
+    (window.SEARCH_DICT || []).forEach(row => (row || []).forEach(t => { t = String(t || '').trim();
+      if (!t || /^[\x20-\x7e]+$/.test(t) || t.length < 3 || t.length > 50 || seen.has(t)) return; seen.add(t); out.push(t); }));
+    return out; };
   // 1. 依頼する（すぐIDが返る。ここで待たされないので100秒制限に当たらない）
   //    聞き取りの手がかり（v53.242）: 動画の名前を渡すと、サーバーが題名の語と音声の説明1文を付ける。
   //    手がかりを付けた書き起こしが途中で失敗したら、付けずに1回だけ頼み直す
@@ -5320,7 +5327,7 @@ async function _asrGenerateAndSave(ctx) {
     try {
       startRes = await fetch('/api/asr-start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain }),
+        body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain, elTerms: subLang === 'en' ? [] : _elKeytermsOf() }),
       });
       startD = await startRes.json().catch(() => ({}));
     } finally { clearInterval(reqTick); }
