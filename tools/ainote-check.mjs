@@ -495,6 +495,21 @@ const cr = await pg.evaluate(() => window.__calls.filter(c => ['ex', 'wr', 'ck']
 const roleTxt = await pg.evaluate(() => window.__calls.find(c => c.step === 'role')?.text || '');
 const p18r = (await fsGet('ainote_' + A)).parts.r0_100_split;
 ck('役の段は範囲の字幕を読む・役は2つだけ・抜き出し／土台／点検のどれにも同じ役と場面を渡す・解説に役の名前を残す', r18r.ok && /\[0:/.test(roleTxt) && cr.length >= 3 && cr.every(x => x.r === 'トップ/ボトム' && x.sc === 1) && ['ex', 'wr', 'ck'].every(s => cr.some(x => x.s === s)) && JSON.stringify(p18r.note.roles.map(x => x.name)) === '["トップ","ボトム"]', { r18r, cr });
+// v53.263: Drive の動画は講師の上下を映像から取る（vrole）。取れれば字幕から推測する役の段は呼ばない・範囲の外の場面と立っている場面は渡さない。
+// 映像が失敗・上下が無ければ、今までどおり字幕から（role）
+const vr = await pg.evaluate(async () => {
+  const f = window.__reply, cues = window._wkAiNoteCues('[0:00] a\n[0:30] b\n[1:00] c\n[1:30] d');
+  const go = async (vreply) => { const calls = []; const call = async (step, p) => { calls.push({ step, ...p }); return step === 'vrole' ? vreply : f(Object.assign({ source: 'ainote2', step }, p)); };
+    const R = await window._wkAiNoteRun2(cues, 0, 100, call, null, { gd: { gdFileId: 'X', accessToken: 'T' } });
+    return { steps: calls.map(c => c.step), vr: calls.find(c => c.step === 'vrole'), ex: calls.find(c => c.step === 'ex'), src: R.roleSrc, roles: R.note.roles.map(x => x.name).join('/'), noteSrc: R.note.roleSrc }; };
+  const ok = await go({ json: { segments: [{ t: '0:00', e: '0:03', position: 'standing' }, { t: '0:03', e: '1:15', position: 'bottom' }, { t: '1:15', e: '1:19', position: 'top' }, { t: '9:00', e: '9:30', position: 'bottom' }] }, costUsd: 0.018 });
+  const fail = await go({ error: 'Drive を読めません' });
+  const none = await go({ json: { segments: [{ t: '0:00', e: '3:00', position: 'standing' }] } });
+  return { ok, fail, none };
+});
+ck('Drive の動画は講師の上下を映像から取り（字幕から推測する役の段は呼ばない）、上下の場面だけを役の名前トップ／ボトムで渡す', vr.ok.src === 'video' && vr.ok.noteSrc === 'video' && vr.ok.steps[0] === 'vrole' && !vr.ok.steps.includes('role') && vr.ok.vr.gdFileId === 'X' && vr.ok.vr.accessToken === 'T' && vr.ok.roles === 'トップ/ボトム'
+  && JSON.stringify(vr.ok.ex.scenes) === JSON.stringify([{ t: '0:03', e: '1:15', speaker: 'ボトム' }, { t: '1:15', e: '1:19', speaker: 'トップ' }]), vr.ok);
+ck('映像が失敗・上下が取れなければ、今までどおり字幕から役を決める', vr.fail.src === 'text' && vr.fail.steps.includes('role') && vr.none.src === 'text' && vr.none.steps.includes('role'), { fail: vr.fail.steps, none: vr.none.steps });
 // 点検を1つも通らなければ保存しない（確かめていない文は出さない）
 await pg.evaluate(() => { const f = window.__reply; window.__reply = body => body.step === 'ck' ? { json: { v: [] }, costUsd: 0.001 } : f(body); });
 const keep18 = JSON.stringify(await fsGet('ainote_' + A));

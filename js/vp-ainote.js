@@ -370,6 +370,7 @@
       mix: str(root.mix, 40),
       // 役の名前（v53.259・誰が動くかをこの名前で書いた）。無い解説には付けない
       ...(Array.isArray(root.roles) && root.roles.length ? { roles: root.roles.slice(0, 2).map(r => ({ name: str(r && r.name, 12), desc: str(r && r.desc, 80) })).filter(r => r.name) } : {}),
+      ...(root.roleSrc === 'video' || root.roleSrc === 'text' ? { roleSrc: root.roleSrc } : {}),
     };
   }
 
@@ -653,7 +654,8 @@
   function cuesOf(text) {
     return String(text || '').split('\n').map(l => { const m = l.match(/^\[([^\]]+)\]\s*(.*)$/); if (!m) return null; const t = secOf(m[1]); return t == null || !m[2].trim() ? null : { t, text: squeeze(m[2].trim()) }; }).filter(Boolean);
   }
-  async function run2(all, a, b, call, prog) {
+  // opt.gd = { gdFileId, accessToken }（Drive の動画のとき）: 講師が上か下かを映像から取る（v53.263）
+  async function run2(all, a, b, call, prog, opt) {
     const T0 = Date.now(); const log = []; let cost = 0, out = 0;
     const line = c => `[${fmt(c.t)}] ${c.text}`;
     const span = (x, y) => all.filter(c => c.t >= x && c.t <= y).map(line).join('\n');
@@ -673,13 +675,31 @@
     // ⓪ 役（v53.259）: 技をかけ合う2人の役の名前（トップ／ボトム など）と、講師が場面ごとにどちらを演じているか。
     //   誰が動くかを「自分／相手」ではなく役の名前で書かせる（取り違えが 9件 → 3件・4本×3回の試し）。決められなければ今までの頼み方のまま
     prog && prog('役');
-    let R = {};
-    try {
-      const ro = await ask('role', '役', { text: span(cues[0].t - 180, cues[cues.length - 1].t + 180) });
-      const roles = (Array.isArray(ro && ro.roles) ? ro.roles : []).filter(x => x && x.name).slice(0, 2).map(x => ({ name: String(x.name).slice(0, 12), desc: String(x.desc || '').slice(0, 80) }));
-      const scenes = (Array.isArray(ro && ro.scenes) ? ro.scenes : []).filter(x => x && x.speaker).slice(0, 200).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), speaker: String(x.speaker) }));
-      if (roles.length === 2) R = { roles, scenes };
-    } catch (_) { R = {}; }
+    let R = {}, roleSrc = '', roleErr = '';
+    // v53.263（オーナー「試してみろ」→「合ってる、進めて」）: Drive の動画は、講師が上か下かを映像から取る。
+    //   字幕から推測した役の段が、トップとボトムを取り違えた（2.ラッソーXガードからのリアスイープ）。映像の答えは字幕と独立に決まる。
+    //   映像で上下が1つも取れなければ（立ち技だけ・失敗）、今までどおり字幕から決める
+    if (opt && opt.gd) {
+      try {
+        const vr = await ask('vrole', '講師の位置（映像）', opt.gd);
+        const lo = cues[0].t - 180, hi = cues[cues.length - 1].t + 180;
+        const segs = (Array.isArray(vr && vr.segments) ? vr.segments : []).filter(x => x && (x.position === 'top' || x.position === 'bottom'))
+          .filter(x => { const t = tsec(x.t), e = tsec(x.e); return !isNaN(t) && !isNaN(e) && e >= lo && t <= hi; }).slice(0, 200);
+        if (segs.length) {
+          R = { roles: [{ name: 'トップ', desc: '上にいる人（相手の上・外側から抑える／パスする側）' }, { name: 'ボトム', desc: '背中かお尻をマットにつけ、脚で相手に対している人（ガードの側）' }],
+            scenes: segs.map(x => ({ t: String(x.t), e: String(x.e), speaker: x.position === 'top' ? 'トップ' : 'ボトム' })) };
+          roleSrc = 'video';
+        } else roleErr = '映像から上下を取れませんでした';
+      } catch (e) { roleErr = e?.message || String(e); }
+    }
+    if (!roleSrc) {
+      try {
+        const ro = await ask('role', '役', { text: span(cues[0].t - 180, cues[cues.length - 1].t + 180) });
+        const roles = (Array.isArray(ro && ro.roles) ? ro.roles : []).filter(x => x && x.name).slice(0, 2).map(x => ({ name: String(x.name).slice(0, 12), desc: String(x.desc || '').slice(0, 80) }));
+        const scenes = (Array.isArray(ro && ro.scenes) ? ro.scenes : []).filter(x => x && x.speaker).slice(0, 200).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), speaker: String(x.speaker) }));
+        if (roles.length === 2) { R = { roles, scenes }; roleSrc = 'text'; }
+      } catch (_) { R = {}; }
+    }
     // ① 抜き出し
     const CH = Math.max(90, Math.ceil(dur / 16));
     const chunks = [];
@@ -734,11 +754,11 @@
     const sections = ol.sections.map((s, k) => { const c = secs[k] || {}; return { name: s.name, type: s.type === '手順' ? 'procedure' : 'theory', steps: (c.steps || []).map(L), points: (c.points || []).map(L), extra: c.extra || '' }; }).filter(s => s.steps.length || s.points.length);
     const nP = ol.sections.reduce((n, s, k) => n + (s.type === '手順' ? tot(secs[k] || {}) : 0), 0), nA = secs.reduce((n, c) => n + tot(c || {}), 0);
     const mixP = Math.round(10 * nP / Math.max(1, nA));
-    const note = { title: String(ol.title || ''), mix: `手順${mixP}割・原則${10 - mixP}割`, sections, roles: R.roles || [],
+    const note = { title: String(ol.title || ''), mix: `手順${mixP}割・原則${10 - mixP}割`, sections, roles: R.roles || [], roleSrc,
       claims: claims.map(c => ({ text: c.ja, k: c.kind, t: c.t, e: c.e })) };
     const dropped = secs.flatMap(c => (c && c.dropped) || []), errs = secs.filter(c => c && c.err).map(c => c.err);
     return { note, cost, out, sec: (Date.now() - T0) / 1000, steps: [{ step: '役・抜き出し', sec: tEx }, { step: '骨組み', sec: tOl - tEx }, { step: '書く・点検・補足', sec: (Date.now() - T0) / 1000 - tOl }],
-      log, dropped, errs, nClaims: claims.length, nChunks: chunks.length };
+      log, dropped, errs, nClaims: claims.length, nChunks: chunks.length, roles: R, roleSrc, roleErr };
   }
   window._wkAiNoteRun2 = run2;   // 検査・比べる道具から同じ手順を呼ぶため（画面からは gen を通る）
   window._wkAiNoteCues = cuesOf;
@@ -824,10 +844,13 @@
                 return d;
               } catch (e) { return { error: e?.message || String(e) }; }
             };
-            const R = await run2(cuesOf(tr.text), r.all ? null : a, r.all ? null : b, call, ph => { busy.phase = ph; render(id); });
+            const R = await run2(cuesOf(tr.text), r.all ? null : a, r.all ? null : b, call, ph => { busy.phase = ph; render(id); },
+              v.pt === 'gdrive' && gdToken ? { gd: { gdFileId: (v.id || '').replace(/^gd-/, ''), accessToken: gdToken } } : null);
+            const RL = R.roles || {};
+            const roleTxt = `【役（${R.roleSrc === 'video' ? '講師の位置は映像から' : R.roleSrc === 'text' ? '講師の位置は字幕から推測' : '決められなかった'}）】${R.roleErr ? `\n映像: ${R.roleErr}` : ''}\n${(RL.roles || []).map(x => `・${x.name}：${x.desc}`).join('\n')}\n${(RL.scenes || []).map(x => `${x.t}〜${x.e} 講師＝${x.speaker}`).join('\n')}\n\n`;
             cost += R.cost;
             raws[id] = raws[id] || {};
-            raws[id][rkey] = { text: `【講師が言ったこと（抜き出し ${R.nClaims}件・区切り ${R.nChunks}）】\n${R.note.claims.map((c, i) => `${i + 1}. （${c.k}）${c.text}　${c.t}–${c.e || ''}`).join('\n')}\n\n【点検で消した文（${R.dropped.length}）】\n${R.dropped.map(x => `・${x.text}　← ${x.why}`).join('\n')}${R.errs.length ? `\n\n【書けなかったパート】\n${R.errs.join('\n')}` : ''}\n\n【ノート】\n${JSON.stringify(R.note)}`,
+            raws[id][rkey] = { text: roleTxt + `【講師が言ったこと（抜き出し ${R.nClaims}件・区切り ${R.nChunks}）】\n${R.note.claims.map((c, i) => `${i + 1}. （${c.k}）${c.text}　${c.t}–${c.e || ''}`).join('\n')}\n\n【点検で消した文（${R.dropped.length}）】\n${R.dropped.map(x => `・${x.text}　← ${x.why}`).join('\n')}${R.errs.length ? `\n\n【書けなかったパート】\n${R.errs.join('\n')}` : ''}\n\n【ノート】\n${JSON.stringify(R.note)}`,
               model: MODELS.split, usage: { promptTokenCount: '?', candidatesTokenCount: R.out }, cost: R.cost, timing: R.steps.map(x => ({ step: x.step, ms: x.sec * 1000, out: '' })), at: Date.now(), err: '' };
             const note = normNote(R.note, r.all ? { dur } : { dur, a, b });
             if (!note) { raws[id][rkey].err = '点検を通った文がありませんでした'; throw new Error('字幕で確かめられる文が1つも残りませんでした（「AI の返事」で中身を見られます）'); }

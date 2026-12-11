@@ -4934,45 +4934,6 @@ async function _driveUploadText(token, { name, parentId, text, existingId }) {
   return res.json();
 }
 
-// ── 講師の上下を映像で見る（試し・一時・2026-12-11）──
-// 動画を Gemini に見せ、講師が上か下かを時間ごとに書き出させる。結果は同じフォルダの「動画名.roles.txt」に残すだけ
-// （字幕・解説・動画のデータ・メモ・ブックマークには触らない）。比べ終わったら消す。
-let _roleLabBusy = null;
-window.vpRoleLabBusy = () => _roleLabBusy;
-window.vpRoleLab = async function (id) {
-  if (_roleLabBusy) { toast('いま別の動画で試しています'); return { ok: false }; }
-  const v = (window.videos || []).find(x => x.id === id);
-  const fu = window._firebaseCurrentUser?.();
-  const token = window.getDriveTokenIfAvailable?.();
-  if (!v || v.pt !== 'gdrive') { toast('Google Drive の動画で使えます'); return { ok: false }; }
-  if (!fu || !token) { toast('ログインと Drive の認証が必要です'); return { ok: false }; }
-  const fileId = (v.id || '').replace(/^gd-/, '');
-  const J = window.wkAiJobs, start = Date.now();
-  _roleLabBusy = { id, start };
-  J?.set('rlab', { phase: 'run', head: '講師の上下を映像で見ています', label: '数分かかります', title: v.title || '', vid: id, start, go: '', onGo: null });
-  try {
-    const idToken = await fu.getIdToken();
-    const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken, source: 'rolelab', gdFileId: fileId, accessToken: token, title: v.title || '' }) });
-    const d = await res.json().catch(() => ({}));
-    if (!d.summary) throw new Error((d.error || ('HTTP ' + res.status)) + (d.detail ? `（${d.detail}）` : ''));
-    const meta = await _driveApiGet(`files/${encodeURIComponent(fileId)}?fields=parents,name`, token);
-    const parent = meta?.parents?.[0];
-    if (!parent) throw new Error('保存先のフォルダを取得できませんでした');
-    const name = String(meta.name || v.title || fileId).replace(/\.[^.]+$/, '') + '.roles.txt';
-    const esq = x => x.replace(/'/g, "\\'");
-    const q = `'${esq(parent)}' in parents and trashed=false and name='${esq(name)}'`;
-    const dup = await _driveApiGet(`files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`, token);
-    const out = { at: new Date().toISOString(), video: v.title || '', model: d.model || '', costUsd: d.costUsd, usage: d.usage, durationSec: d.durationSec, cut: d.cut || '', summary: String(d.summary) };
-    await _driveUploadText(token, { name, parentId: parent, text: JSON.stringify(out, null, 1), existingId: dup?.files?.[0]?.id });
-    J?.set('rlab', { phase: 'done', head: '講師の上下を書き出しました', label: name, title: v.title || '', go: '', ttl: 30000 });
-    return { ok: true, name };
-  } catch (e) {
-    J?.set('rlab', { phase: 'fail', head: '書き出せませんでした', label: e?.message || String(e), title: v.title || '', go: '' });
-    return { ok: false, error: e?.message || String(e) };
-  } finally { _roleLabBusy = null; }
-};
-
 // 生成言語を選ぶ小メニュー。選択で resolve、外クリック/Escで null
 function _subGenLangChoices() {
   const cur = subOpts().genLang;
