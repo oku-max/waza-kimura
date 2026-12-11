@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ダックアンダーのパス解説ノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 道場の先輩が横で解説してくれる、落ち着いた学習ノート（手順モード）
+   IDEA: 相手の反応で次の技に分岐する「判断の地図」＋手順書
+   PICTURE: 実際の動画プレーヤーと、各技の場面サムネイル
+   COLOUR+TYPE: マットの青を主色、白地、失敗例だけ朱色。Zen Kaku Gothic New + Noto Sans JP
+   LAYOUT: 広い画面は左に固定プレーヤー、右にノート。狭い画面はプレーヤーを上に固定 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141b);--ink:light-dark(#151a22,#e8ecf2);--mute:light-dark(#5a6372,#9aa4b4);--mat:light-dark(#1d4ea0,#6f9cf0);--matbg:light-dark(#eaf0fa,#18233a);--line:light-dark(#dde3ec,#2a3343);--warn:light-dark(#c2410c,#ff8a5c);--warnbg:light-dark(#fff1ea,#2d1a12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;font-weight:700;line-height:1.3;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,label:focus-within{outline:3px solid var(--mat);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:clamp(16px,3vw,40px) max(4vw,16px)}
+.player{position:sticky;top:16px;align-self:start}
+.screen{position:relative;aspect-ratio:16/9;background:#0b0e13;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+.screen video{width:100%;height:100%;display:block;background:#000}
+.empty{color:#e8ecf2;text-align:center;padding:24px}
+.empty p{margin:6px 0 16px;color:#aab3c2;font-size:14px}
+.pick{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:999px;background:var(--mat);color:#fff;font-weight:700}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mute)}
+.bar button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)}
+.bar button[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+.now{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.status{font-size:13px;color:var(--mute);margin-top:6px;min-height:1.2em}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.toc a{font-size:13px;color:var(--mat);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.player{top:0;z-index:5;background:var(--bg);padding-bottom:8px;margin:0 calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}.toc{display:none}}
+</style>
+<div class="wrap">
+<aside class="player">
+  <div class="screen">
+    <div class="empty" id="empty">
+      <h2 style="font-size:20px">動画をセット</h2>
+      <p>「03 ダックアンダーからのパスバリエーション」の mp4 を選ぶと、<br>タイムスタンプとスクショが使えるようになります</p>
+      <label class="pick"><input type="file" id="file" accept="video/*">動画ファイルを選択</label>
+    </div>
+    <video id="v" controls playsinline hidden></video>
+  </div>
+  <div class="bar">
+    <span>速度</span>
+    <button data-rate="0.5" aria-pressed="false">0.5×</button>
+    <button data-rate="0.75" aria-pressed="false">0.75×</button>
+    <button data-rate="1" aria-pressed="true">1×</button>
+    <button id="loop" aria-pressed="true">区間ループ</button>
+    <span class="now" id="now">--:--</span>
+  </div>
+  <div class="status" id="status"></div>
+  <nav class="toc" id="toc"></nav>
+</aside>
+
+<main>
+<style>
+.mode{display:inline-block;font-size:12px;color:var(--mat);background:var(--matbg);border-radius:6px;padding:2px 8px;margin-bottom:8px}
+.head .src{font-size:13px;color:var(--mute);margin:0 0 6px}
+.head h1{font-size:clamp(28px,3.6vw,40px);line-height:1.1}
+.lead{font-size:17px;margin:14px 0 0;padding:14px 18px;background:var(--matbg);border-radius:10px}
+.lead b{color:var(--mat)}
+.map{list-style:none;padding:0;margin:18px 0 0;counter-reset:m}
+.map li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:0 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.map li::before{counter-increment:m;content:counter(m);grid-row:span 2;width:1.9em;height:1.9em;border-radius:50%;background:var(--mat);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.map .if{font-size:13px;color:var(--mute)}
+.map a{color:var(--ink);font-weight:700;text-decoration:none}
+.sec{padding:26px 0;border-top:1px solid var(--line);scroll-margin-top:16px}
+.sec h2{font-size:22px;margin-bottom:4px}
+.trig{font-size:14px;color:var(--mute);margin:0 0 8px}
+.why{background:var(--matbg);border-radius:10px;padding:10px 14px;margin:10px 0}
+.why b{color:var(--mat)}
+.shot{display:block;width:100%;aspect-ratio:16/9;border:0;padding:0;border-radius:8px;overflow:hidden;background:var(--matbg);margin:12px 0 6px;position:relative}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot span{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.shot em{position:absolute;left:8px;bottom:8px;font-style:normal;font-size:12px;background:rgba(0,0,0,.65);color:#fff;padding:2px 8px;border-radius:6px}
+ol.steps{padding-left:1.4em;margin:10px 0}
+ol.steps li{margin:8px 0}
+.ng{color:var(--warn)}
+.ngbox{background:var(--warnbg);border-radius:10px;padding:10px 14px;margin:10px 0}
+.ngbox b{color:var(--warn)}
+.chip{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:2px 10px;margin:2px 0 0 4px;border-radius:999px;border:1.5px solid var(--mat);background:transparent;color:var(--mat);font-weight:700;font-size:13px;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--mat);color:#fff}
+.chip::before{content:"";border-left:7px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.note{font-size:13px;color:var(--mute);margin-top:24px}
+.ask{margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px}
+.ask .lbl{font-size:13px;color:var(--mute);margin:0 0 8px}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.act{min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px}
+.act.saved{border-color:var(--mat);color:var(--mat)}
+.act.saved::after{content:" ✓"}
+.act:disabled{opacity:.5;cursor:wait}
+.qrow{display:flex;gap:6px;margin-top:8px}
+.qrow input{flex:1;min-height:42px;font:16px "Noto Sans JP",sans-serif;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.qerr{font-size:13px;color:var(--warn);min-height:1em;margin-top:4px}
+.ans{margin-top:10px;border-left:3px solid var(--mat);padding:4px 0 4px 12px}
+.ans .ah{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mat);font-weight:700}
+.ans .ah button{margin-left:auto;border:0;background:transparent;color:var(--mute);min-height:32px;padding:0 8px;font-size:13px}
+.ans .ab{white-space:pre-wrap;margin-top:4px}
+.ans.flash{animation:fl 1.2s}
+@keyframes fl{from{background:var(--matbg)}to{background:transparent}}
+.gask{margin-top:18px;border:1.5px solid var(--mat);border-radius:12px;padding:14px}
+.gask h2{font-size:18px;margin-bottom:4px}
+.scopes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.sc{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px}
+.sc[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+.rng{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.rng .sc{border-style:dashed}
+.picked{font-size:14px;margin:6px 0}.picked b{color:var(--mat)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.tab{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px}
+.tab[aria-selected=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+.selhd{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-bottom:6px}.selhd span{margin-right:auto}
+.mini{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font-size:13px}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;text-align:left}
+.row[aria-pressed=true]{border-color:var(--mat);background:var(--matbg)}
+.row i{flex:none;width:20px;height:20px;border:1.5px solid var(--mute);border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff}
+.row[aria-pressed=true] i{background:var(--mat);border-color:var(--mat)}
+.row span{flex:1}.row small{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl{position:relative;height:22px;border-radius:6px;background:var(--matbg);margin:10px 0 2px;overflow:hidden}
+.tl b{position:absolute;top:0;bottom:0;background:var(--mat);opacity:.75}
+.askme{margin-top:10px;border:0;background:transparent;color:var(--mat);font-size:14px;min-height:36px;padding:0;text-decoration:underline;text-underline-offset:3px}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:20;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:var(--mat);color:#fff;font-weight:700;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.sheet{position:fixed;right:16px;bottom:16px;z-index:30;width:min(520px,calc(100% - 32px));max-height:min(78vh,720px);overflow:auto;background:var(--bg);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.sheet .gask{margin:0;border-radius:14px}
+.shd{display:flex;align-items:center;gap:8px}
+.shd .x{margin-left:auto;min-height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 12px;font-size:13px}
+@media(max-width:600px){.sheet{right:0;bottom:0;width:100%;border-radius:14px 14px 0 0;max-height:62vh}}
+.prof textarea{width:100%;min-height:72px;font:15px/1.6 "Noto Sans JP",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:6px}
+</style>
+<header class="head">
+  <span class="mode">手順中心のチャプター → 手順モードで作成</span>
+  <p class="src">ダックアンダーからのパスバリエーション（03）</p>
+  <h1>ダックアンダーの仕上げは、<br>相手の反応で選ぶ「順番」</h1>
+  <p class="lead">7つの仕上げは別々の技ではなく、<b>前の技を防がれたときの次の一手</b>として並んでいます。どれも狙いは同じで、<b>腰を押さえ、相手を亀にも正対にもさせない</b>こと。順番を覚えると「次に何をするか」で迷わなくなります。<span id="c-intro"></span></p>
+  <ol class="map" id="map"></ol>
+  <details class="prof" id="prof" hidden style="margin-top:14px"><summary>自分のプロフィール（「自分の場合に」で使います）</summary><textarea id="profile" aria-label="プロフィール"></textarea></details>
+  <p style="margin-top:12px">うまくいかなければ前の技に戻ってもいい。切り替え続けると相手が追いつけず、どこかで隙が出ます。<span id="c-meta"></span></p>
+</header>
+<div id="secs"></div>
+<section class="sec">
+  <h2>全体を通しての共通点</h2>
+  <ul>
+    <li><b>膝立ちの土台を保つ</b>のが理想。腰を落とすのは選択肢がなくなってから。</li>
+    <li>自分が回り込むより、<b>相手を自分の方へ引き寄せる</b>。</li>
+    <li>手は固定しない。ベルト・膝裏・パンツ・襟と<b>常に持ち替える</b>。だからこそ土台（膝の締め、腰の位置）が大事。</li>
+    <li>失敗の多くは<b>粘りすぎ</b>か<b>急いで膝立ちに戻る</b>こと。どちらもスクランブルを生む。</li>
+  </ul>
+  <p class="note">解説は英語字幕からの再構成です。サムネイルは選んだ動画からこの端末の中で切り出していて、どこにも送信していません。</p>
+</section>
+</main>
+</div>
+
+<button class="fab" id="fab" hidden>聞く</button>
+<div class="sheet" id="sheet" hidden>
+  <section class="gask ask" id="gask" data-sec="global">
+    <div class="shd"><h2>範囲を選んで聞く</h2><button class="x" id="close" aria-label="閉じる">閉じる</button></div>
+    <p class="lbl">選んだ部分の字幕だけを AI に送って解説します。答えはノートに保存されます。</p>
+    <div class="tabs" role="tablist"><button class="tab" data-tab="sec" aria-selected="true">仕切り</button><button class="tab" data-tab="time" aria-selected="false">時間を指定</button></div>
+    <div id="pSec">
+      <div class="selhd"><span id="selCount">0個を選んでいます</span><button class="mini" id="selAll">全部選ぶ</button><button class="mini" id="selNone">全部外す</button></div>
+      <div id="rows"></div>
+    </div>
+    <div id="pTime" hidden>
+      <div class="rng"><button class="sc" id="rA">開始＝今の位置</button><button class="sc" id="rB">終了＝今の位置で追加</button><span id="rTmp"></span></div>
+      <div class="scopes" id="ranges"></div>
+    </div>
+    <div class="tl" id="tl"></div>
+    <p class="picked" id="picked">範囲：未選択</p>
+    <div class="acts" id="gacts"></div>
+    <div class="qrow"><input type="text" placeholder="選んだ範囲について1つ質問" aria-label="質問"><button class="act" data-k="q">質問</button></div><p class="qerr"></p><div class="list"></div>
+  </section>
+</div>
+<script>
+{
+const fmt=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=String(t%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+s:m+":"+s};
+const c=(s,e)=>`<button class="chip" data-s="${s}" data-e="${e}">${fmt(s)}</button>`;
+const T=[
+ {id:"t1",name:"クロスカラーで仕上げる",trig:"最初の狙い。いつもこれから",shot:335,
+  why:"遠い側の襟を取ると、相手の体の片側をまるごと固定できます。襟なしで回り込むと、相手は膝をついて亀になり、スクランブルや柔術の逃げ（グランビーロール）に持ち込まれます。",
+  steps:[["パンツかベルトで腰を押さえ、相手が逃げられない状態を作る",163,188],["スタンスを回す。左脚を横に出し、体重を肩へ。相手の下の脚は床に押さえておく",163,188],["遠い側の襟を取る。相手の腕や袖が邪魔なら、その周りを回って取る",221,270],["肘を固定し、頭を相手の腰の向こう側に入れる。これで下の脚が上がってこない",263,293],["回り込まず、相手を自分の方に引き寄せてサイドに入る",298,346]],
+  ng:["襟を取っただけで肩を回すと、下の脚が胸の前に入ってきて正対される",263,293]},
+ {id:"t1b",name:"肘を押されたら、三頭筋を取って膝の上へ",trig:"襟を狙ったら、相手が肘を押し上げてきた",shot:395,
+  why:"肘を押すフレームは下の人の最初の本能です。そのまま突っ込まず、押してくる腕ごと捕まえて、腰を落として相手を膝の上に引き込みます。腕か襟のどちらかを持っていれば、相手は亀になれません。",
+  steps:[["押されたらパスを続けない。手を回して三頭筋の裏を握る",354,409],["腰を落として、相手を自分の膝の上に引きずり込む",354,409],["右腕を通して腰の向こうへ。押さえた腕の側を重くする",354,409],["別アングルでもう一度",415,467]],
+  ng:["普通のスタックパスで角を曲がろうとして肘を押され、下の膝を戻されて終わる",471,481]},
+ {id:"t2",name:"ロングステップ",trig:"上の脚が重くて、襟まで届かない",shot:735,
+  why:"上の脚を重くされると頭の位置がずらされ、粘ると顔からマットに潰されてヒップエスケープされます。だから届かないと感じたら即座に切り替える。鍵は、どんな握りでもいいので片側の腰を押さえ続けることです。",
+  steps:[["届かないと分かったら、腰を回してロングステップへ",625,659],["半分ハーフガードに落ちる感覚で、頭と上に乗せた脚で相手の両脚を割る",660,678],["空いた手を下の腰の前に滑り込ませる。これで両方のフレームが外れる",678,698],["コミットする前に、必ず手を下の腰の前へ",710,746],["すぐ正対しない。相手の脇の下まで腰を歩かせ、北南に向かうように下がる。腕が頭の上に行ったら正対",761,793]],
+  ng:["襟にこだわって粘り、潰されて膝立ちに戻る頃にはフレームを入れられている",595,618]},
+ {id:"t2b",name:"肘で起き上がられたら、腕か頭を捕まえる",trig:"ロングステップ中に相手が肘をついて起き上がる",shot:870,
+  why:"腰に密着していれば、相手はすぐには腕を差し込めません。その時間で腕（クルシフィックス）か、頭と腕を一緒に捕まえます。怖がって膝立ちに戻るのが一番まずい。",
+  steps:[["腰の側を切り替え、左膝を下に滑らせ、右脚で腕を捕まえる → クルシフィックス",797,907],["肘を締めたまま脚を歩かせる。腰の後ろにもうフレームはない",912,1001],["頭を捕まえれば体全体を止められる。その後腕を取る",912,1001]],
+  ng:["腕を抜こうと慌てて膝立ちになる → 腕を取られて返される、背中に回られる",912,1001]},
+ {id:"t3",name:"レッグドラッグ",trig:"下の脚が硬くて、ロングステップで腰を越えられない",shot:1232,
+  why:"硬い脚の上を無理に越えようとすると、自分の脚を相手に渡してXガードなどに入られます。そこで一度肩まで落ちて、膝を相手の腰に乗せた「安全地帯」に入る。ここは相手が逃げにくい位置です。",
+  steps:[["越えられないと見たら、腰→肩まで落ち、膝を相手の腰の上に通す",1068,1108],["反対の手も遠い側の腰へ。両側の腰を押さえて、下の膝を向こうへ跳び越す",1108,1140],["フックで相手の脚を向こうに押す。相手が押し返してきた瞬間に脚を伸ばし、一気に引きずる",1199,1227],["頭を相手の腰の横へ。伸ばした脚で相手の足を遠ざけ、襟を取って肘を固定",1227,1256],["遠い腰の手で相手を転がし、うつ伏せ方向へ回す",1256,1292],["通しでもう一度",1301,1362]],
+  ng:["硬い脚の上を無理に越えようとして、自分の脚を渡してしまう",1042,1068]},
+ {id:"t4",name:"頭を捕まえる",trig:"フックだけでは脚を押さえきれない",shot:1590,
+  why:"上の脚で崩されるなら、フックとパンツの握り（パンチするように膝を押さえる）を組み合わせます。そこから上の脚でかかとを引っかけて、逆三角のように頭を自分の方へ寄せる。",
+  steps:[["脚を開いて崩されたら、パンツを握ってフックと一緒に膝を押さえる",1489,1582],["両方の握りで腰を相手の脇の下へすくい入れ、上の脚で頭を寄せる",1582,1620],["膝立ちにならず、握りを調整。ロックを外し、両膝を締める",1637,1702],["脚が腕の反対側にあれば、足で腕をすくって正しい位置へ",1769,1803],["脚を押されたら、フレームの内側に足を差し込んで外す",1803,1825]],
+  ng:["ロックしたまま膝立ちになる → 相手も一緒に膝をつき、スクランブルや膠着に",1616,1637]},
+ {id:"t5",name:"スタックパス",trig:"相手のフレームが良くて、頭や腕を取る隙がない",shot:2045,
+  why:"柔らかい相手ほど、襟など高い位置からではなく、腰の低い位置から前腕を回して、相手の腰を相手自身の上に転がします。腕を膝で押さえるのは、相手に自分の腰や脚を守らせないためです。",
+  steps:[["前腕を相手の腰の低い位置に回す。高い位置は柔らかい相手に効かない",1899,1929],["手は自分の両脚の間から差し込む。隙間を最小に",1931,1981],["急いで角を曲がらない。両側の腰を押さえたまま膝立ちへ",2001,2032],["膝で相手の腕を押さえる",2039,2066],["ベルトの手を横の襟に滑らせ、肘を後ろに。両側を押さえる",2078,2132],["自分の脚は相手の頭の方へ伸ばす。引くと悪い",2143,2166],["数回跳ぶだけで角を曲がれる。爆発的な動きは不要",2174,2207]],
+  ng:["腰を落としたまま腕を回して角を曲がる → 膝が肘の下に入り、ポジションを失う",1981,2001]},
+ {id:"t6",name:"バックロール",trig:"袖を握られて、仕事をする方の手が使えない",shot:2402,
+  why:"下の人は空いている方の手を忘れがちです。その手で背中や遠い襟を握ると、自分の体を相手の上に引き上げられる。ただ転がるだけだとスクランブルになるので、握りで制御しながら転がります。",
+  steps:[["空いている手で背中、できれば遠い襟を握る",2300,2398],["握りで自分を引き上げ、両膝を締めたまま反対側の腰に落ちる",2300,2398],["着地したら肘を入れて頭と腕を抱える。または襟を高く取り、頭をまたぐ",2402,2445],["通しで",2540,2584]],
+  ng:["腰の上に長く居すぎる → 相手が肘で起き上がり、逆に背中を狙われる",2449,2460]},
+ {id:"t7",name:"一度退いて、スタックからレッグドラッグ",trig:"膝を腰の向こうへ跳び越せない（最後の手段）",shot:2830,
+  why:"ポジションを一度捨てるので最後に回しますが、決まれば見返りが大きい技です。相手の脚を頭の上に押し込むのではなく、相手の頭を脚の下に入れる、という発想の転換がポイントです。",
+  steps:[["左腕を相手のお尻の下に差し込む。これが成否を分ける",2771,2784],["テクニカルスタンドアップで下がりながら、左手で腰を引き寄せる",2761,2791],["脚を押し込まず、頭を脚の下へ入れる",2872,2901],["左脚を引き、親指を下にして腰の向こうへ手を伸ばす。肩で腰を落とす",2904,2914],["頭を脇の下へ。塞がれたら頭の位置を反対側に切り替える",2919,2949]],
+  ng:["相手に向かって押し込む → 上の脚を固められて、つま先が頭を越えない",2872,2901]}
+];
+const $=s=>document.querySelector(s),v=$("#v");
+const K={easy:"もっと噛み砕いて",meta:"例え話で",detail:"手順をもっと細かく",me:"自分の場合に当てはめると？"};
+const ASK={easy:"このパートを、初めて聞く人にもわかるように、もっと噛み砕いて説明してください。講師が当たり前として口にしていない前提も補ってください。",
+ meta:"このパートの要点を、柔術以外の身近な例え話で説明してください。例えのあとで、例えのどこが技のどこに対応するのかを柔術の言葉に戻して説明してください。",
+ detail:"このパートの手順を、手・足・頭・腰・体重がそれぞれどうなっているかまで、もっと細かいステップに分けて説明してください。各ステップに時刻を付けてください。",
+ me:"学ぶ人のプロフィールを踏まえて、この技がその人にとってどこで効くか、どこでつまずきそうか、練習で何を意識すればいいかを具体的に説明してください。"};
+$("#c-intro").innerHTML=c(3,100);$("#c-meta").innerHTML=c(2660,2705);
+$("#map").innerHTML=T.map(t=>`<li><span class="if">${t.trig}</span><a href="#${t.id}">${t.name}</a></li>`).join("");
+$("#toc").innerHTML=T.map((t,i)=>`<a href="#${t.id}">${i+1}</a>`).join("");
+$("#secs").innerHTML=T.map((t,i)=>`<section class="sec" id="${t.id}"><h2>${i+1}. ${t.name}</h2><p class="trig">使う場面：${t.trig}</p>
+<button class="shot" data-s="${t.shot}" data-e="${t.shot+20}" aria-label="${fmt(t.shot)}から再生"><span>動画をセットすると場面が出ます</span><img alt="" hidden data-t="${t.shot}"><em>${fmt(t.shot)}</em></button>
+<div class="why"><b>なぜこの順番・この形か：</b>${t.why}</div>
+<ol class="steps">${t.steps.map(s=>`<li>${s[0]}${c(s[1],s[2])}</li>`).join("")}</ol>
+<div class="ngbox"><b>よくある失敗：</b>${t.ng[0]}${c(t.ng[1],t.ng[2])}</div>
+<div class="slist" data-list="${t.id}"></div><button class="askme" data-askfor="${t.id}" hidden>この技について聞く</button></section>`).join("");
+let range=null,loop=true,loaded=false;
+const status=m=>$("#status").textContent=m;
+function play(s,e,btn){
+  if(!loaded){status("先に動画ファイルを選んでください");$("#file").focus();return}
+  range=[s,e];document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
+  if(btn&&btn.classList.contains("chip"))btn.classList.add("on");
+  v.currentTime=s;v.play().catch(()=>{});
+  if(innerWidth<=860)$(".player").scrollIntoView({block:"start"});
+}
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-s]");if(b)play(+b.dataset.s,+b.dataset.e,b);
+  const r=ev.target.closest("[data-rate]");if(r){v.playbackRate=+r.dataset.rate;document.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",x===r))}
+});
+$("#loop").addEventListener("click",e=>{loop=!loop;e.currentTarget.setAttribute("aria-pressed",loop)});
+v.addEventListener("timeupdate",()=>{$("#now").textContent=fmt(v.currentTime);if(range&&v.currentTime>=range[1]){if(loop)v.currentTime=range[0];else range=null}});
+v.addEventListener("seeking",()=>{if(range&&(v.currentTime<range[0]-1||v.currentTime>range[1]+1)){range=null;document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"))}});
+async function thumbs(url){
+  const g=document.createElement("video");g.muted=true;g.playsInline=true;g.preload="auto";g.src=url;
+  await new Promise((ok,ng)=>{g.onloadeddata=ok;g.onerror=ng});
+  const cv=document.createElement("canvas"),imgs=[...document.querySelectorAll("img[data-t]")];
+  for(const [i,img] of imgs.entries()){
+    status(`場面を切り出し中… ${i+1}/${imgs.length}`);
+    await new Promise(ok=>{g.onseeked=ok;g.currentTime=+img.dataset.t});
+    cv.width=640;cv.height=Math.round(640*g.videoHeight/g.videoWidth)||360;
+    cv.getContext("2d").drawImage(g,0,0,cv.width,cv.height);
+    img.src=cv.toDataURL("image/jpeg",.82);img.hidden=false;img.previousElementSibling.hidden=true;
+  }
+  status("準備完了。タイムスタンプや画像を押すと、その場面から再生します");g.removeAttribute("src");g.load();
+}
+$("#file").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);v.src=url;v.hidden=false;$("#empty").hidden=true;loaded=true;
+  thumbs(url).catch(()=>status("場面の切り出しに失敗しました。再生とタイムスタンプは使えます"));
+});
+
+const DEFAULT_PROFILE="柔術歴は約3年。道着のみで練習。トップ（パス側）のとき、自分より背が高く手足の長い相手がすごく苦手。";
+let sample=null,db=null,uid=null,TR=null,store={},busy=false;
+const secRange=t=>{const all=[...t.steps.map(s=>[s[1],s[2]]),[t.ng[1],t.ng[2]]];return[Math.min(...all.map(x=>x[0])),Math.max(...all.map(x=>x[1]))]};
+const toSec=s=>s.split(":").reduce((a,b)=>a*60+(+b),0);
+function rich(el,text){
+  el.textContent="";
+  text.split(/(\[?\d{1,2}:\d{2}(?::\d{2})?\]?)/).forEach((p,i)=>{
+    if(i%2){const s=toSec(p.replace(/[\[\]]/g,""));const b=document.createElement("button");b.className="chip";b.dataset.s=s;b.dataset.e=s+20;b.textContent=fmt(s);el.append(b)}
+    else el.append(document.createTextNode(p));
+  });
+}
+function card(sec,it,idx){
+  const d=document.createElement("div");d.className="ans";
+  const h=document.createElement("div");h.className="ah";
+  const l=document.createElement("span");l.textContent=(it.scope?"［"+it.scope+"］":"")+(it.kind==="q"?"Q. "+it.q:K[it.kind]);
+  h.append(l);
+  if(idx!=null){const x=document.createElement("button");x.textContent="削除";x.setAttribute("aria-label","この答えを削除");x.addEventListener("click",()=>removeItem(sec,idx));h.append(x)}
+  const b=document.createElement("div");b.className="ab";rich(b,it.text||"");
+  d.append(h,b);return d;
+}
+function draw(){
+  const gl=$("#gask .list");gl.textContent="";(store.global||[]).forEach((it,i)=>gl.append(card("global",it,i)));
+  T.forEach(t=>{const l=document.querySelector(`[data-list="${t.id}"]`);l.textContent="";
+    (store[t.id]||[]).forEach((it,i)=>l.append(card(t.id,it,i)));
+    (store.global||[]).forEach((it,i)=>{if(it.key===t.id)l.append(card("global",it,i))});});
+}
+async function save(sec){
+  if(!db||!uid)return;
+  try{await db.collection("data/users/"+uid).doc("sec-"+sec).set({items:store[sec]||[]})}catch(e){status("保存できませんでした。答えはこの表示中だけ残ります")}
+}
+async function removeItem(sec,i){store[sec].splice(i,1);draw();await save(sec)}
+function buildPrompt(t,kind,q){
+  const [a,b]=secRange(t);
+  const cues=TR?TR.filter(c=>c[1]>=a-5&&c[0]<=b+5).map(c=>`[${fmt(c[0])}] ${c[2]}`).join("\n"):"（字幕なし）";
+  const prof=$("#profile").value.trim()||DEFAULT_PROFILE;
+  return `あなたは柔術の指導経験が豊富なコーチです。教則動画「ダックアンダーからのパスバリエーション」のうち、技「${t.name}」のパートについて、学ぶ人からの依頼に答えてください。
+
+依頼：${kind==="q"?"次の質問に答えてください。「"+q+"」":ASK[kind]}
+
+学ぶ人のプロフィール：${prof}
+
+守ること：
+・日本語で書く。要約ではなく、聞き手のために咀嚼して説明する。
+・講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く。
+・動画の場面に触れるときは、下の字幕の時刻を [m:ss] の形で書く。
+・見出しやマークダウン記号は使わない。短い段落と「・」の箇条書きで、400〜600字程度。
+
+すでにあるノート：
+使う場面：${t.trig}
+なぜ：${t.why}
+手順：${t.steps.map(s=>s[0]+"（"+fmt(s[1])+"）").join(" / ")}
+よくある失敗：${t.ng[0]}
+
+このパートの英語字幕：
+${cues}`;
+}
+async function ask(box,kind){
+  const sec=box.dataset.sec,t=T.find(x=>x.id===sec),err=box.querySelector(".qerr"),inp=box.querySelector(".qrow input");
+  const G=sec==="global",sc=G?scope():null;
+  if(G&&!sc){err.textContent="先に範囲を選んでください";return}
+  let q="";
+  if(kind==="q"){q=inp.value.trim();if(!q){err.textContent="質問を入力してください";inp.focus();return}}
+  err.textContent="";
+  if(kind!=="q"){const i=(store[sec]||[]).findIndex(it=>it.kind===kind&&(!G||it.key===sc.key));if(i>=0){const el=$("#gask .list").querySelectorAll(".ans")[i];el.scrollIntoView({block:"nearest"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");return}}
+  if(busy){err.textContent="ほかの答えを作成中です。少し待ってください";return}
+  busy=true;const btns=box.querySelectorAll(".act");btns.forEach(b=>b.disabled=true);
+  const it={kind,q,text:"考え中…",at:Date.now()};
+  const tmp=card(sec,it,null);box.querySelector(".list").append(tmp);const body=tmp.querySelector(".ab");
+  try{
+    if(G){it.scope=sc.label;it.key=sc.key}
+    const r=await sample(G?globalPrompt(sc,kind,q):buildPrompt(t,kind,q),{onText:({text})=>{body.textContent=text},modelTier:"default"});
+    it.text=r.text;(store[sec]=store[sec]||[]).push(it);if(kind==="q")inp.value="";
+    draw();await save(sec);
+  }catch(e){
+    tmp.remove();
+    if(e&&e.code==="not_granted"){$("#fab").hidden=true;$("#sheet").hidden=true;document.querySelectorAll(".askme").forEach(a=>a.hidden=true)}
+    else err.textContent=e&&e.code==="rate_limited"?"呼び出しが多すぎます。少し時間をおいてください":"答えを作れませんでした。もう一度押してください";
+  }finally{busy=false;btns.forEach(b=>b.disabled=false)}
+}
+document.addEventListener("click",ev=>{const b=ev.target.closest(".act[data-k]");if(b&&sample)ask(b.closest(".ask"),b.dataset.k)});
+document.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.matches(".qrow input")&&!ev.isComposing){ev.preventDefault();ask(ev.target.closest(".ask"),"q")}});
+$("#profile").value=DEFAULT_PROFILE;
+$("#profile").addEventListener("change",async()=>{if(!db||!uid)return;try{await db.collection("data/users/"+uid).doc("profile").set({text:$("#profile").value})}catch(e){}});
+let sel=new Set(),ranges=[],pendA=null;
+$("#gacts").innerHTML=Object.entries(K).map(([k,l])=>`<button class="act" data-k="${k}">${l}</button>`).join("");
+const DUR=()=>TR&&TR.length?TR[TR.length-1][1]:(loaded&&v.duration)||3000;
+function drawScopes(){
+  $("#rows").innerHTML=T.map((t,i)=>{const[a,b]=secRange(t),on=sel.has(t.id);return`<button class="row" data-scope="${t.id}" aria-pressed="${on}"><i>${on?"✓":""}</i><span>${i+1}. ${t.name}</span><small>${fmt(a)}–${fmt(b)}</small></button>`}).join("");
+  $("#selCount").textContent=sel.size+"個を選んでいます";
+  $("#ranges").innerHTML=ranges.map((r,i)=>`<button class="sc" data-rm="${i}" aria-pressed="true" aria-label="区間${fmt(r[0])}から${fmt(r[1])}を外す">${fmt(r[0])}–${fmt(r[1])} ×</button>`).join("");
+  const s=scope(),d=DUR();
+  $("#tl").innerHTML=s?s.rs.map(([a,b])=>`<b style="left:${a/d*100}%;width:${Math.max(.6,(b-a)/d*100)}%"></b>`).join(""):"";
+  const pk=$("#picked");pk.textContent="範囲：";const bb=document.createElement("b");
+  if(s){const tot=s.rs.reduce((m,[a,b])=>m+(b-a),0);bb.textContent=s.label+" ・ 合計"+Math.max(1,Math.round(tot/60))+"分"}else bb.textContent="未選択";pk.append(bb);
+}
+function scope(){
+  const ts=T.filter(t=>sel.has(t.id));
+  if(!ts.length&&!ranges.length)return null;
+  const all=ts.length===T.length&&!ranges.length;
+  const label=all?"全部の仕切り":[...ts.map(t=>(T.indexOf(t)+1)+"."+t.name),...ranges.map(r=>fmt(r[0])+"–"+fmt(r[1]))].join("／");
+  return{key:[...ts.map(t=>t.id),...ranges.map(r=>r.join("-"))].join(","),label,all:false,ts,rs:[...ts.map(secRange),...ranges]};
+}
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-scope]");
+  if(b){const id=b.dataset.scope;sel.has(id)?sel.delete(id):sel.add(id);drawScopes()}
+  const r=ev.target.closest("[data-rm]");if(r){ranges.splice(+r.dataset.rm,1);drawScopes()}
+  const tb=ev.target.closest("[data-tab]");if(tb){document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x===tb));$("#pSec").hidden=tb.dataset.tab!=="sec";$("#pTime").hidden=tb.dataset.tab!=="time"}
+});
+$("#selAll").addEventListener("click",()=>{sel=new Set(T.map(t=>t.id));drawScopes()});
+$("#selNone").addEventListener("click",()=>{sel=new Set();drawScopes()});
+$("#rA").addEventListener("click",()=>{if(!loaded){status("区間を決めるには先に動画を選んでください");return}pendA=Math.floor(v.currentTime);$("#rTmp").textContent="開始 "+fmt(pendA)+" → 再生して終わりの位置で「終了」を押す"});
+$("#rB").addEventListener("click",()=>{if(!loaded){status("区間を決めるには先に動画を選んでください");return}if(pendA==null){$("#rTmp").textContent="先に「開始＝今の位置」を押してください";return}const b=Math.floor(v.currentTime);if(Math.abs(b-pendA)<2){$("#rTmp").textContent="区間が短すぎます";return}ranges.push([Math.min(pendA,b),Math.max(pendA,b)]);pendA=null;$("#rTmp").textContent="";drawScopes()});
+let cur=null;
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)cur=e.target.id})},{rootMargin:"-30% 0px -60% 0px"});
+T.forEach(t=>io.observe(document.getElementById(t.id)));
+function openSheet(forId){
+  if(forId){sel=new Set([forId]);ranges=[]}
+  else if(!sel.size&&!ranges.length&&cur)sel=new Set([cur]);
+  drawScopes();$("#sheet").hidden=false;$("#fab").hidden=true;$("#gask .qrow input").focus({preventScroll:true});
+}
+function closeSheet(){$("#sheet").hidden=true;if(sample)$("#fab").hidden=false;$("#fab").focus()}
+$("#fab").addEventListener("click",()=>openSheet());
+$("#close").addEventListener("click",closeSheet);
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-askfor]");if(b)openSheet(b.dataset.askfor)});
+drawScopes();
+function globalPrompt(sc,kind,q){
+  let cues;
+  if(!TR)cues="（字幕なし）";
+  else{const pick=sc.all?TR:TR.filter(c=>sc.rs.some(([a,b])=>c[1]>=a-5&&c[0]<=b+5));cues=pick.map(c=>`[${fmt(c[0])}] ${c[2]}`).join("\n")}
+  const prof=$("#profile").value.trim()||DEFAULT_PROFILE;
+  const map=T.map((t,i)=>{const[a,b]=secRange(t);return`${i+1}. ${t.name}（${fmt(a)}〜${fmt(b)}）使う場面：${t.trig}`}).join("\n");
+  const notes=sc.ts.map(t=>`■${t.name}\nなぜ：${t.why}\n手順：${t.steps.map(s=>s[0]+"（"+fmt(s[1])+"）").join(" / ")}\nよくある失敗：${t.ng[0]}`).join("\n\n");
+  return `あなたは柔術の指導経験が豊富なコーチです。教則動画「ダックアンダーからのパスバリエーション」について、学ぶ人が選んだ範囲（${sc.label}）に関する依頼に答えてください。複数の範囲が選ばれているときは、それらのつながりや違いにも触れてください。
+
+依頼：${kind==="q"?"次の質問に答えてください。「"+q+"」":ASK[kind]}
+
+学ぶ人のプロフィール：${prof}
+
+守ること：
+・日本語で書く。要約ではなく、聞き手のために咀嚼して説明する。
+・講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く。
+・動画の場面に触れるときは、下の字幕の時刻を [m:ss] の形で書く。
+・見出しやマークダウン記号は使わない。短い段落と「・」の箇条書きで、${sc.all?"600〜900":"400〜700"}字程度。
+
+章全体の構成（相手の反応で次の技に移る順番）：
+${map}
+${notes?"\n選ばれた技のノート：\n"+notes+"\n":""}
+選ばれた範囲の英語字幕：
+${cues}`;
+}
+(async()=>{
+  if(typeof claude==="undefined"||!claude.use)return;
+  sample=await claude.use("sample");if(!sample)return;
+  try{TR=await (await fetch("transcript.json")).json()}catch(e){TR=null}
+  $("#fab").hidden=false;document.querySelectorAll(".askme").forEach(a=>a.hidden=false);$("#prof").hidden=false;
+  db=await claude.use("db");const u=await claude.use("user");uid=u?await u.id():null;
+  if(!db||!uid)return;
+  try{
+    const snap=await db.collection("data/users/"+uid).get();
+    snap.docs.forEach(d=>{const x=d.data()||{};if(d.id==="profile"){if(typeof x.text==="string")$("#profile").value=x.text}else if(d.id.startsWith("sec-")&&Array.isArray(x.items))store[d.id.slice(4)]=x.items.filter(i=>i&&typeof i.text==="string"&&(K[i.kind]||i.kind==="q")).map(i=>({kind:i.kind,q:String(i.q||""),text:i.text,at:i.at,scope:i.scope?String(i.scope):undefined,key:i.key?String(i.key):undefined}))});
+    draw();
+  }catch(e){status("保存済みの答えを読み込めませんでした")}
+})();
+}
+</script>
+</body>
+</html>

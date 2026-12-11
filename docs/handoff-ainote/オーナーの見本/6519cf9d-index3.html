@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ニートゥチェスト解説ノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 道場の先輩が横で解説してくれる、落ち着いた学習ノート
+   IDEA: 映像を止めて書き込みながら見返す「研究ノート」
+   PICTURE: 実際の動画プレーヤーと、各原則の場面サムネイル
+   COLOUR+TYPE: マットの青を主色、白地、間違いだけ朱色。Zen Kaku Gothic New + Noto Sans JP
+   LAYOUT: 広い画面は左に固定プレーヤー、右にノート。狭い画面はプレーヤーを上に固定 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141b);--ink:light-dark(#151a22,#e8ecf2);--mute:light-dark(#5a6372,#9aa4b4);--mat:light-dark(#1d4ea0,#6f9cf0);--matbg:light-dark(#eaf0fa,#18233a);--line:light-dark(#dde3ec,#2a3343);--warn:light-dark(#c2410c,#ff8a5c);--warnbg:light-dark(#fff1ea,#2d1a12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;font-weight:700;line-height:1.3;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,label:focus-within{outline:3px solid var(--mat);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:clamp(16px,3vw,40px) max(4vw,16px)}
+.player{position:sticky;top:16px;align-self:start}
+.screen{position:relative;aspect-ratio:16/9;background:#0b0e13;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+.screen video{width:100%;height:100%;display:block;background:#000}
+.empty{color:#e8ecf2;text-align:center;padding:24px}
+.empty p{margin:6px 0 16px;color:#aab3c2;font-size:14px}
+.pick{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:999px;background:var(--mat);color:#fff;font-weight:700}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mute)}
+.bar button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)}
+.bar button[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+.now{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.status{font-size:13px;color:var(--mute);margin-top:6px;min-height:1.2em}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.player{top:0;z-index:5;background:var(--bg);padding-bottom:8px;margin:0 calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}}
+</style>
+<div class="wrap">
+<aside class="player">
+  <div class="screen" id="screen">
+    <div class="empty" id="empty">
+      <h2 style="font-size:20px">動画をセット</h2>
+      <p>01-08「ニートゥチェスト」の mp4 を選ぶと、<br>タイムスタンプとスクショが使えるようになります</p>
+      <label class="pick"><input type="file" id="file" accept="video/*">動画ファイルを選択</label>
+    </div>
+    <video id="v" controls playsinline hidden></video>
+  </div>
+  <div class="bar">
+    <span>速度</span>
+    <button data-rate="0.5" aria-pressed="false">0.5×</button>
+    <button data-rate="0.75" aria-pressed="false">0.75×</button>
+    <button data-rate="1" aria-pressed="true">1×</button>
+    <button id="loop" aria-pressed="true">区間ループ</button>
+    <span class="now" id="now">--:--</span>
+  </div>
+  <div class="status" id="status"></div>
+</aside>
+
+<main>
+<style>
+.head .src{font-size:13px;color:var(--mute);margin:0 0 6px}
+.head h1{font-size:clamp(30px,4vw,44px);line-height:1.08}
+.lead{font-size:18px;margin:14px 0 0;padding:14px 18px;background:var(--matbg);border-radius:10px}
+.lead b{color:var(--mat)}
+.doors{width:100%;border-collapse:collapse;margin:16px 0 4px;font-size:15px}
+.doors th,.doors td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.doors th{font-size:13px;color:var(--mute);font-weight:500}
+.sec{padding:26px 0;border-top:1px solid var(--line)}
+.sec h2{font-size:22px;margin-bottom:10px}
+.sec p{margin:8px 0}
+.shot{display:block;width:100%;aspect-ratio:16/9;border:0;padding:0;border-radius:8px;overflow:hidden;background:var(--matbg);margin:12px 0 6px;position:relative}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot span{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.shot em{position:absolute;left:8px;bottom:8px;font-style:normal;font-size:12px;background:rgba(0,0,0,.65);color:#fff;padding:2px 8px;border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--mat);background:transparent;color:var(--mat);font-weight:700;font-size:14px;white-space:nowrap}
+.chip small{font-weight:400;color:var(--ink)}
+.chip.on{background:var(--mat);color:#fff}.chip.on small{color:#fff}
+.chip::before{content:"";border-left:8px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.ng{background:var(--warnbg);border-radius:10px;padding:14px 18px}
+.ng h2{color:var(--warn)}
+.ng ul{margin:6px 0 0;padding-left:1.2em}
+details{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.note{font-size:13px;color:var(--mute);margin-top:24px}
+</style>
+<header class="head">
+  <p class="src">Guard Retention Anthology（Lachlan Giles & Ari Taback）01-08</p>
+  <h1>ニートゥチェストは、<br>「空間を先に埋める」の一形態</h1>
+  <p class="lead">相手が入りたい空間を、先に自分の体で埋めておく。パスの種類によって<b>真逆の姿勢</b>が正解になる、というのがこの章の核心です。</p>
+  <table class="doors">
+    <thead><tr><th>相手のパス</th><th>通りたい空間</th><th>閉め方</th></tr></thead>
+    <tbody>
+      <tr><td>上・外を回る</td><td>膝と肩の間</td><td>膝を肩へ寄せる</td></tr>
+      <tr><td>脚の下をくぐる</td><td>脚と床の間</td><td>背中をつけ腰を伸ばす</td></tr>
+    </tbody>
+  </table>
+  <div class="chips" id="c-intro"></div>
+</header>
+<div id="secs"></div>
+<section class="sec ng">
+  <h2>間違えやすいポイント</h2>
+  <ul>
+    <li>膝を胸の真ん中にそろえて抱える → まとめて横に倒される</li>
+    <li>どんなパスにも膝を抱える → 下をくぐるパスには逆効果</li>
+    <li>相手を向こうとして真横になる → 下の脚をピンされる</li>
+  </ul>
+</section>
+<section class="sec">
+  <h2>理解チェック</h2>
+  <details><summary>相手が足を押し込んできた。足が腰より上と下で何が変わる？</summary><p>下だと押す力が腰を潰し、膝を胸から離す方向に働く。上だと同じ力が膝をさらに曲げる方向に変わり、守りを強める側に回る。</p></details>
+  <details><summary>相手が脚の下に頭を入れてきた。膝を抱える？伸ばす？</summary><p>伸ばす。抱えると脚の下にトンネルができる。背中をつけ腰を伸ばして、脚と床の隙間をなくす。</p></details>
+  <details><summary>膝を引きはがされて戻せない。他に隙間を閉じる方法は？</summary><p>守るのは膝と肩の距離。腹筋を入れて、肩の方から膝についていく。</p></details>
+  <p class="note">解説は英語字幕からの再構成です。サムネイルは選んだ動画からこの端末の中で切り出していて、どこにも送信していません。</p>
+</section>
+</main>
+</div>
+
+<script>
+{
+const S=[
+ {id:"intro",clips:[[195,239,"空間という考え方"]]},
+ {title:"① 膝を開いて「膝を肩へ」",shot:107,body:"膝を胸の真ん中にそろえると、両脚がひとかたまりの棒になり、横に倒すだけで処理されます。膝を外に開いて肩・二の腕へ向けると、土台が左右に広がってまとめて倒せません。正しくは「ニートゥショルダー」。",clips:[[88,111,"膝を開く"]]},
+ {title:"② 腹筋を入れて、肩が膝についていく",shot:286,body:"守るのは膝と肩の<b>距離</b>。膝を引きはがされたら、肩の方から近づいても隙間は閉じます。腹筋が抜けると上半身が床に置き去りになります。アリが肩を浮かせて追う場面がまさにこれ。",clips:[[26,41,"説明"],[284,290,"実戦の場面"]]},
+ {title:"③ 足を腰のラインより上に置く",shot:147,body:"足が腰より低いと、押された力は「腰を潰す・膝を離す」方向へ。足が腰より高いと、同じ力が「膝をさらに曲げる」方向に変わり、守りを強める側に回ります。相手は真上に乗らないと剥がせず、その間に足を差し直せます。柔軟性は講師本人も取り組み中なので、できる範囲で高めに。",clips:[[114,184,"足の高さ"]]},
+ {title:"④ 脚の下を狙われたら、逆に平らに",shot:240,body:"くぐられるときに丸まると、脚の下に<b>トンネルを作ってあげる</b>ことになります。背中をつけ腰を伸ばせば、脚と床の間しか残らず通れません。アリは膝を胸から押し離して相手の腕を潰し、反対の脚を差し直しています。",clips:[[220,250,"説明"],[327,385,"実戦の場面"]]},
+ {title:"⑤ 相手を向く。でも横向きになりきらない",shot:435,body:"「相手を向け」は「背を向けるな」の意味。真横になると下の脚を床に縫いつけられ、片側に固定されて反対側へのパスに遅れます。天井を向きつつ、少しだけ相手側へ。",clips:[[389,450,"向きの加減"]]}
+];
+const $=s=>document.querySelector(s),v=$("#v"),fmt=t=>{t=Math.floor(t);return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+const chip=(c,i)=>`<button class="chip" data-s="${c[0]}" data-e="${c[1]}" data-k="${i}">${fmt(c[0])}–${fmt(c[1])}<small>${c[2]}</small></button>`;
+let k=0;
+$("#c-intro").innerHTML=S[0].clips.map(c=>chip(c,k++)).join("");
+$("#secs").innerHTML=S.slice(1).map(s=>`<section class="sec"><h2>${s.title}</h2><button class="shot" data-s="${s.shot}" data-e="${s.shot+20}" aria-label="${fmt(s.shot)}から再生"><span>動画をセットすると場面が出ます</span><img alt="" hidden data-t="${s.shot}"><em>${fmt(s.shot)}</em></button><p>${s.body}</p><div class="chips">${s.clips.map(c=>chip(c,k++)).join("")}</div></section>`).join("");
+let range=null,loop=true,loaded=false;
+const status=m=>$("#status").textContent=m;
+function play(s,e,btn){
+  if(!loaded){status("先に動画ファイルを選んでください");$("#file").focus();return}
+  range=[s,e];document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
+  if(btn&&btn.classList.contains("chip"))btn.classList.add("on");
+  v.currentTime=s;v.play().catch(()=>{});
+  if(innerWidth<=860)$(".player").scrollIntoView({block:"start"});
+}
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-s]");if(b)play(+b.dataset.s,+b.dataset.e,b);
+  const r=ev.target.closest("[data-rate]");if(r){v.playbackRate=+r.dataset.rate;document.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",x===r))}
+});
+$("#loop").addEventListener("click",e=>{loop=!loop;e.currentTarget.setAttribute("aria-pressed",loop)});
+v.addEventListener("timeupdate",()=>{$("#now").textContent=fmt(v.currentTime);if(range&&v.currentTime>=range[1]){if(loop)v.currentTime=range[0];else range=null}});
+v.addEventListener("seeking",()=>{if(range&&(v.currentTime<range[0]-1||v.currentTime>range[1]+1)){range=null;document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"))}});
+async function thumbs(url){
+  const g=document.createElement("video");g.muted=true;g.playsInline=true;g.preload="auto";g.src=url;
+  await new Promise((ok,ng)=>{g.onloadeddata=ok;g.onerror=ng});
+  const cv=document.createElement("canvas"),imgs=[...document.querySelectorAll("img[data-t]")];
+  for(const [i,img] of imgs.entries()){
+    status(`場面を切り出し中… ${i+1}/${imgs.length}`);
+    await new Promise(ok=>{g.onseeked=ok;g.currentTime=+img.dataset.t});
+    cv.width=640;cv.height=Math.round(640*g.videoHeight/g.videoWidth)||360;
+    cv.getContext("2d").drawImage(g,0,0,cv.width,cv.height);
+    img.src=cv.toDataURL("image/jpeg",.82);img.hidden=false;img.previousElementSibling.hidden=true;
+  }
+  status("準備完了。タイムスタンプや画像を押すと、その場面から再生します");g.removeAttribute("src");g.load();
+}
+$("#file").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);v.src=url;v.hidden=false;$("#empty").hidden=true;loaded=true;
+  thumbs(url).catch(()=>status("場面の切り出しに失敗しました。再生とタイムスタンプは使えます"));
+});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,786 @@
+{
+ "note": {
+  "title": "ガードリテンションの基本",
+  "mix": "手順0割・原則10割",
+  "sections": [
+   {
+    "name": "ガードを抜かれない意識",
+    "type": "原則",
+    "from": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "steps": [
+     {
+      "text": "家に帰ったら、教則を見直してください。",
+      "src": [
+       6
+      ]
+     },
+     {
+      "text": "自分のミスを直そうとしてください。",
+      "src": [
+       6
+      ]
+     }
+    ],
+    "points": [
+     {
+      "text": "ガードは一度も抜かれてはいけません。これが理想のマインドセットです。",
+      "src": [
+       1
+      ]
+     },
+     {
+      "text": "現実には一度も抜かれないということはありえません。それでも、練習ではそのマインドセットを持ってください。",
+      "src": [
+       2
+      ]
+     },
+     {
+      "text": "ガードを抜かれることを、サブミッションされることとほぼ同じくらい悪いものと考えてください。",
+      "src": [
+       3
+      ]
+     },
+     {
+      "text": "ガードを抜かれたら、相手のほうが自分より上手だったことの確かな証拠です。",
+      "src": [
+       4
+      ]
+     },
+     {
+      "text": "ガードを抜くには、相手が多くの段階を通る必要があります。",
+      "src": [
+       5
+      ]
+     },
+     {
+      "text": "ガードを抜かれるには、自分が続けてミスをするか、相手が続けて攻防に勝つ必要があります。",
+      "src": [
+       5
+      ]
+     },
+     {
+      "text": "講師は、ガードを抜かれるほうが、サブミッションされるより腹が立つことがあると言います。",
+      "src": [
+       7
+      ]
+     },
+     {
+      "text": "コントロールポジションを取られてからサブミッションされた場合は、同じくらい、あるいはそれ以上に腹が立つと言います。",
+      "src": [
+       8
+      ]
+     }
+    ],
+    "extra": "",
+    "dropped": []
+   },
+   {
+    "name": "エリートを目指す意義",
+    "type": "原則",
+    "from": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15
+    ],
+    "steps": [],
+    "points": [
+     {
+      "text": "偶然のサブミッションや、ガードからの慌てたサブミッションをされたときは、ガードを抜かれたときほどは腹が立ちません。",
+      "src": [
+       9
+      ]
+     },
+     {
+      "text": "ガードを抜かれると、本来許すべきではないミスを続けてしてしまい、それを突かれたとわかるからです。",
+      "src": [
+       10
+      ]
+     },
+     {
+      "text": "エリートの選手でなくても、そのレベルを目指しなさい。",
+      "src": [
+       12,
+       13
+      ]
+     },
+     {
+      "text": "そのレベルに届かなくても、かまいません。",
+      "src": [
+       14
+      ]
+     },
+     {
+      "text": "目指さない場合よりも、ずっと良い柔術家でいられます。",
+      "src": [
+       15
+      ]
+     }
+    ],
+    "extra": "",
+    "dropped": [
+     {
+      "text": "大会でガードを抜かれた場面を一度も見たことがない選手が、いくらでも思い浮かびます。",
+      "why": "字幕は「かなり多くの選手（quite a few）」で、「いくらでも」という過剰な表現は字幕と食い違う。"
+     }
+    ]
+   },
+   {
+    "name": "ガードパスとガードリテンション",
+    "type": "原則",
+    "from": [
+     16,
+     17,
+     18,
+     19,
+     20,
+     21
+    ],
+    "steps": [],
+    "points": [
+     {
+      "text": "ガードパスとは、上の人が相手の胴体をコントロールできる空間を押さえることです。",
+      "src": [
+       16
+      ]
+     },
+     {
+      "text": "相手の中に入り、この隙間を詰めて、相手の脚が間に入らない所まで行ければ、それがガードパスになります。",
+      "src": [
+       17
+      ]
+     },
+     {
+      "text": "その形は、膝立ちの状態になることもあります。",
+      "src": [
+       18
+      ]
+     },
+     {
+      "text": "厳密にはガードパスではありませんが、胸を相手の背中につけることも、より良い状態になります。",
+      "src": [
+       19
+      ]
+     },
+     {
+      "text": "ガードリテンションとは、上の人にそうしたことを一切起こさせないことです。",
+      "src": [
+       20
+      ]
+     },
+     {
+      "text": "上の人がコントロールしてガードを越えてくるのを防ぐ戦いです。",
+      "src": [
+       21
+      ]
+     },
+     {
+      "text": "背中を露出させて、胸を背中につけられるのを防ぐ戦いでもあります。",
+      "src": [
+       21
+      ]
+     }
+    ],
+    "extra": "ガードリテンションは、相手を通さないように入口を守る門番のような戦いと言い換えられます。上の人が越えてこようとするのを、ここで止め続けるイメージです。",
+    "dropped": []
+   },
+   {
+    "name": "扱う範囲の但し書き",
+    "type": "原則",
+    "from": [
+     22,
+     23,
+     24
+    ],
+    "steps": [],
+    "points": [
+     {
+      "text": "この教則では、ガードを保つことについて扱います。",
+      "src": [
+       22
+      ]
+     },
+     {
+      "text": "ただし、決まった形のガードからの内容ではありません。",
+      "src": [
+       22
+      ]
+     },
+     {
+      "text": "カラーアンクルのデラヒーバや、カラースリーブの形からガードを保つ方法は扱いません。",
+      "src": [
+       23
+      ]
+     },
+     {
+      "text": "扱うのは、仰向けで肩をついた状態で、相手をガードの中で組んでいない場合にガードを保つことだけです。",
+      "src": [
+       24
+      ]
+     }
+    ],
+    "extra": "",
+    "dropped": []
+   },
+   {
+    "name": "ガードリテンションの重要性",
+    "type": "原則",
+    "from": [
+     25,
+     26,
+     27,
+     28,
+     29,
+     30
+    ],
+    "steps": [],
+    "points": [
+     {
+      "text": "ガードリテンションは、最も重要な技術の一つです。",
+      "src": [
+       25
+      ]
+     },
+     {
+      "text": "ガードリテンションに自信があると、ガードから安心して攻めに出られます。",
+      "src": [
+       26
+      ]
+     },
+     {
+      "text": "多くの人は、ガードを突破されることを心配して、ガードからあまり攻めません。",
+      "src": [
+       27
+      ]
+     },
+     {
+      "text": "攻めが失敗するとガードを突破されると感じると、攻めに出るのをためらうようになります。",
+      "src": [
+       28
+      ]
+     },
+     {
+      "text": "ガードリテンションに自信があれば、攻めを何度も繰り返し出せます。",
+      "src": [
+       29
+      ]
+     },
+     {
+      "text": "ガードリテンションを極めることは、練習でも試合でも負けにくくする方法の一つです。",
+      "src": [
+       30
+      ]
+     }
+    ],
+    "extra": "ガードリテンションとは、ガードの状態を保ち、相手にガードを突破させないことです。",
+    "dropped": []
+   },
+   {
+    "name": "ガードリテンションで負けにくくする",
+    "type": "原則",
+    "from": [
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "steps": [],
+    "points": [
+     {
+      "text": "普通、相手は極められる前に、まず良いポジションを取らなければなりません。",
+      "src": [
+       31
+      ]
+     },
+     {
+      "text": "ガードが突破できない状態になれば、誰もガードを突破できず、相手は極めの段階に進めません。",
+      "src": [
+       32
+      ]
+     },
+     {
+      "text": "試合で自分が先にガードを引き、ガードリテンションでガードをほぼ突破されない状態にすれば、相手は得点する方法がありません。",
+      "src": [
+       33,
+       34
+      ]
+     },
+     {
+      "text": "ただし、攻めなど他の面で相手より優れていれば、相手を押し切りやすくなります。",
+      "src": [
+       36
+      ]
+     },
+     {
+      "text": "ガードリテンションを土台のスキルとして持てば、本当に負けることはありません。",
+      "src": [
+       37
+      ]
+     },
+     {
+      "text": "少なくとも大差で負けることはありません。",
+      "src": [
+       38
+      ]
+     },
+     {
+      "text": "特にサブミッションで負けることは、明らかに最悪の負け方です。",
+      "src": [
+       39
+      ]
+     }
+    ],
+    "extra": "",
+    "dropped": [
+     {
+      "text": "その場合、試合は非常に僅差の勝負になります。",
+      "why": "字幕は「very narrow margin, or ...（自分が相手より優れていれば）run over them」と二択で述べている。p4は僅差になると断定しており、字幕の条件付きの別の結末を省いているため不正確。"
+     }
+    ]
+   }
+  ],
+  "claims": [
+   {
+    "ja": "ガードを一度も抜かれてはいけない、というのが理想のマインドセットだと言う。",
+    "quote": "You should never get your guard passed.",
+    "kind": "原則",
+    "t": "0:00",
+    "e": "0:05"
+   },
+   {
+    "ja": "ガードを一度も抜かれないというのは、もちろん現実にはそうはならないが、練習でそのマインドセットを持ってほしいと言う。",
+    "quote": "Obviously, that's not going to be true, but that's the mindset we want you to have",
+    "kind": "但し書き",
+    "t": "0:05",
+    "e": "0:08"
+   },
+   {
+    "ja": "ガードを抜かれることを、サブミッションされることとほぼ同じくらい悪いものと考えてほしいと言う。",
+    "quote": "I want you to almost consider that as bad as being submitted.",
+    "kind": "原則",
+    "t": "0:08",
+    "e": "0:15"
+   },
+   {
+    "ja": "ガードを抜かれたら、それは相手の方が自分より上手だったことの確かな証拠だと言う。",
+    "quote": "it's a true sign that your opponent was more skillful than you.",
+    "kind": "原則",
+    "t": "0:15",
+    "e": "0:27"
+   },
+   {
+    "ja": "ガードを抜くには相手が多くの段階を通る必要があり、自分が連続でミスをするか、相手が連続で攻防に勝つ必要があると言う。",
+    "quote": "You have to make a lot of mistakes in a row",
+    "kind": "原則",
+    "t": "0:27",
+    "e": "0:34"
+   },
+   {
+    "ja": "だから家に帰って、教則を見直し、自分のミスを直そうとしてほしいと言う。",
+    "quote": "reviewing our instructional and trying to fix the mistake",
+    "kind": "手順",
+    "t": "0:34",
+    "e": "0:42"
+   },
+   {
+    "ja": "講師自身は、ガードを抜かれるほうが、サブミッションされるより腹が立つことがあると言う。",
+    "quote": "I'm probably more annoyed at that sometimes",
+    "kind": "原則",
+    "t": "0:42",
+    "e": "0:49"
+   },
+   {
+    "ja": "相手がコントロールポジションを取ってからサブミッションしてきた場合は、講師も同じくらい、あるいはそれ以上に腹が立つと言う。",
+    "quote": "they got a control position submitted to me",
+    "kind": "原則",
+    "t": "0:49",
+    "e": "0:54"
+   },
+   {
+    "ja": "相手が何もないところから偶然のサブミッションをしてきたり、ガードからの慌てたサブミッションをしてきた場合は、ガードを抜かれるほどは腹が立たないと言う。",
+    "quote": "something like that doesn't bother me as much as having my guard passed.",
+    "kind": "但し書き",
+    "t": "0:54",
+    "e": "1:08"
+   },
+   {
+    "ja": "ガードを抜かれたときは、自分が本来許すべきでない一連のミスをして、それを突かれたとわかるからだと言う。",
+    "quote": "I made a series of errors in a row",
+    "kind": "原則",
+    "t": "1:04",
+    "e": "1:16"
+   },
+   {
+    "ja": "大会でガードを抜かれたのを一度も見たことがない選手が、いくらでも思い浮かぶと言う。",
+    "quote": "we have never seen have their guard passed in competition before.",
+    "kind": "原則",
+    "t": "1:16",
+    "e": "1:28"
+   },
+   {
+    "ja": "エリートの選手でなくても、そのレベルを目指すべきだと言う。",
+    "quote": "aim to be at that level.",
+    "kind": "原則",
+    "t": "1:28",
+    "e": "1:31"
+   },
+   {
+    "ja": "エリートの選手でなくても、そのレベルを目指しなさい。",
+    "quote": "Even if you're not an elite competitor, aim to be at that level.",
+    "kind": "原則",
+    "t": "1:28",
+    "e": "1:34"
+   },
+   {
+    "ja": "そのレベルに届かなくてもかまわず、目指さない場合よりずっと良い柔術家になれると言う。",
+    "quote": "if you fall short of that, that's fine.",
+    "kind": "但し書き",
+    "t": "1:31",
+    "e": "1:38"
+   },
+   {
+    "ja": "目指さない場合よりも、ずっと良い柔術家でいられる。",
+    "quote": "You'll still be a much better grappler than you are if you're not aiming for that.",
+    "kind": "原則",
+    "t": "1:34",
+    "e": "1:41"
+   },
+   {
+    "ja": "ガードパスとは、上の人が相手の胴体をコントロールできる空間を押さえることだ。",
+    "quote": "a guard pass is essentially where the person on top manages to control this space, control the torso of your opponent.",
+    "kind": "原則",
+    "t": "1:50",
+    "e": "1:58"
+   },
+   {
+    "ja": "私が入り込んでこの隙間を詰め、アリの脚が間に入らない所まで行けるなら、そうなる。",
+    "quote": "close this gap to the point where Ari's legs wouldn't be in the way between us",
+    "kind": "原則",
+    "t": "1:58",
+    "e": "2:07"
+   },
+   {
+    "ja": "その形は、膝立ちの状態になることもある。",
+    "quote": "it could be up on my knees",
+    "kind": "但し書き",
+    "t": "2:03",
+    "e": "2:11"
+   },
+   {
+    "ja": "厳密にはガードパスではないが、胸を相手の背中につけることも、より良い状態になる。",
+    "quote": "it's not technically a guard pass, but to get my chest to Ari's back",
+    "kind": "但し書き",
+    "t": "2:11",
+    "e": "2:19"
+   },
+   {
+    "ja": "ガードリテンションとは、そうしたことを一切起こさせないことだ。",
+    "quote": "guard retention is really not letting any of those things happen",
+    "kind": "原則",
+    "t": "2:28",
+    "e": "2:36"
+   },
+   {
+    "ja": "それは、私がコントロールしてガードを越えてくるのを防ぐ戦いであり、背中を露出させて胸を背中につけられるのを防ぐ戦いでもある。",
+    "quote": "the battle to prevent me from getting into control and past the guard, or to expose the back and get chest to back",
+    "kind": "原則",
+    "t": "2:32",
+    "e": "2:44"
+   },
+   {
+    "ja": "この教則の内容はガードリテンションを扱うが、決まった形のガードからではない。",
+    "quote": "all the content in this instructional is going to be looking at guard retention, but not from a set guard.",
+    "kind": "但し書き",
+    "t": "2:44",
+    "e": "2:51"
+   },
+   {
+    "ja": "カラーアンクルのデラヒーバやカラースリーブの形からガードを保つ方法は扱わない。",
+    "quote": "we're not going to be looking at how to retain guard from a collar ankle De La Riva or a collar sleeve position.",
+    "kind": "但し書き",
+    "t": "2:51",
+    "e": "2:58"
+   },
+   {
+    "ja": "扱うのは、仰向けで肩をついた状態で、相手をガードの中で組んでいない場合のガードリテンションだけだ。",
+    "quote": "we're solely looking at guard retention when we're on our back",
+    "kind": "但し書き",
+    "t": "2:58",
+    "e": "3:05"
+   },
+   {
+    "ja": "ガードリテンションは最も重要な技術の一つだと、二人とも考えている。",
+    "quote": "Both Ari and I think guard retention is the most important skill to get good at",
+    "kind": "原則",
+    "t": "3:20",
+    "e": "3:28"
+   },
+   {
+    "ja": "ガードリテンションに自信があれば、ガードから攻めに出ることにずっと安心できる。",
+    "quote": "if you're very confident in your guard retention, retention, you're going to feel a lot safer opening up from your guard to attack.",
+    "kind": "原則",
+    "t": "3:31",
+    "e": "3:40"
+   },
+   {
+    "ja": "多くの人は、ガードを突破されることを心配して、ガードからあまり攻めない。",
+    "quote": "A lot of people tend to not attack as much from their guard because they're worried about getting passed.",
+    "kind": "失敗",
+    "t": "3:40",
+    "e": "3:47"
+   },
+   {
+    "ja": "攻めが失敗するとガードを突破されると感じると、攻めに出るのをためらうようになる。",
+    "quote": "You're going to be much more hesitant to go for your attack if you feel like if you mess it up, you're going to get your guard passed.",
+    "kind": "失敗",
+    "t": "3:47",
+    "e": "3:56"
+   },
+   {
+    "ja": "ガードリテンションに自信があれば、攻めを何度も繰り返し出せる。",
+    "quote": "if you're very confident in your retention, you can just repeatedly go and go and go.",
+    "kind": "原則",
+    "t": "3:56",
+    "e": "4:00"
+   },
+   {
+    "ja": "ガードリテンションを極めることは、練習でも試合でも負けにくくする方法の一つだ。",
+    "quote": "it's one way to make it nearly impossible to lose a match, whether it's in training or in a competition.",
+    "kind": "原則",
+    "t": "4:00",
+    "e": "4:09"
+   },
+   {
+    "ja": "普通、相手は極めてくる前に、まず良いポジションを取らなければならない。",
+    "quote": "usually your opponent has to get good position first before they submit you.",
+    "kind": "原則",
+    "t": "4:13",
+    "e": "4:21"
+   },
+   {
+    "ja": "ガードが突破不可能な状態になれば、誰もガードを突破できず、相手は極めの段階に進めない。",
+    "quote": "If your guard gets to the point where it's impassable, no one can pass your guard, they never get to the point where you can get submitted.",
+    "kind": "原則",
+    "t": "4:21",
+    "e": "4:27"
+   },
+   {
+    "ja": "試合で自分が先にガードを引いて、ガードリテンションでガードを突破不可能にすれば、相手は得点できない。",
+    "quote": "if you happen to pull guard first, and your guard retention, you get your guard basically unpassable, then there's no way for them to score on you.",
+    "kind": "但し書き",
+    "t": "4:27",
+    "e": "4:31"
+   },
+   {
+    "ja": "競技で自分が先にガードを引き、ガードリテンションでガードをほぼパスされない状態にすれば、相手は得点する方法がない。",
+    "quote": "you get your guard basically unpassable, then there's no way for them to score on you.",
+    "kind": "原則",
+    "t": "4:31",
+    "e": "4:35"
+   },
+   {
+    "ja": "その場合、試合は非常に僅差の勝負になる。",
+    "quote": "it's going to come down to either a very narrow margin",
+    "kind": "原則",
+    "t": "4:35",
+    "e": "4:41"
+   },
+   {
+    "ja": "攻めなど他の面で相手より優れていれば、相手を押し切りやすい。",
+    "quote": "if you are better than your opponent in other areas like your offense",
+    "kind": "但し書き",
+    "t": "4:35",
+    "e": "4:41"
+   },
+   {
+    "ja": "ガードリテンションを土台のスキルとして持つと、本当に負けることはない。",
+    "quote": "having that guard retention as your foundational skill set means you really can't lose,",
+    "kind": "原則",
+    "t": "4:45",
+    "e": "4:49"
+   },
+   {
+    "ja": "少なくとも大差で負けることはない。",
+    "quote": "or at least not by any real margin",
+    "kind": "原則",
+    "t": "4:49",
+    "e": "4:52"
+   },
+   {
+    "ja": "特にサブミッションで負けることは、明らかに最悪の負け方だ。",
+    "quote": "especially by submission, which is obviously the worst way to lose.",
+    "kind": "原則",
+    "t": "4:49",
+    "e": "4:52"
+   }
+  ]
+ },
+ "log": [
+  {
+   "step": "抜き出し4",
+   "sec": 10.83,
+   "out": 2465
+  },
+  {
+   "step": "抜き出し1",
+   "sec": 14.457,
+   "out": 3567
+  },
+  {
+   "step": "抜き出し3",
+   "sec": 20.458,
+   "out": 4960
+  },
+  {
+   "step": "抜き出し2",
+   "sec": 31.148,
+   "out": 7378
+  },
+  {
+   "step": "骨組み",
+   "sec": 1.232,
+   "out": 200
+  },
+  {
+   "step": "土台4",
+   "sec": 4.26,
+   "out": 857
+  },
+  {
+   "step": "土台5",
+   "sec": 4.86,
+   "out": 1015
+  },
+  {
+   "step": "土台2",
+   "sec": 5.052,
+   "out": 1094
+  },
+  {
+   "step": "土台3",
+   "sec": 5.233,
+   "out": 1158
+  },
+  {
+   "step": "土台6",
+   "sec": 6.487,
+   "out": 1379
+  },
+  {
+   "step": "土台1",
+   "sec": 8.166,
+   "out": 1688
+  },
+  {
+   "step": "点検4",
+   "sec": 2.158,
+   "out": 593
+  },
+  {
+   "step": "点検2",
+   "sec": 4.91,
+   "out": 1221
+  },
+  {
+   "step": "点検1",
+   "sec": 5.083,
+   "out": 1526
+  },
+  {
+   "step": "点検6",
+   "sec": 5.295,
+   "out": 1378
+  },
+  {
+   "step": "点検5",
+   "sec": 5.519,
+   "out": 1392
+  },
+  {
+   "step": "点検3",
+   "sec": 5.66,
+   "out": 1434
+  },
+  {
+   "step": "補足2",
+   "sec": 3.305,
+   "out": 536
+  },
+  {
+   "step": "補足1",
+   "sec": 3.473,
+   "out": 578
+  },
+  {
+   "step": "補足5",
+   "sec": 3.504,
+   "out": 584
+  },
+  {
+   "step": "補足6",
+   "sec": 3.552,
+   "out": 526
+  },
+  {
+   "step": "補足3",
+   "sec": 3.791,
+   "out": 554
+  },
+  {
+   "step": "補足4",
+   "sec": 5.443,
+   "out": 934
+  },
+  {
+   "step": "補足点検5",
+   "sec": 3.176,
+   "out": 581
+  },
+  {
+   "step": "補足点検1",
+   "sec": 4.431,
+   "out": 772
+  },
+  {
+   "step": "補足点検3",
+   "sec": 5.961,
+   "out": 1124
+  },
+  {
+   "step": "補足点検4",
+   "sec": 4.629,
+   "out": 878
+  }
+ ],
+ "cost": 0.023367800000000005,
+ "outTok": 40372,
+ "wall": 56.355,
+ "V": {
+  "chunkSec": 90,
+  "maxChunks": 16,
+  "ctxSec": 180,
+  "exEffort": "medium",
+  "olEffort": "none",
+  "wrEffort": "medium",
+  "ckEffort": "medium",
+  "extra": true,
+  "model": "claude-haiku-5-5"
+ }
+}
