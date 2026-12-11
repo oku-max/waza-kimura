@@ -1,0 +1,107 @@
+{
+ "model": "claude-opus-5-5",
+ "usage": {
+  "input_tokens": 7608,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "cache_creation": {
+   "ephemeral_5m_input_tokens": 0,
+   "ephemeral_1h_input_tokens": 0
+  },
+  "output_tokens": 7929,
+  "output_tokens_details": {
+   "thinking_tokens": 7139
+  },
+  "service_tier": "standard",
+  "inference_geo": "global",
+  "speed": "standard"
+ },
+ "sum": {
+  "errBase": 5,
+  "errExtra": 0,
+  "swaps": 0,
+  "heads": 0,
+  "P": "11/14",
+  "X": 0,
+  "extras": {
+   "total": 1,
+   "good": 1
+  },
+  "readability": 4,
+  "cost": 0.708795
+ },
+ "judge": {
+  "errors": [
+   {
+    "q": "だから、足を腰に当てるかどうかは、**上半身を制御できているか**で決まります。",
+    "why": "字幕では、張力（噛み合い）の話と足を腰に当てるかの話は別の話題として出てくる。講師は前者を後者の理由にしておらず、「だから」の因果は字幕に根拠が無い。",
+    "where": "本文"
+   },
+   {
+    "q": "フレームを確実に保つには、引き込む方向の反対の圧力をかけ続けることが大切です",
+    "why": "字幕は counter-pressure ... by pulling in。引き込むこと自体が逆圧になる、という意味である。「引き込む方向の反対の圧力」は押し返す向きと読め、方向が逆になる。",
+    "where": "本文"
+   },
+   {
+    "q": "少し外れても手を伸ばして追えば、二頭筋に当てた足でコントロールを保てます。",
+    "why": "字幕の reaching / follow は、直後の fully extending out への注意から見て脚を伸ばして追う話。二頭筋を tracking するのも足である。「手を伸ばして」と言っておらず、体の部位を取り違えている。",
+    "where": "本文"
+   },
+   {
+    "q": "［札］3:21–3:50 離れたら一瞬接触し、手で追う",
+    "why": "字幕では足（二頭筋に当てた足）で追ってコントロールを保つ話。「手で追う」は部位の取り違え。",
+    "where": "本文"
+   },
+   {
+    "q": "一瞬あえて接触し、手を伸ばして二頭筋を追います。",
+    "why": "字幕で二頭筋を追う（tracking their bicep）のは足のフレーム。手で二頭筋を追うとは言っていない。",
+    "where": "本文"
+   }
+  ],
+  "swaps": [],
+  "heads": [],
+  "P": {
+   "P1": 0,
+   "P2": 1,
+   "P3": 1,
+   "P4": 1,
+   "P5": 1,
+   "P6": 1,
+   "P7": 1,
+   "P8": 1,
+   "P9": 0,
+   "P10": 1,
+   "P11": 0,
+   "P12": 1,
+   "P13": 1,
+   "P14": 1
+  },
+  "X": {
+   "X1": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X2": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X3": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X4": {
+    "hit": 0,
+    "ev": ""
+   },
+   "X5": {
+    "hit": 0,
+    "ev": ""
+   }
+  },
+  "extras": {
+   "total": 1,
+   "good": 1
+  },
+  "readability": 4
+ }
+}

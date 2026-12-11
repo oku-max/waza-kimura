@@ -1,0 +1,2589 @@
+{
+ "name": "CollarAndSleeve",
+ "tier": "A",
+ "models": {
+  "ex": [
+   "haiku",
+   "medium"
+  ],
+  "rc": [
+   "haiku",
+   "medium"
+  ],
+  "wr": [
+   "haiku",
+   "high"
+  ],
+  "ck": [
+   "haiku",
+   "medium"
+  ]
+ },
+ "note": {
+  "title": "引く力より、フレームと体重の位置で崩す",
+  "lead": "カラースリーブは、袖を引く技ではなく、襟で作る**フレーム**を積み重ねて相手の動きを奪う技です。引く力ではなく、体の置き場所で相手の**体重**を腕へ移すことが、この章の核心です。",
+  "table": {
+   "by": "ai",
+   "cols": [
+    "相手の動き・場面",
+    "とる形",
+    "なぜ（効く理由）"
+   ],
+   "rows": [
+    [
+     "受けの人の手を床につけさせたくないとき",
+     "肘を上に突き上げ、袖を持つ",
+     "受けの人の手が床につかなくなる。{{床で支えられないと、崩れやすくなる}}"
+    ],
+    [
+     "受けの人の手首を止めたいとき",
+     "袖を持ち、手首の上に引っかける",
+     "受けの人の手首が動かなくなる。"
+    ],
+    [
+     "受けの人が肘を閉じて腕を守るとき",
+     "肘の下にすくい込み、楔を作る",
+     "楔が肘の動きを遮るので、肘を閉じられなくなる。腕を体から離してまっすぐにできる。"
+    ]
+   ]
+  },
+  "sections": [
+   {
+    "name": "交差襟と袖を持ち、相手の片側を支配する",
+    "body": "講師は、ガードの中で相手の交差した襟（クロスカラー）と袖を持ちます。0:46の場面で、襟を握っている形がはっきり見えます。交差した襟なら受けの人の肩を前に引けるので、体の片側を押さえて動きにくくできます。ただし、同じ側の襟だけを持つと肘を中心に動くことになり、コントロールは少なくなります。",
+    "clips": [
+     [
+      "0:42",
+      "0:53",
+      "交差襟と袖で、相手の片側を押さえる形"
+     ],
+     [
+      "1:22",
+      "1:36",
+      "同じ側の襟と比べて、交差襟が効く理由"
+     ]
+    ],
+    "from": [
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     36,
+     37,
+     38,
+     39,
+     40,
+     49
+    ],
+    "scene": [],
+    "changes": [],
+    "ckErr": ""
+   },
+   {
+    "name": "襟は骨の上を握り、フレームとして使う",
+    "body": "襟は、相手との距離を作るフレームとして使います。柔らかい部分（軟部組織）をつかむと、受けの人は講師の手の中に崩れ込み、フレームになりません。鎖骨の上の骨をつかむと、受けの人は講師に入ろうとしても入れないので、そこにフレームができます。6:12の場面で、この違いがはっきり出ています。ただし、ループチョーク{{（首を輪で絞める極め）}}を狙うときは、背骨をずらして肩を前に引くなどの例外があります。",
+    "clips": [
+     [
+      "6:02",
+      "6:27",
+      "軟部組織と骨で、フレームが変わる"
+     ],
+     [
+      "16:19",
+      "16:39",
+      "襟は鎖骨の上、例外もある"
+     ]
+    ],
+    "from": [
+     5,
+     19,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     133,
+     134,
+     135
+    ],
+    "scene": [],
+    "changes": [],
+    "ckErr": ""
+   },
+   {
+    "name": "フレームを重ね、相手が動きにくいフォートを作る",
+    "body": "フレームとは、講師が受けの人の体にかけて、距離を作るものです。フレームが0だと、受けの人はガードを抜けてマウントへ行けます。2:41の場面のように、フレームを1つかけると、受けの人は講師の前で壁のように真っすぐ向き合う形になり、講師へ入れなくなります。フレームを多く重ねるほど、受けの人は一つずつに対処しなければならず、ガードを越えにくくなります。その積み重ねを**フォート**（{{砦のような囲い}}）と呼び、位置が正しければ、受けの人が動くには講師のフレームを外す必要があります。",
+    "clips": [
+     [
+      "2:30",
+      "2:47",
+      "フレーム1つで、マウントへ行けなくなる"
+     ],
+     [
+      "3:29",
+      "3:48",
+      "フレームを重ね、フォートを作る瞬間"
+     ]
+    ],
+    "from": [
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ],
+    "scene": [],
+    "changes": [],
+    "ckErr": ""
+   },
+   {
+    "name": "体重が脚から腕に移れば、極めを狙える",
+    "body": "受けの人は、頭が膝を越えると腕で体を支えるので、脚にあった体重が腕へ移ります。腕に体重が乗るほど、講師は極めを仕掛けやすくなります。反対に、受けの人が脚に体重を戻して姿勢を起こすと、腕から体重が抜けます。ただし、体重が同じ側の脚と腕にかたよると受けの人は倒れ、そのとき講師の体重も同じ側へ移って講師の方が倒れます（10:03の場面）。",
+    "clips": [
+     [
+      "8:15",
+      "8:31",
+      "脚の体重が腕へ移る流れ"
+     ],
+     [
+      "9:53",
+      "10:07",
+      "同じ側に体重が集まると講師も倒れる"
+     ]
+    ],
+    "from": [
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132
+    ],
+    "scene": [],
+    "changes": [
+     {
+      "id": "b2",
+      "from": "腕に体重が乗るほど、講師は上半身への極めを仕掛けやすくなります。",
+      "why": "8:58–9:05の字幕は「極め（submission）を仕掛けやすくなる」とだけ言っており、「上半身への」という限定は字幕のこの場面にない。",
+      "to": "腕に体重が乗るほど、講師は極めを仕掛けやすくなります。"
+     }
+    ],
+    "ckErr": ""
+   },
+   {
+    "name": "相手の肩を後ろに押し、腕をまっすぐにする",
+    "body": "受けの人が肩を前に出すと、肘が体から離れて崩れてしまいます。そこで講師は肩を後ろに押し、腕を前へ出すと、腕がまっすぐになります。12:36の場面がその動きで、腕が伸びると受けの人は再びポスト（腕で体を支える）できるので、体重が脚から腕へ移ります。さらに、肘と肩をずらすと、受けの人は肘を閉じたままでいられません。この考え方は、デラ・リーバとは逆になります。",
+    "clips": [
+     [
+      "12:16",
+      "12:49",
+      "肩を後ろに押すと腕がまっすぐになる"
+     ],
+     [
+      "13:43",
+      "13:53",
+      "肘と肩をずらすと肘が閉じられない"
+     ]
+    ],
+    "from": [
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114
+    ],
+    "scene": [],
+    "changes": [
+     {
+      "id": "b4",
+      "from": "さらに、肘と肩をずらして肘を閉じさせないと、受けの人は肘を閉じたままでいられません。",
+      "why": "字幕(13:46–13:53)では、肘と肩をずらすと受けの人が肘を閉じたままでいられなくなると言っている。「肘を閉じさせないと」は条件が逆になっている。",
+      "to": "さらに、肘と肩をずらすと、受けの人は肘を閉じたままでいられません。"
+     }
+    ],
+    "ckErr": ""
+   },
+   {
+    "name": "楔で肘を閉じさせず、腕を体から離す",
+    "body": "このシリーズでは、腕が講師の体の内側にある形と、講師の脚を外側で使う形の2つを学びます。4:49の場面で、この2つの世界の違いが示されています。受けの人が肘を閉じると、肘の下の部分が自由に動けるようになります。講師はそこへすくい込んで楔を作り、肘が特定の場所へ入るのを遮ります。楔が多いほど受けの人は肘を閉じられず、講師は腕を体から離してまっすぐにできます。",
+    "clips": [
+     [
+      "4:49",
+      "5:00",
+      "内側と外側、2つの世界の違い"
+     ],
+     [
+      "14:55",
+      "15:18",
+      "楔で肘を閉じさせず、腕を離す"
+     ]
+    ],
+    "from": [
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123
+    ],
+    "scene": [],
+    "changes": [
+     {
+      "id": "b5",
+      "from": "楔が多いほど受けの人は肘を閉じられず、腕を体から離してまっすぐにできます。",
+      "why": "字幕では「腕を体から離してまっすぐにする」のは講師（I'm able to straighten her arm away from her body）。主語が受けの人になっており誤り。",
+      "to": "楔が多いほど受けの人は肘を閉じられず、講師は腕を体から離してまっすぐにできます。"
+     }
+    ],
+    "ckErr": ""
+   },
+   {
+    "name": "防御に合わせて、袖の持ち方と足の位置を変える",
+    "body": "講師は、袖の持ち方を多くの方法で使い分けると言います。手首の上に引っかけると受けの人の手首が止まり、肘を突き上げると手が床につかなくなります。7:15の場面がその突き上げです。ただし、肘と袖を両方持つと受けの人の腕の下側が自由になり、脚の方へ動かれてしまうので、袖を持つ方が基本になります。足は受けの人の脇の下など体のさまざまな場所に置き、腰の角度を変えます。",
+    "clips": [
+     [
+      "7:01",
+      "7:19",
+      "袖の持ち方の種類と、手首や手を止める使い方"
+     ],
+     [
+      "7:25",
+      "7:54",
+      "肘と袖を両方持つと腕の下側が空く"
+     ]
+    ],
+    "from": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     136,
+     137,
+     138,
+     139,
+     140
+    ],
+    "scene": [],
+    "changes": [
+     {
+      "id": "b1",
+      "from": "袖は、受けの人の動きに合わせて持ち方を変えます。",
+      "why": "字幕では講師が袖の持ち方を多くの方法で使い分けると言っているだけで、受けの人の動きに合わせるとは言っていない。",
+      "to": "講師は、袖の持ち方を多くの方法で使い分けると言います。"
+     },
+     {
+      "id": "b5",
+      "from": "足は受けの人の脇の下など体のさまざまな場所に置き、腰の角度を防御に合わせて変えます。",
+      "why": "字幕では脇の下などに足を置くこと、腰の角度を変えその理由があると言っている。「防御に合わせて」は字幕に明示されていない。",
+      "to": "足は受けの人の脇の下など体のさまざまな場所に置き、腰の角度を変えます。"
+     },
+     {
+      "id": "c1",
+      "from": "7:01–7:19 袖の持ち方を変えて防御に対応する",
+      "why": "7:01–7:19の字幕は、袖の持ち方の種類（ウィンググリップ、手首の上に引っかける、肘を突き上げる）とその使い方の説明で、防御への対応とは明示されていない。",
+      "to": "7:01–7:19 袖の持ち方の種類と、手首や手を止める使い方"
+     }
+    ],
+    "ckErr": ""
+   },
+   {
+    "name": "引く力ではなく体の置き方で、上半身と脚を行き来させる",
+    "body": "カラースリーブは、力任せに引くものではなく、体の置き方で行うものだと講師は言います。講師自身も若いころは強い引きが必要だと思っていたが、体の位置と角度を工夫して力の少ない形を身につけたと話します。上半身を前に引くと、受けの人は脚を差し出すので、そこにデラ・リーバやXガード{{（脚を使って攻めるガード）}}の攻めが入ります。18:37の場面で、この流れが示されています。上半身と脚のどちらかを攻めると、受けの人はもう一方を出すという柔術の考え方が、他のガードへつなぐ要になります。",
+    "clips": [
+     [
+      "17:26",
+      "17:34",
+      "力ではなく体の位置取りが大事"
+     ],
+     [
+      "18:37",
+      "19:10",
+      "上半身を引くと、脚が差し出される"
+     ]
+    ],
+    "from": [
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159
+    ],
+    "scene": [],
+    "changes": [
+     {
+      "id": "b5",
+      "from": "上半身と脚のどちらかを攻めると、相手はもう一方を出すという柔術の考え方が、他のガードへつなぐ要になります。",
+      "why": "主語に「相手」を使っている。字幕では、もう一方の脚や上半身を差し出すのは受けの人である。",
+      "to": "上半身と脚のどちらかを攻めると、受けの人はもう一方を出すという柔術の考え方が、他のガードへつなぐ要になります。"
+     }
+    ],
+    "ckErr": ""
+   }
+  ],
+  "pitfalls": [
+   "同じ側の襟だけを持つ → 肘を中心に動くことになり、片側を支配するコントロールが少なくなる",
+   "襟を柔らかい部分（軟部組織）でつかむ → 受けの人が講師の手の中に崩れ込み、フレームにならない",
+   "肘と袖を両方持つ → 受けの人の腕の下側が自由になり、講師の脚の方へ動かれてしまう",
+   "受けの人の体重を脚に残したまま極めに行く → 腕に体重が乗らず、極めが入りにくい"
+  ],
+  "check": [
+   {
+    "q": "受けの人を同じ側の襟だけで持ちました。クロスカラーに替えるのはなぜですか。",
+    "a": "同じ側の襟だと肘を中心に動くことになり、肩を見張れても、肩を前に出す力が弱くコントロールが少なくなるからです。交差襟なら肩を前に出せるので、受けの人の片側を支配できます。"
+   },
+   {
+    "q": "受けの人が上体を起こして腕で支えています。講師が押し戻すと、受けの人はどうするしかありませんか。",
+    "a": "膝を開いて体重を前に戻すしかありません。押し戻されて後ろに傾くと倒れてしまうからです。体重を前に戻すと上半身があらわになり、戻さずに肘を閉じると腕を守れなくなります。"
+   },
+   {
+    "q": "受けの人の肘と袖を両方持つと、どこが自由になり、なぜそれが困るのですか。",
+    "a": "腕の下側が自由になります。受けの人はその腕を講師の脚の方へ動かせるので、講師のコントロールが弱くなるからです。だから講師は、最初は袖を持つ方を選びます。"
+   }
+  ],
+  "roles": [
+   {
+    "name": "講師",
+    "desc": "説明している人"
+   },
+   {
+    "name": "受けの人",
+    "desc": "技を受ける相手"
+   }
+  ],
+  "roleSrc": "",
+  "claims": [
+   {
+    "text": "講師は、二人で練習すると学習にかなり役立つと言っている。",
+    "k": "原則",
+    "t": "0:00",
+    "e": "0:07",
+    "quote": "will be significantly helpful"
+   },
+   {
+    "text": "カラースリーブとは、講師がガードをしている形のことである。",
+    "k": "原則",
+    "t": "0:42",
+    "e": "0:46",
+    "quote": "Collar sleeve is when I'm playing guard here."
+   },
+   {
+    "text": "講師は相手の襟を握っている。",
+    "k": "手順",
+    "t": "0:46",
+    "e": "0:49",
+    "quote": "I have a collar grip on my opponent,"
+   },
+   {
+    "text": "講師は、反対側の襟（クロスカラー）を握り、この側の袖を握っている。",
+    "k": "手順",
+    "t": "0:49",
+    "e": "0:53",
+    "quote": "a cross collar. And I'm holding my opponent's sleeve on this"
+   },
+   {
+    "text": "講師は、フレームとは何かを説明する前提として、襟はフレームである（フレームの仕組みとして扱う）と言っている。",
+    "k": "原則",
+    "t": "1:04",
+    "e": "1:08",
+    "quote": "The collar is a frame."
+   },
+   {
+    "text": "講師は、襟で受けの人の肩を前に引くことができると言っている。",
+    "k": "原則",
+    "t": "1:08",
+    "e": "1:15",
+    "quote": "I could pull her shoulders forward."
+   },
+   {
+    "text": "講師は、襟を使う応用はほかにもたくさんあると言っている。",
+    "k": "原則",
+    "t": "1:15",
+    "e": "1:19",
+    "quote": "There's many different applications I can use"
+   },
+   {
+    "text": "質問の場面：なぜ同じ側の襟ではなく、クロスカラーを握るのかという問いに対して、講師は答えている。",
+    "k": "原則",
+    "t": "1:22",
+    "e": "1:25",
+    "quote": "why are you grabbing the cross collar, not the same side collar?"
+   },
+   {
+    "text": "同じ側の襟でもカラースリーブでできる応用は多いが、コントロールは少ないと講師は言っている。",
+    "k": "原則",
+    "t": "1:25",
+    "e": "1:33",
+    "quote": "it's not as much control because for me to do collar sleeve,"
+   },
+   {
+    "text": "講師は、カラースリーブをするために、この肩を前に出そうとしていると言っている。",
+    "k": "原則",
+    "t": "1:33",
+    "e": "1:36",
+    "quote": "I'm trying to bring this shoulder forward, right?"
+   },
+   {
+    "text": "講師は、交差襟と袖を持つ目的は受けの人の肩を前に出すことだと言う。",
+    "k": "原則",
+    "t": "1:33",
+    "e": "1:36",
+    "quote": "I'm trying to bring this shoulder forward"
+   },
+   {
+    "text": "講師は、同じ側の襟を持つ場合の例として、受けの人に肩を後ろに引いて腕を体の内側に入れさせる動きを示す。",
+    "k": "但し書き",
+    "t": "1:36",
+    "e": "1:40",
+    "quote": "bring your shoulder back and tuck your arm in"
+   },
+   {
+    "text": "講師は、同じ側の襟を持つと肘の方を中心に動くことになると言う。",
+    "k": "原則",
+    "t": "1:40",
+    "e": "1:43",
+    "quote": "I'd be playing more on the elbow"
+   },
+   {
+    "text": "講師は、そうすると受けの人の肩を見張れると言う。",
+    "k": "原則",
+    "t": "1:40",
+    "e": "1:43",
+    "quote": "So then I'm able to monitor this shoulder"
+   },
+   {
+    "text": "講師は、交差襟と袖を持つ理由を、受けの人の肩を前に出せるからだと言う。",
+    "k": "原則",
+    "t": "1:43",
+    "e": "1:50",
+    "quote": "because you see how I'm able to bring your shoulder forward"
+   },
+   {
+    "text": "講師は、受けの人の肩を前に出すことがカラースリーブの主な目的の一つだと言う。",
+    "k": "原則",
+    "t": "1:50",
+    "e": "1:54",
+    "quote": "That's going to be one of the main objectives when I'm playing collar sleeve"
+   },
+   {
+    "text": "講師は、だから片側を支配しており、柔術の考え方として、相手の片側を支配すると相手が動きにくくなると言う。",
+    "k": "原則",
+    "t": "1:54",
+    "e": "2:02",
+    "quote": "It's the theory in jiu-jitsu of when you dominate one side of the person, it makes it very difficult"
+   },
+   {
+    "text": "講師は、受けの人の体の片側を自分の方へ引き寄せていると示す。",
+    "k": "手順",
+    "t": "2:06",
+    "e": "2:10",
+    "quote": "notice how I'm bringing one side of her body to me"
+   },
+   {
+    "text": "講師は、この襟の握りは今のところフレームを作る仕組みとして理解すればよいと言う。",
+    "k": "原則",
+    "t": "2:14",
+    "e": "2:17",
+    "quote": "it's a mechanism of framing"
+   },
+   {
+    "text": "講師は、フレームとは自分が受けの人の体に置いて、受けの人との距離を作るものだと定義する。",
+    "k": "原則",
+    "t": "2:30",
+    "e": "2:34",
+    "quote": "A frame is anything I put on her body that makes distance"
+   },
+   {
+    "text": "講師は、フレームがゼロの場合、受けの人はガードを抜けてマウントに行けると示す。",
+    "k": "原則",
+    "t": "2:34",
+    "e": "2:40",
+    "quote": "for her to pass my guard, I have zero frames"
+   },
+   {
+    "text": "講師は、受けの人の体に1つフレームを作ると、マウントへは行けず、講師の前で壁のように真っすぐ向き合う形になると言い直す。",
+    "k": "原則",
+    "t": "2:41",
+    "e": "2:47",
+    "quote": "When I make one frame on her body"
+   },
+   {
+    "text": "講師は、フレームは受けの人が講師の方へ入ってくるのを止めると言う。",
+    "k": "原則",
+    "t": "2:52",
+    "e": "2:55",
+    "quote": "A frame stops her from going into me"
+   },
+   {
+    "text": "講師は、ガードでの目標は相手の体にできるだけ多くのフレームを作ることだと言う。",
+    "k": "原則",
+    "t": "2:55",
+    "e": "3:04",
+    "quote": "My goal in guard is to establish as many frames as I can on my opponent"
+   },
+   {
+    "text": "講師は、相手にフレームが多いほど、相手がガードをパスするのが難しくなると理由を述べる。",
+    "k": "原則",
+    "t": "3:04",
+    "e": "3:08",
+    "quote": "the more frames I have on my opponent, the way more difficult it is"
+   },
+   {
+    "text": "理由として、受けの人は講師が受けの人の体にかけるフレームのそれぞれに対処しなければならないからだと言う。",
+    "k": "原則",
+    "t": "3:08",
+    "e": "3:12",
+    "quote": "because she has to address each frame that I make on her body"
+   },
+   {
+    "text": "講師が1つのフレームをかけた例では、受けの人はそのフレームを外し、何らかの方法で回り込まなければならないと言う。",
+    "k": "原則",
+    "t": "3:19",
+    "e": "3:25",
+    "quote": "she has to remove this frame and go around it somehow"
+   },
+   {
+    "text": "講師は、カラースリーブは受けの人の体に多くのフレームを作る機会を与えてくれると言う。",
+    "k": "原則",
+    "t": "3:29",
+    "e": "3:37",
+    "quote": "Collar sleeve gives us an opportunity to create a lot, a lot of frames on her"
+   },
+   {
+    "text": "それによって、非常に強い全体のフォートができると言う。",
+    "k": "原則",
+    "t": "3:33",
+    "e": "3:37",
+    "quote": "creating this overall fort that's super strong"
+   },
+   {
+    "text": "講師は、フォートとは、講師が受けの人の体にかけたフレームの積み重ねである。",
+    "k": "原則",
+    "t": "3:37",
+    "e": "3:45",
+    "quote": "A fort is the accumulation of frames on my opponent's body."
+   },
+   {
+    "text": "講師は、受けの人の体にフレームをかけるたびに、フォートを作る（確立する）と言う。",
+    "k": "原則",
+    "t": "3:41",
+    "e": "3:48",
+    "quote": "whenever I make my frames on the person's body, I establish my fort."
+   },
+   {
+    "text": "講師は、フォートがあり位置が正しいとき、受けの人が何かをするには講師のフレームを調整しなければならないと言う。",
+    "k": "原則",
+    "t": "3:48",
+    "e": "3:59",
+    "quote": "Once I have my fort and I'm positionally correct"
+   },
+   {
+    "text": "受けの人が何かをするには、講師のフレームを調整しなければならない。",
+    "k": "原則",
+    "t": "3:52",
+    "e": "3:59",
+    "quote": "for her to do anything, she has to adjust my frames."
+   },
+   {
+    "text": "講師は、目標は、フレームを失うたびに、他のフレームを使って同じフレームを取り戻すことだと言う。",
+    "k": "原則",
+    "t": "3:59",
+    "e": "4:08",
+    "quote": "whenever I lose any of my frames, I use my other frames to regain that"
+   },
+   {
+    "text": "講師は、正しいフォートが十分に強く作られると、受けの人が動こうとしたときに、講師の狙う攻撃が生まれると言う。",
+    "k": "原則",
+    "t": "4:16",
+    "e": "4:20",
+    "quote": "if she tries to move, it gives us an attack that we want"
+   },
+   {
+    "text": "講師は、このシリーズでクロスカラーを掴むのは、受けの人の体の片側を支配しようとしているからだと言う。",
+    "k": "原則",
+    "t": "4:24",
+    "e": "4:32",
+    "quote": "we're trying to dominate one side of her body"
+   },
+   {
+    "text": "講師は、この襟を持つ場合は肘を持つほうがよいと言う。",
+    "k": "原則",
+    "t": "4:28",
+    "e": "4:36",
+    "quote": "it would be better if I was holding the elbow"
+   },
+   {
+    "text": "肘を使った応用も、同じく非常によいと言う。",
+    "k": "原則",
+    "t": "4:36",
+    "e": "4:40",
+    "quote": "the elbow and this will be very good as well"
+   },
+   {
+    "text": "講師は、肘を持つ応用も同じくとても良いと述べる。",
+    "k": "原則",
+    "t": "4:36",
+    "e": "4:40",
+    "quote": "applications with the elbow and this will be very good as well"
+   },
+   {
+    "text": "このシリーズでは、主にクロスカラーとスリーブに焦点を当てると述べる。",
+    "k": "原則",
+    "t": "4:40",
+    "e": "4:44",
+    "quote": "we're only going to be primarily focused on the cross collar and the sleeve"
+   },
+   {
+    "text": "講師は、このシリーズで学ぶ2つの世界は内側のコントロールと外側のコントロールである。",
+    "k": "原則",
+    "t": "4:49",
+    "e": "4:55",
+    "quote": "The 2 worlds are going to be inside control versus outside control"
+   },
+   {
+    "text": "シリーズの最初の部分では、受けの人の腕が講師の体の内側にある。",
+    "k": "原則",
+    "t": "4:55",
+    "e": "5:00",
+    "quote": "my opponent's arm is going to be inside my body"
+   },
+   {
+    "text": "3つのうち1つは、受けの人が膝立ちになっている部分である。",
+    "k": "原則",
+    "t": "5:06",
+    "e": "5:09",
+    "quote": "One of the parts is going to be the opponent on their knees"
+   },
+   {
+    "text": "講師が圧をかけ始めると、受けの人は片方の膝を使って圧を止める。",
+    "k": "手順",
+    "t": "5:09",
+    "e": "5:16",
+    "quote": "she's going to use one of her knees to stop the pressure"
+   },
+   {
+    "text": "受けの人は上に伸び、両足が上がったしゃがむような動きになる。",
+    "k": "手順",
+    "t": "5:16",
+    "e": "5:23",
+    "quote": "she's going to extend up, where she's going to be in a squatting motion"
+   },
+   {
+    "text": "2つの世界の一つは、受けの人の腕が講師の体の内側にある状態である。",
+    "k": "原則",
+    "t": "5:32",
+    "e": "5:36",
+    "quote": "One, her arms inside my body."
+   },
+   {
+    "text": "内側のコントロールでは、講師の膝が受けの人の体の内側にある。",
+    "k": "原則",
+    "t": "5:40",
+    "e": "5:43",
+    "quote": "My knee is inside her body."
+   },
+   {
+    "text": "講師は、内側のコントロールと比べて、脚の外側のコントロールで効率よく動く方法を教えると述べる。",
+    "k": "原則",
+    "t": "5:47",
+    "e": "5:51",
+    "quote": "I'm going to teach you how to play efficiently with outside control of my leg versus inside control"
+   },
+   {
+    "text": "カラースリーブの時、講師はクロスカラーを持っている。",
+    "k": "手順",
+    "t": "5:55",
+    "e": "5:58",
+    "quote": "When I'm in collar sleeve, I'm holding the cross collar."
+   },
+   {
+    "text": "講師は、クロスカラーグリップを応用するときに最初に考えるべきことは、フレームである。",
+    "k": "原則",
+    "t": "6:02",
+    "e": "6:05",
+    "quote": "the first thing I need you to think about is the frame"
+   },
+   {
+    "text": "講師は「軟部組織」と「骨」の違いを挙げる。",
+    "k": "原則",
+    "t": "6:09",
+    "e": "6:12",
+    "quote": "Soft tissue versus bone."
+   },
+   {
+    "text": "講師が軟部組織をつかみ、受けの人が講師の方へ入ってくると、受けの人は講師の手の中に崩れ込む。フレームがないからだと講師は言う。",
+    "k": "失敗",
+    "t": "6:12",
+    "e": "6:20",
+    "quote": "If I grab soft tissue, come into me, she's going to collapse right into my hand because there's no frame."
+   },
+   {
+    "text": "講師が鎖骨の上を直接つかむと、受けの人が講師の方へ入ろうとしても入れない。",
+    "k": "原則",
+    "t": "6:16",
+    "e": "6:24",
+    "quote": "When I grab directly on the collarbone, come into me, you can't, right?"
+   },
+   {
+    "text": "骨の上を直接つかんでいるから、講師はここにフレームを作ったと言う。",
+    "k": "原則",
+    "t": "6:20",
+    "e": "6:27",
+    "quote": "Because it's directly on the bone. So I created this frame."
+   },
+   {
+    "text": "講師は、常にこの骨の上、受けの人の肩のこの線上の骨の上にいることを知っておくことが非常に重要だと講師は言う。",
+    "k": "原則",
+    "t": "6:27",
+    "e": "6:37",
+    "quote": "we're always on this bone, in this line of her shoulder here on this bone."
+   },
+   {
+    "text": "骨の上をとらえていると、受けの人は講師に圧をかけられない。",
+    "k": "原則",
+    "t": "6:34",
+    "e": "6:41",
+    "quote": "whenever she puts pressure into me, she can't."
+   },
+   {
+    "text": "講師は、この原則はストレートアームやどんな種類のフレームの応用でも非常に重要だと言う。",
+    "k": "原則",
+    "t": "6:37",
+    "e": "6:45",
+    "quote": "This is so important in application of straight arm, any type of frame."
+   },
+   {
+    "text": "講師は指を袖の上にかける。",
+    "k": "手順",
+    "t": "6:53",
+    "e": "7:01",
+    "quote": "I'm going to have my fingers on the sleeve like so."
+   },
+   {
+    "text": "講師は袖の持ち方が多くあり、それぞれ使うと言う。",
+    "k": "原則",
+    "t": "7:01",
+    "e": "7:07",
+    "quote": "there's going to be many different ways I hold this sleeve and use it."
+   },
+   {
+    "text": "講師はウィンググリップと呼ぶ持ち方をすることがあり、その時は肘を開く。",
+    "k": "手順",
+    "t": "7:04",
+    "e": "7:12",
+    "quote": "Sometimes I'll have a grip that I call the wing grip, where I open my elbow like this."
+   },
+   {
+    "text": "講師は受けの人の手首の上に引っかけることがあり、そうすると受けの人の手首が動かなくなる。",
+    "k": "手順",
+    "t": "7:07",
+    "e": "7:15",
+    "quote": "Sometimes I'll be tucking on top of her wrist like this, so then her wrist is stuck."
+   },
+   {
+    "text": "講師は肘を突き上げて、受けの人の手が床につかないようにすることがある。",
+    "k": "手順",
+    "t": "7:12",
+    "e": "7:19",
+    "quote": "Other times I'll be even just here punching up with my elbow so that her hand can't touch the floor."
+   },
+   {
+    "text": "受けの人は、質問として、なぜ袖の持ち方を使い、この持ち方を使わないのかと尋ねる。",
+    "k": "原則",
+    "t": "7:25",
+    "e": "7:33",
+    "quote": "How come you're using the sleeve grip and not this grip,"
+   },
+   {
+    "text": "講師は、ここで袖と肘を持つこともできると言う。",
+    "k": "但し書き",
+    "t": "7:36",
+    "e": "7:40",
+    "quote": "I can use the sleeve and elbow here."
+   },
+   {
+    "text": "講師は、それも良いコントロールだが、問題があると言う。",
+    "k": "原則",
+    "t": "7:36",
+    "e": "7:40",
+    "quote": "This is also great control, but the problem"
+   },
+   {
+    "text": "講師は、受けの人の肘と袖を持つと、受けの人の腕の下側が自由になることが問題だと言う。",
+    "k": "原則",
+    "t": "7:36",
+    "e": "7:47",
+    "quote": "the problem is whenever I'm holding your elbow and sleeve, the lower part of your arm is free."
+   },
+   {
+    "text": "講師が受けの人の肘と袖を持つと、受けの人の腕の下側が自由になる。",
+    "k": "失敗",
+    "t": "7:40",
+    "e": "7:44",
+    "quote": "whenever I'm holding your elbow and sleeve, the lower part of your arm is"
+   },
+   {
+    "text": "講師は袖を持つ方を選んでおり、最初は袖を持つ方がずっと簡単だと言う。",
+    "k": "原則",
+    "t": "7:50",
+    "e": "7:54",
+    "quote": "it's way easier to initially be with the sleeve"
+   },
+   {
+    "text": "2つの点のうち1つは、受けの人の体重が脚にあることだ。",
+    "k": "原則",
+    "t": "8:15",
+    "e": "8:23",
+    "quote": "One is going to be her weight on her legs."
+   },
+   {
+    "text": "受けの人は、頭が膝を越えると、腕で体を支える必要がある。",
+    "k": "原則",
+    "t": "8:23",
+    "e": "8:31",
+    "quote": "so her head exceeds her knees, she's going to have to use her arms to post her body,"
+   },
+   {
+    "text": "受けの人は、この方向にバランスを崩すと、上半身で支える必要がある。",
+    "k": "原則",
+    "t": "8:31",
+    "e": "8:39",
+    "quote": "She has to use her upper body to post once she loses balance this direction."
+   },
+   {
+    "text": "講師が受けの人の頭と脚を越えさせるたびに、受けの人はこの方向にも倒れ始める。",
+    "k": "原則",
+    "t": "8:35",
+    "e": "8:43",
+    "quote": "Every time I make her head and her legs exceed, she begins to fall this way as well."
+   },
+   {
+    "text": "受けの人は、脚に体重があるとき姿勢を起こす。",
+    "k": "原則",
+    "t": "8:47",
+    "e": "8:54",
+    "quote": "whenever she has weight on her legs, she's going to posture."
+   },
+   {
+    "text": "姿勢を起こすと、受けの人は腕から体重を抜く。",
+    "k": "原則",
+    "t": "8:50",
+    "e": "8:54",
+    "quote": "She takes weight off, off of her arms when she postures."
+   },
+   {
+    "text": "講師が受けの人の姿勢を崩すと、受けの人は腕に体重をかける。",
+    "k": "原則",
+    "t": "8:54",
+    "e": "8:58",
+    "quote": "When I break her posture down, she puts weight on her arms."
+   },
+   {
+    "text": "講師が極めを仕掛けるには、受けの人が腕に体重をかける必要がある。",
+    "k": "原則",
+    "t": "8:58",
+    "e": "9:05",
+    "quote": "For me to attack a submission, she has to put weight on her arms,"
+   },
+   {
+    "text": "講師は、受けの人の腕にかかる体重が多いほど、極めを仕掛けやすくなる。",
+    "k": "原則",
+    "t": "9:01",
+    "e": "9:05",
+    "quote": "And the more weight that's on her arms, the easier it will be for me to attack the submission."
+   },
+   {
+    "text": "講師が極めに行くときも、同じ考え方が当てはまる。",
+    "k": "原則",
+    "t": "9:05",
+    "e": "9:10",
+    "quote": "The same application will be when I'm going for a submission."
+   },
+   {
+    "text": "受けの人は肘を閉じて防御する。",
+    "k": "原則",
+    "t": "9:05",
+    "e": "9:13",
+    "quote": "And she defends closing her elbow."
+   },
+   {
+    "text": "前後のバランスのルールとして、受けの人の頭がひざを越えたら、受けの人は腕で体を支えなければならない。",
+    "k": "原則",
+    "t": "9:17",
+    "e": "9:24",
+    "quote": "once her head exceeds her knees, she has to post her arms."
+   },
+   {
+    "text": "受けの人の体がお尻の後ろに行き始めたら、受けの人は腕で体を支えなければならない。",
+    "k": "原則",
+    "t": "9:24",
+    "e": "9:28",
+    "quote": "Once her body starts going behind her butt, she has to post her arms."
+   },
+   {
+    "text": "デラヒーバで学んだように、立っている状態で、受けの人の体重を同じ側の脚と同じ側の腕に乗せると、受けの人は倒れる。",
+    "k": "原則",
+    "t": "9:32",
+    "e": "9:46",
+    "quote": "The same side leg, same side arm, the person falls."
+   },
+   {
+    "text": "上半身に極めを狙うとき、受けの人が体重を脚にかけると、講師は肘を閉じる。",
+    "k": "手順",
+    "t": "9:53",
+    "e": "10:00",
+    "quote": "they put their weight on their legs, I'm closing my elbow."
+   },
+   {
+    "text": "受けの人の体重を体の同じ側に集めると、講師の体重はその脚と肘の側に移り、講師が倒れる。",
+    "k": "原則",
+    "t": "10:00",
+    "e": "10:07",
+    "quote": "If we make all their weight go on the same side of their body"
+   },
+   {
+    "text": "立っている場合と同じルールで、違うのは場所だけで、講師はひざ立ちだからだ。",
+    "k": "原則",
+    "t": "10:07",
+    "e": "10:15",
+    "quote": "It's the same exact rules as if the person's standing up"
+   },
+   {
+    "text": "講師は、これを理解することがとても重要だと言う。",
+    "k": "原則",
+    "t": "10:18",
+    "e": "10:22",
+    "quote": "it's so important to understand this"
+   },
+   {
+    "text": "上半身を前に引かれると、講師は肘を閉じ始める。",
+    "k": "手順",
+    "t": "10:26",
+    "e": "10:33",
+    "quote": "Whenever you're pulling the upper body forward, I start closing my elbows."
+   },
+   {
+    "text": "講師は左右のバランスのルールを使うこともできる。前に引かれたときとは対照的に。",
+    "k": "但し書き",
+    "t": "10:33",
+    "e": "10:37",
+    "quote": "Now I could do the side-to-side rules of balance"
+   },
+   {
+    "text": "講師はポストしている。",
+    "k": "手順",
+    "t": "10:37",
+    "e": "10:42",
+    "quote": "Now I'm posting."
+   },
+   {
+    "text": "講師が体を起こして支えると、上半身を攻められる状態になる。",
+    "k": "原則",
+    "t": "10:42",
+    "e": "10:48",
+    "quote": "Now you can attack my upper body. Now I'm posturing,"
+   },
+   {
+    "text": "後ろに押されたら、講師は脚を開く。",
+    "k": "手順",
+    "t": "10:45",
+    "e": "10:51",
+    "quote": "When you push me back, what do I have to do? I have to open my leg."
+   },
+   {
+    "text": "講師が脚を開くと、講師の腕と上半身が極めに対して露出する。",
+    "k": "原則",
+    "t": "10:51",
+    "e": "10:59",
+    "quote": "my arms and upper body are exposing into a submission."
+   },
+   {
+    "text": "講師は頭がひざを越えると、体重が上半身に乗る。",
+    "k": "原則",
+    "t": "11:06",
+    "e": "11:14",
+    "quote": "my head exceeds my knees, my weight goes to my upper body."
+   },
+   {
+    "text": "講師が肩を後ろに引くと、腕が伸びる。",
+    "k": "手順",
+    "t": "11:21",
+    "e": "11:29",
+    "quote": "Every time I bring my shoulder back, my arm straightens."
+   },
+   {
+    "text": "受けの人が肩を前に出してきたら、講師は肩を後ろに押して腕を伸ばす方法を学ぶ。",
+    "k": "手順",
+    "t": "11:40",
+    "e": "11:48",
+    "quote": "People are going to be bringing their shoulder forward, and we're going to learn to push the shoulder back and straighten the arm"
+   },
+   {
+    "text": "受けの人は肘と体のつながりを失うので、腕を伸ばす方法を学ぶ。",
+    "k": "原則",
+    "t": "11:44",
+    "e": "11:51",
+    "quote": "because they're going to lose the connection of their elbow to their body"
+   },
+   {
+    "text": "受けの人は上半身に体重をかけることになる。",
+    "k": "原則",
+    "t": "11:48",
+    "e": "11:55",
+    "quote": "they're going to be putting weight on their upper body."
+   },
+   {
+    "text": "講師が相手の肩を前に持っていくと、受けの人の肘は崩れ、倒れてしまう。",
+    "k": "原則",
+    "t": "12:16",
+    "e": "12:20",
+    "quote": "Whenever I bring someone's shoulder forward, their elbow collapses,"
+   },
+   {
+    "text": "講師は肩を後ろに押し、腕を前に出す。",
+    "k": "手順",
+    "t": "12:36",
+    "e": "12:40",
+    "quote": "Look how I push the shoulder back and the arm forward."
+   },
+   {
+    "text": "腕がまっすぐになると、受けの人は再びポストできる状態になる。",
+    "k": "原則",
+    "t": "12:40",
+    "e": "12:45",
+    "quote": "That means that she has a post again."
+   },
+   {
+    "text": "受けの人の体重は、脚から腕へ移る。",
+    "k": "原則",
+    "t": "12:45",
+    "e": "12:49",
+    "quote": "Weight transferred from her legs to her arm."
+   },
+   {
+    "text": "講師は、受けの人の体重を腕にのせる方法を習得していくと言う。",
+    "k": "原則",
+    "t": "12:58",
+    "e": "13:05",
+    "quote": "We're going to be learning how to master bringing the person's weight onto their arm."
+   },
+   {
+    "text": "腕に体重をのせようとして受けの人が肘を閉じて体を起こすと、受けの人は倒れる。",
+    "k": "原則",
+    "t": "13:13",
+    "e": "13:17",
+    "quote": "They fall, you see?"
+   },
+   {
+    "text": "講師は、この4つのバランスのルールは、このシリーズでとても頻繁に出てくると言う。",
+    "k": "原則",
+    "t": "13:17",
+    "e": "13:25",
+    "quote": "the rules of balance of those 4 things are going to be so, so common"
+   },
+   {
+    "text": "講師は、このシリーズで講師自身の体での肘の置き方について深く理解することになると言う。",
+    "k": "原則",
+    "t": "13:35",
+    "e": "13:39",
+    "quote": "we're going to have a really deep understanding in this series about elbow placement on my body."
+   },
+   {
+    "text": "受けの人の腕がここでまっすぐになっている状態と、肘を肩からずらすこと。",
+    "k": "手順",
+    "t": "13:43",
+    "e": "13:46",
+    "quote": "misaligning her elbow with her shoulder."
+   },
+   {
+    "text": "講師は、受けの人の腕をまっすぐにしたまま、肘と肩をずらす場面を理解するよう言う。",
+    "k": "原則",
+    "t": "13:43",
+    "e": "13:46",
+    "quote": "her arm is straight here and misaligning her elbow with her shoulder"
+   },
+   {
+    "text": "講師は、受けの人の肘と肩をずらしたら、肘を閉じたままにするよう言う。",
+    "k": "手順",
+    "t": "13:46",
+    "e": "13:50",
+    "quote": "Once we misalign her elbow with her shoulder— keep your elbow closed"
+   },
+   {
+    "text": "講師がこれをすると、受けの人は肘を閉じたままでいられなくなる。",
+    "k": "原則",
+    "t": "13:50",
+    "e": "13:53",
+    "quote": "once I do this, look how she cannot keep her elbow closed"
+   },
+   {
+    "text": "講師は、この考え方はデラ・リーバとは逆だと言う。",
+    "k": "原則",
+    "t": "13:53",
+    "e": "13:59",
+    "quote": "So it's kind of the opposite of De La Riva if you think about it"
+   },
+   {
+    "text": "講師は、デラ・リーバでは、受けの人が腕を伸ばして突っ張ってくるとき、腕を曲げる方法を学んだと言う。",
+    "k": "原則",
+    "t": "13:59",
+    "e": "14:07",
+    "quote": "When the person's posting on us, keeping their arms straight, and we learned how to Bend."
+   },
+   {
+    "text": "講師は、肘が閉じているときに腕をまっすぐにする方法を学ぶと言う。",
+    "k": "手順",
+    "t": "14:07",
+    "e": "14:15",
+    "quote": "when the elbow is closed, how to straighten the arm"
+   },
+   {
+    "text": "講師は、肘と腕の並びを変える方法を学ぶと言う。",
+    "k": "手順",
+    "t": "14:15",
+    "e": "14:21",
+    "quote": "We're going to learn how to alter the alignment."
+   },
+   {
+    "text": "腕がまっすぐになると、受けの人の体が講師の方へ入ってくる。",
+    "k": "手順",
+    "t": "14:21",
+    "e": "14:28",
+    "quote": "Once the arm is straight, look how her body can come into me"
+   },
+   {
+    "text": "講師が肩を前に出すと受けの人の肘が閉じるので、この側から払い技で攻められる。その理由としてバランスのルールを挙げる。",
+    "k": "原則",
+    "t": "14:28",
+    "e": "14:36",
+    "quote": "look how our elbow is closed. We can attack a sweep on this side because the rules of balance."
+   },
+   {
+    "text": "講師がカラースリーブをするときは、組み手を切られるなど多くの障害がある。",
+    "k": "但し書き",
+    "t": "14:36",
+    "e": "14:43",
+    "quote": "when I'm playing collar sleeve, there'll be many obstacles like breaking the grips"
+   },
+   {
+    "text": "受けの人が講師の組み手を切ったとき、あらわになるのは腕のこの部分だ。",
+    "k": "原則",
+    "t": "14:43",
+    "e": "14:48",
+    "quote": "she exposes when she breaks my grip, aka this part of her arm"
+   },
+   {
+    "text": "講師は、受けの人の腕を体の2つの部分に分けて攻えることを考えるよう学ぶと言う。",
+    "k": "原則",
+    "t": "14:48",
+    "e": "14:55",
+    "quote": "We're going to learn to think about attacking the arm in 2 different sections of her body."
+   },
+   {
+    "text": "受けの人が肘をここで閉じると、この部分が自由に動かせるようになる。",
+    "k": "原則",
+    "t": "14:55",
+    "e": "15:03",
+    "quote": "If she closes her elbow here, this part will be free to move around."
+   },
+   {
+    "text": "講師は、受けの人の肘の下にすくい込み、楔を作れるようになると言う。",
+    "k": "手順",
+    "t": "14:59",
+    "e": "15:03",
+    "quote": "we'll be able to scoop under her elbow, creating wedges"
+   },
+   {
+    "text": "楔とは、講師が受けの人の肘が特定の場所に入るのを遮ることだ、と言う。",
+    "k": "原則",
+    "t": "15:03",
+    "e": "15:11",
+    "quote": "A wedge will be when I'm able to create something from blocking her elbow from going into a spot."
+   },
+   {
+    "text": "講師が楔を多く作るほど、受けの人は肘を閉じられなくなる。",
+    "k": "原則",
+    "t": "15:07",
+    "e": "15:14",
+    "quote": "the more I can create a wedge, the more she can't close her elbow"
+   },
+   {
+    "text": "講師が楔を多く作るほど、受けの人の腕を体から離してまっすぐにできる。",
+    "k": "原則",
+    "t": "15:11",
+    "e": "15:18",
+    "quote": "The more I'm able to straighten her arm away from her body."
+   },
+   {
+    "text": "講師が受けの人の頭を体の前に出させると、受けの人は腕で体を支える。",
+    "k": "原則",
+    "t": "15:32",
+    "e": "15:40",
+    "quote": "If I make her head go in front of her body, she's going to post on her arms."
+   },
+   {
+    "text": "受けの人が腕で支えると、脚にかかっていた体重の大きな割合が腕に移り、上半身への攻撃、つまり極め技が可能になる。",
+    "k": "原則",
+    "t": "15:40",
+    "e": "15:48",
+    "quote": "a large percentage of the weight on her legs will transfer to her arms, giving us an upper body attack, a submission."
+   },
+   {
+    "text": "講師が受けの人の腕を前に引こうとすると、受けの人は上体を起こす。",
+    "k": "原則",
+    "t": "15:48",
+    "e": "15:52",
+    "quote": "As I try to pull her arms forward, she postures up."
+   },
+   {
+    "text": "受けの人が上体を起こしたら、講師は受けの人を押し戻す。",
+    "k": "手順",
+    "t": "15:52",
+    "e": "15:56",
+    "quote": "Once she postures up, I push her back."
+   },
+   {
+    "text": "受けの人がバランスを取るには、膝を開き、その後に体重を前に戻す必要がある。",
+    "k": "原則",
+    "t": "15:56",
+    "e": "16:04",
+    "quote": "she has to open her knees and then put weight back forward"
+   },
+   {
+    "text": "講師は、受けの人が体重を前に戻すのは倒れそうになるからだと言う。",
+    "k": "原則",
+    "t": "16:00",
+    "e": "16:04",
+    "quote": "Put weight back forward because you're gonna fall"
+   },
+   {
+    "text": "受けの人が体重を前に戻すと、上半身が無防備になるか、ひじを閉じることになる。",
+    "k": "原則",
+    "t": "16:04",
+    "e": "16:09",
+    "quote": "now when she puts weight back forward, upper body is exposed, or she closes her elbow."
+   },
+   {
+    "text": "講師は、受けの人の横側に体重がないことを示し、そのとき受けの人は倒れると言う。",
+    "k": "原則",
+    "t": "16:09",
+    "e": "16:16",
+    "quote": "Look how there's no weight on this side. Look, she falls."
+   },
+   {
+    "text": "講師は、バランスの話の中で、前、後ろ、左右の方向を挙げている。",
+    "k": "原則",
+    "t": "16:16",
+    "e": "16:19",
+    "quote": "forward, back, side to side."
+   },
+   {
+    "text": "講師は、襟の握りを、常に鎖骨の上に置く。",
+    "k": "原則",
+    "t": "16:19",
+    "e": "16:23",
+    "quote": "Collar grip always on the collarbone."
+   },
+   {
+    "text": "講師は例外として、ループチョークを狙う場合は、背骨をずらして肩を前に引くことを挙げている。",
+    "k": "但し書き",
+    "t": "16:23",
+    "e": "16:35",
+    "quote": "There'll be exceptions like if we're going for a loop choke, misaligning the spine, pulling the shoulders forward"
+   },
+   {
+    "text": "講師は、これが襟の握り方の最初の前提だと言う。",
+    "k": "原則",
+    "t": "16:35",
+    "e": "16:39",
+    "quote": "But that's the first premise of how we're holding the collar grip"
+   },
+   {
+    "text": "講師は、受けの人の脇の下に足を置く方法を説明し、それはとても重要だと言う。",
+    "k": "原則",
+    "t": "16:47",
+    "e": "16:51",
+    "quote": "her armpit. That's going to be super important."
+   },
+   {
+    "text": "講師は、自分がさまざまな腰の角度に移ることがあると言う。",
+    "k": "手順",
+    "t": "16:51",
+    "e": "16:58",
+    "quote": "there's going to be many different hip angles that I go to"
+   },
+   {
+    "text": "講師は、それぞれの腰の位置にいる理由があると言う。",
+    "k": "原則",
+    "t": "16:51",
+    "e": "16:58",
+    "quote": "there's reasons why I'm on each hip"
+   },
+   {
+    "text": "講師は、自分の足を受けの人の体のさまざまな場所に置くと言う。",
+    "k": "手順",
+    "t": "16:58",
+    "e": "17:02",
+    "quote": "There's going to be many different spots my foot will be on her body"
+   },
+   {
+    "text": "講師は、受けの人がどう防御できるか、そしてそれにどう対処するかを説明すると言う。",
+    "k": "手順",
+    "t": "16:58",
+    "e": "17:06",
+    "quote": "how the person could defend and how we're going to counter the defense"
+   },
+   {
+    "text": "講師は、そのため力を使わずにこの動きを完璧にする必要があったと言う。",
+    "k": "原則",
+    "t": "17:26",
+    "e": "17:30",
+    "quote": "perfect how to do this without strength"
+   },
+   {
+    "text": "講師は、大事なのは体の置き方、つまり体の位置取りだと言う。",
+    "k": "原則",
+    "t": "17:30",
+    "e": "17:34",
+    "quote": "It's all about body placement."
+   },
+   {
+    "text": "講師は、引く力が強くない場合はどうすればよいかと問いかける。",
+    "k": "但し書き",
+    "t": "17:48",
+    "e": "17:56",
+    "quote": "what if your pulling is not strong?"
+   },
+   {
+    "text": "講師は、その引く力は必要ないと言う。",
+    "k": "原則",
+    "t": "17:56",
+    "e": "18:01",
+    "quote": "We don't need to have that pulling strength."
+   },
+   {
+    "text": "講師は、角度を工夫して対応できると言う。",
+    "k": "原則",
+    "t": "18:01",
+    "e": "18:05",
+    "quote": "we could angle around it"
+   },
+   {
+    "text": "講師は、若い頃に必要だと思っていたほどの力任せの力は、この体勢には必要ないと言う。",
+    "k": "原則",
+    "t": "18:05",
+    "e": "18:11",
+    "quote": "We don't need so much brute strength to do this position"
+   },
+   {
+    "text": "講師は、他のガードを好む人にとって、カラースリーブが他のガードへ移るためのつなぎとしてどれほど重要かを理解してほしいと言う。",
+    "k": "原則",
+    "t": "18:11",
+    "e": "18:19",
+    "quote": "how important collar sleeve is as a connection"
+   },
+   {
+    "text": "講師が上体を前に引くたび、受けの人は脚を差し出すことになる。",
+    "k": "原則",
+    "t": "18:37",
+    "e": "18:44",
+    "quote": "Every time I pull the upper body forward, what is she going to do? She's going to give me legs."
+   },
+   {
+    "text": "受けの人が脚を差し出すと、講師はデラヒーバやXガードなど脚への攻めに入れる。",
+    "k": "原則",
+    "t": "18:41",
+    "e": "18:47",
+    "quote": "Every time I get legs, I can go into all my leg attacks"
+   },
+   {
+    "text": "柔術には、上半身を攻めるか脚を攻めるかという2つの世界がある、と講師は言っている。",
+    "k": "原則",
+    "t": "18:51",
+    "e": "18:55",
+    "quote": "there's 2 worlds in jiu-jitsu: attacking the upper body versus the legs"
+   },
+   {
+    "text": "どちらか一方を攻めると、受けの人はもう一方を差し出すことになる。",
+    "k": "原則",
+    "t": "18:55",
+    "e": "19:02",
+    "quote": "Every time you attack one of them, the opponent will give you the other."
+   },
+   {
+    "text": "講師が受けの人の上半身を攻めると、受けの人は姿勢を起こして脚を差し出す。その脚にデラヒーバやXガードの攻めが入る。",
+    "k": "原則",
+    "t": "19:02",
+    "e": "19:10",
+    "quote": "She's going to posture and give her legs."
+   },
+   {
+    "text": "カラースリーブは柔術の多くの場面で使えるため、その広さを理解することが重要だと講師は言っている。",
+    "k": "原則",
+    "t": "19:14",
+    "e": "19:22",
+    "quote": "how we can use it in so many different spots in jiu-jitsu"
+   },
+   {
+    "text": "ニーオンザベリーの状態から始めるのは、カラースリーブの習熟で最も重要なのは膝の状態だからだと講師は言っている。",
+    "k": "原則",
+    "t": "19:22",
+    "e": "19:29",
+    "quote": "the mastery of the knees is the most important part of collar sleeve"
+   },
+   {
+    "text": "クローズドガードの次に、ガードの最も重要な土台の一つだと講師は言っている。",
+    "k": "原則",
+    "t": "19:46",
+    "e": "19:50",
+    "quote": "one of the most important foundations of a guard besides closed guard"
+   },
+   {
+    "text": "講師は、クローズドガードとカラースリーブが、ガードの中で最も重要な基礎の2つだと思うと言っている。",
+    "k": "原則",
+    "t": "19:50",
+    "e": "19:58",
+    "quote": "closed guard and collar sleeve are probably the 2 most important foundations of a guard"
+   },
+   {
+    "text": "講師は、生徒がいたらクローズドガードとカラースリーブだけを習わせると言っている。",
+    "k": "原則",
+    "t": "19:54",
+    "e": "20:01",
+    "quote": "if I had a student I would just have them learn closed guard and collar sleeve."
+   },
+   {
+    "text": "講師は、その2つのガードだけを使う理由として、その2つを知っていれば誰でも抑えられるからだと言っている。",
+    "k": "原則",
+    "t": "19:58",
+    "e": "20:05",
+    "quote": "I just use 2 guards because if they know those 2, they could control anyone."
+   },
+   {
+    "text": "講師は、技は多く行うかもしれないが、コンセプトは毎回同じだと言っている。",
+    "k": "原則",
+    "t": "20:31",
+    "e": "20:39",
+    "quote": "So I might do many different moves, but the concept will remain the same every time."
+   }
+  ]
+ },
+ "draft": {
+  "title": "引く力より、フレームと体重の位置で崩す",
+  "lead": "カラースリーブは、袖を引く技ではなく、襟で作る**フレーム**を積み重ねて相手の動きを奪う技です。引く力ではなく、体の置き場所で相手の**体重**を腕へ移すことが、この章の核心です。",
+  "table": {
+   "by": "ai",
+   "cols": [
+    "相手の動き・場面",
+    "とる形",
+    "なぜ（効く理由）"
+   ],
+   "rows": [
+    [
+     "受けの人の手を床につけさせたくないとき",
+     "肘を上に突き上げ、袖を持つ",
+     "受けの人の手が床につかなくなる。{{床で支えられないと、崩れやすくなる}}"
+    ],
+    [
+     "受けの人の手首を止めたいとき",
+     "袖を持ち、手首の上に引っかける",
+     "受けの人の手首が動かなくなる。"
+    ],
+    [
+     "受けの人が肘を閉じて腕を守るとき",
+     "肘の下にすくい込み、楔を作る",
+     "楔が肘の動きを遮るので、肘を閉じられなくなる。腕を体から離してまっすぐにできる。"
+    ]
+   ]
+  },
+  "sections": [
+   {
+    "name": "交差襟と袖を持ち、相手の片側を支配する",
+    "shot": "0:42",
+    "body": "講師は、ガードの中で相手の交差した襟（クロスカラー）と袖を持ちます。0:46の場面で、襟を握っている形がはっきり見えます。交差した襟なら受けの人の肩を前に引けるので、体の片側を押さえて動きにくくできます。ただし、同じ側の襟だけを持つと肘を中心に動くことになり、コントロールは少なくなります。",
+    "clips": [
+     [
+      "0:42",
+      "0:53",
+      "交差襟と袖で、相手の片側を押さえる形"
+     ],
+     [
+      "1:22",
+      "1:36",
+      "同じ側の襟と比べて、交差襟が効く理由"
+     ]
+    ],
+    "from": [
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     36,
+     37,
+     38,
+     39,
+     40,
+     49
+    ]
+   },
+   {
+    "name": "襟は骨の上を握り、フレームとして使う",
+    "shot": "6:02",
+    "body": "襟は、相手との距離を作るフレームとして使います。柔らかい部分（軟部組織）をつかむと、受けの人は講師の手の中に崩れ込み、フレームになりません。鎖骨の上の骨をつかむと、受けの人は講師に入ろうとしても入れないので、そこにフレームができます。6:12の場面で、この違いがはっきり出ています。ただし、ループチョーク{{（首を輪で絞める極め）}}を狙うときは、背骨をずらして肩を前に引くなどの例外があります。",
+    "clips": [
+     [
+      "6:02",
+      "6:27",
+      "軟部組織と骨で、フレームが変わる"
+     ],
+     [
+      "16:19",
+      "16:39",
+      "襟は鎖骨の上、例外もある"
+     ]
+    ],
+    "from": [
+     5,
+     19,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     133,
+     134,
+     135
+    ]
+   },
+   {
+    "name": "フレームを重ね、相手が動きにくいフォートを作る",
+    "shot": "2:30",
+    "body": "フレームとは、講師が受けの人の体にかけて、距離を作るものです。フレームが0だと、受けの人はガードを抜けてマウントへ行けます。2:41の場面のように、フレームを1つかけると、受けの人は講師の前で壁のように真っすぐ向き合う形になり、講師へ入れなくなります。フレームを多く重ねるほど、受けの人は一つずつに対処しなければならず、ガードを越えにくくなります。その積み重ねを**フォート**（{{砦のような囲い}}）と呼び、位置が正しければ、受けの人が動くには講師のフレームを外す必要があります。",
+    "clips": [
+     [
+      "2:30",
+      "2:47",
+      "フレーム1つで、マウントへ行けなくなる"
+     ],
+     [
+      "3:29",
+      "3:48",
+      "フレームを重ね、フォートを作る瞬間"
+     ]
+    ],
+    "from": [
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ]
+   },
+   {
+    "name": "体重が脚から腕に移れば、極めを狙える",
+    "shot": "8:15",
+    "body": "受けの人は、頭が膝を越えると腕で体を支えるので、脚にあった体重が腕へ移ります。腕に体重が乗るほど、講師は上半身への極めを仕掛けやすくなります。反対に、受けの人が脚に体重を戻して姿勢を起こすと、腕から体重が抜けます。ただし、体重が同じ側の脚と腕にかたよると受けの人は倒れ、そのとき講師の体重も同じ側へ移って講師の方が倒れます（10:03の場面）。",
+    "clips": [
+     [
+      "8:15",
+      "8:31",
+      "脚の体重が腕へ移る流れ"
+     ],
+     [
+      "9:53",
+      "10:07",
+      "同じ側に体重が集まると講師も倒れる"
+     ]
+    ],
+    "from": [
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132
+    ]
+   },
+   {
+    "name": "相手の肩を後ろに押し、腕をまっすぐにする",
+    "shot": "12:36",
+    "body": "受けの人が肩を前に出すと、肘が体から離れて崩れてしまいます。そこで講師は肩を後ろに押し、腕を前へ出すと、腕がまっすぐになります。12:36の場面がその動きで、腕が伸びると受けの人は再びポスト（腕で体を支える）できるので、体重が脚から腕へ移ります。さらに、肘と肩をずらして肘を閉じさせないと、受けの人は肘を閉じたままでいられません。この考え方は、デラ・リーバとは逆になります。",
+    "clips": [
+     [
+      "12:16",
+      "12:49",
+      "肩を後ろに押すと腕がまっすぐになる"
+     ],
+     [
+      "13:43",
+      "13:53",
+      "肘と肩をずらすと肘が閉じられない"
+     ]
+    ],
+    "from": [
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114
+    ]
+   },
+   {
+    "name": "楔で肘を閉じさせず、腕を体から離す",
+    "shot": "4:49",
+    "body": "このシリーズでは、腕が講師の体の内側にある形と、講師の脚を外側で使う形の2つを学びます。4:49の場面で、この2つの世界の違いが示されています。受けの人が肘を閉じると、肘の下の部分が自由に動けるようになります。講師はそこへすくい込んで楔を作り、肘が特定の場所へ入るのを遮ります。楔が多いほど受けの人は肘を閉じられず、腕を体から離してまっすぐにできます。",
+    "clips": [
+     [
+      "4:49",
+      "5:00",
+      "内側と外側、2つの世界の違い"
+     ],
+     [
+      "14:55",
+      "15:18",
+      "楔で肘を閉じさせず、腕を離す"
+     ]
+    ],
+    "from": [
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123
+    ]
+   },
+   {
+    "name": "防御に合わせて、袖の持ち方と足の位置を変える",
+    "shot": "7:01",
+    "body": "袖は、受けの人の動きに合わせて持ち方を変えます。手首の上に引っかけると受けの人の手首が止まり、肘を突き上げると手が床につかなくなります。7:15の場面がその突き上げです。ただし、肘と袖を両方持つと受けの人の腕の下側が自由になり、脚の方へ動かれてしまうので、袖を持つ方が基本になります。足は受けの人の脇の下など体のさまざまな場所に置き、腰の角度を防御に合わせて変えます。",
+    "clips": [
+     [
+      "7:01",
+      "7:19",
+      "袖の持ち方を変えて防御に対応する"
+     ],
+     [
+      "7:25",
+      "7:54",
+      "肘と袖を両方持つと腕の下側が空く"
+     ]
+    ],
+    "from": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     136,
+     137,
+     138,
+     139,
+     140
+    ]
+   },
+   {
+    "name": "引く力ではなく体の置き方で、上半身と脚を行き来させる",
+    "shot": "17:26",
+    "body": "カラースリーブは、力任せに引くものではなく、体の置き方で行うものだと講師は言います。講師自身も若いころは強い引きが必要だと思っていたが、体の位置と角度を工夫して力の少ない形を身につけたと話します。上半身を前に引くと、受けの人は脚を差し出すので、そこにデラ・リーバやXガード{{（脚を使って攻めるガード）}}の攻めが入ります。18:37の場面で、この流れが示されています。上半身と脚のどちらかを攻めると、相手はもう一方を出すという柔術の考え方が、他のガードへつなぐ要になります。",
+    "clips": [
+     [
+      "17:26",
+      "17:34",
+      "力ではなく体の位置取りが大事"
+     ],
+     [
+      "18:37",
+      "19:10",
+      "上半身を引くと、脚が差し出される"
+     ]
+    ],
+    "from": [
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159
+    ]
+   }
+  ],
+  "pitfalls": [
+   "同じ側の襟だけを持つ → 肘を中心に動くことになり、片側を支配するコントロールが少なくなる",
+   "襟を柔らかい部分（軟部組織）でつかむ → 受けの人が講師の手の中に崩れ込み、フレームにならない",
+   "肘と袖を両方持つ → 受けの人の腕の下側が自由になり、講師の脚の方へ動かれてしまう",
+   "受けの人の体重を脚に残したまま極めに行く → 腕に体重が乗らず、極めが入りにくい"
+  ],
+  "check": [
+   {
+    "q": "受けの人を同じ側の襟だけで持ちました。クロスカラーに替えるのはなぜですか。",
+    "a": "同じ側の襟だと肘を中心に動くことになり、肩を見張れても、肩を前に出す力が弱くコントロールが少なくなるからです。交差襟なら肩を前に出せるので、受けの人の片側を支配できます。"
+   },
+   {
+    "q": "受けの人が上体を起こして腕で支えています。講師が押し戻すと、受けの人はどうするしかありませんか。",
+    "a": "膝を開いて体重を前に戻すしかありません。押し戻されて後ろに傾くと倒れてしまうからです。体重を前に戻すと上半身があらわになり、戻さずに肘を閉じると腕を守れなくなります。"
+   },
+   {
+    "q": "受けの人の肘と袖を両方持つと、どこが自由になり、なぜそれが困るのですか。",
+    "a": "腕の下側が自由になります。受けの人はその腕を講師の脚の方へ動かせるので、講師のコントロールが弱くなるからです。だから講師は、最初は袖を持つ方を選びます。"
+   }
+  ]
+ },
+ "rcLog": [
+  {
+   "id": 30,
+   "who": "講師",
+   "from": "フォートとは、講師が受けの人の体にかけたフレームの積み重ねである。",
+   "to": "講師は、フォートとは、講師が受けの人の体にかけたフレームの積み重ねである。"
+  },
+  {
+   "id": 34,
+   "who": "講師",
+   "from": "講師の目標は、フレームを失うたびに、他のフレームを使って同じフレームを取り戻すことだと言う。",
+   "to": "講師は、目標は、フレームを失うたびに、他のフレームを使って同じフレームを取り戻すことだと言う。"
+  },
+  {
+   "id": 35,
+   "who": "講師",
+   "from": "正しいフォートが十分に強く作られると、受けの人が動こうとしたときに、講師の狙う攻撃が生まれると言う。",
+   "to": "講師は、正しいフォートが十分に強く作られると、受けの人が動こうとしたときに、講師の狙う攻撃が生まれると言う。"
+  },
+  {
+   "id": 41,
+   "who": "講師",
+   "from": "このシリーズで学ぶ2つの世界は、内側のコントロールと外側のコントロールである。",
+   "to": "講師は、このシリーズで学ぶ2つの世界は内側のコントロールと外側のコントロールである。"
+  },
+  {
+   "id": 43,
+   "who": "不明",
+   "from": "カラースリーブには3つの異なる部分がある。",
+   "to": "（消した）"
+  },
+  {
+   "id": 49,
+   "who": "不明",
+   "from": "内側のコントロールは、特定の場面では役に立つ。",
+   "to": "（消した）"
+  },
+  {
+   "id": 52,
+   "who": "講師",
+   "from": "クロスカラーグリップを応用するときに最初に考えるべきことは、フレームである。",
+   "to": "講師は、クロスカラーグリップを応用するときに最初に考えるべきことは、フレームである。"
+  },
+  {
+   "id": 57,
+   "who": "講師",
+   "from": "襟袖をやる人は、常にこの骨の上、受けの人の肩のこの線上の骨の上にいることを知っておくことが非常に重要だと講師は言う。",
+   "to": "講師は、常にこの骨の上、受けの人の肩のこの線上の骨の上にいることを知っておくことが非常に重要だと講師は言う。"
+  },
+  {
+   "id": 59,
+   "who": "講師",
+   "from": "この原則は、ストレートアームやどんな種類のフレームの応用でも非常に重要だと講師は言う。",
+   "to": "講師は、この原則はストレートアームやどんな種類のフレームの応用でも非常に重要だと言う。"
+  },
+  {
+   "id": 65,
+   "who": "受けの人",
+   "from": "質問として、なぜ袖の持ち方を使い、この持ち方を使わないのかと尋ねられる。",
+   "to": "受けの人は、質問として、なぜ袖の持ち方を使い、この持ち方を使わないのかと尋ねる。"
+  },
+  {
+   "id": 68,
+   "who": "講師",
+   "from": "問題は、講師が受けの人の肘と袖を持つと、受けの人の腕の下側が自由になることだ。",
+   "to": "講師は、受けの人の肘と袖を持つと、受けの人の腕の下側が自由になることが問題だと言う。"
+  },
+  {
+   "id": 70,
+   "who": "不明",
+   "from": "腕の下側が自由なので、受けの人は講師の脚のこの部分へ動き始められる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 72,
+   "who": "不明",
+   "from": "肘を持つのも間違いではなく、他のシリーズでは確実にできる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 73,
+   "who": "不明",
+   "from": "このように肘を持った形から三角絞めに行くのも良い。",
+   "to": "（消した）"
+  },
+  {
+   "id": 82,
+   "who": "講師",
+   "from": "腕にかかる体重が多いほど、講師が極めを仕掛けやすくなる。",
+   "to": "講師は、受けの人の腕にかかる体重が多いほど、極めを仕掛けやすくなる。"
+  },
+  {
+   "id": 88,
+   "who": "不明",
+   "from": "ひざをついているときも同じことになる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 93,
+   "who": "不明",
+   "from": "カラースリーブには多くの攻めがあるが、そのどれで何をすべきか分からなくなる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 97,
+   "who": "不明",
+   "from": "講師が体を支えている状態で、講師の上半身を攻めることができる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 101,
+   "who": "不明",
+   "from": "このシリーズでは、この4つのバランスのルールが最も重要な部分になる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 103,
+   "who": "不明",
+   "from": "上半身に体重があると、極めが露出する。",
+   "to": "（消した）"
+  },
+  {
+   "id": 105,
+   "who": "不明",
+   "from": "このシリーズでは、肩を前ではなく後ろに押す。",
+   "to": "（消した）"
+  },
+  {
+   "id": 110,
+   "who": "不明",
+   "from": "肘が閉じているとき、腕を曲げられたのと同じように、講師は腕を伸ばすことができる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 111,
+   "who": "不明",
+   "from": "講師は肘を押し、肩を下に押して腕を孤立させられる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 115,
+   "who": "不明",
+   "from": "受けの人の上半身に体重があるとき、講師はサブミッションを露出させられる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 118,
+   "who": "講師",
+   "from": "この4つのバランスのルールは、このシリーズでとても頻繁に出てくると言う。",
+   "to": "講師は、この4つのバランスのルールは、このシリーズでとても頻繁に出てくると言う。"
+  },
+  {
+   "id": 125,
+   "who": "講師",
+   "from": "デラ・リーバでは、相手が腕を伸ばして突っ張ってくるとき、腕を曲げる方法を学んだと言う。",
+   "to": "講師は、デラ・リーバでは、受けの人が腕を伸ばして突っ張ってくるとき、腕を曲げる方法を学んだと言う。"
+  },
+  {
+   "id": 147,
+   "who": "講師",
+   "from": "襟の握りは、常に鎖骨の上に置く。",
+   "to": "講師は、襟の握りを、常に鎖骨の上に置く。"
+  },
+  {
+   "id": 157,
+   "who": "不明",
+   "from": "講師は、力を使っていると感じずにカラースリーブができるようになると言う。",
+   "to": "（消した）"
+  },
+  {
+   "id": 158,
+   "who": "不明",
+   "from": "講師は、襟と袖を持って袖を引くだけという教え方があると述べ、それを誤りとして挙げる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 167,
+   "who": "受けの人",
+   "from": "どちらか一方を攻めると、相手はもう一方を差し出すことになる。",
+   "to": "どちらか一方を攻めると、受けの人はもう一方を差し出すことになる。"
+  },
+  {
+   "id": 171,
+   "who": "不明",
+   "from": "膝の状態でできるようになると、片膝や両膝が立った状態でも、相手の体重がさらに少なくなるため簡単になる。",
+   "to": "（消した）"
+  },
+  {
+   "id": 176,
+   "who": "不明",
+   "from": "講師は、カラースリーブはクローズドガードを取るのにも非常に有効だと言っている。",
+   "to": "（消した）"
+  },
+  {
+   "id": 177,
+   "who": "不明",
+   "from": "講師は、足の置き方や角度が変わっても、全体のコンセプトは同じままだと言っている。",
+   "to": "（消した）"
+  },
+  {
+   "id": 178,
+   "who": "不明",
+   "from": "講師は、コンセプトは技ではなく、やることの全体像だと言っている。",
+   "to": "（消した）"
+  },
+  {
+   "id": 180,
+   "who": "不明",
+   "from": "講師は、角度の変化などはあるかもしれないが、すべては同じままだと言っている。",
+   "to": "（消した）"
+  },
+  {
+   "id": 181,
+   "who": "不明",
+   "from": "講師は、従うルールは同じで、変わるのは体の位置だけでわずかだと言っている。",
+   "to": "（消した）"
+  }
+ ],
+ "extraLog": [
+  {
+   "id": "q2",
+   "from": "問い：受けの人が上体を起こして腕で支えています。講師が押し戻すと、受けの人はどうするしかありませんか。　答え：膝を開いて体重を前に戻すしかありません。押し戻されて後ろに傾くと倒れてしまうからです。体重を前に戻すと上半身があらわになり、戻さずに肘を閉じると腕を守れなくなります。",
+   "why": "字幕は「体重を前に戻すと上半身があらわになるか、肘を閉じる」と言っている。肘を閉じることは守りとして講師が説明しており（9:09「she defends closing her elbow」）、「腕を守れなくなる」は字幕と食い違う。",
+   "to": "体重を前に戻すと上半身があらわになり、そうしなければ肘を閉じることになります。"
+  }
+ ],
+ "merged": [],
+ "log": [
+  {
+   "step": "抜き出し13",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 19.31,
+   "in": 3368,
+   "out": 4830,
+   "cost": 0.0027518,
+   "err": ""
+  },
+  {
+   "step": "抜き出し14",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 21.49,
+   "in": 2783,
+   "out": 5436,
+   "cost": 0.0029963000000000004,
+   "err": ""
+  },
+  {
+   "step": "抜き出し4",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 21.82,
+   "in": 4177,
+   "out": 5507,
+   "cost": 0.0031712,
+   "err": ""
+  },
+  {
+   "step": "抜き出し7",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 21.96,
+   "in": 4110,
+   "out": 5420,
+   "cost": 0.003121,
+   "err": ""
+  },
+  {
+   "step": "抜き出し1",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 24.01,
+   "in": 2840,
+   "out": 5380,
+   "cost": 0.002974,
+   "err": ""
+  },
+  {
+   "step": "抜き出し9",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 24.49,
+   "in": 4141,
+   "out": 6007,
+   "cost": 0.0034176,
+   "err": ""
+  },
+  {
+   "step": "抜き出し12",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 25.99,
+   "in": 4073,
+   "out": 6454,
+   "cost": 0.0036343,
+   "err": ""
+  },
+  {
+   "step": "抜き出し10",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 26.22,
+   "in": 4180,
+   "out": 6739,
+   "cost": 0.0037875,
+   "err": ""
+  },
+  {
+   "step": "抜き出し3",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 27.05,
+   "in": 4181,
+   "out": 6645,
+   "cost": 0.0037405999999999997,
+   "err": ""
+  },
+  {
+   "step": "抜き出し2",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 27.35,
+   "in": 3503,
+   "out": 6961,
+   "cost": 0.0038308,
+   "err": ""
+  },
+  {
+   "step": "抜き出し11",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 28.17,
+   "in": 4243,
+   "out": 7193,
+   "cost": 0.004020800000000001,
+   "err": ""
+  },
+  {
+   "step": "抜き出し6",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 28.75,
+   "in": 4173,
+   "out": 7037,
+   "cost": 0.003935800000000001,
+   "err": ""
+  },
+  {
+   "step": "抜き出し5",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 35.13,
+   "in": 4132,
+   "out": 8985,
+   "cost": 0.0049057,
+   "err": ""
+  },
+  {
+   "step": "抜き出し8",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 39.49,
+   "in": 4154,
+   "out": 9386,
+   "cost": 0.0051084,
+   "err": ""
+  },
+  {
+   "step": "役の点検1",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 8.48,
+   "in": 2110,
+   "out": 1990,
+   "cost": 0.001206,
+   "err": ""
+  },
+  {
+   "step": "役の点検7",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 11.1,
+   "in": 2614,
+   "out": 2627,
+   "cost": 0.0015749000000000002,
+   "err": ""
+  },
+  {
+   "step": "役の点検11",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 11.83,
+   "in": 2583,
+   "out": 2926,
+   "cost": 0.0017213,
+   "err": ""
+  },
+  {
+   "step": "役の点検12",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 12.06,
+   "in": 2812,
+   "out": 2894,
+   "cost": 0.0017282,
+   "err": ""
+  },
+  {
+   "step": "役の点検14",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 12.39,
+   "in": 2082,
+   "out": 2493,
+   "cost": 0.0014547,
+   "err": ""
+  },
+  {
+   "step": "役の点検2",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 14.82,
+   "in": 2966,
+   "out": 3501,
+   "cost": 0.0020471,
+   "err": ""
+  },
+  {
+   "step": "役の点検6",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 16.24,
+   "in": 2972,
+   "out": 3953,
+   "cost": 0.0022737,
+   "err": ""
+  },
+  {
+   "step": "役の点検9",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 16.36,
+   "in": 2686,
+   "out": 3474,
+   "cost": 0.0020055999999999997,
+   "err": ""
+  },
+  {
+   "step": "役の点検13",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 17.29,
+   "in": 2623,
+   "out": 3880,
+   "cost": 0.0022023000000000004,
+   "err": ""
+  },
+  {
+   "step": "役の点検8",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 18.15,
+   "in": 2545,
+   "out": 3991,
+   "cost": 0.00225,
+   "err": ""
+  },
+  {
+   "step": "役の点検5",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 25.17,
+   "in": 3181,
+   "out": 5774,
+   "cost": 0.0032051,
+   "err": ""
+  },
+  {
+   "step": "役の点検10",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 25.54,
+   "in": 3262,
+   "out": 5839,
+   "cost": 0.0032457,
+   "err": ""
+  },
+  {
+   "step": "役の点検3",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 29.17,
+   "in": 2822,
+   "out": 6826,
+   "cost": 0.0036951999999999996,
+   "err": ""
+  },
+  {
+   "step": "役の点検4",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 30.64,
+   "in": 2855,
+   "out": 7110,
+   "cost": 0.0038405,
+   "err": ""
+  },
+  {
+   "step": "書く",
+   "model": "claude-haiku-5-5",
+   "effort": "high",
+   "sec": 270.82,
+   "in": 22398,
+   "out": 64000,
+   "cost": 0.0342398,
+   "err": ""
+  },
+  {
+   "step": "書く",
+   "model": "claude-haiku-5-5",
+   "effort": "high",
+   "sec": 430.57,
+   "in": 22398,
+   "out": 37313,
+   "cost": 0.0208963,
+   "err": ""
+  },
+  {
+   "step": "点検2",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 5.69,
+   "in": 8665,
+   "out": 1446,
+   "cost": 0.0015895,
+   "err": ""
+  },
+  {
+   "step": "点検6",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 6.61,
+   "in": 6734,
+   "out": 1612,
+   "cost": 0.0014794,
+   "err": ""
+  },
+  {
+   "step": "点検1",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 6.96,
+   "in": 4735,
+   "out": 1604,
+   "cost": 0.0012755,
+   "err": ""
+  },
+  {
+   "step": "点検3",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 8.68,
+   "in": 3026,
+   "out": 1991,
+   "cost": 0.0012981,
+   "err": ""
+  },
+  {
+   "step": "点検8",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 9.23,
+   "in": 3762,
+   "out": 2428,
+   "cost": 0.0015902,
+   "err": ""
+  },
+  {
+   "step": "点検4",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 9.56,
+   "in": 6348,
+   "out": 2255,
+   "cost": 0.0017623000000000003,
+   "err": ""
+  },
+  {
+   "step": "点検5",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 9.71,
+   "in": 3762,
+   "out": 2403,
+   "cost": 0.0015777,
+   "err": ""
+  },
+  {
+   "step": "点検7",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 13.75,
+   "in": 6468,
+   "out": 3157,
+   "cost": 0.0022253000000000004,
+   "err": ""
+  },
+  {
+   "step": "点検（表・失敗・問い）",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 23.6,
+   "in": 22003,
+   "out": 5892,
+   "cost": 0.0051463,
+   "err": ""
+  }
+ ],
+ "stats": {
+  "tier": "A",
+  "sec": 538,
+  "cost": 0.15692649999999997,
+  "inTok": 202470,
+  "outTok": 273359,
+  "nChunks": 14,
+  "nClaims0": 181,
+  "nClaims": 159,
+  "rcFixed": 14,
+  "rcDropped": 22,
+  "ckFixed": 8,
+  "ckDropped": 0,
+  "secDraft": 8,
+  "secEmpty": 0,
+  "singleBefore": 0,
+  "singleAfter": 0,
+  "merged": 0,
+  "secFinal": 8,
+  "steps": [
+   {
+    "step": "抜き出し・役の点検",
+    "sec": 70
+   },
+   {
+    "step": "書く",
+    "sec": 431
+   },
+   {
+    "step": "点検",
+    "sec": 37
+   }
+  ]
+ },
+ "positions": []
+}
