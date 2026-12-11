@@ -1,10 +1,1 @@
-file:///tmp/lab5/tools/ainote-lab5.mjs:263
-  throw new Error(label + ': JSON が読めない');
-        ^
-
-Error: 書く: JSON が読めない
-    at ask (file:///tmp/lab5/tools/ainote-lab5.mjs:263:9)
-    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
-    at async file:///tmp/lab5/tools/ainote-lab5.mjs:296:15
-
-Node.js v22.23.5
+C: 6:13・入力 168957・出力 236381・$0.1351・項目 189→189（役の点検で直し 15・消し 0）・パート 9→9（1文のパート 0→0・まとめ 0）・点検で直し 11・消し 0
