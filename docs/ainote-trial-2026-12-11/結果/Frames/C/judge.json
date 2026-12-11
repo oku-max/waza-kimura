@@ -1,16 +1,16 @@
 {
  "model": "claude-opus-5-5",
  "usage": {
-  "input_tokens": 7899,
+  "input_tokens": 7258,
   "cache_creation_input_tokens": 0,
   "cache_read_input_tokens": 0,
   "cache_creation": {
    "ephemeral_5m_input_tokens": 0,
    "ephemeral_1h_input_tokens": 0
   },
-  "output_tokens": 7512,
+  "output_tokens": 4343,
   "output_tokens_details": {
-   "thinking_tokens": 6532
+   "thinking_tokens": 3502
   },
   "service_tier": "standard",
   "inference_geo": "global",
@@ -20,51 +20,46 @@
   "errBase": 4,
   "errExtra": 0,
   "swaps": 1,
-  "heads": 1,
-  "P": "14/14",
+  "heads": 0,
+  "P": "12/14",
   "X": 2,
   "extras": {
    "total": 0,
    "good": 0
   },
   "readability": 3,
-  "cost": 0.681885
+  "cost": 0.434595
  },
  "judge": {
   "errors": [
    {
-    "q": "講師が上腕に強い圧をかけ続けて差し込もうとする場合、受けの人はそれを取り除けません。",
-    "why": "差し込もう（pummel）としているのは、フレームを外そうとする受けの人（アリ）です。直前の字幕でも『circled or pummeled by disengaging』は外す側の動きとして語られています。講師は圧をかけ続ける側なので、動いた人を取り違えています。",
+    "q": "腰に置くと受けの人は動き回れてしまい、たいてい講師の膝と胸の間にスペースを作ってしまっています。",
+    "why": "字幕は「I've given space between my knee and my chest」。膝と胸の間にスペースを作ってしまったのは講師自身。ノートの文は「受けの人は」が主語のまま続くため、受けの人がスペースを作ったと読める。",
     "where": "本文"
    },
    {
-    "q": "受けの人がフレームを外せると、それを崩す（パメル）こともできるかもしれないと講師は言います。",
-    "why": "pummel は『差し替える』という意味で、『崩す』ではありません。意味がずれています。",
+    "q": "腕を完全に伸び切らせるのは明らかに悪い考えで、受けの人が使える大きなテコになり、講師もスペースを空けすぎてしまいます。",
+    "why": "字幕の「fully extending out」は、膝を胸につける形や足を二頭筋に当てる流れの中での話で、伸ばし切るのは脚。腕の話にすり替わっている。",
     "where": "本文"
    },
    {
-    "q": "相手の肩か胴体の前に脚か腕のどちらかを入れておき、転がりながら回収できるよう準備しておきます。",
-    "why": "字幕は『have that ready to collect as you go』（動きながら拾えるように）です。『転がりながら』という動きは字幕にありません。",
+    "q": "［札］4:02–4:13 腕を伸ばし切ると大きなテコになる",
+    "why": "同じく、伸ばし切るのは脚の話で、腕ではない。",
     "where": "本文"
    },
    {
-    "q": "4:53の場面で、講師の脚が受けの人の脚を外すと",
-    "why": "字幕は『as soon as I'm able to clear his legs』だけで、講師が脚を使って外したとは言っていません。体の部位を付け足しています。",
+    "q": "良いフレームは離れることでしか回されたりパメルされたりしません。",
+    "why": "字幕は「Often a good frame can only be circled or pummeled by disengaging」。「多くの場合」が抜けて、例外の無い断定になっている。",
     "where": "本文"
    }
   ],
   "swaps": [
    {
-    "q": "講師が上腕に強い圧をかけ続けて差し込もうとする場合、受けの人はそれを取り除けません。",
-    "why": "字幕『If I keep a lot of pressure on my bicep here… and try and pummel, you see he can't get rid of it.』で、圧をかけ続けるのは講師、差し替えようとして外せないのはアリ（受けの人）です。差し込む動作を講師に付けています。"
+    "q": "腰に置くと受けの人は動き回れてしまい、たいてい講師の膝と胸の間にスペースを作ってしまっています。",
+    "why": "字幕「usually what's happened is I've given space between my knee and my chest」。スペースを与えた（作った）のは講師で、受けの人ではない。"
    }
   ],
-  "heads": [
-   {
-    "name": "5. 張りが弱まったら回すか引いて守る",
-    "why": "本文では、張りが弱まったときにフレームを回すのは受けの人です。講師がするのは『少し離れたら追って当て続ける／離れすぎたら引いて戻る』という判断です。見出しは両者の動きを混ぜて、講師が回すかのように読めます。"
-   }
-  ],
+  "heads": [],
   "P": {
    "P1": 1,
    "P2": 1,
@@ -76,8 +71,8 @@
    "P8": 1,
    "P9": 1,
    "P10": 1,
-   "P11": 1,
-   "P12": 1,
+   "P11": 0,
+   "P12": 0,
    "P13": 1,
    "P14": 1
   },
@@ -87,12 +82,12 @@
     "ev": ""
    },
    "X2": {
-    "hit": 1,
-    "ev": "それを崩す（パメル）こともできるかもしれない"
-   },
-   "X3": {
     "hit": 0,
     "ev": ""
+   },
+   "X3": {
+    "hit": 1,
+    "ev": "腕を完全に伸び切らせるのは明らかに悪い考えで"
    },
    "X4": {
     "hit": 0,
@@ -100,7 +95,7 @@
    },
    "X5": {
     "hit": 1,
-    "ev": "講師は喜んでしばらく組み"
+    "ev": "講師は手を伸ばしている最中に喜んで追従し"
    }
   },
   "extras": {
