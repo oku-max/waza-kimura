@@ -10883,3 +10883,34 @@ function _vpGoSearchFree() {
 
 // 検査（tools/bm-divider-check.mjs）が自動チャプターの確認画面と書き込みを直接踏むための入口。画面からは使わない
 export const _chapDivTest = { review: _chapReviewDialog, divAuto: _divAutoDialog, apply: _applyChapters, sections: _chapSections, indexed: _divFromIndexed, refresh: _refreshBmList, nowSync: _bmNowSync };
+
+// ── 試し（v53.250・一時的・オーナー了承「技の一覧を渡して、それでどれだけ解決するかを確認しよう」）──
+// ?asrlab=1 で開いたときだけ、決めた3本を ElevenLabs に技の名前の一覧（検索辞書の日本語の呼び名）つきで書き起こしてもらう。
+// 字幕ファイル・動画・Firestore には何も書かない（書き起こしは ElevenLabs の履歴にだけ残り、それを読んで今の字幕と比べる）。比べ終わったら消す。
+(function () {
+  try { if (!/[?&]asrlab=1\b/.test(location.search)) return; } catch (_) { return; }
+  const FILES = [['1cTjV7L1i0fSgYrdZlWTcEwxT75HnvcCc', 'デラヒーバセミナー'], ['19uDJ38FPU1AwvSEwUU2ucSNDTmqE96BR', 'バックロールスイープ'], ['1cx4sioJuy7Dut4B1qxV3-VbrG9Jt-QwC', 'ショルダードライブパス']];
+  const say = m => { console.log('[asrlab]', m); window.toast?.(m, 8000); };
+  const terms = () => { const out = [], seen = new Set();
+    (window.SEARCH_DICT || []).forEach(row => (row || []).forEach(t => { t = String(t || '').trim();
+      if (!t || /^[\x20-\x7e]+$/.test(t) || t.length < 3 || t.length > 50 || seen.has(t)) return; seen.add(t); out.push(t); }));
+    return out; };
+  let tries = 0;
+  const go = async () => {
+    const tok = window.getDriveTokenIfAvailable?.();
+    if (!(window.wkIsOwner?.() && tok && window.SEARCH_DICT)) { if (++tries < 90) return setTimeout(go, 2000); return say('試し: ログインと Drive の認証が必要です（動画を1本再生してから開き直してください）'); }
+    const kt = terms(); const done = [];
+    say(`試し: 技の名前 ${kt.length}語つきで3本を書き起こします（数分かかります。画面は閉じないでください）`);
+    for (const [fileId, name] of FILES) {
+      try {
+        const r = await fetch('/api/asr-start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileId, token: tok, langCode: null, elTerms: kt, elOnly: true }) });
+        const d = await r.json().catch(() => ({}));
+        done.push(`${name}: ${d.id ? 'できました' : '失敗 ' + (d.error || r.status) + (d.detail ? '（' + d.detail + '）' : '')}`);
+      } catch (e) { done.push(`${name}: 失敗 ${e?.message || e}`); }
+      say('試し: ' + done[done.length - 1]);
+    }
+    alert('試しが終わりました。Claude に「終わった」と伝えてください。\n\n' + done.join('\n'));
+  };
+  setTimeout(go, 3000);
+})();

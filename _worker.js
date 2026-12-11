@@ -2216,8 +2216,10 @@ async function handleAsrStart(request, env) {
     // 長い動画で 100 秒を超えても切れないよう、待っている間は空白を流し、最後に JSON を書く
     // （画面は res.json() で読む。前の空白は JSON として読み飛ばされる）。
     return _keepAliveJson(async () => {
-      const el = await _elStart(env, srcUrl, langCode);
-      if (el.id) return el;
+      // 試し（v53.250・一時的）: elTerms＝技の名前の一覧（ElevenLabs の keyterms）。elOnly なら AssemblyAI へ頼み直さない（比べるため）
+      const elTerms = Array.isArray(body && body.elTerms) ? body.elTerms.map(t => String(t || '').trim()).filter(t => t && t.length <= 50).slice(0, 1000) : [];
+      const el = await _elStart(env, srcUrl, langCode, elTerms);
+      if (el.id || (body && body.elOnly)) return elTerms.length ? Object.assign(el, { kt: elTerms.length }) : el;
       console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
       if (!env.ASSEMBLYAI_API_KEY) return el;
       const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
@@ -2296,7 +2298,7 @@ function _keepAliveJson(run) {
   return new Response(readable, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
-async function _elStart(env, srcUrl, langCode) {
+async function _elStart(env, srcUrl, langCode, keyterms) {
   const fd = new FormData();
   fd.append('model_id', EL_MODEL);
   fd.append('cloud_storage_url', srcUrl);
@@ -2306,6 +2308,7 @@ async function _elStart(env, srcUrl, langCode) {
   // 日本語5本の文字誤りも 1.32% → 0.88% に下がった（2026-12-10）。
   fd.append('no_verbatim', 'true');
   if (langCode) fd.append('language_code', langCode === 'en' ? 'eng' : String(langCode));   // 無ければ向こうが自動判定
+  for (const t of (Array.isArray(keyterms) ? keyterms : [])) fd.append('keyterms', t);   // 渡されたときだけ（今の字幕生成は渡さない）
   let res;
   try {
     res = await fetch(`${EL}/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY }, body: fd });
