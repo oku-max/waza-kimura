@@ -392,8 +392,6 @@ async function handleAiSummary(request, env) {
   if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
   // 解説ノートの新しい作り方（v53.249）: 段ごとに1回ずつ頼む（画面が段をつなぐ）
   if (source === 'ainote2') return _streamJson(() => _aiNote2Step(env, body));
-  // 字幕を音で聞き直す（試し・2026-12-10）: 字幕の行と動画を渡し、音で確かめた聞き間違いだけを返す。サーバーは何も保存しない
-  if (source === 'subfix') return _streamJson(() => _aiSubFix(env, body, title, channel, playlist));
 
   // すでにあるブックマークの一覧（名前と時刻）だけを読んで、大きな区切り（仕切り）を探す経路（v52.953）。
   // 動画も字幕も送らない。ブックマークを作り直さず、仕切りだけを後から入れるためのもの。
@@ -1993,59 +1991,6 @@ async function _aiSummaryGdrive(env, gdFileId, accessToken, title, channel, play
     summary: result.summary, usage: result.usage, costUsd: result.costUsd,
     segments: result.segments || 1, via: 'video', durationSec, diag: result.diag,
   });
-}
-
-// ── 字幕を音で聞き直す（試し・2026-12-10・オーナー「正しい字幕を作って、正しい内容で解説のノートを作る」）──
-// 文字だけを見て直すと、正しい語が分からない所を推測で埋める（Sonnet で試して「シャドウダスト→シャローラッソー」のような当て推量が出た）。
-// 音を聞かせれば推測ではなく確かめになる。時刻は字幕のまま（Gemini に時刻を作らせない＝前に時刻がずれた形にしない）。
-// 返すのは直しの一覧だけ。字幕を書き換えるかは画面の側が決める（試しの間は書き換えない）。
-function _subFixCues(srt) {
-  return String(srt || '').replace(/\r/g, '').split(/\n\s*\n/).map(b => {
-    const L = b.trim().split('\n'); const k = L.findIndex(l => l.includes('-->'));
-    if (k < 0) return null;
-    const m = L[k].match(/(\d+):(\d+):(\d+)/);
-    const t = m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : 0;
-    const s = L.slice(k + 1).join(' ').trim();
-    return s ? { t, s } : null;
-  }).filter(Boolean);
-}
-function _subFixPrompt(ctx, cues) {
-  const f = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  return `添付の動画は柔術の教則動画です。下はその字幕の行の一覧で、音声認識で書き起こしたものです（[番号] 時刻 本文）。
-音声認識の聞き間違い（音の近い別の語・同じ音の別の字・途中で切れた語）が混ざっています。
-動画の音声を聞いて、字幕の文字が実際に話された言葉と違う所だけを直してください。
-${ctx ? `\n動画情報：\n${ctx}\n` : ''}
-決まり：
-・直すのは、音声を聞いて正しい言葉が確かめられた所だけ。音がはっきりせず確かめられない所は直さず "unsure" に入れる。文脈から推測して埋めない。
-・直すのは聞き間違いの語だけ。言い回し・語順・句読点・口癖・言い直し・講師自身の言い間違いは変えない（話した通りが正しい）。
-・技の名前は、話された音どおりの一般的な書き方にする。
-・誤りが2行にまたがるときは、i を前の行の番号にし、from は2行の本文をそのまま続けた文字にする。
-・from は、その行の本文の中にある文字をそのまま写す。
-・出力は JSON のみ：{"fix":[{"i":番号,"from":"行の中の誤った部分","to":"正しい言葉"}],"unsure":[{"i":番号,"text":"おかしいが確かめられない部分"}]}
-
-字幕：
-${cues.map((c, i) => `[${i}] ${f(c.t)} ${c.s}`).join('\n')}`;
-}
-async function _aiSubFix(env, body, title, channel, playlist) {
-  const { gdFileId, accessToken } = body;
-  if (!gdFileId || !accessToken) return jsonRes({ error: 'gdFileId と accessToken が必要です' }, 400);
-  const cues = _subFixCues(body.srt);
-  if (!cues.length) return jsonRes({ error: '字幕を読めませんでした' }, 400);
-  const up = await _gdriveToGemini(env, gdFileId, accessToken);
-  if (up.error) { const { status, ...e } = up; return jsonRes(e, status || 502); }
-  let r;
-  try {
-    r = await _geminiGenerate(env, [
-      // 聞き直しに要るのは音だけ。映像のコマが料金の9割（7分半で4.1万トークン）を食っていたので、
-      // 20秒に1枚まで落とす（音声は間引かれない）。
-      { fileData: { mimeType: up.mimeType, fileUri: up.fileUri }, videoMetadata: { fps: 0.05 } },
-      { text: _subFixPrompt(_ctxStr(title, channel, playlist), cues) },
-    ], { json: true, maxOutputTokens: 32768, mediaResolution: 'MEDIA_RESOLUTION_LOW', what: '字幕の聞き直し' });
-  } finally {
-    _deleteGeminiFile(env.GEMINI_API_KEY, up.geminiName);
-  }
-  if (r.error) return jsonRes(r, 502);
-  return jsonRes({ summary: r.summary, usage: r.usage, costUsd: r.costUsd, model: r.model, cut: r.cut || '', cues: cues.length, durationSec: up.durationSec });
 }
 
 function _deleteGeminiFile(apiKey, name) {
