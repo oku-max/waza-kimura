@@ -10,25 +10,26 @@ const [dir, outPath] = pos;
 if (!dir || !outPath) { console.log('使い方: node tools/ainote-lab5-report.mjs <結果のディレクトリ> <出力.html> [--title 動画名]'); process.exit(1); }
 const rd = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 const T = {};
-for (const k of ['A', 'B']) T[k] = { note: rd(path.join(dir, k, 'note.json')), judge: rd(path.join(dir, k, 'judge.json')), err: fs.existsSync(path.join(dir, k, 'error.txt')) ? fs.readFileSync(path.join(dir, k, 'error.txt'), 'utf8') : '' };
+const KS = ['A', 'B', 'C'].filter(k => fs.existsSync(path.join(dir, k, 'note.json')) || fs.existsSync(path.join(dir, k, 'error.txt')));
+for (const k of KS) T[k] = { note: rd(path.join(dir, k, 'note.json')), judge: rd(path.join(dir, k, 'judge.json')), err: fs.existsSync(path.join(dir, k, 'error.txt')) ? fs.readFileSync(path.join(dir, k, 'error.txt'), 'utf8') : '' };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rich = s => esc(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="add" title="講師が言っていない補足">$1</span>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const fmt = s => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const usd = x => `$${(Number(x) || 0).toFixed(3)}`;
 const name = title || (T.A.note && T.A.note.name) || (T.B.note && T.B.note.name) || path.basename(dir);
-const LABEL = { A: 'A：全部 Haiku', B: 'B：抜き出しと役の点検だけ Sonnet、書く・点検は Haiku' };
+const LABEL = { A: 'A：全部 Haiku', B: 'B：抜き出しと役の点検だけ Sonnet、書く・点検は Haiku', C: 'C：全部 Haiku・講師が言ったことだけを出典つきで書く・点検は出典と突き合わせ・例えと補足なし' };
 
 function statRows() {
   const rows = [];
   const g = (k, f) => { const t = T[k]; if (!t.note) return t.err ? '失敗' : '—'; try { return f(t.note, t.judge); } catch (_) { return '—'; } };
-  const add = (lb, f) => rows.push(`<tr><th>${esc(lb)}</th><td>${g('A', f)}</td><td>${g('B', f)}</td></tr>`);
+  const add = (lb, f) => rows.push(`<tr><th>${esc(lb)}</th>${KS.map(k => `<td>${g(k, f)}</td>`).join('')}</tr>`);
   add('かかった時間', n => fmt(n.stats.sec) + '（抜き出し・役の点検 ' + fmt(n.stats.steps[0].sec) + '／書く ' + fmt(n.stats.steps[1].sec) + '／点検 ' + fmt(n.stats.steps[2].sec) + '）');
   add('料金（概算・単価は 2026-11 の公式の表）', n => usd(n.stats.cost));
   add('トークン（入力／出力）', n => `${n.stats.inTok.toLocaleString()} ／ ${n.stats.outTok.toLocaleString()}`);
   add('抜き出した項目', n => `${n.stats.nClaims0} → ${n.stats.nClaims}（役の点検で直し ${n.stats.rcFixed}・消し ${n.stats.rcDropped}）`);
   add('パート', n => `下書き ${n.stats.secDraft} → ${n.stats.secFinal}（本文が空で消えた ${n.stats.secEmpty}）`);
   add('1文だけのパート', n => `点検の後 ${n.stats.singleBefore} → まとめた後 ${n.stats.singleAfter}（まとめた数 ${n.stats.merged}）`);
-  add('点検（本文・見出し・札・表・失敗・問い）', n => `直し ${n.stats.ckFixed}・消し ${n.stats.ckDropped}`);
+  add('点検（本文・見出し・札・表・失敗・問い）', n => `直し ${n.stats.ckFixed}・消し ${n.stats.ckDropped}` + (n.stats.noSrc != null && n.tier === 'C' ? `・出典の無い文 ${n.stats.noSrc}` : ''));
   add('採点: 字幕との食い違い（本文／補足）', (n, j) => j && j.sum ? `${j.sum.errBase} ／ ${j.sum.errExtra}` : '未採点');
   add('採点: 誰が動いたかの取り違え', (n, j) => j && j.sum ? String(j.sum.swaps) : '未採点');
   add('採点: 見出しと中身の不一致', (n, j) => j && j.sum ? String(j.sum.heads) : '未採点');
@@ -70,7 +71,7 @@ const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta n
 <style>
 body{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;margin:16px;color:#222;line-height:1.6;max-width:1400px}
 h1{font-size:20px}h2{font-size:17px;margin-top:28px;border-bottom:2px solid #ddd;padding-bottom:4px}h3{font-size:16px;margin:8px 0}h4{font-size:14px;margin:14px 0 4px}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
+.cols{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:20px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
 .col{border:1px solid #ddd;border-radius:8px;padding:12px;background:#fafafa}.col>.lb{font-weight:700;color:#444;margin-bottom:6px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ccc;padding:4px 6px;vertical-align:top;text-align:left}th{background:#f0f0f0}
 .st th{width:30%}.tb{margin:8px 0}.fx td{font-size:12px}
@@ -78,17 +79,17 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid 
 .add{border-bottom:1px dotted #777}.fail{color:#a00}section{margin:10px 0;padding:6px 0;border-top:1px dashed #ddd}small{color:#555}
 </style></head><body>
 <h1>${esc(name)}：解説ノートの試し5（2026-12-11）</h1>
-<p>A と B の違いは「抜き出し」と「役の点検」のモデルだけ。書く・点検はどちらも Haiku。採点は Opus（前の試しと同じ物差し＋取り違え・見出し不一致）。「この場面」の行は映像の上下から（無い動画には出ない）。点線の下線は講師が言っていない補足。</p>
+<p>A と B の違いは「抜き出し」と「役の点検」のモデルだけ。書く・点検はどちらも Haiku。C は全部 Haiku で、講師が言ったことだけを出典（抜き出しの項目の番号）つきで書き、点検は文ごとにその出典と突き合わせる（例え・補足なし）。採点は Opus（前の試しと同じ物差し＋取り違え・見出し不一致）。「この場面」の行は映像の上下から（無い動画には出ない）。点線の下線は講師が言っていない補足。</p>
 <h2>数えたもの</h2>
-<table class="st"><tr><th></th><th>${esc(LABEL.A)}</th><th>${esc(LABEL.B)}</th></tr>${statRows()}</table>
+<table class="st"><tr><th></th>${KS.map(k => `<th>${esc(LABEL[k])}</th>`).join('')}</tr>${statRows()}</table>
 <h2>ノート</h2>
-<div class="cols">${['A', 'B'].map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${noteHTML(k)}</div>`).join('')}</div>
+<div class="cols" style="--n:${KS.length}">${KS.map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${noteHTML(k)}</div>`).join('')}</div>
 <h2>点検で直した文・消した文</h2>
-<div class="cols">${['A', 'B'].map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${fixesHTML(k)}</div>`).join('')}</div>
+<div class="cols" style="--n:${KS.length}">${KS.map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${fixesHTML(k)}</div>`).join('')}</div>
 <h2>採点（Opus）の中身</h2>
-<div class="cols">${['A', 'B'].map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${judgeHTML(k)}</div>`).join('')}</div>
+<div class="cols" style="--n:${KS.length}">${KS.map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${judgeHTML(k)}</div>`).join('')}</div>
 <h2>段ごとの記録</h2>
-<div class="cols">${['A', 'B'].map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${logHTML(k)}</div>`).join('')}</div>
+<div class="cols" style="--n:${KS.length}">${KS.map(k => `<div class="col"><div class="lb">${esc(LABEL[k])}</div>${logHTML(k)}</div>`).join('')}</div>
 </body></html>`;
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, html);
