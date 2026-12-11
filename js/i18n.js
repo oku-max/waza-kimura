@@ -195,6 +195,19 @@
 
   const STATIC_AUTO = {
     '⏳ 書き起こし中…': '⏳ Transcribing...',
+    'Haiku（分けて作る）': 'Haiku (split)',
+    'Haiku（分けて作る）で作る': 'Make with Haiku (split)',
+    'この範囲はHaiku（分けて作る）だけです': 'This range has Haiku (split) only',
+    '同じ範囲を複数の作り方で作りました。押すと切り替わります': 'This range was made in several ways. Tap to switch',
+    '講師が言ったことを字幕から抜き出し、字幕で確かめられる文だけで書きます。例え・言い換えは本文と分けて出します。1〜2分かかります。': 'Pulls out what the instructor said from the subtitles and writes only sentences the subtitles confirm. Analogies and rephrasings are shown apart from the main text. Takes 1–2 minutes.',
+    '講師が言ったことを抜き出し、字幕で確かめてから書くので、1〜2分かかります。ほかの操作をしていて大丈夫です。': 'Pulling out what the instructor said and checking it against the subtitles takes 1–2 minutes. You can keep using the app.',
+    '補足（AI）': 'Note (AI)',
+    '抜き出し': 'Extracting',
+    '骨組み': 'Outlining',
+    '書く・点検': 'Writing & checking',
+    '講師が言ったことを字幕から抜き出せませんでした': 'Could not pull out what the instructor said from the subtitles',
+    '字幕で確かめられる文が1つも残りませんでした（「AI の返事」で中身を見られます）': 'No sentence could be confirmed by the subtitles (see "AI reply" for details)',
+    'この範囲に字幕がありません': 'No subtitles in this range',
     '字幕を音で聞き直す':'Re-check subtitles by audio','動画の音を聞いて、字幕の聞き間違いを探します。':'Listens to the video and finds misheard words in the subtitles.','試し: 見つけた直しを別のファイルに残すだけで、字幕は変えません。':'Trial: the fixes are saved to a separate file. The subtitles are not changed.','字幕を音で聞き直しています':'Re-checking subtitles by audio','数分かかります':'Takes a few minutes','字幕は変えていません':'The subtitles were not changed','聞き直せませんでした':'Could not re-check','字幕の聞き直し':'Subtitle re-check','いま別の動画の字幕を聞き直しています':'Another video is being re-checked','Google Drive の動画で使えます':'Works for Google Drive videos','ログインと Drive の認証が必要です':'Sign-in and Drive authorization are needed','字幕が見つかりませんでした':'No subtitles found','字幕の形を読めませんでした':'Could not read the subtitle format','保存先のフォルダを取得できませんでした':'Could not get the save folder',   // 字幕を音で聞き直す（試し・2026-12-10）
     // ブックマークの説明・説明の分量（v53.199）
     '説明の分量':'Description length','ブックマークごとに入る説明の長さ':'How long the description on each bookmark is','短く':'Short','ふつう':'Medium','くわしく':'Detailed','説明は入れません（ブックマークの名前だけ）':'No description (bookmark names only)',
@@ -2267,6 +2280,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    'この範囲の中身: 手順#割・原則#割': 'Content of this range: #0% technique, #0% concepts',
     '聞き直しが終わりました（直し #件）':'Re-check finished (# fixes)','字幕を読めませんでした（HTTP #）':'Could not read the subtitles (HTTP #)',
     '講師の主張（#件）':'Instructor’s claims (#)',
     'モデル: #':'Model: #','渡したもの: #':'Sent: #','映像を渡せなかった理由: #':'Why the footage was not sent: #','トークン: 入力 # ／ 出力 #':'Tokens: in # / out #','概算 $#':'About $#','読み取れなかった理由: #':'Why it could not be read: #','Drive の認証が無いので映像を渡せませんでした':'No Drive sign-in, so the footage could not be sent','#秒':'#s','#秒・長い':'#s · long','AI の返事を見る（#〜）':'See the AI reply (#–)',   // 解説ノート（v53.205）

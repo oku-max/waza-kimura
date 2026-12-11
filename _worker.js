@@ -390,6 +390,8 @@ async function handleAiSummary(request, env) {
   // 解説ノート（v53.200・js/vp-ainote.js）: 字幕から「咀嚼した解説」を JSON で返す。サーバーは何も保存しない。メモには書かない。
   if (source === 'ainote') return _streamJson(() => _aiNote(env, body, title, channel, playlist));
   if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
+  // 解説ノートの新しい作り方（v53.249）: 段ごとに1回ずつ頼む（画面が段をつなぐ）
+  if (source === 'ainote2') return _streamJson(() => _aiNote2Step(env, body));
   // 字幕を音で聞き直す（試し・2026-12-10）: 字幕の行と動画を渡し、音で確かめた聞き間違いだけを返す。サーバーは何も保存しない
   if (source === 'subfix') return _streamJson(() => _aiSubFix(env, body, title, channel, playlist));
 
@@ -903,6 +905,101 @@ JSON の形（型ごとに使う欄だけ書く）：
 字幕：
 ${text}`;
 }
+// ── 解説ノートの新しい作り方（v53.249・2026-12-11 オーナー「じゃあ実装しろ」）──
+// 実験（scratchpad の lab3_q3.mjs・一度も見ていない7本×3回で、誤り 1本あたり 5.1個／Sonnet 8.6個・約1分15秒）と同じ頼み方の文。
+//   ① 抜き出し（字幕を区切り、区切りごとに同時に） → ② 骨組み（パート分け・手順か原則か） → ③ 土台（パートごとに同時に・材料だけで書く）
+//   → ④ 点検（1文ずつ字幕と突き合わせ、食い違う・確かめられない文は消す） → ⑤ 補足（例え・言い換えを別枠で1つ・意味を変えていないか確かめて残す）
+// 全部 Haiku。段をつなぐのは画面（js/vp-ainote.js の run2）。サーバーは1回の呼び出しで1つの頼みだけを AI に送る
+// （1回の呼び出しで約50回 AI を呼ぶと、Cloudflare の1回あたりの外部への呼び出しの上限・同時接続の上限にかかるため）。何も保存しない。
+const AINOTE2 = { model: 'claude-haiku-5-5', price: { in: 0.10, out: 0.50 }, effort: { ex: 'medium', ol: 'none', wr: 'medium', ck: 'medium', ad: 'medium', adck: 'medium' } };
+const _n2s = (x, n) => String(x == null ? '' : x).slice(0, n);
+function _aiNote2Prompt(step, b) {
+  if (step === 'ex') return `下に柔術の教則動画の字幕（担当の部分とその前後）があります。あなたの担当は ${_n2s(b.a, 12)}〜${_n2s(b.b, 12) || '最後'} の部分だけです。
+その部分で講師が言っていることを、字幕で確かめられる範囲だけで一覧にしてください。解説はまだ書きません。前後は、何の話か・誰の動きか・体のどこの話かをつかむためだけに読む。
+いちばん大事な決まり：字幕に書かれていないことを足さない。推測・一般論・あなたの知識で補わない。聞き取れない・意味が取れない所は項目にしない（少なくてよい）。
+・1項目＝講師が言った1つのこと（やり方の1手順／原則／理由／条件／失敗例／例外）。
+・quote：根拠の講師の言葉を字幕からそのまま写す（短く・語を変えない）。
+・ja：quote の意味を日本語1文で。主語（誰が動くか）・条件・順序・左右・上下・向き・体の部位は字幕のとおり。字幕で誰の動きか分からなければ、主語を補わない。講師が理由を言っていなければ理由を書かない。英語の語を残さない。日本語の字幕なら音声認識の誤字・言い淀みだけを直す。
+・日本語の字幕は音声認識なので誤字が多い。技名・用語の誤字は、文脈で確かに分かるときだけ柔術の正しい用語に直す（分からなければその項目は書かない）。誤字のまま書かない。
+・講師が相手役に出した指示（「〜して」「〜してみて」）は自分の手順ではない。相手の動きとして書くか、書かない。
+・講師が言い直した・撤回した所は、最後の言い方だけを使う。可能性・例の話（〜することもある）を、決まり・禁止に変えない。
+・質疑応答は、質問の場面・条件（どんなときの話か）を同じ項目に入れる。
+・kind：手順（やり方・動きの順番）／原則（考え方・概念・なぜ）／失敗（やってはいけないこと・よくある誤り）／但し書き（例外・条件）／雑談（あいさつ・宣伝・技の中身でないもの）。
+・t, e：区間。行頭の m:ss をそのまま写す（5〜30秒）。
+・出力は JSON のみ：{"items":[{"ja":"","quote":"","kind":"","t":"m:ss","e":"m:ss"}]}
+
+字幕：
+${_n2s(b.text, 60000)}`;
+  if (step === 'ol') return `下は柔術の教則動画で講師が言ったことの一覧（時刻順）です。これを、話題の切れ目でパートに区切ってください。内容は書かず、区切り方だけを決めます。
+・sections：時刻順に${Math.max(2, Math.min(12, Number(b.nSec) || 4))}パート前後。各パートは start（そのパートの最初の項目の番号）から、次のパートの start の手前まで。最初のパートの start は 1。
+  話題が変わる所（別の技・別の場面・別の原則に移る所）で区切る。
+  type：そのパートが主に「手順」（技のやり方を順に見せる）か「原則」（考え方・なぜを説明する）か。
+  name：パートの見出し。その範囲の項目に書かれている言葉で短く（20字まで）。
+・title：動画全体の題。一覧の言葉で20字まで。
+・出力は JSON のみ：{"title":"","sections":[{"start":1,"name":"","type":"手順"}]}
+
+一覧：
+${_n2s(b.cl, 60000)}`;
+  if (step === 'wr') { const proc = b.type === '手順';
+    return `柔術の教則動画の解説ノートの1パートを書きます。このパート：「${_n2s(b.name, 60)}」（${proc ? '手順のパート' : '原則のパート'}）。
+材料（講師が言ったこと）だけを使って書く。材料に無いこと（理由・順序・タイミング・体の使い方・場面・例え）を足さない。分かりやすくするための補足もここでは書かない。
+材料どうしが食い違うときや、材料だけでは意味が通らないときは、その文を書かない（少なくてよい）。
+${proc
+  ? '・steps：やり方を、講師が見せた順番で1手ずつ。誰が（自分／相手）・左右・上下・向きは材料のとおり（材料で分からなければ書かない）。\n・points：手順以外で講師が言った要点・理由・失敗・例外（あれば）。'
+  : '・points：講師が言った原則・理由・条件・失敗・例外を1文ずつ。理由は講師が言ったものだけ。\n・steps：講師がやり方の順番を見せていれば、その順で（無ければ空）。'}
+・各文に src（根拠の材料の番号）を付ける。1文は短く、日本語・です・ます調・やさしい言葉。英語の語を残さない。講師の「私」は書かない。
+・出力は JSON のみ：{"steps":[{"text":"","src":[1]}],"points":[{"text":"","src":[1]}]}
+
+材料：
+${_n2s(b.mat, 40000)}
+
+字幕（材料の前後。何の話か・誰の動きかの確認用）：
+${_n2s(b.win, 40000)}`; }
+  if (step === 'ck') return `あなたは柔術の解説ノートの事実確認係です。下の各文が、字幕の講師の言葉で確かめられるかを1文ずつ判定してください。
+ok：字幕で講師がそう言っている（言い換えは可）。
+ng：字幕と食い違う（主語・自分と相手・左右・上下・順序・条件・体の部位の取り違え、講師が否定したことを肯定）か、字幕で確かめられないこと（講師が言っていない理由・順序・場面・一般論）が入っている。
+音声認識の誤字のまま書かれた語・意味の通らない語も ng。
+迷ったら ng。出力は JSON のみ：{"v":[{"id":"s1","ok":true,"why":""}]}
+
+文：
+${_n2s(b.lines, 30000)}
+
+字幕：
+${_n2s(b.win, 40000)}`;
+  if (step === 'ad') return `下は柔術の解説ノートの1パート「${_n2s(b.name, 60)}」の本文です（事実確認済み）。読む人の理解を助ける補足を1つだけ考えてください。
+・身近な動作に置き換えた例え、または別の言い方での言い換え。読んですぐ場面が浮かぶものだけ。
+・本文に無い事実（理由・順序・体の使い方・効果）を足さない。本文の意味を変えない・強めない。
+・良い補足が無ければ {"text":""} を返す（無理に作らない）。
+・日本語・です・ます調・2文まで。出力は JSON のみ：{"text":""}
+
+本文：
+${_n2s(b.base, 20000)}`;
+  if (step === 'adck') return `次の「補足」は、「本文」の意味を変えたり、本文に無い事実（理由・順序・体の使い方・効果）を足したりしていますか。誤解を招く例えも ng。迷ったら ng。
+出力は JSON のみ：{"ok":true,"why":""}
+本文：
+${_n2s(b.base, 20000)}
+補足：
+${_n2s(b.text, 2000)}`;
+  return '';
+}
+async function _aiNote2Step(env, body) {
+  const step = String(body.step || '');
+  const prompt = _aiNote2Prompt(step, body);
+  if (!prompt) return jsonRes({ error: '段の指定が正しくありません' }, 400);
+  const t0 = Date.now();
+  let r;
+  // 混んでいる（429・5xx）ときだけ、少し待って頼み直す（何も書かれていないので料金は増えない）
+  for (let tr = 0; tr < 4; tr++) {
+    r = await _claudeGenerate(env, [{ text: prompt }], { effort: AINOTE2.effort[step], maxTokens: 64000 }, AINOTE2.model, AINOTE2.price);
+    if (!(r && r.error && (r.status === 429 || r.status >= 500))) break;
+    await new Promise(z => setTimeout(z, 3000 * (tr + 1)));
+  }
+  const ms = Date.now() - t0;
+  if (r.error) return jsonRes(Object.assign({}, r, { step, ms }), 502);
+  const json = _aiNoteJson(r.summary);
+  return jsonRes({ step, json, raw: json ? '' : String(r.summary || '').slice(0, 4000), usage: r.usage, costUsd: r.costUsd, model: r.model, ms, finish: r.finish || '' });
+}
+
 async function _aiNote(env, body, title, channel, playlist) {
   let text = String(body.transcript || '').trim();
   if (!text) return jsonRes({ error: '字幕テキストが空です' }, 400);
@@ -1141,7 +1238,9 @@ async function _claudeGenerate(env, parts, o, model, price) {
   if (/sonnet/.test(model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   // v53.232: Haiku 5.5 の考える量の既定は medium。解説ノートは high で考えさせる（オーナー決定）
   // v53.238: どのモデルにするかは AINOTE_MODELS の effort で決める（Haiku 3通り）
-  if (o && o.effort) body.output_config = { effort: o.effort };
+  if (o && o.effort === 'none') body.thinking = { type: 'disabled' };
+  else if (o && o.effort) body.output_config = { effort: o.effort };
+  if (o && o.maxTokens) body.max_tokens = o.maxTokens;
   let res;
   try { res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) }); }
   catch (e) { return { error: 'Claude への接続に失敗しました', detail: (e && e.message) || String(e) }; }

@@ -38,15 +38,18 @@
   // v53.217（オーナー「めんどくさいから1回でできるようにしろ」）: 「両方」を足して既定にした。1回押すと同じ範囲を Flash と Pro で同時に作る（料金は両方ぶん）
   // v53.230（オーナー「haiku, sonnet 両方いれてぜんぶで4つで比較したい」）: Claude の Haiku・Sonnet を足して4つ。範囲の欄の名前は _pro／_haiku／_sonnet
   // v53.238（オーナー「3通りできるようにしろ」）: Haiku を 今のまま／考え少なめ（effort medium）／見直しなし の3通りで同じ範囲を作って比べる。欄は _haikum／_haikunr
-  const MODELS = { flash: 'Flash', pro: 'Pro', haiku: 'Haiku', haikum: 'Haiku 考え少なめ', haikunr: 'Haiku 見直しなし', sonnet: 'Sonnet' };
-  const MORDER = ['flash', 'pro', 'haiku', 'haikum', 'haikunr', 'sonnet'];
-  const PICKS = { haiku3: 'Haiku 3通り（比べる）', all4: '4つ全部（比べる）', flash: 'Flash', pro: 'Pro', haiku: 'Haiku', sonnet: 'Sonnet' };
+  // v53.249（オーナー「じゃあ実装しろ」）: 作り方は1つ（split＝字幕を区切って Haiku で抜き出す → 骨組み → 書く → 点検 → 補足）。
+  // 比べるためのモデルの選択（Flash／Pro／Haiku 3通り／Sonnet）は窓から外した。前に作った解説はそのまま読めて、切り替えで見られる
+  const MODELS = { split: 'Haiku（分けて作る）', flash: 'Flash', pro: 'Pro', haiku: 'Haiku', haikum: 'Haiku 考え少なめ', haikunr: 'Haiku 見直しなし', sonnet: 'Sonnet' };
+  const MORDER = ['split', 'flash', 'pro', 'haiku', 'haikum', 'haikunr', 'sonnet'];
+  const PICKS = { split: 'Haiku（分けて作る）' };
+  const OLD_PICKS = { haiku3: 1, all4: 1, flash: 1, pro: 1, haiku: 1, sonnet: 1, both: 1 };   // 検査・前の版の呼び方（画面には出さない）
   const modelsOf = k => k === 'all4' ? ['flash', 'pro', 'haiku', 'sonnet'] : k === 'haiku3' ? ['haiku', 'haikum', 'haikunr'] : k === 'both' ? ['flash', 'pro'] : [k];   // both は前の版の呼び方（Flash と Pro）
-  const SFX = /_(pro|haiku|haikum|haikunr|sonnet)$/;
+  const SFX = /_(split|pro|haiku|haikum|haikunr|sonnet)$/;
   const mOfKey = k => (String(k).match(SFX) || [])[1] || 'flash';
   const baseOfKey = k => String(k).replace(SFX, '');
-  // v53.224: 選んだモデルを覚えるのはやめた（前に一度 Pro を選ぶと以後ずっと Pro だけになり、比べられなかった）。窓を開くたびに「両方」から
-  const modelGet = () => (PICKS[window.__wkAinoteModelDefault] || window.__wkAinoteModelDefault === 'both' ? window.__wkAinoteModelDefault : 'haiku3');   // __wkAinoteModelDefault は検査用（ふだんは無い）
+  // v53.224: 選んだモデルを覚えるのはやめた（前に一度 Pro を選ぶと以後ずっと Pro だけになり、比べられなかった）
+  const modelGet = () => (PICKS[window.__wkAinoteModelDefault] || OLD_PICKS[window.__wkAinoteModelDefault] ? window.__wkAinoteModelDefault : 'split');   // __wkAinoteModelDefault は検査用（ふだんは無い）
   const keyOfRange = (r, model) => (r.all ? 'all' : `r${Math.round(r.a)}_${Math.round(r.b || 0)}`) + (MODELS[model] && model !== 'flash' ? '_' + model : '');
   // テイストの選択（v53.201〜214）は v53.215 で無くした（オーナーの見本の形1つ）。前に作った解説の taste は保存に残るが読まない
 
@@ -273,7 +276,7 @@
   }
   // principle（v53.215・オーナーの見本「ニートゥチェスト解説ノート」の形）: 1パート＝1つの原則・本文・説明と実戦の区間の札
   const TYPES = ['theory', 'procedure', 'live', 'drill', 'principle'];
-  const KINDS = ['主張', '実演', '実戦', '但し書き'];
+  const KINDS = ['主張', '実演', '実戦', '但し書き', '手順', '原則', '失敗'];   // 手順・原則・失敗は v53.249 の抜き出しの種類
   // lim: { dur, a, b }（動画の長さ・選んだ範囲）。範囲の外の時刻は使わない
   function normNote(raw, lim) {
     lim = typeof lim === 'number' ? { dur: lim } : (lim || {});
@@ -338,6 +341,8 @@
       if (a != null && b != null && b < a) b = null;
       let shot = T(s.shot); if (shot == null) shot = ([...clips, ...steps, ...points].find(p => p.t != null) || {}).t ?? a ?? null;
       const o = { type, name, trig: str(s.trig != null ? s.trig : s.when, 140), shot, why, steps, points, ng, what, principle, how, reps, focus, a, b };
+      // v53.249: 点検を通った本文とは別枠の補足（例え・言い換え。本文の意味を変えていないか確かめて残したもの）
+      const extra = str(s.extra, 400); if (extra) o.extra = extra;
       if (isP) o.clips = clips;
       // 場面写真（v53.228）: 選び方（ai／hand／score）と写真の文書の名前。読み直しても落とさない
       if (['ai', 'hand', 'score'].includes(s.shotBy)) o.shotBy = s.shotBy;
@@ -362,6 +367,7 @@
       check: (Array.isArray(root.check) ? root.check : []).map(c => ({ q: str(c && c.q, 240), a: str(c && c.a, 800) })).filter(c => c.q && c.a).slice(0, 8),
       common: (Array.isArray(root.common) ? root.common : []).map(x => str(x, 300)).filter(Boolean).slice(0, 8),
       clips: clipList(root.clips, 3), claims: claimList(root.claims), core: str(root.core, 400),
+      mix: str(root.mix, 40),
     };
   }
 
@@ -370,7 +376,7 @@
   const U = 'data-user-text';
   // {{…}} は AI の補足（講師は言っていない例え・整理・言い換え・補った前提）。v53.215 オーナー「区別する印はとりあえず入れてみる。実験的に」
   const rich = s => esc(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="an-add" title="AI の補足（講師は言っていない）">$1</span>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  const hasAdd = n => /\{\{[\s\S]+?\}\}/.test(JSON.stringify(n || {}));   // **語** だけ太字にする（ほかの記号は文字のまま）
+  const hasAdd = n => /\{\{[\s\S]+?\}\}/.test(JSON.stringify(n || {})) || !!(n && n.sections && n.sections.some(s => s.extra));   // **語** だけ太字にする（ほかの記号は文字のまま）
   // ループの札: 押すとその区間をくり返し再生・もう一度押すと止まる。終わりが無ければ、その位置から15秒
   const loopOf = (t, e) => t == null ? null : [t, e != null && e > t ? e : t + 15];
   const chip = (t, e, label) => { const r = loopOf(t, e); if (!r) return '';
@@ -399,7 +405,8 @@
     else if (s.type === 'principle') body = (s.why ? `<p class="an-body" ${U}>${rich(s.why)}</p>` : '') + clipRow(s.clips) + ng;
     else if (s.type === 'drill') body = box('やり方：', s.how) + box('回数：', s.reps) + box('意識する点：', s.focus) + box('', s.why, 'an-body') + lineList(s.steps, true) + lineList(s.points, false) + ng;
     else body = (s.why ? `<p class="an-body" ${U}>${rich(s.why)}</p>` : '') + lineList(s.steps, true) + lineList(s.points, false) + ng;
-    return `<section class="an-sec" id="an-s-${esc(id)}-${i}" data-type="${s.type}">${head}${trig}${body}</section>`;
+    const xtra = s.extra ? `<div class="an-xtra"><b>補足（AI）</b><span class="an-add" ${U}>${esc(s.extra)}</span></div>` : '';
+    return `<section class="an-sec" id="an-s-${esc(id)}-${i}" data-type="${s.type}">${head}${trig}${body}${xtra}</section>`;
   }
   function partHTML(id, p) {
     const n = p.note, K = p.key, S = n.sections;
@@ -415,6 +422,7 @@
         ${isOwner() ? `${rw ? `<button type="button" class="an-btn" data-an-raw="${K}">AI の返事</button>` : ''}<button type="button" class="an-btn" data-an-regen="${K}" ${busy ? 'disabled' : ''}>作り直す</button><button type="button" class="an-btn" data-an-del="${K}" ${busy ? 'disabled' : ''}>消す</button>` : ''}</div>
       ${hasAdd(n) || (tb && tb.by === 'ai') ? '<p class="an-legend"><span class="an-add">点線の下線</span>＝AI の補足（講師は言っていない例え・整理・言い換え）</p>' : ''}
       ${n.title ? `<h3 class="an-hl" ${U}>${rich(n.title)}</h3>` : ''}
+      ${n.mix ? `<p class="an-mix"><small>この範囲の中身: ${esc(n.mix)}</small></p>` : ''}
       ${n.lead ? `<p class="an-ld" ${U}>${rich(n.lead)}</p>` : ''}
       ${tb ? `<div class="an-tbw${tb.by === 'ai' ? ' an-tb-ai' : ''}">${tb.by === 'ai' ? '<small class="an-tb-by">この表は AI の整理です</small>' : ''}<table class="an-tb"><tr>${tb.cols.map(c => `<th ${U}>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.c.map(c => `<td ${U}>${rich(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
       ${clipRow(n.clips)}
@@ -478,7 +486,7 @@
     el.dataset.vid = id;
     let h = '';
     if (show) {
-      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span><small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '講師の主張を抜き出してから書くので、2〜5分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
+      if (busy && busy.id === id) h += `<div class="an-busy"><span class="vp-flow-spin"></span><span>${busy.sub ? '字幕を作成中…' : '解説を作成中…'}</span>${busy.n > 1 ? ` <span>${busy.i} / ${busy.n}</span>` : ''} <span class="an-el">${fmt((Date.now() - busy.start) / 1000)}</span>${busy.phase && !busy.sub ? ` <span>${esc(busy.phase)}</span>` : ''}<small>${busy.sub ? '字幕ができたら、続けて解説を作ります。' : '講師が言ったことを抜き出し、字幕で確かめてから書くので、1〜2分かかります。ほかの操作をしていて大丈夫です。'}</small></div>`;
       else if (fail[id]) h += `<div class="an-fail"><b>解説を作れませんでした</b><span ${U}>${esc(fail[id])}</span>${isOwner() && raws[id] ? Object.keys(raws[id]).filter(k => raws[id][k].err || !partOf(doc, k) || partOf(doc, k).at < raws[id][k].at - 60000).map(k => `<button type="button" class="an-btn" data-an-raw="${k}">AI の返事を見る${baseOfKey(k) === 'all' ? (mOfKey(k) !== 'flash' ? '（' + MODELS[mOfKey(k)] + '）' : '') : '（' + fmt(Number(k.slice(1).split('_')[0])) + '〜' + (mOfKey(k) !== 'flash' ? '・' + MODELS[mOfKey(k)] : '') + '）'}</button>`).join('') : ''}</div>`;
       // 同じ範囲の Flash と Pro は1つにまとめ、上の「Flash ｜ Pro」で切り替える（v53.221・オーナー「両方作れって依頼したのにプロしか出てないぞ」。
       // 縦に2つ並べていたので、長い方の下に隠れて見えなかった）。どちらを見ているかは画面の中だけ（mtab）
@@ -490,12 +498,13 @@
           const cur = ps.find(p => p.key === mtab[id + '|' + g]) || ps[0];
           const mOf = p => mOfKey(p.key);
           // v53.224（オーナー「どこに切り替えボタンがあるんだ」）: 片方しか無い範囲にも「Flash ｜ Pro」を出し、無い方は押すとその範囲をそのモデルで作る
+          // v53.249: 「◯◯で作る」は今の作り方（split）だけ。前のモデルで作った解説は、あるものだけ切り替えで出す
           const btns = MORDER.map(m => {
             const p = ps.find(x => mOf(x) === m);
             return p ? `<button type="button" data-an-mt="${g}|${p.key}" class="${p === cur ? 'on' : ''}">${MODELS[m]}</button>`
-              : `<button type="button" class="an-mt-make" data-an-mk="${cur.key}|${m}" ${busy ? 'disabled' : ''}>${MODELS[m]}で作る</button>`;
+              : m === 'split' ? `<button type="button" class="an-mt-make" data-an-mk="${cur.key}|${m}" ${busy ? 'disabled' : ''}>${MODELS[m]}で作る</button>` : '';
           }).join('');
-          const note = ps.length > 1 ? '同じ範囲を複数のモデルで作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
+          const note = ps.length > 1 ? '同じ範囲を複数の作り方で作りました。押すと切り替わります' : `この範囲は${MODELS[mOf(ps[0])]}だけです`;
           return `<div class="an-mtabs">${btns}<small>${note}</small>${statHTML(cur)}</div>` + partHTML(id, cur);        }).join('');
       }
       if (!parts.length && (!st || st.load === 'ing')) h += `<div class="an-empty"><span>読み込み中…</span></div>`;
@@ -595,9 +604,7 @@
             <div class="an-pick-seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
             ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="an-pick-tools"><button type="button" class="an-btn" data-selall="1">全部選ぶ</button><button type="button" class="an-btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
             <div class="an-pick-list">${list}</div>
-            <div class="an-pick-lb">モデル（比較用）</div>
-            <div class="an-pick-seg">${Object.keys(PICKS).map(k => `<button type="button" data-model="${k}" class="${model === k ? 'on' : ''}">${PICKS[k]}</button>`).join('')}</div>
-            <small class="an-pick-note">${model === 'all4' ? '同じ範囲を Flash・Pro・Haiku・Sonnet の4つで同時に作り、切り替えて比べられます。料金は4つぶんかかります（1ノートで合わせて30円前後の見込み）。' : model === 'haiku3' ? '同じ範囲を Haiku の「今のまま」「考え少なめ」「見直しなし」の3通りで同時に作ります。かかった時間と料金が解説の上に出るので、中身と見比べられます。' : 'モデルごとに別に残ります（同じ範囲を切り替えて比べられます）。'}</small>
+            <small class="an-pick-note">講師が言ったことを字幕から抜き出し、字幕で確かめられる文だけで書きます。例え・言い換えは本文と分けて出します。1〜2分かかります。</small>
           </div>
           <div class="an-pick-ft"><span class="an-pick-sum">${rs.length ? (rs[0].all ? '<span>動画全体</span>' : mode === 'time' ? `<span ${U}>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? `<small>範囲ごとに1回ずつ AI を使います</small>` : '') + (dup ? `<small>作成済みの範囲は入れ替わります</small>` : '') : '<span>範囲を選んでください</span>'}</span>
             <button type="button" class="an-btn" data-cancel>キャンセル</button><button type="button" class="an-btn an-go" data-ok ${rs.length ? '' : 'disabled'}>解説を作る</button></div>
@@ -643,6 +650,94 @@
     return { text: out.join('\n'), last };
   }
 
+  // ── 新しい作り方（v53.249）: 段をつなぐ。実験（lab3_q3.mjs）と同じ手順・同じ数 ──
+  //   cues: 字幕の全部 [{t, text}]（前後を読むため範囲の外も渡す）／a, b: 範囲（動画全体なら null）
+  //   call(step, payload) → { json, raw, usage, costUsd, ms, error }。返すのは保存する形の解説と、かかった時間・料金・消した文
+  const tsec = x => { const p = String(x || '').split(':').map(Number); return p.some(n => !isFinite(n)) ? NaN : p.length === 2 ? p[0] * 60 + p[1] : p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : NaN; };
+  const squeeze = t => String(t).replace(/([^\x00-\x7F])\s+(?=[^\x00-\x7F])/g, '$1');
+  function cuesOf(text) {
+    return String(text || '').split('\n').map(l => { const m = l.match(/^\[([^\]]+)\]\s*(.*)$/); if (!m) return null; const t = secOf(m[1]); return t == null || !m[2].trim() ? null : { t, text: squeeze(m[2].trim()) }; }).filter(Boolean);
+  }
+  async function run2(all, a, b, call, prog) {
+    const T0 = Date.now(); const log = []; let cost = 0, out = 0;
+    const line = c => `[${fmt(c.t)}] ${c.text}`;
+    const span = (x, y) => all.filter(c => c.t >= x && c.t <= y).map(line).join('\n');
+    const cues = all.filter(c => (a == null || c.t >= a) && (b == null || c.t < b));
+    if (!cues.length) throw new Error('この範囲に字幕がありません');
+    const ask = async (step, label, payload) => {
+      for (let tr = 0; tr < 2; tr++) {
+        const r = await call(step, payload);
+        cost += Number(r && r.costUsd) || 0; out += (r && r.usage && r.usage.candidatesTokenCount) || 0;
+        log.push({ step: label, ms: Number(r && r.ms) || 0, err: r && r.error ? 1 : 0 });
+        if (r && r.error) throw new Error(label + ': ' + r.error + (r.detail ? `（${String(r.detail).slice(0, 120)}）` : ''));
+        if (r && r.json) return r.json;
+      }
+      throw new Error(label + ': JSON が読めませんでした');
+    };
+    const dur = cues[cues.length - 1].t - cues[0].t;
+    // ① 抜き出し
+    const CH = Math.max(90, Math.ceil(dur / 16));
+    const chunks = [];
+    for (let i = 0; i < cues.length;) { const x = cues[i].t; let j = i; while (j < cues.length && cues[j].t < x + CH) j++; chunks.push([i, j]); i = j; }
+    prog && prog('抜き出し');
+    const exs = await Promise.all(chunks.map(([i, j], k) => { const x = cues[i].t, y = j < cues.length ? cues[j].t : (b != null ? b : null);
+      return ask('ex', '抜き出し' + (k + 1), { a: fmt(x), b: y != null ? fmt(y) : '', text: span(x - 180, (y != null ? y : x + CH) + 180) }); }));
+    const seen = new Set();
+    const lo = a == null ? -1 : a - 10, hi = b == null ? Infinity : b + 10;
+    const claims = exs.flatMap(x => (x && Array.isArray(x.items) ? x.items : [])).filter(c => c && c.ja && c.kind !== '雑談' && !isNaN(tsec(c.t)) && tsec(c.t) >= lo && tsec(c.t) <= hi)
+      .filter(c => { const k = String(c.quote || c.ja).toLowerCase().replace(/[\s、。,.!?「」『』（）()\-—…]/g, '').slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((x, y) => tsec(x.t) - tsec(y.t));
+    if (!claims.length) throw new Error('講師が言ったことを字幕から抜き出せませんでした');
+    const tEx = (Date.now() - T0) / 1000;
+    // ② 骨組み
+    prog && prog('骨組み');
+    const cl = claims.map((c, i) => `${i + 1}. （${c.kind}）${c.ja}　${c.t}–${c.e}`).join('\n');
+    const nSec = Math.max(2, Math.min(12, Math.round(dur / 120)));
+    let ol = null;
+    for (let tr = 0; tr < 2; tr++) { ol = await ask('ol', '骨組み', { cl, nSec }); if (ol && Array.isArray(ol.sections) && ol.sections.length) break; }
+    if (!ol || !Array.isArray(ol.sections)) ol = { title: '', sections: [] };
+    { const st = [...new Map(ol.sections.map(x => [Number(x && x.start), x])).values()].filter(x => x && x.start >= 1 && x.start <= claims.length).sort((p, q) => p.start - q.start);
+      if (!st.length || st[0].start !== 1) st.unshift({ start: 1, name: (st[0] && st[0].name) || '', type: (st[0] && st[0].type) || '原則' });
+      ol.sections = st.map((x, k) => { const end = k + 1 < st.length ? st[k + 1].start - 1 : claims.length; const from = []; for (let n = x.start; n <= end; n++) from.push(n); return { name: String(x.name || ''), type: x.type === '手順' ? '手順' : '原則', from }; }).filter(x => x.from.length); }
+    const tOl = (Date.now() - T0) / 1000;
+    // ③ 土台 → ④ 点検 → ⑤ 補足（パートごとに同時に）
+    prog && prog('書く・点検');
+    const mat = ids => ids.map(n => { const c = claims[n - 1]; return `${n}. （${c.kind}）${c.ja}　${c.t}–${c.e}　原文 "${c.quote || ''}"`; }).join('\n');
+    const win = ids => { const ts = ids.flatMap(n => [tsec(claims[n - 1].t), tsec(claims[n - 1].e)]).filter(x => !isNaN(x)); return span(Math.min(...ts) - 20, Math.max(...ts) + 20); };
+    const secs = await Promise.all(ol.sections.map(async (s, k) => {
+      let d = null; try { d = await ask('wr', '土台' + (k + 1), { name: s.name, type: s.type, mat: mat(s.from), win: win(s.from) }); } catch (e) { return { err: e.message }; }
+      const lines = [...(Array.isArray(d.steps) ? d.steps : []).map((x, i) => ({ id: 's' + (i + 1), ...x })), ...(Array.isArray(d.points) ? d.points : []).map((x, i) => ({ id: 'p' + (i + 1), ...x }))].filter(x => x && x.text);
+      if (!lines.length) return { steps: [], points: [], dropped: [] };
+      let v = null; try { v = await ask('ck', '点検' + (k + 1), { lines: lines.map(x => `${x.id}: ${x.text}`).join('\n'), win: win(s.from) }); } catch (_) { v = { v: [] }; }   // 点検できなければ全部消す（確かめていない文は出さない）
+      const okMap = new Map((Array.isArray(v && v.v) ? v.v : []).map(x => [x && x.id, x]));
+      const keep = x => okMap.has(x.id) && okMap.get(x.id).ok === true;
+      const c = { steps: lines.filter(x => x.id[0] === 's' && keep(x)), points: lines.filter(x => x.id[0] === 'p' && keep(x)), dropped: lines.filter(x => !keep(x)).map(x => ({ text: x.text, why: (okMap.get(x.id) || {}).why || '判定なし' })) };
+      const base = [...c.steps.map((x, i) => `${i + 1}. ${x.text}`), ...c.points.map(x => '・' + x.text)].join('\n');
+      if (base) {
+        try {
+          const ex = await ask('ad', '補足' + (k + 1), { name: s.name, base });
+          if (ex && ex.text) { const ck = await ask('adck', '補足点検' + (k + 1), { base, text: ex.text }); if (ck && ck.ok === true) c.extra = String(ex.text); }
+        } catch (_) {}
+      }
+      return c;
+    }));
+    // 保存する形にする（各文の時刻は、根拠にした項目の区間）
+    const at = srcs => { const cs = (Array.isArray(srcs) ? srcs : []).map(n => claims[Number(n) - 1]).filter(Boolean); const t = cs.map(c => tsec(c.t)).filter(x => !isNaN(x)), e = cs.map(c => tsec(c.e)).filter(x => !isNaN(x));
+      const t0 = t.length ? Math.min(...t) : null, e0 = e.length ? Math.max(...e) : null; return { t: t0 != null ? fmt(t0) : null, e: t0 != null && e0 != null && e0 > t0 ? fmt(e0) : null }; };
+    const L = x => Object.assign({ text: String(x.text) }, at(x.src));
+    const tot = c => (c.steps || []).length + (c.points || []).length;
+    const sections = ol.sections.map((s, k) => { const c = secs[k] || {}; return { name: s.name, type: s.type === '手順' ? 'procedure' : 'theory', steps: (c.steps || []).map(L), points: (c.points || []).map(L), extra: c.extra || '' }; }).filter(s => s.steps.length || s.points.length);
+    const nP = ol.sections.reduce((n, s, k) => n + (s.type === '手順' ? tot(secs[k] || {}) : 0), 0), nA = secs.reduce((n, c) => n + tot(c || {}), 0);
+    const mixP = Math.round(10 * nP / Math.max(1, nA));
+    const note = { title: String(ol.title || ''), mix: `手順${mixP}割・原則${10 - mixP}割`, sections,
+      claims: claims.map(c => ({ text: c.ja, k: c.kind, t: c.t, e: c.e })) };
+    const dropped = secs.flatMap(c => (c && c.dropped) || []), errs = secs.filter(c => c && c.err).map(c => c.err);
+    return { note, cost, out, sec: (Date.now() - T0) / 1000, steps: [{ step: '抜き出し', sec: tEx }, { step: '骨組み', sec: tOl - tEx }, { step: '書く・点検・補足', sec: (Date.now() - T0) / 1000 - tOl }],
+      log, dropped, errs, nClaims: claims.length, nChunks: chunks.length };
+  }
+  window._wkAiNoteRun2 = run2;   // 検査・比べる道具から同じ手順を呼ぶため（画面からは gen を通る）
+  window._wkAiNoteCues = cuesOf;
+
   // ── 作る ──
   //   opt.ranges … [{all:true}] か [{a, b, label}]（渡さなければ範囲を選ぶ窓を出す）／opt.all … 動画全体／opt.taste／opt.yes … 作り直しを確かめない／opt.silent
   async function gen(id, opt) {
@@ -660,7 +755,7 @@
     if (stOf(id)?.load !== 'ok') return say('今の解説を確かめられませんでした。通信を確かめて、もう一度お試しください');
     if (busy) return say('解説を作成中です');
     let ranges = opt.ranges || (opt.all ? [{ all: true }] : null), taste = '';   // v53.215 からテイストは選ばない
-    let model = PICKS[opt.model] || opt.model === 'both' ? opt.model : modelGet();
+    let model = PICKS[opt.model] || OLD_PICKS[opt.model] ? opt.model : modelGet();
     if (!ranges) {
       const pick = await pickDialog(id); if (!pick) return { ok: false, skipped: true };
       ranges = pick.ranges; if (PICKS[pick.model]) model = pick.model;
@@ -701,6 +796,29 @@
       // 1つの範囲を1つのモデルで作る（AI に頼んで読むまで）。保存は後で1つずつ（画面の中の控えを同時に書き換えない）
       const ask = async (r, a, b, text, model) => {
         const rkey = keyOfRange(r.all ? r : { a, b }, model), tag = models.length > 1 ? `${MODELS[model]}: ` : '';
+        if (model === 'split') {
+          // v53.249: 段ごとに1回ずつサーバーに頼み、画面で段をつなぐ（run2）
+          try {
+            const call = async (step, payload) => {
+              try {
+                const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(Object.assign({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote2', step }, payload)) });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok && !d.error) d.error = 'HTTP ' + res.status;
+                return d;
+              } catch (e) { return { error: e?.message || String(e) }; }
+            };
+            const R = await run2(cuesOf(tr.text), r.all ? null : a, r.all ? null : b, call, ph => { busy.phase = ph; render(id); });
+            cost += R.cost;
+            raws[id] = raws[id] || {};
+            raws[id][rkey] = { text: `【講師が言ったこと（抜き出し ${R.nClaims}件・区切り ${R.nChunks}）】\n${R.note.claims.map((c, i) => `${i + 1}. （${c.k}）${c.text}　${c.t}–${c.e || ''}`).join('\n')}\n\n【点検で消した文（${R.dropped.length}）】\n${R.dropped.map(x => `・${x.text}　← ${x.why}`).join('\n')}${R.errs.length ? `\n\n【書けなかったパート】\n${R.errs.join('\n')}` : ''}\n\n【ノート】\n${JSON.stringify(R.note)}`,
+              model: MODELS.split, usage: { promptTokenCount: '?', candidatesTokenCount: R.out }, cost: R.cost, timing: R.steps.map(x => ({ step: x.step, ms: x.sec * 1000, out: '' })), at: Date.now(), err: '' };
+            const note = normNote(R.note, r.all ? { dur } : { dur, a, b });
+            if (!note) { raws[id][rkey].err = '点検を通った文がありませんでした'; throw new Error('字幕で確かめられる文が1つも残りませんでした（「AI の返事」で中身を見られます）'); }
+            const stat = { sec: Math.round(R.sec), out: R.out, cost: R.cost, steps: R.steps.map(x => ({ step: x.step, sec: Math.round(x.sec), out: 0 })), dropped: R.dropped.length };
+            return { ok: true, rkey, model, note, stat, clipped: false };
+          } catch (e) { console.warn('[ainote] 失敗:', e); return { ok: false, msg: (r.all ? '' : `${fmt(r.a)}〜: `) + (e?.message || String(e)) }; }
+        }
         try {
           // 字幕だけを渡す（引き継ぎ書「解説の本体は字幕から作り、映像の読み込みは任意の追加処理（フェーズ2）」）
           const res = await fetch('/api/ai-summary', {
@@ -877,7 +995,7 @@
     if (go) { e.preventDefault(); const sec = go.closest('.an-part')?.querySelectorAll('.an-sec')[Number(go.dataset.anGo)]; sec?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-an-gen]')) { gen(id); return; }
     const rg = e.target.closest('[data-an-regen]');
-    if (rg) { const p = partOf(doc, rg.dataset.anRegen); if (p) gen(id, { ranges: [baseOfKey(p.key) === 'all' ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: mOfKey(p.key), confirm: true }); return; }
+    if (rg) { const p = partOf(doc, rg.dataset.anRegen); if (p) gen(id, { ranges: [baseOfKey(p.key) === 'all' ? { all: true } : { a: p.a, b: p.b, label: p.label }], model: 'split', confirm: true }); return; }   // v53.249: 作り直すのはいつも今の作り方
     const dl = e.target.closest('[data-an-del]');
     if (dl) { del(id, dl.dataset.anDel); return; }
     if (e.target.closest('[data-an-retry]')) { load(id, true); render(id); return; }

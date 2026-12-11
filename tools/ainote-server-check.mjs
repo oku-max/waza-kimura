@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = fs.readFileSync(path.join(ROOT, '_worker' + '.js'), 'utf8');
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ainote-srv-')), 'w.mjs');
-fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE, _estimateCostUsd as __cost, AINOTE_FORM as __FORM, _aiNoteShot as __shot };\n');
+fs.writeFileSync(tmp, src + '\nexport { _aiNote as __aiNote, AINOTE_SAMPLE as __SAMPLE, _estimateCostUsd as __cost, AINOTE_FORM as __FORM, _aiNoteShot as __shot, _aiNote2Step as __step2, _aiNote2Prompt as __p2 };\n');
 let fail = 0;
 const ck = (name, ok, info) => { console.log(`  ${ok ? '✓' : '✗'} ${name}`); if (!ok) { fail++; if (info !== undefined) console.log('    ', JSON.stringify(info).slice(0, 600)); } };
 
@@ -183,5 +183,29 @@ const exp = Date.now() >= Date.UTC(2027, 0, 1) ? 1.5 + 7.5 : 0.75 + 3.75;
 ck('音声40万＋文字60万の入力・出力100万＝ 入力の単価×100万＋出力の単価×100万（音声も同じ単価・環境変数の古い値は使わない）', Math.abs(cA - exp) < 1e-6, { cA, exp });
 ck('お手本は見本の5パート・札つき・from つき・AI の補足に印', S.sections.length === 5 && S.sections.every(x => x.name && x.body && x.clips.length && x.from.length) && /\{\{/.test(S.title) && S.table.by === 'ai', S.sections.map(x => x.name));
 
+console.log('⑩ 新しい作り方（v53.249・source:ainote2）: 1回の呼び出しで1つの段だけ・Haiku・段ごとの考える量');
+{
+  const seen = [];
+  globalThis.fetch = async (url, o) => { const b = JSON.parse(o.body); seen.push({ url: String(url), b });
+    const ev = [{ type: 'message_start', message: { model: 'claude-haiku-5-5', usage: { input_tokens: 1000 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: '{"items":[{"ja":"x","quote":"q","kind":"手順","t":"0:10","e":"0:20"}]}' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 200 } }];
+    return new Response(ev.map(e => 'data: ' + JSON.stringify(e)).join('\n') + '\n', { status: 200 }); };
+  const env2 = { ANTHROPIC_API_KEY: 'k' };
+  let r = await W.__step2(env2, { step: 'ex', a: '0:00', b: '1:30', text: '[0:10] knee' }); let j = await r.json();
+  ck('抜き出し: Haiku を1回・考える量 medium・JSON を読んで返す・料金', seen.length === 1 && seen[0].url.includes('api.anthropic.com') && seen[0].b.model === 'claude-haiku-5-5' && seen[0].b.output_config?.effort === 'medium' && !seen[0].b.thinking && j.json?.items?.length === 1 && Math.abs(j.costUsd - (1000 * 0.1 + 200 * 0.5) / 1e6) < 1e-12, { b: seen[0]?.b?.output_config, j });
+  ck('抜き出しの頼み方に担当の区間と字幕が入る', /あなたの担当は 0:00〜1:30 の部分だけ/.test(seen[0].b.messages[0].content) && /\[0:10\] knee/.test(seen[0].b.messages[0].content));
+  seen.length = 0; r = await W.__step2(env2, { step: 'ol', cl: '1. x', nSec: 3 }); j = await r.json();
+  ck('骨組み: 考えない（thinking disabled）', seen[0].b.thinking?.type === 'disabled' && !seen[0].b.output_config, seen[0].b);
+  seen.length = 0; r = await W.__step2(env2, { step: 'zz' });
+  ck('知らない段は AI を呼ばずに断る', r.status === 400 && seen.length === 0);
+  // 頼み方の文は実験（lab3_q3.mjs）と同じ。実験の道具があれば1文字ずつ比べる
+  const lab = '/tmp/claude-0/s/470732673756/scratchpad/lab3_q3.mjs';
+  if (fs.existsSync(lab)) {
+    const L = fs.readFileSync(lab, 'utf8');
+    const body = name => { const m = L.match(new RegExp(name + '[\\s\\S]*?`([\\s\\S]*?)`;')); return m ? m[1] : ''; };
+    const p = W.__p2('ex', { a: 'AA', b: 'BB', text: 'TT' });
+    const exL = body('const exPrompt').replace('${fmt(a)}', 'AA').replace("${j < cues.length ? fmt(b) : '最後'}", 'BB').replace('${span(a - V.ctxSec, b + V.ctxSec)}', 'TT');
+    ck('抜き出しの頼み方は実験と1文字も違わない', p === exL, { p: p.slice(0, 80), exL: exL.slice(0, 80) });
+  } else console.log('  - 実験の道具が無いので、頼み方の1文字ずつの比べは飛ばしました');
+}
 console.log(fail ? `\n✗ ${fail}件 失敗` : '\n✓ 解説ノートのサーバー: すべて通過');
 process.exit(fail ? 1 : 0);

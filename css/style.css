@@ -2333,6 +2333,10 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-an .an-chip span{font-family:system-ui,sans-serif;font-weight:700}
 .vp-an .an-add{text-decoration:underline dotted var(--text3);text-decoration-thickness:1.5px;text-underline-offset:3px;background:color-mix(in srgb,var(--blue) 7%,transparent);border-radius:3px}
 .vp-an .an-legend{font-size:10.5px;color:var(--text3);margin:0 0 6px}
+/* 解説ノート v53.249: 本文と分けた補足（AI の例え・言い換え）・中身の配合 */
+.vp-an .an-xtra{margin:6px 0 2px;padding:6px 10px;border-left:3px solid var(--border);font-size:12.5px;line-height:1.8;color:var(--text2)}
+.vp-an .an-xtra > b{display:block;font-size:10.5px;color:var(--text3);margin-bottom:2px}
+.vp-an .an-mix{margin:-2px 0 8px;color:var(--text3)}
 .vp-an .an-tb-by{display:block;font-size:10.5px;color:var(--text3);margin:0 0 3px}
 .vp-an .an-by{font-size:10.5px;font-weight:400;color:var(--text3);margin-left:6px}
 .vp-an .an-mtabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
