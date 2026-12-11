@@ -6997,7 +6997,7 @@ async function _subTranscriptOf(v, gdToken) {
   const fileId = isGd ? (v.id || '').replace(/^gd-/, '') : '';
   const subs = isGd ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
                     : _ytSubList(await _ytSubFetch(_vYtId(v), true));
-  if (!subs.length) throw new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください');
+  if (!subs.length) { const e = new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください'); e.noSub = true; throw e; }
   const vtt = isGd ? await _chapGetVtt(fileId, gdToken, subs) : (subs[0]?.srt ? _srtToVtt(subs[0].srt) : '');
   const tr = _vttToTranscript(vtt, CHAP_TR_MAX);
   if (!tr.text) throw new Error('字幕を読み取れませんでした');
@@ -9916,6 +9916,8 @@ window._vpDrillKit = {
   // 再生を止める（v53.178・Picks の連続再生が最後まで行ったとき。前は Drive の <video> しか止めておらず、YouTube はそのまま流れ続けた）
   repeat: () => _vpRepeat,   // 'off' | 'list' | 'one'（⚙ のリピート。Picks の区間の流し方が読む・v53.179）
   cycleRepeat: () => vpCycleRepeat(),
+  // 再生を始める（v53.260・解説ノートの区間の札を押したら、頭を出すだけでなく流す）
+  play() { try { if (_gdVideoEl) { const p = _gdVideoEl.play(); p?.catch?.(() => {}); } else if (_vmPlayer) _vmPlayer.play?.(); else if (_ytPlayer && _ytPlayerReady) _ytPlayer.playVideo(); } catch (e) {} },
   pause() { try { if (_gdVideoEl) _gdVideoEl.pause(); else if (_vmPlayer) _vmPlayer.pause?.(); else if (_ytPlayer && _ytPlayerReady) _ytPlayer.pauseVideo(); } catch (e) {} },
   // 保存したループ（ドリル）を動画パネルでくり返す（v53.115）。ループ再生のバー（_ab）と同じ仕組み・同じ止め方（バーの ✕）。
   // 反転・速度は変えない（区間だけ）。動画のデータには書かない

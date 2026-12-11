@@ -780,10 +780,11 @@
     // 字幕が無ければ、先に字幕を作る（v53.209・オーナー「字幕がない場合は先に字幕をつくるようにして」）。
     // 自動ブックマークの「字幕から検出」と同じ: 聞くこと（範囲・テイスト）を全部終えてから、字幕生成を引数なし＝ボタンを押したのと同じに呼ぶ。
     // 字幕生成は解説ノートを知らない（依存は一方向）。言語を聞く・料金・失敗の知らせは字幕生成の側が出す
+    // v53.260: 字幕の有無は毎回確かめ直す（前に開いたときの控えを使わない）。確かめられなかったときも、
+    // 字幕を読みに行って「無い」と分かったら字幕を作る（オーナー「字幕ない場合は字幕つくりからはじめるように伝えたはず」。
+    // 確かめられないまま進むと「字幕が見つかりません」で止まっていた）
     let madeSub = false;
-    let sb = subsOf[id];
-    if (!sb && window._vpAiKit?.subsOf) { try { sb = subsOf[id] = await window._vpAiKit.subsOf(id); } catch (_) {} }
-    if (sb && sb.ok && !sb.labels.length) {
+    const makeSub = async () => {
       if (typeof window.vpGenSubtitle !== 'function') return say('字幕を作れませんでした');
       busy = { id, start: Date.now(), uid: u.uid, i: 0, n: ranges.length, sub: true }; delete fail[id]; render(id);
       let g = null;
@@ -792,6 +793,16 @@
       if (!g || !g.ok) { render(id); return { ok: false, skipped: !!g?.skipped, error: g?.error || '' }; }
       madeSub = true;
       if (window._vpAiKit?.subsOf) window._vpAiKit.subsOf(id).then(r => { subsOf[id] = r; render(id); }).catch(() => {});
+      return null;
+    };
+    let sb = null;
+    if (window._vpAiKit?.subsOf) { try { sb = subsOf[id] = await window._vpAiKit.subsOf(id); } catch (_) {} }
+    let tr0 = null;
+    if (sb && sb.ok && !sb.labels.length) { const r = await makeSub(); if (r) return r; }
+    else {
+      // 有無を確かめられなかった（sb が ok でない）か、あると言われたとき: 実際に読んでみて、無ければ作る
+      try { tr0 = await kit().transcript(v, gdToken); }
+      catch (e) { if (e && e.noSub) { const r = await makeSub(); if (r) return r; } }
     }
 
     const J = window.wkAiJobs, start = Date.now(), SK = u.uid + '|' + id;
@@ -801,7 +812,7 @@
     jset(); render(id); window.wkVpDrawerRefresh?.();
     const made = [], errs = []; let cost = 0;
     try {
-      let tr = await kit().transcript(v, gdToken);
+      let tr = (tr0 && tr0.text && !madeSub) ? tr0 : await kit().transcript(v, gdToken);
       // Drive は作った直後の字幕ファイルが検索にまだ出ないことがあるので、空なら一度だけ待って読み直す（自動ブックマークと同じ）
       if (madeSub && !(tr && tr.text)) { await new Promise(r => setTimeout(r, 1500)); tr = await kit().transcript(v, gdToken); }
       if (!(tr && tr.text)) throw new Error(madeSub ? '字幕は作成できました。まだ読み込めないので、もう一度「解説を作る」を押してください' : '字幕を読み込めませんでした');
@@ -984,8 +995,9 @@
       const [a, b] = lp.dataset.anLp.split('|').map(Number);
       if (!here) { window.vpOpenAt?.(id, a); return; }
       const K = DK(), ls = K.loopState?.() || {};
-      if (!loopOn) { K.loopStop?.(); kit().seek?.(a); markLoop(); return; }
-      if (ls.on && Math.abs(ls.a - a) < 0.5 && Math.abs(ls.b - b) < 0.5) K.loopStop?.(); else if (K.loop) K.loop(a, b); else kit().seek?.(a);
+      // v53.260: 頭を出すだけでなく再生も始める（オーナー「そこの頭を出すだけじゃなくて再生がはじまるように」）
+      if (!loopOn) { K.loopStop?.(); kit().seek?.(a); K.play?.(); markLoop(); return; }
+      if (ls.on && Math.abs(ls.a - a) < 0.5 && Math.abs(ls.b - b) < 0.5) K.loopStop?.(); else { if (K.loop) K.loop(a, b); else kit().seek?.(a); K.play?.(); }
       markLoop(); return;
     }
     const sv = e.target.closest('[data-an-sv]');

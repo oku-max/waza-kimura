@@ -100,7 +100,7 @@ await pg.evaluate(() => {
     return { ok: true, status: 200, json: async () => rep || { error: 'x' } };
   };
   window.__seeks = []; window._vpNoteKit.seek = s => window.__seeks.push(s);
-  window.__lp = { on: false }; Object.assign(window._vpDrillKit, { loop: (a, b) => { window.__lp = { on: true, a, b }; }, loopStop: () => { window.__lp = { on: false }; }, loopState: () => window.__lp, setRate: r => { window.__rate = r; } });
+  window.__lp = { on: false }; Object.assign(window._vpDrillKit, { loop: (a, b) => { window.__lp = { on: true, a, b }; }, loopStop: () => { window.__lp = { on: false }; }, loopState: () => window.__lp, setRate: r => { window.__rate = r; }, play: () => { window.__plays = (window.__plays || 0) + 1; } });
   window.__drill = []; window.wkDrillFromRange = (...a) => window.__drill.push(a);
 });
 const open = async id => { await pg.evaluate(id => window.openVPanel(id), id); await wait(900); };
@@ -142,6 +142,14 @@ const r2 = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: t
 const c2b = await pg.evaluate(() => window.__calls[window.__calls.length - 1]);
 ck('字幕ができたら続けて解説を作る（作った字幕を AI に渡す）', r2.ok && await calls() === 1 && /\[1:30\]/.test(c2b.transcript || '') && (await fsGet('ainote_' + B))?.note?.title === '字幕から作った', { r2, n: await calls() });
 await pg.evaluate(id => window.wkAiNoteDel(id, 'all', { yes: true }), B); await wait(150);
+await pg.evaluate(() => { delete window.__ytSubs.BBBBBBBBBBB; window.__calls.length = 0; window.__fs.delete('ainote_BBBBBBBBBBB'); window.__subCalls.length = 0; });
+// v53.260（オーナー「字幕ない場合は字幕つくりからはじめるように伝えたはず」）: 字幕の有無を確かめられなかった（ok でない）ときも、
+// 読みに行って無ければ字幕を作る。前は「字幕が見つかりません。先に「AI」の「字幕生成」で…」で止まっていた
+const kitSubs = await pg.evaluate(() => { window.__kitSubs0 = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); return true; });
+const r2c = await pg.evaluate(id => window.wkAiNoteGen(id, { all: true, silent: true }), B); await wait(200);
+await pg.evaluate(() => { window._vpAiKit.subsOf = window.__kitSubs0; });
+ck('字幕の有無を確かめられなくても、読んで無ければ字幕を作ってから解説を作る', kitSubs && r2c.ok && await pg.evaluate(() => window.__subCalls.length === 1 && window.__subCalls[0].n === 1) && (await fsGet('ainote_' + B))?.note?.title === '字幕から作った', { r2c, sub: await pg.evaluate(() => window.__subCalls) });
+await pg.evaluate(id => window.wkAiNoteDel(id, 'all', { yes: true }), B); await wait(150);
 await pg.evaluate(() => { delete window.__ytSubs.BBBBBBBBBBB; window.__calls.length = 0; window.__fsLog.length = 0; window.__fs.delete('ainote_BBBBBBBBBBB'); });
 ck('ここまで動画の中身は1文字も同じ', await vids() === before);
 
@@ -181,6 +189,7 @@ ck('判断の地図を押すと、そのパートへ（再生はしない）', a
 await pg.click(`#vp-note-${A} .an-steps [data-an-lp="90|105"]`); await wait(100);
 const l4 = await pg.evaluate(id => ({ lp: window.__lp, on: document.querySelector(`#vp-note-${id} .an-steps [data-an-lp="90|105"]`).classList.contains('on'), others: document.querySelectorAll(`#vp-note-${id} .an-rg.on`).length,
   sv: getComputedStyle(document.querySelector(`#vp-note-${id} [data-an-sv="90|105"]`)).display }), A);
+ck('ループの札を押すと再生が始まる（頭を出すだけで止まらない）', await pg.evaluate(() => window.__plays === 1), await pg.evaluate(() => window.__plays));
 ck('ループの札を押すと、その区間をくり返し再生・同じ区間の札と場面写真に印・「LOOPに保存」が出る', l4.lp.on && l4.lp.a === 90 && l4.lp.b === 105 && l4.on && l4.others === 1 && l4.sv !== 'none', l4);
 await pg.click(`#vp-note-${A} [data-an-sv="90|105"]`);
 ck('「LOOPに保存」はループのカードを開くだけ（区間と名前を渡す）', JSON.stringify(await pg.evaluate(() => window.__drill)) === JSON.stringify([['AAAAAAAAAAA', 90, 105, '腰を押さえる']]), await pg.evaluate(() => window.__drill));
@@ -191,7 +200,7 @@ await pg.click(`#vp-note-${A} [data-an-rate="0.5"]`); await wait(50);
 ck('速度 0.5×', await pg.evaluate(id => window.__rate === 0.5 && document.querySelector(`#vp-note-${id} [data-an-rate="0.5"]`).classList.contains('on'), A));
 await pg.click(`#vp-note-${A} [data-an-looptog]`); await pg.evaluate(() => { window.__seeks = []; }); await pg.click(`#vp-note-${A} .an-steps [data-an-lp="90|105"]`); await wait(80);
 const lt = await pg.evaluate(id => ({ on: window.__lp.on, seeks: window.__seeks, tog: document.querySelector(`#vp-note-${id} [data-an-looptog]`).classList.contains('on') }), A);
-ck('区間ループを切ると、札はその位置へ飛ぶだけ（くり返さない）', !lt.on && JSON.stringify(lt.seeks) === '[90]' && !lt.tog, lt);
+ck('区間ループを切ると、札はその位置から再生（くり返さない）', !lt.on && JSON.stringify(lt.seeks) === '[90]' && !lt.tog && await pg.evaluate(() => window.__plays === 2), lt);
 await pg.click(`#vp-note-${A} [data-an-looptog]`); await wait(40);
 await pg.click(`#vp-note-${A} [data-an-raw="all"]`); await wait(100);
 const rw4 = await pg.evaluate(() => { const d = document.getElementById('vp-an-raw'); return d && { ta: d.querySelector('textarea')?.value || '', meta: d.querySelector('.an-pick-hd small')?.textContent || '' }; });
