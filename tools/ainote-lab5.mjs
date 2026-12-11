@@ -141,10 +141,10 @@ ${b.win}`,
 書き方：
 ・title：章の核を一言で。20字まで。話題の名前ではなく主張にする。「です・ます」で終えない。
 ・lead：${STRICT ? 'この章の核心を1〜2文。一覧の項目の言い換えだけで書く（「意外な点」のような評価は書かない）。' : 'この章の核心・意外な点を1〜2文。'}要の語は **語** で囲む。
-・table：講師が場面（相手の動き・状況）ごとにやり方を変えて話しているときだけ、場面ごとの表にする（列は「場面 → とる形 → なぜ」）。行は講師が話した場面だけ。${STRICT ? '「なぜ」は講師が言った理由だけ。言っていなければその欄は空（""）にする。' : ''}無ければ null。by は "ai"。
+・table：講師が場面（相手の動き・状況）ごとにやり方を変えて話しているときだけ、場面ごとの表にする（列は「場面 → とる形 → なぜ」）。行は講師が話した場面だけ。${STRICT ? '「なぜ」は講師が言った理由だけ。言っていなければその欄は空（""）にする。各行の最後の欄の終わりに、その行のもとにした項目の番号を [3] の形で付ける。' : ''}無ければ null。by は "ai"。
 ・sections：${b.nSec}パート前後。1パート＝1つのまとまった教え（原則、または1つの技の流れ）。並びは理解しやすい順。
   name：そのパートの中身を、学ぶ人がそのまま実行できる言い切りで（「〜する」「〜しない」。命令形・呼びかけは使わない）。**name は、そのパートの body に書いた中身だけを言う**（body に無いことを見出しにしない）。
-  body：3〜5文の、つながった文章（箇条書きにしない）。何をするか・なぜそうなるか・間違えるとどうなるか。文と文を「だから」「そうすると」「ただし」でつなぐ。
+  body：3〜5文の、つながった文章（箇条書きにしない）。何をするか・なぜそうなるか・間違えるとどうなるか。${STRICT ? '因果（だから・ため・ので）は、一覧の項目に理由が書かれているときだけ。' : '文と文を「だから」「そうすると」「ただし」でつなぐ。'}
 ${STRICT ? `    使ってよい事実は一覧の項目だけ。各文の終わりに、その文のもとにした項目の番号を [3] や [7,8] の形で付ける。番号を付けられない文（一覧に無いこと）は書かない。
     講師が言っていない理由・前提・例え・対比・評価を足さない。{{ }} も使わない。講師が理由を言っていなければ「なぜ」は書かない。` : `    使ってよい事実は一覧と字幕にあることだけ。講師が言っていない理由・前提・例えを入れるときは、その部分を {{ }} で囲む（一覧にあることは言い換えていても囲まない）。`}
     実演・実戦の場面が材料にあれば「m:ss の場面で〜」を1文入れる（時刻は一覧からそのまま）。
@@ -155,7 +155,7 @@ ${STRICT ? `・pitfalls：種類が「失敗」「但し書き」の項目から
 ・check：問い2〜3個。答えは一覧の項目の文だけで書き、終わりに番号を付ける。理由は講師が言ったものだけ。` : `・pitfalls：「やりがちなこと → どうなるか」2〜4個（一覧の失敗・講師の注意から）。
 ・check：場面を出して理屈で答えさせる問い2〜3個。答えは理由まで。
 ・例え話はノート全体で0〜2つ。すぐ場面が浮かぶものだけ。無理に作らない。`}
-・日本語・です・ます調・やさしい言葉・1文は40字前後。説明書や論文のような硬い言い回しを避ける。カタカナ語には意味の分かる日本語を添える。講師の「私」は書かない。
+・日本語・です・ます調・やさしい言葉・1文は40字前後。説明書や論文のような硬い言い回しを避ける。${STRICT ? 'カタカナ語（技の名前）は講師の言い方のまま書き、説明を足さない。' : 'カタカナ語には意味の分かる日本語を添える。'}講師の「私」は書かない。
 ・誰が動くかは「講師」「受けの人」で書く。ただし同じ人の動きが続く文では主語をくり返さない（日本語として自然に省く）。
 ・時刻は一覧か字幕にある m:ss をそのまま写す。字幕に出てこない技・姿勢・場面を書かない。
 ・出力は JSON のみ。形は下のとおり（〔 〕は何を書くかの説明。〔 〕ごと中身に置き換える）：
@@ -174,6 +174,7 @@ ${b.text}`,
 ・ok：材料の内容と合っている（言い換えは可）。
 ・fix：主語（講師か受けの人か）・左右・上下・順序・条件・体の部位・程度（断定・強め）が材料と違う、または材料に無いこと（理由・場面・効果・評価）が入っている。from に元の文、why に問題、fix に材料の言い方に合わせて直した文を書く（材料に無い部分は外す）。
 ・drop：材料から直した文を作れないときだけ。
+← が無い項目は、下の材料の全部で確かめる（番号が無いことを理由に drop しない）。
 見出し（id が h）：そのパートの本文の中身と合っているか。合わなければ本文に合う見出しを fix に書く（20字まで・言い切り）。
 札（id が c で始まる）：ラベルがその区間の材料の中身と合っているか。合わなければ fix。
 出力は JSON のみ：{"v":[{"id":"","r":"ok|fix|drop","from":"","why":"","fix":""}]}
@@ -235,7 +236,7 @@ const log = []; let cost = 0, outTok = 0, inTok = 0;
 async function CG(prompt, mk, effort) {
   const M = MODELS[mk];
   if (MOCK) { if (process.env.LAB5_SHOW) console.error('\n────── 頼み方 ──────\n' + prompt.slice(0, 2600)); return mock(prompt, M.id); }
-  const body = { model: M.id, max_tokens: 64000, stream: true, messages: [{ role: 'user', content: prompt }] };
+  const body = { model: M.id, max_tokens: 128000, stream: true, messages: [{ role: 'user', content: prompt }] };
   if (effort) body.output_config = { effort };
   const headers = { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' };
   if (M.fallbacks) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
@@ -259,8 +260,9 @@ async function ask(step, label, prompt) {
     log.push({ step: label, model: r.used || MODELS[mk].id, effort: effort || '既定', sec: Math.round((Date.now() - t0) / 10) / 100, in: r.inT || 0, out: r.outT || 0, cost: r.cost || 0, err: r.error || '' });
     if (r.error) throw new Error(label + ': ' + r.error);
     const j = aiJson(r.text); if (j) return j;
+    try { fs.mkdirSync(outDir, { recursive: true }); fs.writeFileSync(path.join(outDir, `raw-${label}-${tr + 1}.txt`), `[出力 ${r.outT} トークン]\n` + String(r.text || '')); } catch (_) {}
   }
-  throw new Error(label + ': JSON が読めない');
+  throw new Error(label + ': JSON が読めない（返事は raw-' + label + '-*.txt に残した）');
 }
 
 // ── ⓪ 範囲（この試しは動画全体）→ ① 抜き出し（区切って同時に） ──
@@ -346,16 +348,18 @@ const checked = await Promise.all(secsIn.map(async (s, k) => {
   return out;
 }));
 // 表・よくある失敗・理解チェックもまとめて点検（同じ決まり: 直す・直せなければ消す）
-const rows0 = (draft.table && Array.isArray(draft.table.rows) ? draft.table.rows : []).map(r => (Array.isArray(r) ? r : (r && r.c) || []).map(c => stripSrc(c).text));
+const rowsIn = (draft.table && Array.isArray(draft.table.rows) ? draft.table.rows : []).map(r => (Array.isArray(r) ? r : (r && r.c) || []).map(c => stripSrc(String(c == null ? '' : c))));
+const rows0 = rowsIn.map(r => r.map(c => c.text));
+const rowSrc = rowsIn.map(r => [...new Set(r.flatMap(c => c.src))]);
 const pit0 = (Array.isArray(draft.pitfalls) ? draft.pitfalls : []).map(p => stripSrc(p));
 const chk0 = (Array.isArray(draft.check) ? draft.check : []).map(q => ({ q: stripSrc(q && q.q).text, a: stripSrc(q && q.a) }));
-const extra = [...rows0.map((r, i) => ({ id: 't' + (i + 1), text: r.join(' ／ ') })),
+const extra = [...rows0.map((r, i) => ({ id: 't' + (i + 1), text: r.join(' ／ ') + (STRICT && rowSrc[i].length ? ` ← ${rowSrc[i].join(',')}` : '') })),
   ...pit0.map((p, i) => ({ id: 'p' + (i + 1), text: p.text + (STRICT && p.src.length ? ` ← ${p.src.join(',')}` : '') })),
   ...chk0.map((q, i) => ({ id: 'q' + (i + 1), text: `問い：${q.q}　答え：${q.a.text}` + (STRICT && q.a.src.length ? ` ← ${q.a.src.join(',')}` : '') }))];
 const extraLog = [];
 let rows = rows0, pitfalls = pit0.map(p => p.text), check = chk0.map(q => ({ q: q.q, a: q.a.text }));
 if (extra.length) {
-  const citedX = [...new Set([...pit0.flatMap(p => p.src), ...chk0.flatMap(q => q.a.src)])];
+  const citedX = [...new Set([...rowSrc.flat(), ...pit0.flatMap(p => p.src), ...chk0.flatMap(q => q.a.src)])];
   const matX = STRICT ? matLines(citedX.length ? citedX : claims.map((_, i) => i + 1)) : cl;
   let ex2 = { v: [] }; try { ex2 = await ask('ck', '点検（表・失敗・問い）', PROMPTS.ck({ items: extra.map(x => `${x.id}: ${x.text}`).join('\n'), mat: matX, win: ALL })); } catch (e) { ex2 = { v: [], err: e.message }; }
   const m2 = new Map((Array.isArray(ex2.v) ? ex2.v : []).map(x => [x && x.id, x]));
