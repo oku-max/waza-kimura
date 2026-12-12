@@ -10126,6 +10126,10 @@ window.vpOpusNoteSend = async function (id) {
   if (v.pt === 'gdrive' && !gdToken) return say('Google Drive の認証が必要です。動画を一度再生してください。');
   // ポップアップを止められないよう、押した瞬間に窓だけ開いておく（読み込みが終わったらページへ）
   const win = window.open('about:blank', '_blank');
+  // 待つ間の窓が真っ白だと、何も起きていないように見えて閉じてしまう（v53.276・オーナー「ボタンを押してもアーティファクトに届かない」。
+  // v53.275 で講師の上下を映像から調べる待ち（数十秒）がこの窓を開いた後に入り、真っ白の時間が長くなった）。何をしているかを書いておく
+  const winSay = (m) => { try { if (win && !win.closed) { win.document.title = '解説ノート（Opus）へ送っています'; win.document.body.style.cssText = 'font:16px/1.7 system-ui,sans-serif;padding:24px;color:#222;background:#fff;white-space:pre-wrap'; win.document.body.textContent = m; } } catch (_) {} };
+  winSay('WAZA から字幕を読んでいます…\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。');
   let tr;
   try { tr = await _subTranscriptOf(v, gdToken); }
   catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
@@ -10139,6 +10143,7 @@ window.vpOpusNoteSend = async function (id) {
   let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
   if (v.pt === 'gdrive' && gdToken) {
     window.toast?.('解説ノート（Opus）: 講師の上下を映像から調べています（少しかかります）', 8000);
+    winSay('講師の上下を映像から調べています（少しかかります。長い動画ほど時間がかかります）…\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。');
     try {
       const u = window._firebaseCurrentUser?.();
       const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -10165,9 +10170,17 @@ window.vpOpusNoteSend = async function (id) {
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) { try { win?.close(); } catch (_) {} return say('送れませんでした（Drive にもクリップボードにも書けませんでした）'); }
-  if (win) win.location.href = OPUS_NOTE_URL; else window.open(OPUS_NOTE_URL, '_blank');
-  window.toast?.(how === 'drive' ? '解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください'
-    : '字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください', 7000);
+  // 待っている間に窓が閉じられていたら（または開けなかったら）、押して開くボタンを出す（押した操作から開くので止められない）。
+  // 前は閉じた窓にページを読ませようとして何も起きず、知らせも出なかった
+  const msgDone = how === 'drive' ? '解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください'
+    : '字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください';
+  let opened = false;
+  if (win && !win.closed) { try { win.location.href = OPUS_NOTE_URL; opened = true; } catch (_) {} }
+  if (opened) window.toast?.(msgDone, 7000);
+  else if (window.toastUndo) {
+    window.toastUndo(msgDone.replace(/。.*$/, '。'), () => window.open(OPUS_NOTE_URL, '_blank'), 'ページを開く');
+    try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 30000); } catch (_) {}
+  } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
   return { ok: true, how, pack };
 };
 // ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──

@@ -149,18 +149,31 @@ const op3v = await pg.evaluate(async () => {
     if (/googleapis\.com\/drive\/v3\/files\?q=.*P1/.test(decodeURIComponent(u))) return new Response(JSON.stringify({ files: [{ id: 'S1', name: 'v.srt' }] }), { status: 200 });
     if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [] }), { status: 200 });
     if (/\/api\/drive\?fileId=S1/.test(u)) return new Response(new TextEncoder().encode(SRT), { status: 200 });
-    if (/\/api\/ai-summary/.test(u)) { vr = JSON.parse(o.body); return new Response(JSON.stringify({ step: 'vrole', json: { instructor: '白', partner: '青', segments: [{ t: '0:00', e: '0:30', position: 'bottom', see: '仰向け' }] }, costUsd: 0.01 }), { status: 200 }); }
+    if (/\/api\/ai-summary/.test(u)) { vr = JSON.parse(o.body); waitTxt = W.document.body.textContent; if (closeIt) W.closed = true; return new Response(JSON.stringify({ step: 'vrole', json: { instructor: '白', partner: '青', segments: [{ t: '0:00', e: '0:30', position: 'bottom', see: '仰向け' }] }, costUsd: 0.01 }), { status: 200 }); }
     if (/upload\/drive\/v3\/files/.test(u)) { pack = JSON.parse((o.body instanceof Blob ? await o.body.text() : String(o.body)).match(/\{"kind":"waza-ainote-request"[\s\S]*\}(?=\s*\r?\n--)/)[0]); return new Response(JSON.stringify({ id: 'F2' }), { status: 200 }); }
     return of(u, o); };
-  const ow = window.open; window.open = () => ({ close() {}, location: {} });
+  // 開いた窓（偽物）: 待つ間に何をしているかが書かれる・終わったらページへ。2回目は待つ間に閉じられた形
+  let W, waitTxt = '', closeIt = false; const opened = [];
+  const mkW = () => { W = { closed: false, close() { this.closed = true; }, document: { title: '', body: { style: {}, textContent: '' } }, href: '' };
+    Object.defineProperty(W, 'location', { value: { set href(x) { W.href = x; } } }); return W; };
+  const ow = window.open; window.open = (u) => { if (u === 'about:blank') return mkW(); opened.push(u); return null; };
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
-  let r; try { r = await window.vpOpusNoteSend('gd-VID1'); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
+  let r, r2, href1 = '', wait1 = '', btn = null, btnTxt = '';
+  try {
+    r = await window.vpOpusNoteSend('gd-VID1'); href1 = W.href; wait1 = waitTxt;
+    closeIt = true; r2 = await window.vpOpusNoteSend('gd-VID1');
+    btn = document.querySelector('#toast .toast-undo-btn'); btnTxt = btn ? btn.textContent : ''; btn?.click();
+  } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
   window.videos.splice(window.videos.indexOf(v), 1);
-  return { ok: r && r.ok, how: r && r.how, vr: vr && { step: vr.step, src: vr.source, id: vr.gdFileId, tok: vr.accessToken }, lines: pack && pack.transcript, roles: pack && pack.roles, same: before === JSON.stringify(v), err: r && r.error };
+  return { ok: r && r.ok, how: r && r.how, vr: vr && { step: vr.step, src: vr.source, id: vr.gdFileId, tok: vr.accessToken }, lines: pack && pack.transcript, roles: pack && pack.roles, same: before === JSON.stringify(v), err: r && r.error,
+    href1, wait1, ok2: r2 && r2.ok, closedHref: W.href, btnTxt, opened };
 });
 ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師の上下を取って roles に入れる（vrole に動画の id とトークン）・字幕は1行ずつ・動画のデータは変えない（v53.275）',
   op3v.ok && op3v.how === 'drive' && op3v.vr && op3v.vr.step === 'vrole' && op3v.vr.src === 'ainote2' && op3v.vr.id === 'VID1' && op3v.vr.tok === 'tok'
   && op3v.lines === '[0:02] 一つ目\n[0:06] 二つ目' && op3v.roles && op3v.roles.src === 'video' && op3v.roles.segments[0].position === 'bottom' && op3v.roles.instructor === '白' && op3v.same, op3v);
+ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に何をしているかを書き、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
+  /講師の上下を映像から調べています/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
+  && op3v.ok2 && op3v.closedHref === '' && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
   const v = window.videos.find(x => x.id === id);
