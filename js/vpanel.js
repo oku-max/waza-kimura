@@ -10195,17 +10195,21 @@ function _opusMemoHtml(item, fid, photos) {
     : x ? `<div class="memo-sum-it">${pre || ''}${_opusInline(x)}</div>` : '';
   const lb = s => `<div class="memo-sum-lb">${e(s)}</div>`;
   const paras = s => _opusParas(s).map(p => `<div class="memo-sum-tx">${_opusInline(p)}</div>`).join('');
+  // {{…}}＝講師が言っていない AI の補足（点線の下線）・**…**＝強調（ページと同じ印）
+  const mark = s => _opusInline(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="memo-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
+  const cells = r => (Array.isArray(r) ? r : r && r.c || []).map(e);
+  const table = t => !(t && Array.isArray(t.rows) && t.rows.length) ? '' : (Array.isArray(t.cols) && t.cols.length ? `<div class="memo-sum-tx"><b>${cells(t.cols).join(' ｜ ')}</b></div>` : '') + t.rows.map(r => `<div class="memo-sum-tx">${cells(r).join(' ｜ ')}</div>`).join('');
+  const chips = arr => { const cl = (Array.isArray(arr) ? arr : []).filter(c => Array.isArray(c) && _opusSec(c[0]) != null); return cl.length ? `<div class="memo-sum-tx">${cl.map(c => `${head(c[0], c[1])}${e(c[2] || '')}`).join('&nbsp;&nbsp;')}</div>` : ''; };
   const TY = { theory: '理論', procedure: '手順', live: '実戦', drill: 'ドリル' };
   const rg = [item.a != null && item.b != null ? `${_fmtSec(item.a)}–${_fmtSec(item.b)}` : '', item.label || '', 'Opus'].filter(Boolean).join(' · ');
   L.push(`<div class="memo-sum-t" data-opus="${e(fid)}">📘 ${e(n.title || '解説（Opus）')}<span class="memo-sum-rg">${e(rg)}</span></div>`);
-  if (n.lead) L.push(`<div class="memo-sum-ov">${_opusInline(n.lead)}</div>`);
+  if (n.lead) L.push(`<div class="memo-sum-ov">${mark(n.lead)}</div>`);
+  // 立ち位置・実演の回（v53.274・オーナーが比べた参考の解説ノートと同じ）
+  if (n.who) L.push(`<div class="memo-sum-tx">${mark(n.who)}</div>`);
+  if (Array.isArray(n.runs) && n.runs.length) L.push(chips(n.runs));
+  if (/\{\{/.test(JSON.stringify(n))) L.push(`<div class="memo-sum-tx"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
   // 表（2つ以上を比べるときだけ・v53.271）: 1行ずつ「A ｜ B ｜ C」
-  const tb = n.table && Array.isArray(n.table.rows) ? n.table : null;
-  if (tb && tb.rows.length) {
-    const cells = r => (Array.isArray(r) ? r : r && r.c || []).map(e);
-    if (Array.isArray(tb.cols) && tb.cols.length) L.push(`<div class="memo-sum-tx"><b>${cells(tb.cols).join(' ｜ ')}</b></div>`);
-    tb.rows.forEach(r => L.push(`<div class="memo-sum-tx">${cells(r).join(' ｜ ')}</div>`));
-  }
+  if (n.table) L.push(table(n.table));
   const S = Array.isArray(n.sections) ? n.sections : [];
   if (n.map && S.some(x => x && x.trig)) S.forEach((x, i) => x && x.trig && L.push(`<div class="memo-sum-tx">${_opusInline(x.trig)} → ${i + 1}. ${e(x.name)}</div>`));
   S.forEach((x, i) => {
@@ -10215,6 +10219,8 @@ function _opusMemoHtml(item, fid, photos) {
     const ph = photos && photos[i];
     if (ph) L.push(`<div class="memo-sum-tx">${_thumbHtml(ph.snapId, ph.t, ph.thumb, 'block')}</div>`);
     if (x.trig) L.push(lb('使う場面') + paras(x.trig));
+    // 本文（v53.274）: 段落は \n で分かれて来る。段落の中は分けない（{{…}} の印を切らないため）
+    if (x.body) L.push(String(x.body).split(/\n+/).map(t => t.trim()).filter(Boolean).map(t => `<div class="memo-sum-tx">${mark(t)}</div>`).join('') + table(x.table));
     if (x.happened) L.push(lb('何が起きたか') + paras(x.happened));
     if (x.principle) L.push(lb('どの原則か') + paras(x.principle));
     if (x.why) L.push(lb('なぜ') + paras(x.why));
@@ -10224,8 +10230,7 @@ function _opusMemoHtml(item, fid, photos) {
     if (pts.length) L.push(lb('要点') + pts.map(y => row(y)).join(''));
     if (x.how) L.push(lb('やり方') + paras(x.how)); if (x.reps) L.push(lb('回数') + paras(x.reps)); if (x.focus) L.push(lb('意識する点') + paras(x.focus));
     // 場面の区間（v53.271・元の見本と同じ: 1〜2個・中身の分かる短いラベル）
-    const cl = (Array.isArray(x.clips) ? x.clips : []).filter(c => Array.isArray(c) && _opusSec(c[0]) != null);
-    if (cl.length) L.push(`<div class="memo-sum-tx">${cl.map(c => `${head(c[0], c[1])}${e(c[2] || '')}`).join('&nbsp;&nbsp;')}</div>`);
+    if (Array.isArray(x.clips) && x.clips.length) L.push(chips(x.clips));
     // ng は前の形が [["文",a,b],…]・今の形が ["文",a,b]（1つだけ）
     const ng = !x.ng ? [] : Array.isArray(x.ng) ? (typeof x.ng[0] === 'string' ? [x.ng] : x.ng) : [x.ng];
     if (ng.length) L.push(lb('よくある失敗') + ng.map(y => row(y, '✕ ')).join(''));
@@ -10235,6 +10240,8 @@ function _opusMemoHtml(item, fid, photos) {
   const strs = y => (Array.isArray(y) ? y : y ? [y] : []).map(z => Array.isArray(z) ? String(z[0] || '') : String(z || '')).filter(Boolean);
   const tail = (name, body) => body && L.push(`<div class="memo-sum-ch">${e(name)}</div>` + body);
   tail('全体を通しての共通点', strs(n.common).map(y => `<div class="memo-sum-it">・${_opusInline(y)}</div>`).join(''));
+  // 字幕で聞き取れていなかった所（v53.274）: 音声認識の崩れをどう読んだか
+  tail('字幕で聞き取れていなかった所', (Array.isArray(n.unk) ? n.unk : []).filter(Array.isArray).map(u => `<div class="memo-sum-it">${head(u[0])}「${e(u[1])}」→ ${e(u[2])}</div>`).join(''));
   return L.length > 1 ? '<div><br></div>' + L.join('') : '';
 }
 // v53.266 で入れた形（1行ずつの div・文の中の時刻は文字のまま）。前に入った解説を見つけて置き換えるときだけ使う

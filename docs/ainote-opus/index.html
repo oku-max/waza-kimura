@@ -72,6 +72,7 @@ ol.an-map .if{font-size:11px;color:var(--text3)}
 .chip{display:inline-flex;align-items:center;border:1.5px solid var(--blue);color:var(--blue);border-radius:999px;font:700 11px/1.4 ui-monospace,Menlo,monospace;padding:1px 9px;margin-left:6px;white-space:nowrap;vertical-align:1px}
 .an-ng{background:var(--red-soft);border-radius:8px;padding:6px 10px;margin-top:7px;font-size:12.5px}.an-ng b{color:var(--red);margin-right:6px}
 details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:5px 0}details.an-q summary{cursor:pointer;font-weight:700;font-size:12.5px}details.an-q p{margin:6px 0 2px;color:var(--text2)}
+.an-add{text-decoration:underline dotted;text-underline-offset:4px}.an-body .an-p{margin:0 0 .7em}.an-who{font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;margin:0 0 8px}.an-note{font-size:11px;color:var(--text3);margin:4px 0 8px}
 .an-clips{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:6px 0}.an-clips small{font-size:11.5px;color:var(--text2);margin:0 8px 0 4px}
 .an-tb{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:12.5px}.an-tb th,.an-tb td{border-bottom:1px solid var(--border);padding:5px 6px;text-align:left;vertical-align:top}.an-tb th{font-size:11px;color:var(--text3);font-weight:500}
 .an-ft{font-size:10.5px;color:var(--text3);margin-top:8px}
@@ -270,39 +271,34 @@ function prompt(r) {
 学ぶ人のために、要約ではなく「咀嚼した解説ノート」を作ってください。
 ${part}
 作り方：
-1. 字幕を先に最後まで読み、講師が伝えたい主張を見つける。字幕を順に区切って訳し、並べるのではない。
-2. 主張ごとに1つのパートにする（同じことを何度も言っていれば1つにまとめる）。各パートの型を決める。
-   theory＝原則や理由の説明 / procedure＝技の手順 / live＝スパーや実戦の解説 / drill＝ドリル
-3. 型に合わせて、自分の言葉で咀嚼して書く。
-   theory：name はそのパートの主張を言い切る一文。why は「なぜそうなるか」を3〜4文で言い切る。clips は説明の場面と実演・実戦の場面を1〜2個。
-   procedure：name は技の名前。trig は使う場面を1文。why は「なぜこの順番・この形か」を2〜3文。ng は代表的な失敗を1つだけ。
-     steps は3〜7個。各手順は、どちらの手・足で、相手のどこを、どちらへ、どうするかまで具体的に書く（1〜2文）。「仕掛ける」「返す」だけの中身の無い手順にしない。
-     講師が同じ技を何度か見せているときは、いちばん分かりやすい1回の実演を選び、steps の区間はその1回の中から時間の順に取る（区間が前後に飛ばない）。ほかの回で言っている大事な点は、その手順の文に入れる。
-   live：why に何が起きたか → どの原則が出ているかを2〜3文。clips に場面を1〜2個。
-   drill：how（やり方）・reps（回数）・focus（意識する点）をそれぞれ1〜2文。
+1. 字幕を先に最後まで読み、この範囲の流れ（技なら仕掛け → 相手の反応 → 対応 → 仕上げ、考え方の説明なら1つずつの原則）をつかむ。字幕を順に区切って訳し、並べるのではない。
+2. 講師が同じ技を何度か実演しているときは、その回ごとに runs に入れる（「1回目：全体の流れ」「2回目：細かいポイント」のように、その回で何を見せているかが分かる名前）。
+3. 流れの1段階、または原則1つを1つのパートにする（3〜7個）。どの回で言ったことでも、同じ段階の話は同じパートにまとめる。
+   name はそのパートで何をするか・何が大事かを言い切る見出し（番号は付けない）。
+   body は、その段階でどちらの手・足で相手のどこを、どちらへ、どうするか、そしてなぜそうするのかを、講師の言葉をもとに咀嚼して書く。2〜6文。話の切れ目で改行（\\n）して段落に分ける。
+   講師が「こうすると失敗する」と言っていれば、その理由と一緒に body に入れ、ng にも区間つきで入れる。
+   2つ以上の場合分け（相手の手の位置によって変える等）があるときだけ、そのパートに table（列2〜3・行2〜4・短い言葉）。
+   clips はそのパートを見せる場面を2〜5個。ほかの回の同じ場面も入れてよい（ラベルに「2回目の〜」）。
 4. ノート全体に1回だけ付けるもの:
-   procedure が中心なら common（全体を通しての共通点・1行ずつ・3〜4つ）。
+   who（この動画の立ち位置: 講師が上か下か・相手は何をしているか。字幕から読み取れるときだけ1文）。
    技が「前の技を防がれたら次」という順で並ぶ章なら map を true にし、各パートの trig に「使う場面（相手の反応）」を書く。
-   2つ以上のやり方・場面を比べると分かりやすいときだけ table（列2〜3・行2〜4・短い言葉）。
+   unk: 字幕は音声認識なので崩れていることがある。崩れていて読み替えた所（技の名前の聞き違い等）と、読み取れずノートに使わなかった所を、時刻・字幕の文字・どう読んだか で並べる。
 
 守ること：
 ・日本語。技名はカタカナで統一。道場の先輩が横で話すような、やわらかい言い切りで書く。
-・字幕の文を訳して写さない。「講師は〜と言っている」「〜と強調している」「字幕では」のような、字幕や講師の発言の紹介を書かない。内容そのものを言い切る。
-・講師が言っていないことを講師の発言にしない。
-・文の中に時刻を書かない。時刻は shot・steps・clips・ng の時刻の欄にだけ、字幕にある時刻を行頭の m:ss の形のまま写す。
-・例え話はノート全体で0〜2つ。読んですぐ場面が浮かぶものだけ。
-・長くしすぎない。本文全体は範囲1分あたり200字前後を目安にする。ただし手順の具体さは削らない。
-・区間（clips・steps・ng）は5〜60秒。clips のラベルは中身が分かる10字以内の言葉。
+・講師が言っていないことを講師の発言にしない。講師が言っていない補足（理由の説明・言い換え・例え）を足すときは、その部分を {{…}} で囲む（画面で印を付けて区別する）。補足は全体で0〜3か所・読んですぐ分かるものだけ。
+・文の中に時刻を書かない。時刻は shot・clips・ng・runs・unk の時刻の欄にだけ、字幕にある時刻を行頭の m:ss の形のまま写す。
+・区間（clips・ng・runs）は字幕の行の時刻から取る。clips のラベルは中身が分かる10字以内の言葉。
+・lead では、いちばん大事な語を **…** で囲んでよい（2か所まで）。
 ・出力は次の JSON のみ（前置き・コードフェンスなし）：
-{"title":"章の核心を一言で","lead":"章全体の核心を2〜3文で","map":false,
- "table":{"cols":["列の名前"],"rows":[["セル"]]},
- "sections":[{"type":"theory|procedure|live|drill","name":"主張の一文／技の名前","trig":"使う場面（procedure・map のとき）","shot":"m:ss",
-   "why":"なぜそうなるか・なぜこの順番か",
-   "steps":[["手順の短い文","m:ss","m:ss"]],
-   "ng":["よくある失敗を1文","m:ss","m:ss"],
+{"title":"章の核心を一言で（言い切り・20字前後）","lead":"どんな場面で何をする技・考え方か、核心を2〜3文で","who":"立ち位置を1文","map":false,
+ "runs":[["m:ss","m:ss","1回目：全体の流れ"]],
+ "sections":[{"name":"このパートの見出し","trig":"使う場面（map のときだけ）","shot":"m:ss",
+   "body":"段落1\\n段落2",
+   "table":{"cols":["列の名前"],"rows":[["セル"]]},
    "clips":[["m:ss","m:ss","ラベル"]],
-   "how":"（drill）やり方","reps":"（drill）回数","focus":"（drill）意識する点"}],
- "common":["全体を通しての共通点を1行"]}
+   "ng":[["講師が挙げた失敗","m:ss","m:ss"]]}],
+ "unk":[["m:ss","字幕の文字","どう読んだか"]]}
 使わない欄は省いてよい。
 
 ${pre ? `【範囲の前】（読むだけ・書かない）
@@ -380,6 +376,10 @@ const TYPES = { theory: '理論', procedure: '手順', live: '実戦', drill: '�
 const tt = x => Array.isArray(x) ? [String(x[0] || ''), x[1] ? String(x[1]) : '', x[2] ? String(x[2]) : ''] : [String(x || ''), '', ''];
 const span = (a, b) => a ? (b && b !== a ? `${a}–${b}` : a) : '';
 const chip = (a, b) => span(a, b) ? `<span class="chip">${esc(span(a, b))}</span>` : '';
+// 本文の印: {{…}}＝講師が言っていない AI の補足（点線の下線）・**…**＝強調。段落は \n
+const rich = t => esc(t).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="an-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
+const bodyHTML = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(p => `<p class="an-p">${rich(p)}</p>`).join('');
+const plainText = t => String(t || '').replace(/\{\{([\s\S]+?)\}\}/g, '$1').replace(/\*\*([\s\S]+?)\*\*/g, '$1');
 // ng は前の形が [["文",a,b],…]・今の形が ["文",a,b]（1つだけ）
 const ngList = x => !x ? [] : Array.isArray(x) ? (typeof x[0] === 'string' ? [x] : x) : [x];
 const clipsHTML = c => Array.isArray(c) && c.length ? `<div class="an-clips">${c.map(x => Array.isArray(x) ? `${chip(x[0], x[1])}<small>${esc(x[2] || '')}</small>` : '').join('')}</div>` : '';
@@ -389,17 +389,21 @@ function noteHTML(n) {
   const S = n.sections || [];
   const map = n.map && S.some(s => s.trig) ? `<h4 class="lbx">判断の地図</h4><ol class="an-map">${S.map(s => `<li><span class="if">${esc(s.trig || '')}</span><b>${esc(s.name)}</b></li>`).join('')}</ol>` : '';
   const li = (arr, tag) => `<${tag}>${arr.map(x => { const [a, b, c] = tt(x); return `<li><span>${esc(a)}</span>${chip(b, c)}</li>`; }).join('')}</${tag}>`;
-  return `<h3>${esc(n.title)}</h3>${n.lead ? `<div class="an-ld">${esc(n.lead)}</div>` : ''}${tableHTML(n.table)}${map}` + S.map((s, i) => `<div class="an-sec">
+  const runs = Array.isArray(n.runs) && n.runs.length ? `<div class="an-clips an-runs">${n.runs.map(x => Array.isArray(x) ? `${chip(x[0], x[1])}<small>${esc(x[2] || '')}</small>` : '').join('')}</div>` : '';
+  const hasAdd = /\{\{/.test(JSON.stringify(n));
+  const unk = Array.isArray(n.unk) && n.unk.length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><p class="an-note">字幕は音声認識です。崩れていた所をこう読みました。動画で確かめてください。</p><table class="an-tb">${n.unk.map(u => Array.isArray(u) ? `<tr><td>${esc(u[0])}</td><td>${esc(u[1])}</td><td>${esc(u[2])}</td></tr>` : '').join('')}</table></div>` : '';
+  return `<h3>${esc(n.title)}</h3>${n.lead ? `<div class="an-ld">${rich(n.lead)}</div>` : ''}${n.who ? `<div class="an-who">${rich(n.who)}</div>` : ''}${runs}${hasAdd ? '<p class="an-note"><span class="an-add">点線の下線</span>は、講師が言っていない AI の補足です。</p>' : ''}${tableHTML(n.table)}${map}` + S.map((s, i) => `<div class="an-sec">
     <h4 class="st">${i + 1}. ${esc(s.name)}<span class="tp">${esc(TYPES[s.type] || s.type || '')}</span>${s.shot ? chip(s.shot) : ''}</h4>
     ${s.trig ? `<div class="an-when"><b>使う場面</b><span>${esc(s.trig)}</span></div>` : ''}
     ${s.happened ? `<div class="an-why"><b>何が起きたか</b>${esc(s.happened)}</div>` : ''}${s.principle ? `<div class="an-why"><b>どの原則か</b>${esc(s.principle)}</div>` : ''}
+    ${s.body ? `<div class="an-body">${bodyHTML(s.body)}</div>` : ''}${s.body ? tableHTML(s.table) : ''}
     ${s.why ? `<div class="an-why"><b>なぜ</b>${paras(s.why)}</div>` : ''}
     ${s.steps && s.steps.length ? li(s.steps, 'ol') : ''}${s.points && s.points.length ? li(s.points, 'ul') : ''}
     ${s.how ? `<p><b>やり方</b> ${esc(s.how)}</p>` : ''}${s.reps ? `<p><b>回数</b> ${esc(s.reps)}</p>` : ''}${s.focus ? `<p><b>意識する点</b> ${esc(s.focus)}</p>` : ''}
     ${clipsHTML(s.clips)}
     ${ngList(s.ng).map(x => { const [a, b, c] = tt(x); return `<div class="an-ng"><b>よくある失敗</b><span>${esc(a)}</span>${chip(b, c)}</div>`; }).join('')}
     </div>`).join('')
-    + (strs(n.common).length ? `<div class="an-sec"><h4 class="st">全体を通しての共通点</h4><ul>${strs(n.common).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
+    + (strs(n.common).length ? `<div class="an-sec"><h4 class="st">全体を通しての共通点</h4><ul>${strs(n.common).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '') + unk;
 }
 function render() {
   if (!notes.length) { $('out').hidden = true; return; }
@@ -412,7 +416,9 @@ function render() {
   try { localStorage.setItem('opusnote:last', JSON.stringify({ P: P && { title: P.title, vid: P.vid }, notes })); } catch (_) {}
 }
 function plain(n, r) {
-  const L = [`■ ${n.title || ''}`, `（${(P && P.title) || ''}・${r.label}・Opus で作成）`, '', n.lead || ''];
+  const L = [`■ ${n.title || ''}`, `（${(P && P.title) || ''}・${r.label}・Opus で作成）`, '', plainText(n.lead || '')];
+  if (n.who) L.push(plainText(n.who));
+  (n.runs || []).forEach(x => Array.isArray(x) && L.push(`▶ ${span(x[0], x[1])} ${x[2] || ''}`));
   const S = n.sections || [];
   if (n.map && S.some(s => s.trig)) { L.push('', '【判断の地図】'); S.forEach((s, i) => s.trig && L.push(`${s.trig} → ${i + 1}. ${s.name}`)); }
   const ln = x => { const [a, b, c] = tt(x); return a + (span(b, c) ? `（${span(b, c)}）` : ''); };
@@ -420,6 +426,7 @@ function plain(n, r) {
     L.push('', `【${i + 1}. ${s.name}】${TYPES[s.type] ? '（' + TYPES[s.type] + '）' : ''}${s.shot ? '　代表の場面 ' + s.shot : ''}`);
     if (s.trig) L.push(`使う場面：${s.trig}`);
     if (s.happened) L.push(`何が起きたか：${s.happened}`); if (s.principle) L.push(`どの原則か：${s.principle}`);
+    if (s.body) L.push(plainText(s.body)); if (s.body && s.table && Array.isArray(s.table.rows)) [s.table.cols || [], ...s.table.rows].forEach(r => { const c = Array.isArray(r) ? r : r && r.c || []; if (c.length) L.push(c.join('｜')); });
     if (s.why) L.push(`なぜ：${s.why}`);
     (s.steps || []).forEach((x, k) => L.push(`${k + 1}. ${ln(x)}`)); (s.points || []).forEach(x => L.push(`・${ln(x)}`));
     if (s.how) L.push(`やり方：${s.how}`); if (s.reps) L.push(`回数：${s.reps}`); if (s.focus) L.push(`意識する点：${s.focus}`);
@@ -428,6 +435,7 @@ function plain(n, r) {
   });
   if (n.table && Array.isArray(n.table.rows) && n.table.rows.length) { L.splice(4, 0, '', ...[n.table.cols || [], ...n.table.rows].map(r => (Array.isArray(r) ? r : r && r.c || []).join('｜')).filter(Boolean)); }
   if (strs(n.common).length) L.push('', '【全体を通しての共通点】', ...strs(n.common).map(x => '・' + x));
+  if (Array.isArray(n.unk) && n.unk.length) { L.push('', '【字幕で聞き取れていなかった所】'); n.unk.forEach(u => Array.isArray(u) && L.push(`${u[0]}　${u[1]} → ${u[2]}`)); }
   return L.join('\n');
 }
 const plainAll = () => notes.filter(x => x.note).map(x => plain(x.note, x.r)).join('\n\n――――――――\n\n');

@@ -1946,6 +1946,7 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .memo-sum-ov{margin:2px 0 10px;font-size:1.02em;font-weight:600;line-height:1.75;color:var(--text)}
 /* 解説ノート（Opus）の本文（v53.267）: 1〜2文ずつの段落・小さな見出し（なぜ・要点…）・区間のくり返しの札 */
 .memo-sum-tx{margin:2px 0 9px;line-height:1.8}
+.memo-add{text-decoration:underline dotted;text-underline-offset:3px}
 .memo-sum-lb{margin:12px 0 3px;font-size:.78em;font-weight:800;color:var(--text3);letter-spacing:.04em}
 .memo-sum-ch+.memo-sum-lb,.memo-sum-ch+.memo-sum-tx{margin-top:6px}
 .ts-link.ts-loop{color:#1d7a4a;background:#e3f5ea;border-color:#9bd3b2}
