@@ -75,6 +75,7 @@ ol.an-map .if{font-size:11px;color:var(--text3)}
 .chip small{font-weight:400;color:var(--text)}
 .chip::before{content:"";flex:none;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
 .an-ngbox{background:var(--red-soft);border-radius:10px;padding:12px 14px!important;border-top:none!important;margin-top:12px}.an-ngbox h4.st{color:var(--red)}
+.an-why-fail{margin-top:6px;font-size:12px;color:var(--text2);font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .an-ngl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0}.an-ngl .chip{min-height:26px;padding:1px 10px}
 .an-ld{background:var(--blue-soft)!important}.an-ld .an-p{margin:0 0 .4em}.an-ld .an-p:last-child{margin:0}
 .an-ng{background:var(--red-soft);border-radius:8px;padding:6px 10px;margin-top:7px;font-size:12.5px}.an-ng b{color:var(--red);margin-right:6px}
@@ -308,15 +309,18 @@ $('go').addEventListener('click', async () => {
   // 範囲ごとに1回（範囲の中は区切らない・段を分けない）。失敗しても自動で頼み直さない
   for (let i = 0; i < rs.length && !stopMsg; i++) {
     const r = rs[i], lab = rs.length > 1 ? `（${i + 1}/${rs.length}）${r.label}` : r.label, text = prompt(r), t0 = Date.now();
+    // 失敗したときに何が起きたかを出すための記録（表示だけ・動き方は変えない）: 届いた文字数・書き始めた時刻
+    let got = 0, first = 0;
+    const why = (extra) => { const sec = Math.round((Date.now() - t0) / 1000); return `経過 ${sec}秒・届いていた文字 ${extra && extra.chars != null ? extra.chars : got}文字・書き始め ${first ? Math.round((first - t0) / 1000) + '秒後' : '書き始める前'}・渡した文 ${text.length}文字${extra && extra.kind ? '・エラーの種類 ' + extra.kind : ''}${extra && extra.msg ? '（' + extra.msg + '）' : ''}${extra && extra.trunc != null ? '・途中で切れた印 ' + (extra.trunc ? 'あり' : 'なし') : ''}`; };
     busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
     $('stop').onclick = () => ctl.abort();
     try {
       const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
-        onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
+        onText: ({ text }) => { got = text.length; if (!first) first = Date.now(); const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
       const sec = Math.round((Date.now() - t0) / 1000);
       const note = parseJson(res.text);
       if (!note || !Array.isArray(note.sections)) {   // 読めなければ保存しない（WAZA にも送らない）
-        notes.push({ r, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', raw: res.text });
+        notes.push({ r, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', info: why({ chars: res.text.length, trunc: !!res.truncated }), raw: res.text });
       } else {
         const it = { r, note, fmt: 2, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
           sec, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha, dur: Number(P.dur) || 0 };
@@ -326,10 +330,12 @@ $('go').addEventListener('click', async () => {
       render();
     } catch (e) {
       const c = e && e.code;
+      const info = why({ chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: c || '不明', msg: e && e.message ? String(e.message).slice(0, 200) : '' });
+      console.warn('[opusnote] 失敗:', info, e);
       if (ctl.signal.aborted) stopMsg = 'やめました。';
       else if (c === 'not_granted') stopMsg = 'Claude に頼む許可がありません。';
-      else if (c === 'rate_limited') stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。';
-      else { notes.push({ r, err: (c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。' : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。') + 'この範囲だけ、あとでもう一度作ってください。' }); render(); }
+      else if (c === 'rate_limited') stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。（' + info + '）';
+      else { notes.push({ r, err: (c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。' : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。') + 'この範囲だけ、あとでもう一度作ってください。', info, raw: e && typeof e.text === 'string' ? e.text : '' }); render(); }
     }
   }
   busy = false; sumDraw();
@@ -385,7 +391,7 @@ function render() {
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><span class="fz"><button id="fzm" class="btn" type="button" aria-label="文字を小さく">A−</button><b id="fzv"></b><button id="fzp" class="btn" type="button" aria-label="文字を大きく">A＋</button></span><p id="cpMsg" class="msg"></p></div><div class="an">`
     + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
       + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
-        : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
+        : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}${x.info ? `<div class="an-why-fail">${esc(x.info)}</div>` : ''}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes: notes.map(x => ({ note: x.note, model: x.model, sec: x.sec, err: x.err })) }, null, 1));
   $('fzm').onclick = () => fzStep(-1); $('fzp').onclick = () => fzStep(1); fzApply();

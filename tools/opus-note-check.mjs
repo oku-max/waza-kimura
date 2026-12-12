@@ -90,10 +90,10 @@ const NOTE = {
   unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
-const runPage = async ({ packText, resp, act }) => {
+const runPage = async ({ packText, resp, act, fail }) => {
   const p2 = await ctx.newPage();
   p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
-  await p2.addInitScript(({ packText, resp }) => {
+  await p2.addInitScript(({ packText, resp, fail }) => {
     window.__calls = []; window.__made = [];
     const mcp = { callTool: async (srv, tool, args) => {
       if (tool === 'search_files') return { payload: { files: [{ id: 'Q1' }] } };
@@ -102,9 +102,11 @@ const runPage = async ({ packText, resp, act }) => {
       throw { code: 'x' };
     } };
     const sample = async (input, opts) => { window.__calls.push({ input, opts: { model: opts.model, effort: opts.effort, modelTier: opts.modelTier, cache: opts.cache } });
-      opts.onText && opts.onText({ text: resp, delta: resp }); return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
+      opts.onText && opts.onText({ text: resp, delta: resp });
+      if (fail) { await new Promise(r => setTimeout(r, 1100)); throw { code: fail, message: 'the connection was lost — try again', text: resp }; }
+      return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
-  }, { packText, resp });
+  }, { packText, resp, fail });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
   await p2.waitForFunction(() => document.getElementById('pickSc').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
   if (act) { await act(p2); await p2.waitForTimeout(100); }
@@ -143,6 +145,10 @@ const mr = ar.made.map(m => { try { return JSON.parse(m.textContent).items[0]; }
 ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下だけ',
   ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5)) && sameAsFile(ar.calls[1].input, R2, trR(70, 232)), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
 ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブに書く', mr.length === 2 && mr[0].a === 0 && mr[0].b === 5 && mr[0].label === '始まり' && mr[1].a === 70 && mr[1].b === 232, mr.map(x => x && [x.a, x.b, x.label]));
+// ⑭ 失敗したら、経過秒数・届いていた文字数・書き始め・エラーの種類を画面に出す（表示だけ・ドライブには書かない・自動で頼み直さない）
+const fl = await runPage({ packText: req.clip, resp: '{"title":"途中', fail: 'upstream_error' });
+ck('⑭ 失敗したら「経過 N秒・届いていた文字 N文字・書き始め・渡した文・エラーの種類」を画面に出す・ドライブに書かない・頼み直さない',
+  fl.calls.length === 1 && fl.made.length === 0 && /経過 \d+秒・届いていた文字 12文字・書き始め 0秒後・渡した文 \d+文字・エラーの種類 upstream_error（the connection was lost — try again）/.test(fl.out), fl.out.slice(60, 400));
 const noTpl = await runPage({ packText: JSON.stringify(Object.assign({}, pack, { prompt: undefined })), resp: '{}' });
 ck('② 頼み方の文が入っていない依頼では作れない（自分の文で代わりに頼まない）', !noTpl.goOk && noTpl.calls.length === 0 && /頼み方の文がありません/.test(noTpl.pick), noTpl.pick);
 const pageSrc = fs.readFileSync(path.join(ROOT, 'docs/ainote-opus/index.html'), 'utf8');
