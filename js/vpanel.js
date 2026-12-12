@@ -5265,6 +5265,21 @@ async function _asrGenerateAndSave(ctx) {
   const base   = String(meta?.name || '').replace(/\.[^.]+$/, '');
   if (!parent || !base) throw new Error('動画の保存先フォルダを取得できませんでした');
 
+  // ボタンから作るとき（一括でないとき）、頼んだ言語の字幕がもうあれば、書き起こしを頼む前に上書きしてよいか聞く
+  // （v53.279・オーナー「すでに字幕が作ってあるトラックでもう一回字幕生成をしたときは、上書きして作ってもいいかを聞いて、はいなら作り直せるように」）。
+  // 前は書き起こしが終わって保存する時に初めて聞いていた（書き起こしの料金がかかった後）。
+  // 「はい」と答えたら保存の時にもう一度は聞かない（preOk）。「いいえ」なら書き起こしを頼まない。
+  let preOk = false;
+  if (!preset) {
+    const already = await _gdFindSubtitleFiles(fileId, gdToken).catch(() => []);
+    const want0   = (subLang && subLang !== 'orig') ? subLang : '';
+    const same    = want0 ? already.find(f => f && _subLangNorm(f.lang) === _subLangNorm(want0)) : already[0];
+    if (same) {
+      if (!confirm(`「${same.name}」はすでにあります。\n上書きして作り直しますか？`)) return { ok: false, skipped: true, target: same.name };
+      preOk = true;
+    }
+  }
+
   // 一括処理で「すでに字幕があるものは飛ばす」が指定されている時は、依頼する前に判定する。
   // ASRは依頼した時点で課金されるので、保存時の重複チェックでは遅い
   // （作り直さないつもりでも毎回書き起こし代がかかってしまう）。
@@ -5339,7 +5354,7 @@ async function _asrGenerateAndSave(ctx) {
     }
     if (startD.elFailed) console.warn('[asr] ElevenLabs で書き起こせず AssemblyAI で作りました:', startD.elFailed);
     // ElevenLabs で作れず AssemblyAI に切り替えたことを画面にも出す（v53.278・オーナー「なんでElevenLabsになってないんだよ」。前はコンソールだけで、黙って聞き間違いの多い字幕が保存された）
-    // v53.279: 利用枠（クレジット）切れは日本語で言う（2026-12-12 実測: 残り 0 で断られていた）。終わった後の結果の枠にも残す（elNote）
+    // v53.280: 利用枠（クレジット）切れは日本語で言う（2026-12-12 実測: 残り 0 で断られていた）。終わった後の結果の枠にも残す（elNote）
     const elWhy = startD.elFailed ? (startD.elQuota ? 'ElevenLabs の利用枠（クレジット）が残っていません' : String(startD.elFailed).slice(0, 160)) : '';
     if (startD.elFailed) window.toast?.('字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ' + elWhy + '）', 15000);
     elNote = startD.elFailed
@@ -5393,7 +5408,7 @@ async function _asrGenerateAndSave(ctx) {
       // そうでなければ、おまけは黙って残す（確認を出さない）。
       if (preset)      { if (preset.existing !== 'replace') return { skipped: true }; }
       else if (!ask)   { return { kept: true }; }
-      else if (!confirm(`「${name}」（${_langLabel(lg)}の字幕）はすでにあります。\n上書きして作り直しますか？`)) {
+      else if (!preOk && !confirm(`「${name}」（${_langLabel(lg)}の字幕）はすでにあります。\n上書きして作り直しますか？`)) {
         return { skipped: true };
       }
     }

@@ -2882,7 +2882,7 @@
         return `Subtitles created: ${name} / ${min} min audio · $${usd} / ${sec}s` + tail;
       }],
     [/^書き起こしに失敗しました（(.+)）$/, 'The transcription failed ($1)'],
-    // ElevenLabs が失敗して前の音声認識で作ったときの知らせ（v53.279。ファイル名は訳さない）
+    // ElevenLabs が失敗して前の音声認識で作ったときの知らせ（v53.280。ファイル名は訳さない）
     [/^(⚠️ )?ElevenLabs で書き起こせなかったため、前の音声認識（AssemblyAI）で作りました。聞き取りの精度が下がります。理由: (.+?)(?: ／ 字幕: (.+))?$/,
       (m, pre, why, names) => `${pre || ''}ElevenLabs could not transcribe this, so the previous speech recognition (AssemblyAI) was used. Accuracy will be lower. Reason: `
         + (why === 'ElevenLabs の利用枠（クレジット）が残っていません' ? 'no ElevenLabs credits remaining' : why)

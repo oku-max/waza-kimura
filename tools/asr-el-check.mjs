@@ -81,7 +81,7 @@ elMode = 'empty'; s = await start(EENV);
 ck('空の書き起こしも失敗として AssemblyAI へ', s.d.id === 'aai-1' && /空/.test(s.d.elFailed || ''), s.d);
 ck('ふつうの失敗には利用枠切れの印を付けない', s.d.elQuota === false, s.d);
 elMode = 'quota'; s = await start(EENV, { elTerms: ['ラッソー', 'デラヒーバ'] });
-ck('利用枠切れ: AssemblyAI で作り、印（elQuota）と理由を返す（画面が黙らずに知らせる・v53.279）', s.d.id === 'aai-1' && s.d.elQuota === true && /quota/i.test(s.d.elFailed || ''), s.d);
+ck('利用枠切れ: AssemblyAI で作り、印（elQuota）と理由を返す（画面が黙らずに知らせる・v53.280）', s.d.id === 'aai-1' && s.d.elQuota === true && /quota/i.test(s.d.elFailed || ''), s.d);
 ck('利用枠切れ: 語を外して ElevenLabs に頼み直さない（1回だけ呼ぶ）', hosts().filter(h => h === 'api.elevenlabs.io').length === 1, hosts());
 {
   const vp = (await import('fs')).readFileSync(new URL('../js/vpanel.js', import.meta.url), 'utf8');

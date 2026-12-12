@@ -2244,7 +2244,7 @@ async function handleAsrStart(request, env) {
       console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
       if (!env.ASSEMBLYAI_API_KEY) return el;
       const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
-      // elQuota: ElevenLabs の利用枠（クレジット）切れ。画面はこれを見て、黙らずに知らせる（v53.279。
+      // elQuota: ElevenLabs の利用枠（クレジット）切れ。画面はこれを見て、黙らずに知らせる（v53.280。
       // 2026-12-11〜12、枠が 0 のまま2本が AssemblyAI で作られ、画面には何も出ていなかった）
       return Object.assign(r.data, { elFailed: [el.error, el.detail].filter(Boolean).join('：').slice(0, 300), elQuota: !!el.quota });
     });
