@@ -2281,6 +2281,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '📘 解説ノート（Opus）をメモに入れました（#件）':'📘 Added Study notes (Opus) to the memo (#)',   // v53.266
     'この範囲の中身: 手順#割・原則#割': 'Content of this range: #0% technique, #0% concepts',
     '聞き直しが終わりました（直し #件）':'Re-check finished (# fixes)','字幕を読めませんでした（HTTP #）':'Could not read the subtitles (HTTP #)',
     '講師の主張（#件）':'Instructor’s claims (#)',

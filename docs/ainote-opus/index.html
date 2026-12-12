@@ -80,7 +80,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 <body>
 <main>
 <section class="card">
-  <div class="hd"><b>📖 解説ノート（Opus）</b><small>WAZA の動画パネルの ⚙ → AI →「解説ノート（Opus）」で送った動画を読み込みます。Claude のプラン（サブスク）の Opus で作ります。API は使いません。</small></div>
+  <div class="hd"><b>📖 解説ノート（Opus）</b><small>WAZA の動画パネルの ⚙ → AI →「解説ノート（Opus）」で送った動画を読み込みます。Claude のプラン（サブスク）の Opus で作ります。API は使いません。できた解説はドライブ経由で WAZA に送られ、その動画のメモの最後に入ります（今のメモは消しません）。</small></div>
   <div class="sc">
     <div class="lb">動画</div>
     <div id="vid" class="vid"><small>まだ読み込んでいません。</small></div>
@@ -311,7 +311,10 @@ $('go').addEventListener('click', async () => {
         const note = parseJson(res.text);
         if (!note || !Array.isArray(note.sections)) { notes.push({ r, err: res.truncated ? '返事が途中で切れました。範囲を短くして作り直してください。' : '返事を読めませんでした。', raw: res.text }); render(); break; }
         const used = res.modelApplied && typeof res.modelApplied === 'object' ? (res.modelApplied.model || JSON.stringify(res.modelApplied)) : (res.modelApplied || '');
-        notes.push({ r, note, model: used, sec: Math.round((Date.now() - t1) / 1000) }); render(); break;
+        const it = { r, note, model: used, sec: Math.round((Date.now() - t1) / 1000) };
+        notes.push(it); render();
+        it.sent = await sendToWaza(r, note, used);   // WAZA のメモに入るよう、ドライブに1件ずつ書く（v53.266）
+        render(); break;
       } catch (e) {
         const c = e && e.code;
         if (ctl.signal.aborted) { stopMsg = 'やめました。'; break; }
@@ -327,6 +330,17 @@ $('go').addEventListener('click', async () => {
   render();
   } finally { busy = false; sumDraw(); }
 });
+// 作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
+// WAZA は動画パネルを開いたとき・画面に戻ったときにこれを探し、その動画のメモの最後に足す（今のメモは消さない）
+const safeId = x => String(x || '').replace(/[^\w-]/g, '_').slice(0, 120);
+async function sendToWaza(r, note, model) {
+  if (!P || !P.vid || !mcp) return { ok: false, why: P && P.vid ? 'Drive に書けません' : 'WAZA から送った動画ではありません' };
+  const pack = { kind: 'waza-ainote-result', v: 1, at: new Date().toISOString(), vid: P.vid, title: P.title || '', items: [{ a: r.a, b: r.b, label: r.label, model, note }] };
+  try {
+    await mcp.callTool('Google Drive', 'create_file', { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true });
+    return { ok: true };
+  } catch (e) { return { ok: false, why: mcpWhy(e) }; }
+}
 function busyShow(h) { const b = $('busy'); b.hidden = !h; b.className = h ? 'busy' : ''; b.innerHTML = h; }
 
 // ── 表示（WAZA の「解説」の欄と同じ見た目）とコピー ──
@@ -353,7 +367,7 @@ function render() {
   $('out').hidden = false;
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">WAZA のノート用にコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><p id="cpMsg" class="msg"></p></div><div class="an">`
     + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
-      + (x.note ? noteHTML(x.note) + `<div class="an-ft">Opus（${esc(x.model || 'モデル不明')}）・${x.sec}秒</div>` : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}</div>`) + `</div>`).join('') + `</div>`;
+      + (x.note ? noteHTML(x.note) + `<div class="an-ft">Opus（${esc(x.model || 'モデル不明')}）・${x.sec}秒${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）。下のコピーで貼ってください</b>`) : ''}</div>` : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}</div>`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes }, null, 1));
   try { localStorage.setItem('opusnote:last', JSON.stringify({ P: P && { title: P.title, vid: P.vid }, notes })); } catch (_) {}

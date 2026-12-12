@@ -137,6 +137,47 @@ const up = op3.calls.filter(c => c[0] !== 'list');
 ck('③ 解説ノート（Opus）へ送る: Drive に「WAZA_解説ノート依頼.json」をマイドライブ直下に1つ作り、2回目は同じファイルに上書き（v53.265）',
   op3.h1 === 'drive' && op3.h2 === 'drive' && up.length === 2 && up[0][0] === 'POST' && up[0][2] && up[0][3] && up[0][4] && up[1][0] === 'PATCH' && /files\/F1$/.test(up[1][1]) && up[1][4]
   && op3.calls.filter(c => c[0] === 'list').every(c => /name='WAZA_解説ノート依頼\.json' and 'root' in parents and trashed=false/.test(c[1])), op3);
+// 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
+const op4 = await pg.evaluate(async id => {
+  const v = window.videos.find(x => x.id === id);
+  const memo0 = v.memo, has0 = Object.prototype.hasOwnProperty.call(v, 'memo'), el0 = document.getElementById('vp-memo-' + id)?.innerHTML;
+  const note = { title: '両肩をフレームする', lead: '片方だけだと回られる。', sections: [{ type: 'procedure', name: '両肩のフレーム', why: '回転で抜けられる', steps: [['前腕で片方の肩', '0:36', '0:45']], ng: [['膝に当てる', '1:56', '2:02']] }] };
+  const pack = vid => JSON.stringify({ kind: 'waza-ainote-result', v: 1, vid, title: 't', items: [{ a: 36, b: 120, label: '両肩', model: 'claude-opus-5-5', note }] });
+  const files = [{ id: 'R1', name: 'WAZA_解説ノート結果_' + id + '_1.json' }, { id: 'R2', name: 'WAZA_解説ノート結果_ほかの動画_2.json' }];
+  const calls = [];
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) { calls.push('list'); return new Response(JSON.stringify({ files }), { status: 200 }); }
+    if (/files\/R1\?alt=media/.test(u)) { calls.push('get R1'); return new Response(pack(id), { status: 200 }); }
+    if (/files\/R2\?alt=media/.test(u)) { calls.push('get R2'); return new Response(pack('ほかの動画'), { status: 200 }); }
+    if (/files\/R1\?fields/.test(u) && o.method === 'PATCH') { calls.push('rename ' + JSON.parse(o.body).name); return new Response('{}', { status: 200 }); }
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const res = {};
+  try {
+    // A) リッチなメモ
+    const orig = '<div>元のメモ <a class="ts-link" contenteditable="false" data-sec="5">▶ 0:05</a></div><div>2行目</div>';
+    v.memo = orig; const el = document.getElementById('vp-memo-' + id); if (el) el.innerHTML = orig;
+    const r1 = await window.vpOpusNoteImport(id), r2 = await window.vpOpusNoteImport(id);
+    res.a = { r1, r2, keep: v.memo.startsWith(orig), n: (v.memo.match(/data-opus="R1"/g) || []).length, other: /data-opus="R2"/.test(v.memo),
+      ts: /data-sec="36"/.test(v.memo) && /data-sec="116"/.test(v.memo), txt: /両肩をフレームする/.test(v.memo) && /前腕で片方の肩/.test(v.memo), el: !!el && el.innerHTML.includes('data-opus="R1"') };
+    // B) プレーンテキストのメモ（表示と同じ HTML に直してから足す・元の文と時刻のリンクは残る）
+    v.memo = '元のメモ\n[0:30] 2行目';
+    const r3 = await window.vpOpusNoteImport(id);
+    res.b = { r3, keep: /^元のメモ<br>/.test(v.memo) && /data-sec="30"/.test(v.memo) && /2行目/.test(v.memo), n: (v.memo.match(/data-opus="R1"/g) || []).length };
+    // C) メモに入力中は入れない
+    v.memo = 'X'; if (el) { el.innerHTML = 'X'; el.focus(); }
+    const r4 = await window.vpOpusNoteImport(id);
+    res.c = { r4, memo: v.memo };
+    el && el.blur();
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk;
+    if (has0) v.memo = memo0; else delete v.memo;   // ⑦（動画のデータを書かない）の比べのため、試しで変えたメモを元に戻す
+    const el1 = document.getElementById('vp-memo-' + id); if (el1 && el0 != null) el1.innerHTML = el0; }
+  res.calls = calls; return res;
+}, ID);
+ck('③ 解説ノート（Opus）の結果: 元のメモの最後に足す（元のメモは1文字も変えない）・時刻はリンク・ほかの動画の分は入れない・同じファイルは二度入れない・取り込んだら名前の頭に「取込済_」（v53.266）',
+  op4.a.r1.added === 1 && op4.a.r2.added === 0 && op4.a.keep && op4.a.n === 1 && !op4.a.other && op4.a.ts && op4.a.txt && op4.a.el && op4.calls.includes('rename 取込済_WAZA_解説ノート結果_' + ID + '_1.json'), op4);
+ck('③ 解説ノート（Opus）の結果: プレーンテキストのメモも元の文と時刻のリンクを残して最後に足す（v53.266）', op4.b.r3.added === 1 && op4.b.keep && op4.b.n === 1, op4.b);
+ck('③ 解説ノート（Opus）の結果: メモに入力中は入れない（v53.266）', op4.c.r4.skipped && op4.c.memo === 'X', op4.c);
 
 console.log('── ④ 確かめられないとき・ログインしていないとき・オーナーでないとき ──');
 await pg.evaluate(() => { window.__subsSave = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); });

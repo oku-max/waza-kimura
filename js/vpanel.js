@@ -2560,6 +2560,7 @@ export function openVPanel(id) {
     _initMemoEditor(vid, vd?.memo||'');
     window.wkMemoSumUi?.(vid);   // 要約の見出しの開閉・⋯（v53.001。メモの中身は変えない）
     window.wkAiNoteMount?.(vid);   // 解説ノート（v53.200）
+    setTimeout(() => window.vpOpusNoteImport?.(vid), 600);   // 解説ノート（Opus）の結果をメモに取り込む（v53.266・オーナーだけ）
     if (window.initSnapshotSection) {
       window.initSnapshotSection(vid, document.getElementById('vp-snap-section-' + vid));
     }
@@ -10102,6 +10103,82 @@ window.vpOpusNoteSend = async function (id) {
     : '字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください', 7000);
   return { ok: true, how, pack };
 };
+// ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──
+// 解説ノート（Opus）のページは、作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
+// 動画パネルを開いたとき・WAZA の画面に戻ってきたとき、その動画の分を探して、メモの最後に足す。
+// 【データ】書くのは v.memo だけ・**今のメモの最後に足すだけ**（今のメモは消さない・書き換えない。プレーンテキストのメモは表示と同じ形の HTML に直してから足す）。
+//   同じファイルを二度入れないよう、足した部分に data-opus="<ファイルid>" の印を付け、メモにその印があれば入れない（印はメモと一緒に全端末に届く）。
+//   入れたファイルは名前の頭に「取込済_」を付ける（Drive に書くのは名前だけ・消さない）。メモに入力中は入れない（次に開いた・戻ったとき）。
+// 2026-12-07 の「AI にはメモに一切触らせない」（v53.199）の例外。オーナーがこの1つだけをメモに入れると決めた。
+const OPUS_RESULT_PREFIX = 'WAZA_解説ノート結果_';
+const _opusBusy = new Set();
+const _opusKey = id => String(id || '').replace(/[^\w-]/g, '_').slice(0, 120);
+function _opusSec(x) { const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/); return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; }
+// 解説（ページが返す形: title・lead・map・sections[{type,name,trig,why,steps,points,ng,check,…}]）→ メモに足す HTML
+function _opusMemoHtml(item, fid) {
+  const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const n = item && item.note || {}; const L = [];
+  const ts = x => { const t = _opusSec(x); return t == null ? '' : ' ' + _tsLinkHtml(t, _fmtSec(t)); };
+  const line = x => Array.isArray(x) ? e(x[0]) + ts(x[1]) : x && typeof x === 'object' ? e(x.text) + ts(x.t) : e(x);
+  const TY = { theory: '理論', procedure: '手順', live: '実戦', drill: 'ドリル' };
+  L.push(`<div class="memo-opus-h" data-opus="${e(fid)}"><b>📘 ${e(n.title || '解説（Opus）')}</b>${item.label ? `（${e(item.label)}）` : ''}</div>`);
+  if (n.lead) L.push(`<div>${e(n.lead)}</div>`);
+  const S = Array.isArray(n.sections) ? n.sections : [];
+  if (n.map && S.some(x => x && x.trig)) { L.push('<div><b>判断の地図</b></div>'); S.forEach((x, i) => x && x.trig && L.push(`<div>${e(x.trig)} → ${i + 1}. ${e(x.name)}</div>`)); }
+  S.forEach((x, i) => {
+    if (!x || typeof x !== 'object') return;
+    L.push(`<div><b>${i + 1}. ${e(x.name)}</b>${TY[x.type] ? `（${TY[x.type]}）` : ''}${ts(x.shot)}</div>`);
+    if (x.trig) L.push(`<div>使う場面：${e(x.trig)}</div>`);
+    if (x.happened) L.push(`<div>何が起きたか：${e(x.happened)}</div>`);
+    if (x.principle) L.push(`<div>どの原則か：${e(x.principle)}</div>`);
+    if (x.why) L.push(`<div>なぜ：${e(x.why)}</div>`);
+    (Array.isArray(x.steps) ? x.steps : []).forEach((y, k) => L.push(`<div>${k + 1}. ${line(y)}</div>`));
+    (Array.isArray(x.points) ? x.points : []).forEach(y => L.push(`<div>・${line(y)}</div>`));
+    if (x.how) L.push(`<div>やり方：${e(x.how)}</div>`); if (x.reps) L.push(`<div>回数：${e(x.reps)}</div>`); if (x.focus) L.push(`<div>意識する点：${e(x.focus)}</div>`);
+    (Array.isArray(x.ng) ? x.ng : x.ng ? [x.ng] : []).forEach(y => L.push(`<div>✕ ${line(y)}</div>`));
+    (Array.isArray(x.check) ? x.check : []).forEach(q => q && L.push(`<div>Q. ${e(q.q)}</div><div>A. ${e(q.a)}</div>`));
+  });
+  return L.length > 1 ? '<div><br></div>' + L.join('') : '';
+}
+window.vpOpusNoteImport = async function (id) {
+  if (!id || _opusBusy.has(id) || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
+  const v = (window.videos || []).find(x => x.id === id); if (!v) return { ok: false, skipped: true };
+  const token = window.getDriveTokenIfAvailable?.(); if (!token) return { ok: false, skipped: true };
+  const el = document.getElementById('vp-memo-' + id);
+  if (el && el.contains(document.activeElement)) return { ok: false, skipped: true };   // 入力中は入れない（次に開いた・戻ったとき）
+  _opusBusy.add(id);
+  try {
+    const H = { Authorization: `Bearer ${token}` };
+    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime`, { headers: H });
+    if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
+    const mine = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'));
+    let added = 0;
+    for (const f of mine) {
+      if (String(v.memo || '').includes(`data-opus="${f.id}"`)) continue;   // もう入っている
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`, { headers: H });
+      if (!r.ok) continue;
+      let pack = null; try { pack = JSON.parse(await r.text()); } catch (_) {}
+      if (!pack || pack.kind !== 'waza-ainote-result' || pack.vid !== id) continue;
+      const html = (Array.isArray(pack.items) ? pack.items : []).map(it => _opusMemoHtml(it, f.id)).filter(Boolean).join('');
+      if (!html) continue;
+      const cur = document.getElementById('vp-memo-' + id);
+      if (cur && cur.contains(document.activeElement)) break;
+      // 今のメモの最後に足す（今のメモは消さない）。プレーンテキストのメモは表示と同じ HTML に直してから
+      v.memo = _memoToHtml(v.memo || '') + html;
+      if (cur) { cur.insertAdjacentHTML('beforeend', html); _bindTsLinks(cur); }
+      autoSaveVp(id);
+      added++;
+      // 入れたファイルは名前の頭に「取込済_」（名前だけ・消さない。印があるので名前を変えられなくても二度は入らない）
+      fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + f.name }) }).catch(() => {});
+    }
+    if (added) window.toast?.(`📘 解説ノート（Opus）をメモに入れました（${added}件）`, 6000);
+    return { ok: true, added };
+  } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  finally { _opusBusy.delete(id); }
+};
+// ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId); });
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),
