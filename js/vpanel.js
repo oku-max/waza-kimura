@@ -10284,8 +10284,13 @@ function _opusMemoHtml(item, fid, photos) {
   // {{…}}＝講師が言っていない AI の補足（点線の下線）・**…**＝強調（ページと同じ印）
   const mark = s => _opusInline(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="memo-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
   const cells = r => (Array.isArray(r) ? r : r && r.c || []).map(e);
-  const table = t => !(t && Array.isArray(t.rows) && t.rows.length) ? '' : (Array.isArray(t.cols) && t.cols.length ? `<div class="memo-sum-tx"><b>${cells(t.cols).join(' ｜ ')}</b></div>` : '') + t.rows.map(r => `<div class="memo-sum-tx">${cells(r).join(' ｜ ')}</div>`).join('');
-  const chips = arr => { const cl = (Array.isArray(arr) ? arr : []).filter(c => Array.isArray(c) && _opusSec(c[0]) != null); return cl.length ? `<div class="memo-sum-tx">${cl.map(c => `${head(c[0], c[1])}${e(c[2] || '')}`).join('&nbsp;&nbsp;')}</div>` : ''; };
+  // 表（2026-12-12・オーナー「これなんだよ、表のつもり？」）: 前は1行ずつ「A ｜ B」の文で並べていた。本物の表にする。
+  // 見出しと一緒に開閉するよう、表は .memo-sum-tx の箱1つの中に入れる（メモの直下の子1つ）
+  const table = t => !(t && Array.isArray(t.rows) && t.rows.length) ? '' : `<div class="memo-sum-tx"><table class="memo-tbl">`
+    + (Array.isArray(t.cols) && t.cols.length ? `<thead><tr>${cells(t.cols).map(c => `<th>${c}</th>`).join('')}</tr></thead>` : '')
+    + `<tbody>${t.rows.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // 場面の区間は1つずつ改行（2026-12-12・オーナー「毎回改行しろ」。前は1行に続けて並べていた）
+  const chips = arr => (Array.isArray(arr) ? arr : []).filter(c => Array.isArray(c) && _opusSec(c[0]) != null).map(c => `<div class="memo-sum-tx memo-clip">${head(c[0], c[1])}${e(c[2] || '')}</div>`).join('');
   const TY = { theory: '理論', procedure: '手順', live: '実戦', drill: 'ドリル' };
   const rg = [item.a != null && item.b != null ? `${_fmtSec(item.a)}–${_fmtSec(item.b)}` : '', item.label || '', 'Opus'].filter(Boolean).join(' · ');
   L.push(`<div class="memo-sum-t" data-opus="${e(fid)}">📘 ${e(n.title || '解説（Opus）')}<span class="memo-sum-rg">${e(rg)}</span></div>`);
@@ -10294,7 +10299,7 @@ function _opusMemoHtml(item, fid, photos) {
   if (n.who) L.push(`<div class="memo-sum-tx">${mark(n.who)}</div>`);
   if (Array.isArray(n.runs) && n.runs.length) L.push(chips(n.runs));
   if (/\{\{/.test(JSON.stringify(n))) L.push(`<div class="memo-sum-tx"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
-  // 表（2つ以上を比べるときだけ・v53.271）: 1行ずつ「A ｜ B ｜ C」
+  // 表（2つ以上を比べるときだけ・v53.271）
   if (n.table) L.push(table(n.table));
   const S = Array.isArray(n.sections) ? n.sections : [];
   if (n.map && S.some(x => x && x.trig)) S.forEach((x, i) => x && x.trig && L.push(`<div class="memo-sum-tx">${_opusInline(x.trig)} → ${i + 1}. ${e(x.name)}</div>`));
@@ -10454,12 +10459,56 @@ async function _opusShots(id, token) {
   }
 }
 const _opusWait = ms => new Promise(r => setTimeout(r, ms));
-window._vpOpusKit = { html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots };   // 検査で使う
+// 前に入った解説ノート（Opus）の、表と場面の区間の見た目だけを今の形に直す（2026-12-12・オーナー「表のつもり？」「毎回改行しろ」）。
+// 対象は題（.memo-sum-t[data-opus]）から次の題までの、AI が入れた行（.memo-sum-tx）だけ。文字は1文字も消さない・変えない（並べ方だけ）:
+//   ① 「A ｜ B」の行が続く所 → 本物の表（先頭が <b> だけの行は見出しの行）。リンク・写真のある行は対象にしない
+//   ② 1行に並んだ場面の区間（行の頭が時刻の札・札と札のあいだが「&nbsp;&nbsp;」）→ 札ごとに1行
+// 何か直したら true
+function _opusUpgradeOld(root) {
+  let ch = false, inOpus = false;
+  const kids = [...root.children];
+  const isTblRow = el => el.matches('.memo-sum-tx') && !el.querySelector('table, a, img') && / ｜ /.test(el.textContent)
+    && (el.children.length === 0 || (el.children.length === 1 && el.firstElementChild.tagName === 'B' && el.firstElementChild.textContent === el.textContent));
+  for (let i = 0; i < kids.length; i++) {
+    const el = kids[i];
+    if (el.matches('.memo-sum-t')) { inOpus = !!el.dataset.opus; continue; }
+    if (!inOpus || el.parentNode !== root) continue;
+    if (isTblRow(el)) {
+      const run = [el]; while (i + 1 < kids.length && isTblRow(kids[i + 1])) run.push(kids[++i]);
+      const cell = (s, tag) => `<${tag}>${s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</${tag}>`;
+      const row = (x, tag) => `<tr>${x.textContent.split(' ｜ ').map(s => cell(s, tag)).join('')}</tr>`;
+      const hd = run[0].children.length === 1 ? run.shift() : null;
+      if (!run.length) continue;
+      const box = document.createElement('div'); box.className = 'memo-sum-tx';
+      box.innerHTML = `<table class="memo-tbl">${hd ? `<thead>${row(hd, 'th')}</thead>` : ''}<tbody>${run.map(x => row(x, 'td')).join('')}</tbody></table>`;
+      (hd || run[0]).before(box); (hd ? [hd, ...run] : run).forEach(x => x.remove()); ch = true; continue;
+    }
+    if (el.matches('.memo-sum-tx') && !el.classList.contains('memo-clip')) {
+      const nodes = [...el.childNodes]; const links = nodes.filter(n => n.nodeType === 1 && n.matches('a.ts-link'));
+      if (links.length < 2 || nodes[0] !== links[0]) continue;
+      // 札の前の文字が「&nbsp;&nbsp;」で終わっていること（前の形の区切り）。段落の中の時刻は対象にしない
+      if (!links.slice(1).every(a => { const p = a.previousSibling; return p && p.nodeType === 3 && /  $/.test(p.textContent); })) continue;
+      const lines = []; nodes.forEach(n => { if (n.nodeType === 1 && n.matches('a.ts-link')) lines.push([]); lines[lines.length - 1].push(n); });
+      lines.forEach(ns => { const d = document.createElement('div'); d.className = 'memo-sum-tx memo-clip';
+        const last = ns[ns.length - 1]; if (last && last.nodeType === 3) last.textContent = last.textContent.replace(/ +$/, '');
+        ns.forEach(n => d.appendChild(n)); el.before(d); });
+      el.remove(); ch = true;
+    }
+  }
+  return ch;
+}
+window._vpOpusKit = { html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld };   // 検査で使う
 window.vpOpusNoteImport = async function (id) {
   if (!id || _opusBusy.has(id) || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
   const v = (window.videos || []).find(x => x.id === id); if (!v) return { ok: false, skipped: true };
   const box0 = document.createElement('div'); box0.innerHTML = _memoToHtml(v.memo || '');
-  const olds = [...new Set([...box0.querySelectorAll(':scope > .memo-opus-h[data-opus]')].map(x => x.dataset.opus))];
+  // 前に入った解説の表・場面の区間の見た目を今の形に（文字は変えない・Drive は要らない）。パネルが開いていて入力中でないときだけ
+  { const cur0 = document.getElementById('vp-memo-' + id);
+    if (window.openVPanelId === id && cur0 && !cur0.contains(document.activeElement) && _opusUpgradeOld(box0)) {
+      v.memo = box0.innerHTML; cur0.innerHTML = v.memo; _bindTsLinks(cur0); autoSaveVp(id);
+      window.toast?.('📘 解説ノート（Opus）の表と場面の区間を見やすい形に直しました（文字は変えていません）', 6000);
+    } }
+  const olds =[...new Set([...box0.querySelectorAll(':scope > .memo-opus-h[data-opus]')].map(x => x.dataset.opus))];
   const token = window.getDriveTokenIfAvailable?.();
   if (!token) {   // 黙って何もしないと、なぜ前の形のままか分からない
     if (olds.length) window.toast?.('📘 解説ノート（Opus）を新しい形に直すには、Google ドライブの認証が要ります（動画を一度再生すると出る「Googleで認証」から）', 8000);

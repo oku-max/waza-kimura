@@ -1947,6 +1947,11 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 /* 解説ノート（Opus）の本文（v53.267）: 1〜2文ずつの段落・小さな見出し（なぜ・要点…）・区間のくり返しの札 */
 .memo-sum-tx{margin:2px 0 9px;line-height:1.8}
 .memo-add{text-decoration:underline dotted;text-underline-offset:3px}
+/* 解説ノート（Opus）の表（2026-12-12。前は「A ｜ B」の文だった） */
+.memo-sum-tx.memo-clip{margin:0 0 4px}
+.memo-tbl{border-collapse:collapse;width:100%;font-size:.95em;line-height:1.6}
+.memo-tbl th,.memo-tbl td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+.memo-tbl th{background:var(--surface2);font-weight:700;color:var(--text2)}
 .memo-sum-lb{margin:12px 0 3px;font-size:.78em;font-weight:800;color:var(--text3);letter-spacing:.04em}
 .memo-sum-ch+.memo-sum-lb,.memo-sum-ch+.memo-sum-tx{margin-top:6px}
 .ts-link.ts-loop{color:#1d7a4a;background:#e3f5ea;border-color:#9bd3b2}

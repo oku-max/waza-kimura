@@ -217,7 +217,7 @@ const op4 = await pg.evaluate(async id => {
       const d = document.createElement('div'); d.innerHTML = h; const T = d.textContent;
       const heads = [...d.querySelectorAll('.memo-sum-ch')].map(x => x.textContent);
       res.a.v71 = { heads, ok: !!d.querySelector('a.ts-loop[data-sec="60"][data-end="80"]') && /膝を開く/.test(T) && !!d.querySelector('a.ts-loop[data-sec="120"][data-end="130"]')
-        && !!d.querySelector('a.ts-loop[data-sec="90"][data-end="100"]') && /✕ 失敗の文/.test(T) && /相手 ｜ 閉め方/.test(T) && /上を回る ｜ 膝を肩へ/.test(T)
+        && !!d.querySelector('a.ts-loop[data-sec="90"][data-end="100"]') && /✕ 失敗の文/.test(T) && [...d.querySelectorAll('table.memo-tbl th')].map(x => x.textContent).join('|') === '相手|閉め方' && [...d.querySelectorAll('table.memo-tbl td')].map(x => x.textContent).join('|') === '上を回る|膝を肩へ' && !/｜/.test(T)
         && heads.includes('講師が挙げた失敗') && /✕ 間違い2/.test(T) && heads.includes('理解チェック') && /Q\. 問い/.test(T) && heads.includes('全体を通しての共通点') && /・共通1/.test(T) }; }
     // 参考の解説ノートと同じ形（v53.274）: 立ち位置・実演の回・本文の段落・AI の補足の印・パートの表・場面の区間2つ以上・講師が挙げた失敗・字幕の読み替え
     { const h = window._vpOpusKit.html({ a: 0, b: 232, note: { title: 'T', lead: '**抜かずに**返す。', who: '講師が下', runs: [['0:01', '1:21', '1回目：全体の流れ']],
@@ -229,10 +229,24 @@ const op4 = await pg.evaluate(async id => {
       const heads = [...d.querySelectorAll('.memo-sum-ch')].map(x => x.textContent);
       const tx = [...d.querySelectorAll('.memo-sum-tx')].map(x => x.textContent);
       res.a.v74 = { heads, tx, ok: !!d.querySelector('b') && /講師が下/.test(T) && !!d.querySelector('a.ts-loop[data-sec="1"][data-end="81"]') && /1回目：全体の流れ/.test(T)
-        && [...d.querySelectorAll('span.memo-add')].some(x => x.textContent === '寄せると届く。') && tx.includes('右手で袖口。') && /膝の上 ｜ 袖口/.test(T)
-        && !!d.querySelector('a.ts-loop[data-sec="97"][data-end="101"]') && !!d.querySelector('a.ts-loop[data-sec="26"][data-end="54"]') && /✕ 全部抜く/.test(T)
+        && [...d.querySelectorAll('span.memo-add')].some(x => x.textContent === '寄せると届く。') && tx.includes('右手で袖口。') && [...d.querySelectorAll('table.memo-tbl td')].map(x => x.textContent).join('|') === '膝の上|袖口'
+        && !!d.querySelector('a.ts-loop[data-sec="97"][data-end="101"]') && !!d.querySelector('a.ts-loop[data-sec="26"][data-end="54"]') && [...d.querySelectorAll('.memo-clip')].filter(x => x.querySelectorAll('a.ts-loop').length === 1).length === 3 && /✕ 全部抜く/.test(T)
         && heads.includes('字幕で聞き取れていなかった所') && /「十四歩左足」→ 重要なのは左足/.test(T) && /点線の下線/.test(T) && !/\{\{|\*\*/.test(T)
         && heads.includes('講師が挙げた失敗') && !!d.querySelector('a.ts-loop[data-sec="164"][data-end="177"]') && /✕ 掴んだまま返す/.test(T) && heads.includes('理解チェック') && /Q\. なぜ抜かない？A\. 抜きにくいから/.test(T) }; }
+    // 前の形の表（「A ｜ B」の行）と1行に並んだ場面の区間を、文字を変えずに今の形に直す（2026-12-12）
+    { const L = (a, b) => `<a class="ts-link ts-loop" contenteditable="false" data-sec="${a}" data-end="${b}">↻ x</a>`;
+      const old = `<div>自分のメモ A ｜ B</div><div class="memo-sum-t" data-opus="F9">📘 題</div><div class="memo-sum-tx"><b>手 ｜ 右手</b></div><div class="memo-sum-tx">膝の上 ｜ 袖口</div><div class="memo-sum-tx">襟 ｜ 肘</div>`
+        + `<div class="memo-sum-tx">${L(1, 5)}&nbsp;一つ目&nbsp;&nbsp;${L(6, 9)}&nbsp;二つ目</div><div class="memo-sum-tx">段落 ${L(3, 4)} と ${L(7, 8)} の話。</div>`;
+      const d = document.createElement('div'); d.innerHTML = old; const T0 = d.textContent.replace(/[\s\u00a0｜]/g, '');
+      const ch = window._vpOpusKit.upgrade(d); const ch2 = window._vpOpusKit.upgrade(d);
+      const cl = [...d.querySelectorAll('.memo-clip')].map(x => x.textContent.trim());
+      res.a.upg = { ch, ch2, cl, html: d.innerHTML.slice(0, 600), ok: ch && !ch2
+        && [...d.querySelectorAll('table.memo-tbl th')].map(x => x.textContent).join('|') === '手|右手'
+        && [...d.querySelectorAll('table.memo-tbl td')].map(x => x.textContent).join('|') === '膝の上|袖口|襟|肘'
+        && cl.length === 2 && cl[0] === '↻ x\u00a0一つ目' && cl[1] === '↻ x\u00a0二つ目'
+        && d.firstElementChild.textContent === '自分のメモ A ｜ B' && !d.firstElementChild.querySelector('table')
+        && [...d.children].some(x => /^段落 ↻ x と ↻ x の話。$/.test(x.textContent) && !x.classList.contains('memo-clip'))
+        && d.textContent.replace(/[\s\u00a0｜]/g, '') === T0 }; }
     // D) v53.266 の形で入っている解説（作ったときのまま）は新しい形に置き換える。前のメモはそのまま
     { const item = { a: 36, b: 120, label: '両肩', note };
       const v1 = window._vpOpusKit.htmlV1(item, 'R1');
@@ -292,6 +306,7 @@ ck('③ 解説ノート（Opus）の結果: 前の要約と同じ部品（題・
 ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押すと止まる（v53.267）', op4.a.click?.ok, op4.a.click);
 ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
 ck('③ 解説ノート（Opus）の結果: 元の見本と同じ形（場面の区間・失敗は1つ・表・全体の共通点）をメモに入れる（v53.271。失敗の一覧・理解チェックは v53.272 で外し v53.275 で戻した）', op4.a.v71?.ok, op4.a.v71);
+ck('③ 解説ノート（Opus）: 前の形の表（「A ｜ B」）と1行に並んだ場面の区間を、文字を変えずに表・1行ずつに直す・解説の外と段落は触らない・2回目は何もしない（2026-12-12）', op4.a.upg?.ok, op4.a.upg);
 ck('③ 解説ノート（Opus）の結果: 参考の解説ノートと同じ形（立ち位置・実演の回・段落・AI の補足の印・パートの表・場面の区間・失敗・字幕の読み替え）でメモに入る（v53.274）', op4.a.v74?.ok, op4.a.v74);
 ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
 ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);
