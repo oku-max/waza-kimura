@@ -1100,6 +1100,7 @@
     '区間ループ中':'Looping section','表示中':'Shown',
     '⭐ お気に入りに追加':'⭐ Added to favorites','お気に入りを解除':'Unfavorited',
     // ── メモ書式ボタンのヘルプ ──
+    '✎ 編集':'✎ Edit','✔ 完了':'✔ Done','メモを編集する':'Edit memo','編集を終える':'Finish editing',
     '各ボタンの説明':'About each button','メモ書式ボタンの説明':'Memo formatting buttons',
     'AI要約':'AI summary','スナップショット':'Snapshot',
     '💬 一言':'💬 Brief','🌳 分岐':'🌳 Branches',

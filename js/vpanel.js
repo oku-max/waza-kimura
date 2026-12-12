@@ -2348,6 +2348,7 @@ export function openVPanel(id) {
   } else {
     history.pushState({ vpanel: id }, '');
   }
+  if (_memoEditId && _memoEditId !== id) _memoEditId = null;   // ほかの動画を開いたら閲覧モードから（v53.273）
   window.openVPanelId = id;
   // 続きから再生する位置（0 なら最初から）。設定OFF・冒頭すぎ・見終わりでは 0 になる。
   // 記録後に動画が差し替わって短くなっている場合に備え、既知の長さでクランプする
@@ -2549,10 +2550,10 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
-          <div class="vp-memo" id="vp-memo-${vid}" contenteditable="true"
+          <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"
             onblur="vpSaveMemo('${vid}')"
             oninput="clearTimeout(this._t);this._t=setTimeout(()=>vpSaveMemo('${vid}'),800)"></div>
         </div>
@@ -2877,6 +2878,7 @@ window.vpToggleMirror = function () {
 };
 
 export function closeVPanel() {
+  if (_memoEditId) { try { window.vpMemoEdit(_memoEditId, false); } catch (_) {} _memoEditId = null; }
   try {
     _vpNoteFocus(false);
     _vpMemoFocus(false);
@@ -8583,11 +8585,14 @@ export function vpSetShare(id, val, el) {
 
 // メモはリッチテキスト（HTML）として保存。
 // vp-memo は contenteditable div（VPanel）または textarea（yt-search 等）の両方がある。
+// メモの欄が div（書式つき）か textarea（yt-search の古い形）か。編集できるかどうか（isContentEditable）では見分けない：
+// 閲覧モード（v53.273）の div は編集できないが、中身は div の HTML のまま。textarea と取り違えると el.value（無い）を読んでしまう
+const _memoIsDiv = el => !!el && el.tagName !== 'TEXTAREA';
 export function vpSaveMemo(id) {
   const v = (window.videos||[]).find(v => v.id===id); if (!v) return;
   const el = document.getElementById('vp-memo-' + id);
   if (!el) return;
-  if (el.isContentEditable) {
+  if (_memoIsDiv(el)) {
     const html = el.innerHTML.trim();
     // テキストもタイムスタンプも画像も無ければ空に正規化（<br>だけ等を残さない）
     // 画像だけのメモ（再生位置が取れない時に貼った等）を空で上書きしない
@@ -8809,7 +8814,7 @@ window._snapRowText = function(videoId, snapId) {
 // 書き換えるのはその行のサムネの後ろ〜改行まで（欄の外に入っていた文字もまとめて点線の欄に入れ直す）
 window._onSnapMemoEdit = function(videoId, snapId, text) {
   const el = document.getElementById('vp-memo-' + videoId);
-  if (!el || !el.isContentEditable) return;
+  if (!_memoIsDiv(el)) return;
   const img = _shotImg(el, snapId);
   if (!img) return;                                  // この画像の行が無ければ何もしない（勝手に足さない）
   const seg = _shotSeg(img);
@@ -8896,9 +8901,39 @@ async function _captureGdFrame(sec, videoEl) {
 }
 
 // メモ欄を初期化（HTML流し込み + リンクbind）
+// ── メモの閲覧モード／編集モード（v53.273・オーナー「メモは閲覧モードと編集モードでわけて」）──
+// 開いたときは閲覧モード（欄を押しても書き込みにならない・キーボードが出ない・書式の道具は出さない）。
+// 「✎ 編集」で編集モード（今までと同じ）・「✔ 完了」で閲覧モードに戻る（戻るときに今の中身を保存＝欄を離れたときと同じ）。
+// ⏱・🖼・写真をメモに は書き込む操作なので、押すと編集モードになる。
+// モードは画面の中だけ（保存しない・メモの中身に何も足さない）。パネルを閉じる・ほかの動画を開くと閲覧モードから。
+let _memoEditId = null;
+function _memoEditBtn(id) {
+  const on = _memoEditId === id;
+  return `<button id="vp-memo-edit-${id}" class="vp-memo-edit-btn${on ? ' on' : ''}" onclick="vpMemoEditToggle('${id}')" title="${on ? '編集を終える' : 'メモを編集する'}">${on ? '✔ 完了' : '✎ 編集'}</button>`;
+}
+function _memoModeApply(id) {
+  const el = document.getElementById('vp-memo-' + id);
+  if (!el || el.tagName === 'TEXTAREA') return;
+  const on = _memoEditId === id;
+  el.contentEditable = on ? 'true' : 'false';
+  el.closest('.vp-row')?.querySelector('.vp-memo-stickyhead')?.classList.toggle('vp-memo-ed', on);
+  const b = document.getElementById('vp-memo-edit-' + id);
+  if (b) { b.classList.toggle('on', on); b.textContent = on ? '✔ 完了' : '✎ 編集'; b.title = on ? '編集を終える' : 'メモを編集する'; }
+}
+window.vpMemoEdit = function (id, on) {
+  const el = document.getElementById('vp-memo-' + id);
+  if (!on && _memoEditId === id && el) { clearTimeout(el._t); el._t = null; vpSaveMemo(id); }   // 打っている途中の分を保存してから閉じる
+  _memoEditId = on ? id : (_memoEditId === id ? null : _memoEditId);
+  _memoModeApply(id);
+  if (on && el) { window.wkVpFoldOpen?.('memo'); }
+  if (!on && el && document.activeElement === el) { try { el.blur(); } catch (_) {} }
+};
+window.vpMemoEditToggle = id => window.vpMemoEdit(id, _memoEditId !== id);
+window.vpMemoEditing = id => _memoEditId === id;
 function _initMemoEditor(id, memo) {
   const el = document.getElementById('vp-memo-' + id);
   if (!el) return;
+  _memoModeApply(id);
   try { el.innerHTML = _memoToHtml(memo||''); _bindTsLinks(el); }
   catch(e) { console.warn('[memoInit]', e); el.textContent = memo||''; }
   _bindMemoImagePaste(el, id);
@@ -9198,12 +9233,12 @@ window.vpMemoRedo = function(id) {
 window.vpMemoClear = function(id) {
   const el = document.getElementById('vp-memo-' + id);
   if (!el) return;
-  const isEmpty = el.isContentEditable
+  const isEmpty = _memoIsDiv(el)
     ? (el.textContent.trim() === '' && !/ts-link/.test(el.innerHTML))
     : (el.value.trim() === '');
   if (isEmpty) return;
   if (!confirm('このメモを全て削除しますか？')) return;
-  if (el.isContentEditable) el.innerHTML = '';
+  if (_memoIsDiv(el)) el.innerHTML = '';
   else el.value = '';
   vpSaveMemo(id);
 };
@@ -9406,6 +9441,7 @@ function _pickImageFile() {
 
 // 入口。どちらにするか選ばせる。
 window.vpMemoInsertImage = function(id) {
+  window.vpMemoEdit?.(id, true);   // 書き込む操作なので編集モードに（v53.273）
   window.wkVpFoldOpen?.('memo');
   const v = (window.videos || []).find(x => x.id === id);
   const canShoot = _canShootNow(v);
@@ -9490,6 +9526,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
 }
 
 window.vpMemoSnapNow = async function(id) {
+  window.vpMemoEdit?.(id, true);   // 書き込む操作なので編集モードに（v53.273）
   window.wkVpFoldOpen?.('memo');
   // 「押しても何も起きない」と言われたときに、どこで止まったかが分かるようにする。
   // 黙って return する枝を残さない（無言の終了が一番たちが悪い）。
@@ -9597,6 +9634,7 @@ window.vpMemoSize = function(id, size) {
 
 window.vpMemoInsertTs = function(id) {
   window.wkVpFoldOpen?.('memo');
+  window.vpMemoEdit(id, true);   // 書き込む操作なので編集モードに（v53.273）
   const sec = _getCurrentTime();
   if (sec == null) { window.toast?.('動画を再生してから挿入してください'); return; }
   const el = document.getElementById('vp-memo-' + id);
@@ -9667,7 +9705,7 @@ export function vpSave(id) {
   const v = (window.videos||[]).find(v => v.id===id); if (!v) return;
   const el = document.getElementById('vp-memo-' + id);
   if (el) {
-    if (el.isContentEditable) {
+    if (_memoIsDiv(el)) {
       const html = el.innerHTML.trim();
       v.memo = (el.textContent.trim() === '' && !/ts-link/.test(html)) ? '' : html;
     } else {
@@ -9766,10 +9804,10 @@ export function _openPanel(id, emb, ext, plat) {
       ${_bookmarkSectionHTML(id)}
       <div class="vp-row" style="margin-top:8px;padding:0 2px">
         <div class="vp-memo-stickyhead">
-          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button></span>
+          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>${_memoEditBtn(id)}</span>
           ${_memoToolbarHTML(id)}
         </div>
-        <div class="vp-memo" id="vp-memo-${id}" contenteditable="true"
+        <div class="vp-memo" id="vp-memo-${id}" contenteditable="${_memoEditId === id}"
           onblur="vpSaveMemo('${id}')"
           oninput="clearTimeout(this._t);this._t=setTimeout(()=>vpSaveMemo('${id}'),800)"></div>
       </div>

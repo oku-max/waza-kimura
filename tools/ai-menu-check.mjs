@@ -226,7 +226,7 @@ const op4 = await pg.evaluate(async id => {
           res.g = { g, toasts, ok: g.error === 'video' && toasts.some(m => /動画を読み込めなかった/.test(m)) && !/data-opus-ph/.test(v.memo) }; }
       } finally { window.fetch = f0; v.pt = pt0; window._vpNoteKit.gdVideo = nk; window._wkAiNoteKit.pickShot = pk; window.snapAddBlob = sa; } }
     // C) メモに入力中は入れない
-    v.memo = 'X'; if (el) { el.innerHTML = 'X'; el.focus(); }
+    v.memo = 'X'; if (el) { el.innerHTML = 'X'; window.vpMemoEdit(id, true); el.focus(); }
     const r4 = await window.vpOpusNoteImport(id);
     res.c = { r4, memo: v.memo };
     el && el.blur();

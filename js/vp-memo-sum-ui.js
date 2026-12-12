@@ -425,7 +425,7 @@
 
   // 動画パネルがメモを描くたびに呼ぶ（vpanel.js の _initMemoEditor の直後）
   window.wkMemoSumUi = function (id) {
-    const el = document.getElementById('vp-memo-' + id); if (!el || !el.isContentEditable) return;
+    const el = document.getElementById('vp-memo-' + id); if (!el || el.tagName === 'TEXTAREA') return;   // 閲覧モード（v53.273）でも付ける
     if (cur?.el === el) { paint(); return; }
     cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove(); cur?.nowStyle?.remove();
     document.getElementById('memo-act-pop')?.remove();

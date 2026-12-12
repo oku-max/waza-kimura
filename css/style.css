@@ -907,6 +907,12 @@ body.dark .n-editable [style*="background-color"]{color:#1a1a1a;}
 .vp-panel-body .vp-memo-stickyhead{top:-12px;}
 .vp-memo-toolbar{margin-bottom:4px;}
 .vp-memo-stickyhead .vp-memo-toolbar{margin-bottom:0;}
+/* メモの閲覧モード／編集モード（v53.273）: 書式の道具は編集モードのときだけ。閲覧モードの欄は押しても書き込みにならない */
+.vp-memo-stickyhead:not(.vp-memo-ed) .vp-memo-toolbar{display:none}
+.vp-memo[contenteditable="false"]{cursor:default}
+.vp-memo-edit-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4;white-space:nowrap}
+.vp-memo-edit-btn.on{border-color:var(--accent);color:var(--accent);background:var(--sel-bg,transparent)}
+.vp-memo-edit-btn + .vp-memo-full-btn{margin-left:6px}
 /* ⛶ メモを大きく（v53.000・mock-memo-full.html の B）。#vpanelInner に .vp-memo-focus を付けたときだけ効く */
 .vp-memo-full-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4}
 #vpanelInner.vp-memo-focus .vp-memo-full-btn{background:var(--text);border-color:var(--text);color:var(--surface)}

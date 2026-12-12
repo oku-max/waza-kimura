@@ -65,7 +65,7 @@
 
   function source(id) {
     const el = document.getElementById('vp-memo-' + id);
-    if (el && el.isContentEditable) { watch(id, el); return el; }
+    if (el && el.tagName !== 'TEXTAREA') { watch(id, el); return el; }   // 閲覧モード（v53.273）の欄も読む
     const v = (window.videos || []).find(x => x.id === id);
     return v && typeof v.memo === 'string' ? v.memo : '';
   }

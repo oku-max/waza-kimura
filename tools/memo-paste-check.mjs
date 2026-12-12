@@ -31,7 +31,7 @@ await page.goto(`http://localhost:${PORT}/`); await page.waitForFunction(()=>win
 await page.evaluate(()=>{window.videos=[{id:'pst1',title:'t',pt:'youtube',ytId:'dQw4w9WgXcQ',memo:'<div>既存のメモ</div><img src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" width="2000" height="1500">'}];
  window.__vp._openPanel('pst1','https://www.youtube.com/embed/x',null,'youtube');});
 await page.waitForSelector('#vp-memo-pst1',{timeout:8000}); await page.waitForTimeout(800);
-const r=await page.evaluate(async()=>{const el=document.getElementById('vp-memo-pst1');el.focus();
+const r=await page.evaluate(async()=>{const el=document.getElementById('vp-memo-pst1');window.vpMemoEdit?.(el.id.slice(8),true);el.focus();
  const rg=document.createRange();rg.selectNodeContents(el);rg.collapse(false);getSelection().removeAllRanges();getSelection().addRange(rg);
  const oldImg=el.querySelector('img:not(.snap-ref)');const oldSz=oldImg&&[oldImg.getBoundingClientRect().width,oldImg.getBoundingClientRect().height];
  const c=document.createElement('canvas');c.width=1600;c.height=900;c.getContext('2d').fillRect(0,0,1600,900);
@@ -60,7 +60,7 @@ const r2=await page.evaluate(async()=>{const el=document.getElementById('vp-memo
  const img=el.querySelector('img.snap-ref');const id=img.dataset.snapId;const cap=el.querySelector('.snap-cap');
  cap.textContent='​';window.snapSetMemo(id,'');
  const gap=img.nextSibling;  // サムネと欄の間の &nbsp;
- el.focus();const rg=document.createRange();rg.setStart(gap,gap.textContent.length);rg.collapse(true);getSelection().removeAllRanges();getSelection().addRange(rg);
+ window.vpMemoEdit?.(el.id.slice(8),true);el.focus();const rg=document.createRange();rg.setStart(gap,gap.textContent.length);rg.collapse(true);getSelection().removeAllRanges();getSelection().addRange(rg);
  document.execCommand('insertText',false,'すき間に書いた');await new Promise(r=>setTimeout(r,100));
  const inCap=cap.textContent.replace(/​/g,'');const snapGap=(v.snapshots||[]).find(s=>s.id===id)?.memo;
  // ⑦ 古いデータ: 欄の外に文字があり、スナップショットのメモは空
@@ -79,7 +79,7 @@ const r3=await page.evaluate(async()=>{const out={};
   const VID='p'+where;   // 毎回べつの動画で開く（同じ動画だと前の中身が残る）
   window.videos=[{id:VID,title:'t',pt:'youtube',ytId:'dQw4w9WgXcQ',memo:''}];window.__vp._openPanel(VID,'https://www.youtube.com/embed/x',null,'youtube');
   for(let i=0;i<50&&!document.getElementById('vp-memo-'+VID);i++)await new Promise(r=>setTimeout(r,100));await new Promise(r=>setTimeout(r,300));
-  const el=document.getElementById('vp-memo-'+VID);el.focus();
+  const el=document.getElementById('vp-memo-'+VID);window.vpMemoEdit?.(el.id.slice(8),true);el.focus();
   const paste=async()=>{const c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').fillRect(0,0,160,90);
    const blob=await new Promise(res=>c.toBlob(res,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'s.png',{type:'image/png'}));
    const n0=el.querySelectorAll('img.snap-ref').length;el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
@@ -119,7 +119,7 @@ const r9=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinC
 //    前はブラウザが説明の欄（同じ写真の id）ごと次の行に複製し、続けて打った文がその写真の2つ目の説明になった）
 await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const G=el.querySelector('img.snap-ref').src;
  el.innerHTML=`<div style="margin:4px 0"><img class="snap-ref" contenteditable="false" data-snap-id="z1" src="${G}" style="height:34px;width:56px">&nbsp;<span class="snap-cap" data-snap-id="z1">\u200B説明</span></div>`;
- el.focus();const c=el.querySelector('.snap-cap');const r=document.createRange();r.selectNodeContents(c);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);});
+ window.vpMemoEdit?.(el.id.slice(8),true);el.focus();const c=el.querySelector('.snap-cap');const r=document.createRange();r.selectNodeContents(c);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);});
 await page.keyboard.press('Enter'); await page.keyboard.type('次の行'); await page.waitForTimeout(150);
 const r11=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const caps=[...el.querySelectorAll('.snap-cap[data-snap-id="z1"]')];
  const last=el.lastElementChild;return {caps:caps.length,capText:caps[0]?.textContent.replace(/\u200B/g,''),lastPlain:!!last&&!last.querySelector('.snap-cap,img')&&last.textContent==='次の行',rows:el.children.length};});

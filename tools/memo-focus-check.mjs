@@ -81,7 +81,7 @@ ck('① ボタンは「閉じる」', s.btn === '閉じる', s.btn);
 ck('⑥ 動画の器は動かさない', s.ifrSame, s);
 ck('② 開いただけでは保存しない・データを変えない', s.saves === s0.saves && s.memoLen === s0.memoLen && s.bmN === 3, s);
 await shot('pc-focus');
-await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('End'); await pg.keyboard.type('追記');
+await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('End'); await pg.keyboard.type('追記');
 await pg.evaluate(() => window.vpSaveMemo('AAAAAAAAAAA'));
 s = await S();
 ck('② 大きくした状態で書いた文字は v.memo に入る', s.saves >= 1 && await pg.evaluate(() => window.videos[0].memo.includes('追記')), s);
