@@ -135,6 +135,8 @@ function cuesOfSrt(text) {
 }
 function usePack(p, from) {
   if (!p || p.kind !== 'waza-ainote-request') return false;
+  // 新しく読み込んだら、前に作った解説は画面から消す（作ったものは Drive の結果ファイルと WAZA のメモに入っている）
+  if (!busy) { notes = []; $('out').hidden = true; }
   const c = cuesOfTranscript(p.transcript);
   if (!c.length) { msg('srcMsg', '字幕が入っていませんでした。', 'err'); return true; }
   P = p; cues = c;
@@ -435,7 +437,6 @@ function render() {
       + (x.note ? noteHTML(x.note) + `<div class="an-ft">Opus（${esc(x.model || 'モデル不明')}）・${x.sec}秒${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）。下のコピーで貼ってください</b>`) : ''}</div>` : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}</div>`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes }, null, 1));
-  try { localStorage.setItem('opusnote:last', JSON.stringify({ P: P && { title: P.title, vid: P.vid }, notes })); } catch (_) {}
 }
 function plain(n, r) {
   const L = [`■ ${n.title || ''}`, `（${(P && P.title) || ''}・${r.label}・Opus で作成）`, '', plainText(n.lead || '')];
@@ -470,8 +471,8 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); msg('cpMsg', 'コピーしました。WAZA KIMURA のノートのテキスト欄に貼ってください。', 'good'); }
   catch (_) { msg('cpMsg', 'コピーできませんでした。下に出した文を長押しで全部選んでコピーしてください。', 'err'); const ta = document.createElement('textarea'); ta.value = text; ta.style.minHeight = '240px'; $('out').appendChild(ta); ta.select(); }
 }
-// 前回作った解説（この端末だけ）
-try { const last = JSON.parse(localStorage.getItem('opusnote:last') || 'null'); if (last && Array.isArray(last.notes) && last.notes.length) { P = P || Object.assign({ kind: '', bookmarks: [], dividers: [] }, last.P || {}); notes = last.notes; render(); } } catch (_) {}
+// 開いたときに前回の解説は出さない（2026-12-12 オーナー「立ち上がった時に前に作った情報が残ってるのはおかしい。リセットしろ」）。前の版が残した控えは消す
+try { localStorage.removeItem('opusnote:last'); } catch (_) {}
 }
 </script>
 </body>
