@@ -921,7 +921,7 @@ body.dark .n-editable [style*="background-color"]{color:#1a1a1a;}
 #vpanelInner.vp-memo-focus [id^="vp-bm-section-"],
 #vpanelInner.vp-memo-focus [id^="vp-snap-section-"]{display:none !important}
 #vpanelInner.vp-memo-focus [id^="vp-memo-row-"]{margin-top:0 !important}
-#vpanelInner.vp-memo-focus .vp-memo{min-height:calc(var(--zvh-100,100vh) * .55);font-size:14px;line-height:1.8;padding:12px 14px}
+#vpanelInner.vp-memo-focus .vp-memo{min-height:calc(var(--zvh-100,100vh) * .55);font-size:calc(14px * var(--mfz,1));line-height:1.8;padding:12px 14px}
 #vpanelInner.vp-memo-focus.is-portrait #vpanel-skip-area,
 #vpanelInner.vp-memo-focus.is-portrait #vpanel-ctrl-row2{display:none !important}
 #vpanelInner.vp-memo-focus.is-portrait #vpanel-iframe-container{aspect-ratio:auto !important;height:min(56.25vw, calc(var(--zvh-100,100vh) * .3)) !important}
@@ -1995,6 +1995,16 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vp-memo-follow{margin-left:auto;display:inline-flex;align-items:center;letter-spacing:0;text-transform:none}
 .vp-memo-follow:empty{display:none}
 .vp-memo-follow:not(:empty) + .vp-memo-full-btn{margin-left:6px}
+/* 見出しの右寄せは並びの最初の1つだけ（2026-12-12・オーナー「なんで歯車ボタンがど真ん中にあるんだよ」。⚙ と ✎ 編集 の両方が margin-left:auto で、間の空きが2つに分かれて ⚙ が真ん中に来ていた） */
+.vp-memo-fz{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex-shrink:0;letter-spacing:0;text-transform:none}
+.vp-memo-follow:not(:empty) ~ .vp-memo-fz,.vp-memo-follow:not(:empty) ~ .vp-memo-edit-btn,.vp-memo-fz + .vp-memo-edit-btn{margin-left:6px}
+.vp-memo-fz button{font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;font-family:inherit;line-height:1.4}
+.vp-memo-fz button:disabled{opacity:.35;cursor:default}
+/* メモの文字の大きさ（--mfz・この端末だけ）。動画パネルの中のメモだけ */
+#vpanelInner .vp-memo{font-size:calc(12px * var(--mfz,1))}
+#vpanelInner .vp-memo .ts-link{font-size:.92em}
+/* 幅が足りないときは右のボタンを次の行へ（見出しの外へはみ出さない） */
+[id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd{flex-wrap:wrap;row-gap:4px}
 .vp-memo-fol{font-size:11.5px;padding:2px 9px;border-radius:12px 0 0 12px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;font-weight:700;white-space:nowrap;line-height:1.4}
 .vp-memo-fol.on{background:rgba(200,131,26,.13);border-color:#e0a64e;color:#c8831a}
 .vp-memo-fol-opt{font-size:10px;padding:2px 6px;border-radius:0 12px 12px 0;border:1px solid var(--border);border-left:none;background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;line-height:1.6}

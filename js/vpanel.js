@@ -2550,7 +2550,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoEditBtn(vid)}${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"
@@ -8962,6 +8962,28 @@ async function _captureGdFrame(sec, videoEl) {
 // 「✎ 編集」で編集モード（今までと同じ）・「✔ 完了」で閲覧モードに戻る（戻るときに今の中身を保存＝欄を離れたときと同じ）。
 // ⏱・🖼・写真をメモに は書き込む操作なので、押すと編集モードになる。
 // モードは画面の中だけ（保存しない・メモの中身に何も足さない）。パネルを閉じる・ほかの動画を開くと閲覧モードから。
+// メモの文字の大きさ（2026-12-12・オーナー「フォントサイズを調整するボタンつけて」）。Memo の見出しの A− / A＋。
+// この端末だけ（localStorage wk_memoFz）・メモの中身は変えない（CSS の --mfz を変えるだけ）
+const _MEMO_FZ = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
+let _memoFz = (() => { try { const v = +localStorage.getItem('wk_memoFz'); return _MEMO_FZ.includes(v) ? v : 1; } catch (_) { return 1; } })();
+function _memoFzApply() {
+  document.documentElement.style.setProperty('--mfz', String(_memoFz));
+  document.querySelectorAll('.vp-memo-fz').forEach(w => {
+    w.title = 'メモの文字の大きさ ' + Math.round(_memoFz * 100) + '%';
+    const m = w.querySelector('[data-fz="-1"]'), p = w.querySelector('[data-fz="1"]');
+    if (m) m.disabled = _memoFz <= _MEMO_FZ[0]; if (p) p.disabled = _memoFz >= _MEMO_FZ[_MEMO_FZ.length - 1];
+  });
+}
+function _memoFzBtns() {
+  setTimeout(_memoFzApply, 0);
+  return `<span class="vp-memo-fz" onclick="event.stopPropagation()"><button type="button" data-fz="-1" onclick="wkMemoFz(-1)" title="メモの文字を小さく" aria-label="メモの文字を小さく">A−</button><button type="button" data-fz="1" onclick="wkMemoFz(1)" title="メモの文字を大きく" aria-label="メモの文字を大きく">A＋</button></span>`;
+}
+window.wkMemoFz = function (d) {
+  const i = _MEMO_FZ.indexOf(_memoFz); _memoFz = _MEMO_FZ[Math.max(0, Math.min(_MEMO_FZ.length - 1, i + d))];
+  try { localStorage.setItem('wk_memoFz', String(_memoFz)); } catch (_) {}
+  _memoFzApply();
+};
+_memoFzApply();
 let _memoEditId = null;
 function _memoEditBtn(id) {
   const on = _memoEditId === id;
@@ -9860,7 +9882,7 @@ export function _openPanel(id, emb, ext, plat) {
       ${_bookmarkSectionHTML(id)}
       <div class="vp-row" style="margin-top:8px;padding:0 2px">
         <div class="vp-memo-stickyhead">
-          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>${_memoEditBtn(id)}</span>
+          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>${_memoFzBtns()}${_memoEditBtn(id)}</span>
           ${_memoToolbarHTML(id)}
         </div>
         <div class="vp-memo" id="vp-memo-${id}" contenteditable="${_memoEditId === id}"
