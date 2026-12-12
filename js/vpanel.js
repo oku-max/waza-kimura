@@ -10161,6 +10161,13 @@ function _opusMemoHtml(item, fid, photos) {
   const rg = [item.a != null && item.b != null ? `${_fmtSec(item.a)}–${_fmtSec(item.b)}` : '', item.label || '', 'Opus'].filter(Boolean).join(' · ');
   L.push(`<div class="memo-sum-t" data-opus="${e(fid)}">📘 ${e(n.title || '解説（Opus）')}<span class="memo-sum-rg">${e(rg)}</span></div>`);
   if (n.lead) L.push(`<div class="memo-sum-ov">${_opusInline(n.lead)}</div>`);
+  // 表（2つ以上を比べるときだけ・v53.271）: 1行ずつ「A ｜ B ｜ C」
+  const tb = n.table && Array.isArray(n.table.rows) ? n.table : null;
+  if (tb && tb.rows.length) {
+    const cells = r => (Array.isArray(r) ? r : r && r.c || []).map(e);
+    if (Array.isArray(tb.cols) && tb.cols.length) L.push(`<div class="memo-sum-tx"><b>${cells(tb.cols).join(' ｜ ')}</b></div>`);
+    tb.rows.forEach(r => L.push(`<div class="memo-sum-tx">${cells(r).join(' ｜ ')}</div>`));
+  }
   const S = Array.isArray(n.sections) ? n.sections : [];
   if (n.map && S.some(x => x && x.trig)) S.forEach((x, i) => x && x.trig && L.push(`<div class="memo-sum-tx">${_opusInline(x.trig)} → ${i + 1}. ${e(x.name)}</div>`));
   S.forEach((x, i) => {
@@ -10178,11 +10185,21 @@ function _opusMemoHtml(item, fid, photos) {
     const pts = Array.isArray(x.points) ? x.points : [];
     if (pts.length) L.push(lb('要点') + pts.map(y => row(y)).join(''));
     if (x.how) L.push(lb('やり方') + paras(x.how)); if (x.reps) L.push(lb('回数') + paras(x.reps)); if (x.focus) L.push(lb('意識する点') + paras(x.focus));
-    const ng = Array.isArray(x.ng) ? x.ng : x.ng ? [x.ng] : [];
+    // 場面の区間（v53.271・元の見本と同じ: 1〜2個・中身の分かる短いラベル）
+    const cl = (Array.isArray(x.clips) ? x.clips : []).filter(c => Array.isArray(c) && _opusSec(c[0]) != null);
+    if (cl.length) L.push(`<div class="memo-sum-tx">${cl.map(c => `${head(c[0], c[1])}${e(c[2] || '')}`).join('&nbsp;&nbsp;')}</div>`);
+    // ng は前の形が [["文",a,b],…]・今の形が ["文",a,b]（1つだけ）
+    const ng = !x.ng ? [] : Array.isArray(x.ng) ? (typeof x.ng[0] === 'string' ? [x.ng] : x.ng) : [x.ng];
     if (ng.length) L.push(lb('よくある失敗') + ng.map(y => row(y, '✕ ')).join(''));
     const ck = (Array.isArray(x.check) ? x.check : []).filter(q => q && q.q);
     if (ck.length) L.push(lb('理解チェック') + ck.map(q => `<div class="memo-sum-tx">Q. ${_opusInline(q.q)}<br>A. ${_opusInline(q.a)}</div>`).join(''));
   });
+  // ノート全体に1回だけ付くもの（v53.271）。見出しに時刻が無いので写真は入らない
+  const strs = y => (Array.isArray(y) ? y : y ? [y] : []).map(z => Array.isArray(z) ? String(z[0] || '') : String(z || '')).filter(Boolean);
+  const tail = (name, body) => body && L.push(`<div class="memo-sum-ch">${e(name)}</div>` + body);
+  tail('間違えやすいポイント', strs(n.pitfalls).map(y => `<div class="memo-sum-it">✕ ${_opusInline(y)}</div>`).join(''));
+  tail('理解チェック', (Array.isArray(n.check) ? n.check : []).filter(q => q && q.q).map(q => `<div class="memo-sum-tx">Q. ${_opusInline(q.q)}<br>A. ${_opusInline(q.a)}</div>`).join(''));
+  tail('全体を通しての共通点', strs(n.common).map(y => `<div class="memo-sum-it">・${_opusInline(y)}</div>`).join(''));
   return L.length > 1 ? '<div><br></div>' + L.join('') : '';
 }
 // v53.266 で入れた形（1行ずつの div・文の中の時刻は文字のまま）。前に入った解説を見つけて置き換えるときだけ使う

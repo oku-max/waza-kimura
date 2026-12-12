@@ -173,6 +173,15 @@ const op4 = await pg.evaluate(async id => {
     { const h = window._vpOpusKit.html({ a: 0, b: 60, note: { title: 'T', sections: [{ name: 'N', why: '一文目です。二文目です（0:40〜0:52）。三文目です。四文目です。' }] } }, 'Z');
       const d = document.createElement('div'); d.innerHTML = h; const tx = [...d.querySelectorAll('.memo-sum-tx')].map(x => x.textContent);
       res.a.para = { tx, ok: tx.length === 2 && /0:40–0:52/.test(tx[0]) && !!d.querySelector('a.ts-loop[data-sec="40"][data-end="52"]') }; }
+    // 元の見本と同じ形（v53.271）: 場面の区間 clips・失敗は1つ（["文",a,b]）・表・ノート全体の間違えやすい点／理解チェック／共通点
+    { const h = window._vpOpusKit.html({ a: 0, b: 600, note: { title: 'T', lead: 'L。', table: { cols: ['相手', '閉め方'], rows: [['上を回る', '膝を肩へ']] },
+        sections: [{ type: 'theory', name: '主張', shot: '1:00', why: 'なぜ。', clips: [['1:00', '1:20', '膝を開く'], ['2:00', '2:10', '実戦']], ng: ['失敗の文', '1:30', '1:40'] }],
+        pitfalls: ['間違い1', '間違い2'], check: [{ q: '問い', a: '答え' }], common: ['共通1'] } }, 'N71');
+      const d = document.createElement('div'); d.innerHTML = h; const T = d.textContent;
+      const heads = [...d.querySelectorAll('.memo-sum-ch')].map(x => x.textContent);
+      res.a.v71 = { heads, ok: !!d.querySelector('a.ts-loop[data-sec="60"][data-end="80"]') && /膝を開く/.test(T) && !!d.querySelector('a.ts-loop[data-sec="120"][data-end="130"]')
+        && !!d.querySelector('a.ts-loop[data-sec="90"][data-end="100"]') && /✕ 失敗の文/.test(T) && /相手 ｜ 閉め方/.test(T) && /上を回る ｜ 膝を肩へ/.test(T)
+        && heads.includes('間違えやすいポイント') && heads.includes('理解チェック') && heads.includes('全体を通しての共通点') && /✕ 間違い2/.test(T) && /Q\. 問い/.test(T) && /・共通1/.test(T) }; }
     // D) v53.266 の形で入っている解説（作ったときのまま）は新しい形に置き換える。前のメモはそのまま
     { const item = { a: 36, b: 120, label: '両肩', note };
       const v1 = window._vpOpusKit.htmlV1(item, 'R1');
@@ -231,6 +240,7 @@ ck('③ 解説ノート（Opus）の結果: 元のメモの最後に足す（元
 ck('③ 解説ノート（Opus）の結果: 前の要約と同じ部品（題・番号の見出し・小見出し）で入り、区間のある行は「↻ はじめ–おわり」のくり返しの札（v53.267）', op4.a.loop, op4.a);
 ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押すと止まる（v53.267）', op4.a.click?.ok, op4.a.click);
 ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
+ck('③ 解説ノート（Opus）の結果: 元の見本と同じ形（場面の区間・失敗は1つ・表・全体の間違えやすい点／理解チェック／共通点）をメモに入れる（v53.271）', op4.a.v71?.ok, op4.a.v71);
 ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
 ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);
 ck('③ 解説ノート（Opus）の結果: 文字は先にすぐ入り、Drive の動画は後からパートごとに写真を選んでスナップショットに保存し、見出しのすぐ下に入れる・同じ見出しに二度入れない（v53.268）', op4.f.ok, op4.f);
