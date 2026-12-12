@@ -10418,12 +10418,18 @@ function _opusHeads(root) {
   for (const el of root.children) {
     if (el.matches('.memo-sum-t')) { fid = el.dataset.opus || null; k = 0; continue; }
     if (fid && el.matches('.memo-sum-ch')) out.push({ h: el, key: el.dataset.opusS || `${fid}#${k++}` });
+    // 今の形（2026-12-12）のブロック: パート（.op-sec[data-shot]）ごとに1枚。写真は見出しのすぐ下・済みの印はパートに付ける
+    if (el.matches('.op-note[data-opus]')) [...el.children].forEach((s, j) => {
+      const h = s.matches('.op-sec[data-shot]') && s.querySelector(':scope > .op-h2');
+      if (h) out.push({ h, mark: s, v2: true, sec: parseInt(s.dataset.shot), key: `${el.dataset.opus}#s${j}` });
+    });
   }
   return out;
 }
 function _opusShotTodo(v) {
   const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
-  return _opusHeads(box).filter(x => !x.h.hasAttribute('data-opus-ph')).map(({ h, key }) => {
+  return _opusHeads(box).filter(x => !(x.mark || x.h).hasAttribute('data-opus-ph')).map(({ h, key, mark, v2, sec: s2 }) => {
+    if (v2) return { key, sec: s2, v2, s: { name: h.textContent.trim(), why: [...mark.querySelectorAll(':scope > .op-p')].map(p => p.textContent.trim()).join('').slice(0, 1500), steps: [], points: [] } };
     const a = h.querySelector('a.ts-link[data-sec]'); const sec = a ? parseInt(a.dataset.sec) : NaN;
     const body = [], pts = [];
     for (let n = h.nextElementSibling; n && !n.matches('.memo-sum-ch, .memo-sum-t'); n = n.nextElementSibling) {
@@ -10438,7 +10444,8 @@ async function _opusShots(id, token) {
   const pick = window._wkAiNoteKit?.pickShot, mk = window._vpNoteKit?.gdVideo;
   if (!v || v.pt !== 'gdrive' || _opusShotBusy.has(id)) return { n: 0 };
   const todo = _opusShotTodo(v); if (!todo.length) return { n: 0 };
-  const say = (m, ms) => window.toast?.('📘 解説ノート（Opus）の写真: ' + m, ms || 8000);
+  // 「元に戻す」のトーストが出ている間は写真の知らせで上書きしない（元に戻すを押せなくなるため・2026-12-12）。最後の知らせはそれが消えてから
+  const say = (m, ms) => { if (!_opusUndoUp()) window.toast?.('📘 解説ノート（Opus）の写真: ' + m, ms || 8000); };
   if (!pick || !mk) { say('写真を選ぶ部品が読み込めていません（再読み込みしてください）'); return { n: 0, error: 'kit' }; }
   _opusShotBusy.add(id);
   let vel = null, n = 0, k = 0;
@@ -10450,7 +10457,7 @@ async function _opusShots(id, token) {
     const dur = Number(vel.duration) || Number(v.duration) || 0;
     for (const t of todo) {
       if (window.openVPanelId !== id) { stop = 'closed'; break; }   // パネルを閉じた・ほかの動画にした → 残りは次に開いたとき
-      window.toast?.(`📘 解説ノート（Opus）の写真を選んでいます（${++k}/${todo.length}）`, 4000);
+      ++k; if (!_opusUndoUp()) window.toast?.(`📘 解説ノート（Opus）の写真を選んでいます（${k}/${todo.length}）`, 4000);
       let r = null; try { r = await pick(vel, t.sec, dur, t.s); } catch (e) { console.warn('[opusnote] 写真:', e); }
       _opusShotTried.add(id + '|' + t.key);
       if (!r || !r.canvas) { miss++; continue; }
@@ -10467,19 +10474,19 @@ async function _opusShots(id, token) {
         cur = null; await _opusWait(1500);
       }
       if (!cur || !window.snapAddBlob) { stop = cur ? 'snap' : 'closed'; if (cur) say('スナップショットの保存先が使えないので、写真を入れられませんでした'); break; }
-      const find = root => (_opusHeads(root).find(x => x.key === t.key) || {}).h || null;
+      const find = root => _opusHeads(root).find(x => x.key === t.key) || null;
       const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
-      const h = find(box); if (!h || h.hasAttribute('data-opus-ph')) continue;   // 見出しを消した・もう入っている
+      const f = find(box); if (!f || (f.mark || f.h).hasAttribute('data-opus-ph')) continue;   // 見出しを消した・もう入っている
       let snapId = null; try { snapId = await window.snapAddBlob(id, blob, r.t, ''); } catch (_) {}
       if (!snapId) continue;
-      const row = `<div class="memo-sum-tx">${_thumbHtml(snapId, r.t, tc.toDataURL('image/jpeg', 0.5), 'block')}</div>`;
-      h.setAttribute('data-opus-ph', '1'); h.insertAdjacentHTML('afterend', row);
+      const row = `<div class="${t.v2 ? 'op-shot' : 'memo-sum-tx'}">${_thumbHtml(snapId, r.t, tc.toDataURL('image/jpeg', 0.5), 'block')}</div>`;
+      (f.mark || f.h).setAttribute('data-opus-ph', '1'); f.h.insertAdjacentHTML('afterend', row);
       v.memo = box.innerHTML;   // 見出しの印と写真の行を足しただけ（ほかの行は変えない）
-      const ch = find(cur); if (ch) { ch.setAttribute('data-opus-ph', '1'); ch.insertAdjacentHTML('afterend', row); }
+      const ch = find(cur); if (ch) { (ch.mark || ch.h).setAttribute('data-opus-ph', '1'); ch.h.insertAdjacentHTML('afterend', row); }
       _bindTsLinks(cur); autoSaveVp(id); n++;
     }
     if (n) { const ss = document.getElementById('vp-snap-section-' + id); if (ss && window.initSnapshotSection) window.initSnapshotSection(id, ss); }
-    if (stop !== 'closed') say(`${n}枚入れました` + (miss ? `（${miss}か所はコマを撮れませんでした）` : ''), 6000);
+    if (stop !== 'closed') { for (let w = 0; w < 40 && _opusUndoUp(); w++) await _opusWait(1000); say(`${n}枚入れました` + (miss ? `（${miss}か所はコマを撮れませんでした）` : ''), 6000); }
     return { n, miss };
   } finally {
     if (vel) { try { vel.pause(); vel.removeAttribute('src'); vel.load(); vel.remove(); } catch (_) {} }
@@ -10487,6 +10494,13 @@ async function _opusShots(id, token) {
   }
 }
 const _opusWait = ms => new Promise(r => setTimeout(r, ms));
+const _opusUndoUp = () => !!document.querySelector('#toast.show .toast-undo-btn');
+// 写真の行（.op-shot）と写真済みの印を除いたメモ（元に戻すとき、後から入った写真だけの違いは「メモが変わった」に数えない）
+function _opusNoShots(x) {
+  const d = document.createElement('div'); d.innerHTML = _memoToHtml(x || '');
+  d.querySelectorAll('.op-note .op-shot').forEach(n => n.remove()); d.querySelectorAll('.op-note [data-opus-ph]').forEach(n => n.removeAttribute('data-opus-ph'));
+  return d.innerHTML;
+}
 // 前に入った解説ノート（Opus）の、表と場面の区間の見た目だけを今の形に直す（2026-12-12・オーナー「表のつもり？」「毎回改行しろ」）。
 // 対象は題（.memo-sum-t[data-opus]）から次の題までの、AI が入れた行（.memo-sum-tx）だけ。文字は1文字も消さない・変えない（並べ方だけ）:
 //   ① 「A ｜ B」の行が続く所 → 本物の表（先頭が <b> だけの行は見出しの行）。リンク・写真のある行は対象にしない
@@ -10573,7 +10587,9 @@ function _opusNoteV2Html(pack, item, fid, opt) {
   // 5. パートごとに: name・body（段落のまま）・table・clips（全部）
   (Array.isArray(n.sections) ? n.sections : []).forEach(s => {
     if (!s || typeof s !== 'object') return;
-    L.push(`<div class="op-sec"><div class="op-h2">${e(s.name || '')}</div>${paras(s.body)}${table(s.table)}${chips(s.clips)}</div>`);
+    // 場面写真は後から入れる（_opusShots・Drive の動画だけ）。どこから選ぶかの時刻を data-shot に持つ（動画の長さの外なら持たない）
+    const sh = _opusRange(s.shot, null, dur);
+    L.push(`<div class="op-sec"${sh ? ` data-shot="${sh.a}"` : ''}><div class="op-h2">${e(s.name || '')}</div>${paras(s.body)}${table(s.table)}${chips(s.clips)}</div>`);
   });
   // 6. 講師が挙げた失敗（空なら見出しごと出さない）
   const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
@@ -10680,7 +10696,7 @@ window.vpOpusNoteImport = async function (id) {
         if (how === 'replace') redone++; else added++;
         const after = v.memo;
         const undo = () => {
-          if (v.memo !== after) { window.toast?.('その後にメモが変わったので、元に戻せません（今のメモのままです）', 6000); return; }
+          if (v.memo !== after && _opusNoShots(v.memo) !== _opusNoShots(after)) { window.toast?.('その後にメモが変わったので、元に戻せません（今のメモのままです）', 6000); return; }
           v.memo = before; const c2 = document.getElementById('vp-memo-' + id);
           if (c2) { c2.innerHTML = _memoToHtml(before); _bindTsLinks(c2); }
           autoSaveVp(id); window.toast?.('解説ノート（Opus）を入れる前のメモに戻しました', 5000);

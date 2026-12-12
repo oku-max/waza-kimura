@@ -223,6 +223,68 @@ ck('⑥ 作り直しは前に AI が足したブロックだけ入れ替える�
 ck('⑤ 入れ替えの直後の「元に戻す」で前のブロックに戻る', imp.redoUndo && imp.redoUndo.title === '📘 耐えられたら後ろへ返す' && imp.redoUndo.tail, imp.redoUndo);
 ck('⑥ 手で直したブロックは入れ替えず残し、新しいものを最後に足す（そう知らせる）', imp.hand && imp.hand.keep && imp.hand.n === 2 && imp.hand.last === '📘 三回目の題' && /手で直してあった/.test(imp.hand.toast), imp.hand);
 ck('⑤ その後にメモが変わっていたら、元に戻すを押しても戻さない', imp.noUndo === true, imp.noUndo);
+// ⑧ 場面写真（Drive の動画・前の形と同じ選び方 pickShot）: パートの見出しのすぐ下・元に戻すは写真だけの違いでは止まらない
+// ⑨ 開閉: 題とパートの見出しの左の ▾。入れた直後は開いて出る・開き直すと題は開いてパートは閉じる・開閉はメモの中身に入らない
+const ph = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id); const el = () => document.getElementById('vp-memo-' + id);
+  const pt0 = v.pt, nk = window._vpNoteKit.gdVideo, pk = window._wkAiNoteKit.pickShot, sa = window.snapAddBlob, shots = [], snaps = [];
+  v.pt = 'gdrive'; v.memo = orig; el().innerHTML = orig;
+  window._vpNoteKit.gdVideo = async () => ({ duration: 300, pause() {}, removeAttribute() {}, load() {}, remove() {} });
+  window._wkAiNoteKit.pickShot = async (vel, t0, dur, s) => { shots.push([t0, s.name]); const c = document.createElement('canvas'); c.width = 96; c.height = 54; c.getContext('2d').fillRect(0, 0, 96, 54); return { t: t0 + 1, by: 'ai', canvas: c }; };
+  window.snapAddBlob = async (vid, blob, t) => { snaps.push([vid, t]); return 'S' + snaps.length; };
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [{ id: 'P1', name: 'WAZA_解説ノート結果_' + id + '_P1.json' }] }), { status: 200 });
+    if (/files\/P1\?alt=media/.test(u)) return new Response(resText, { status: 200 });
+    if (/files\/P1\?fields/.test(u)) return new Response('{}', { status: 200 });
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const out = {};
+  try {
+    const r = await window.vpOpusNoteImport(id); for (let i = 0; i < 50 && snaps.length < 2; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 200));
+    const memoPh = v.memo;
+    const d = document.createElement('div'); d.innerHTML = memoPh;
+    const secs = [...d.querySelectorAll('.op-note > .op-sec')].slice(0, 2);
+    out.photo = { shots, snaps, keep: v.memo.startsWith(orig),
+      under: secs.map(s => { const h = s.querySelector(':scope > .op-h2'); const nx = h && h.nextElementSibling; return !!(nx && nx.matches('.op-shot') && nx.querySelector('img.snap-ref')) && s.dataset.opusPh === '1'; }) };
+    // 写真が入った後でも「元に戻す」で入れる前に戻る（写真だけの違いはメモの変更に数えない）
+    // 写真が入った後でも、元に戻すのトーストは残っている（写真の知らせで上書きしない）・押すと入れる前に戻る
+    out.photo.btn = !!document.querySelector('#toast.show .toast-undo-btn');
+    document.querySelector('#toast .toast-undo-btn')?.click();
+    out.photo.undo = v.memo === orig;
+    out.photo.sh = await r.shots;
+    // 開閉: もう一度入れて（入れた直後＝開いて出る）、パートの ▾ を押すと閉じる・題の ▾ で全部閉じる
+    v.memo = orig; el().innerHTML = orig;
+    window.fetch = async (u, o = {}) => { u = String(u);
+      if (/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [{ id: 'P2', name: 'WAZA_解説ノート結果_' + id + '_P2.json' }] }), { status: 200 });
+      if (/files\/P2\?alt=media/.test(u)) return new Response(resText, { status: 200 });
+      if (/files\/P2\?fields/.test(u)) return new Response('{}', { status: 200 });
+      return of(u, o); };
+    window._wkAiNoteKit.pickShot = async () => null;
+    await window.vpOpusNoteImport(id); await new Promise(r => setTimeout(r, 120));
+    const B = el().querySelector('.op-note'), sec0 = B.querySelector(':scope > .op-sec'), h2 = sec0.querySelector(':scope > .op-h2'), h1 = B.querySelector(':scope > .op-h1');
+    const vis = x => !!x && getComputedStyle(x).display !== 'none';
+    const click = h => { const r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + 8 })); };
+    const body0 = () => sec0.querySelector(':scope > .op-p');
+    out.fold = { newOpen: vis(body0()) };
+    const memoBefore = v.memo;
+    click(h2); await new Promise(r => setTimeout(r, 30)); out.fold.secClosed = !vis(body0()) && vis(h2);
+    click(h2); await new Promise(r => setTimeout(r, 30)); out.fold.secOpen = vis(body0());
+    click(h1); await new Promise(r => setTimeout(r, 30)); out.fold.allClosed = !vis(sec0) && !vis(B.querySelector('.op-ft')) && vis(h1);
+    click(h1); await new Promise(r => setTimeout(r, 30)); out.fold.allOpen = vis(sec0);
+    out.fold.same = v.memo === memoBefore && !/display|vp-memo|▸/.test(B.outerHTML.replace(/style="[^"]*"/g, ''));
+    // 開き直すと題は開いて・パートは閉じて始まる
+    window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
+    const B2 = el().querySelector('.op-note'); const s2 = B2 && B2.querySelector(':scope > .op-sec');
+    out.fold.reopen = !!B2 && vis(B2.querySelector(':scope > .op-h1')) && vis(s2) && vis(s2.querySelector(':scope > .op-h2')) && !vis(s2.querySelector(':scope > .op-p'));
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; v.pt = pt0; window._vpNoteKit.gdVideo = nk; window._wkAiNoteKit.pickShot = pk; window.snapAddBlob = sa; }
+  return out;
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+ck('⑧ Drive の動画は、パートの shot から写真を選んで（前と同じ選び方）、パートの見出しのすぐ下に入れる・今のメモは変えない',
+  ph.photo && ph.photo.sh && ph.photo.sh.n === 2 && ph.photo.shots[0][0] === 52 && ph.photo.under.every(Boolean) && ph.photo.keep, ph.photo);
+ck('⑧ 写真が入った後でも「元に戻す」で入れる前のメモに戻る', ph.photo && ph.photo.btn && ph.photo.undo, ph.photo);
+ck('⑨ 入れた直後は開いて出る・パートの ▾ で閉じる／開く・題の ▾ で全部閉じる／開く・開閉はメモの中身に入らない',
+  ph.fold && ph.fold.newOpen && ph.fold.secClosed && ph.fold.secOpen && ph.fold.allClosed && ph.fold.allOpen && ph.fold.same, ph.fold);
+ck('⑨ 開き直すと題は開いて、パートは閉じて始まる（要約の見出しと同じ）', ph.fold && ph.fold.reopen, ph.fold);
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

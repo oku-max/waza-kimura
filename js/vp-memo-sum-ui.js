@@ -102,11 +102,43 @@
         bars.push({ T: e, key, open, allOpen, cs: cs.map(j => kids[j]), start: x.start, end: x.end, n: cs.length, label: d.label, a: d.t, b: x.k + 1 < D.length ? D[x.k + 1].t : (dur > d.t ? dur : null) });
       });
     });
+    css += opFold(kids, sel);
     const hide = hid.size ? [...hid].map(j => `${sel}(${j + 1})`).join(',') + '{display:none!important}' : '';
     css += [...indent].map(([j, px]) => `${sel}(${j + 1}){margin-left:${px}px!important}`).join('');
     cur.style.textContent = css + hide;
     layoutBars(kids, hid, bars, css + hide, sel);
     cur.hid = hid; cur.ranges = null; renderFollow(); nowSync(true);
+  }
+
+  // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）の開閉。見出し（題＝.op-h1・パート＝.op-sec > .op-h2）の左の ▾ で畳む。
+  // ほかの要約と同じく、開閉は <style> で隠すだけ（メモの要素に何も付けない＝保存されない）。題は開いて・パートは閉じて始まる（オーナー決定 ③ と同じ）。
+  // 開いている間に入ったブロック（今入れた・入れ替えた）は開いて出る。
+  const opDef = h => h.classList.contains('op-h1');
+  const opOpen = h => OPEN.has(h) ? OPEN.get(h) : opDef(h);
+  function opFold(kids, sel) {
+    let css = '';
+    kids.forEach((e, i) => {
+      if (!e.classList.contains('op-note')) return;
+      const ks = [...e.children], base = `${sel}(${i + 1}) > :nth-child`;
+      const seen = h => { if (!SEEN.has(h)) { SEEN.add(h); if (cur.ready && !OPEN.has(h)) OPEN.set(h, true); } };
+      const hi = ks.findIndex(x => x.classList.contains('op-h1'));
+      if (hi >= 0) {
+        seen(ks[hi]);
+        if (!opOpen(ks[hi])) {
+          css += `${base}(${hi + 1})::before{content:'▸'}`;
+          const rest = ks.map((x, j) => j === hi ? '' : `${base}(${j + 1})`).filter(Boolean);
+          if (rest.length) css += rest.join(',') + '{display:none!important}';
+          return;
+        }
+      }
+      ks.forEach((x, j) => {
+        if (!x.classList.contains('op-sec')) return;
+        const h = x.querySelector(':scope > .op-h2'); if (!h) return;
+        seen(h);
+        if (!opOpen(h)) css += `${base}(${j + 1}) > .op-h2::before{content:'▸'}${base}(${j + 1}) > :not(.op-h2){display:none!important}`;
+      });
+    });
+    return css;
   }
 
   // 仕切りの帯を、メモの要素のすき間（余白を足して空ける）に重ねて描く。帯はメモの外の要素なので保存されない
@@ -347,6 +379,8 @@
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
   function zone(ev) {
     const host = cur?.el; if (!host) return null;
+    const oh = ev.target.closest?.('.op-note > .op-h1, .op-note > .op-sec > .op-h2');
+    if (oh && host.contains(oh) && ev.clientX - oh.getBoundingClientRect().left < 28) return { e: oh, op: true, act: 'fold' };
     let e = ev.target; while (e && e.parentElement !== host) e = e.parentElement;
     if (!e) return null;
     const k = kind(e), r = e.getBoundingClientRect(), x = ev.clientX;
@@ -420,7 +454,8 @@
     const z = zone(ev); if (!z) return;
     ev.preventDefault(); ev.stopPropagation();
     if (document.activeElement === cur.el) { try { cur.el.blur(); } catch (_) {} }
-    if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); AUTO.delete(z.e); paint(); }   // 手で触った所は、オートが閉じない
+    if (z.op) { OPEN.set(z.e, !opOpen(z.e)); paint(); }
+    else if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); AUTO.delete(z.e); paint(); }   // 手で触った所は、オートが閉じない
     else menu(z);
   }
 
