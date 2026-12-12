@@ -787,7 +787,15 @@ export async function bulkAiRun() {
   const estSec  = avgSec ? totalSec + avgSec * (cands.length - known.length) : 0;
   const est     = estSec ? window.wkEstimateAiCost?.(estSec) : null;
 
+  // 話されている言語（v53.280）: 日本語は ElevenLabs・英語は AssemblyAI で書き起こす（音声認識で作るときだけ使う）
   const langRow = `
+    <div style="margin-top:12px">
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:5px">話されている言語</div>
+      <select id="bulk-ai-src" style="width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);
+        background:var(--surface);color:var(--text);font-family:inherit;font-size:12px">
+        <option value="ja">日本語（ElevenLabs で書き起こします）</option><option value="en">英語（AssemblyAI で書き起こします）</option>
+      </select>
+    </div>
     <div style="margin-top:12px">
       <div style="font-size:11.5px;font-weight:700;margin-bottom:5px">出力言語</div>
       <select id="bulk-ai-lang" style="width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);
@@ -827,6 +835,7 @@ window._bulkAiCloseBtn = () => _bulkAiClose();
 window._bulkAiStart = async function() {
   const label    = '字幕生成';
   const subLang  = document.getElementById('bulk-ai-lang')?.value || 'ja';
+  const srcLang  = document.getElementById('bulk-ai-src')?.value || 'ja';
   const skipDone = document.getElementById('bulk-ai-skip')?.checked !== false;
 
   const all   = [...(window.selIds || new Set())]
@@ -873,7 +882,7 @@ window._bulkAiStart = async function() {
     paint(v.title || v.id);
     let r = null;
     try {
-      r = await window.vpGenSubtitle?.(v.id, { subLang, silent: true, existing: skipDone ? 'skip' : 'replace' });
+      r = await window.vpGenSubtitle?.(v.id, { subLang, srcLang, silent: true, existing: skipDone ? 'skip' : 'replace' });
     } catch (e) {
       r = { ok: false, error: e?.message || String(e) };
     }
@@ -1187,7 +1196,11 @@ export function bulkChapRun() {
         <option value="make">先に字幕を作ってから検出する</option>
       </select>
       <div id="bulk-chap-langrow" style="display:none;margin-top:8px">
-        <div style="${ttl}">作る字幕の言語</div>
+        <div style="${ttl}">話されている言語</div>
+        <select id="bulk-chap-src" style="${sel}">
+          <option value="ja">日本語（ElevenLabs で書き起こします）</option><option value="en">英語（AssemblyAI で書き起こします）</option>
+        </select>
+        <div style="${ttl};margin-top:8px">作る字幕の言語</div>
         <select id="bulk-chap-lang" style="${sel}">
           <option value="ja">日本語</option><option value="orig">原語のまま</option>
         </select>
@@ -1212,6 +1225,7 @@ window._bulkChapStart = async function() {
   const count   = String(_bulkChapSt?.n || document.getElementById('bulk-chap-count')?.value || '20');
   const noSub   = document.getElementById('bulk-chap-nosub')?.value === 'make' ? 'make' : 'skip';
   const subLang = document.getElementById('bulk-chap-lang')?.value || 'ja';
+  const srcLang = document.getElementById('bulk-chap-src')?.value || 'ja';
   const wantDiv = document.getElementById('bulk-chap-div')?.checked !== false;
   const desc    = _bulkChapSt?.desc || 'short';   // 説明の分量
   const cands   = _bulkChapEligible(_bulkSelVids());
@@ -1264,7 +1278,7 @@ window._bulkChapStart = async function() {
         if (viaYt && r?.ok) ytN++;
         if (r?.noSub && noSub === 'make') {
           // 字幕の一括生成と同じ呼び方（対話なし）。字幕が1つも無い動画にしか来ないので、既存の字幕には触らない
-          const s = await window.vpGenSubtitle?.(v.id, { subLang, silent: true, existing: 'skip' });
+          const s = await window.vpGenSubtitle?.(v.id, { subLang, srcLang, silent: true, existing: 'skip' });
           if (s?.ok) {
             cost += Number(s.cost) || 0;
             r = await window.vpGenChapters?.(v.id, preset);

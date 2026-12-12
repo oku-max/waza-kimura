@@ -185,7 +185,7 @@ ck('⑤ 「先に字幕を作ってから検出する」を選ぶと字幕の言
 await pg.click('#bulk-chap-go');
 await pg.waitForFunction(() => /完了しました/.test(document.getElementById('bulk-ai-ov')?.textContent || ''), null, { timeout: 15000 });
 const r5 = await pg.evaluate(() => ({ subs: window.__subCalls, ai: window.__ai, bm: window.videos[2].bookmarks.filter(b => b.auto === 'chapter').length, txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' ') }));
-ck('⑤ 字幕が無い動画にだけ、字幕の一括生成と同じ呼び方（言語・対話なし・既存は飛ばす）で字幕を作る', r5.subs.length === 1 && r5.subs[0].id === 'AAAAAAAAAAA' && JSON.stringify(r5.subs[0].preset) === '{"subLang":"ja","silent":true,"existing":"skip"}', r5.subs);
+ck('⑤ 字幕が無い動画にだけ、字幕の一括生成と同じ呼び方（言語・対話なし・既存は飛ばす）で字幕を作る', r5.subs.length === 1 && r5.subs[0].id === 'AAAAAAAAAAA' && JSON.stringify(r5.subs[0].preset) === '{"subLang":"ja","srcLang":"ja","silent":true,"existing":"skip"}', r5.subs);
 ck('⑤ そのあと字幕から検出してブックマークが入る（その動画に入れた 7件で頼む）', r5.ai.length === 1 && r5.ai[0].src === 'transcript' && r5.ai[0].count === 7 && r5.bm >= 5, { ai: r5.ai, bm: r5.bm });
 ck('⑤ 結果: 追加した動画 1本・失敗 0本・字幕の料金も足す（$0.06）', /追加した動画: 1本/.test(r5.txt) && /失敗: 0本/.test(r5.txt) && /\$0\.06/.test(r5.txt), r5.txt);
 

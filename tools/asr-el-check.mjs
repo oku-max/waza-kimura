@@ -2,10 +2,10 @@
 // node tools/asr-el-check.mjs
 // ① 鍵が無ければ今までどおり AssemblyAI だけ（ElevenLabs を呼ばない）
 // ② 鍵があれば ElevenLabs（scribe_v3・動画は封筒の URL で渡す・AssemblyAI を呼ばない）。待つ間は空白を流し、最後に JSON
-// ③ ElevenLabs が失敗したら AssemblyAI で頼み直す（elFailed に理由）。AssemblyAI の鍵も無ければ失敗を返す
+// ③ ElevenLabs が失敗しても AssemblyAI には切り替えない（v53.280）。理由と engine:'elevenlabs'・クレジット切れなら quota を返す
 // ④ 状態・字幕・文は el_ の id で書き起こしを取り直して作る。言語は2文字に直す
 // ⑤ 字幕は語の時刻そのまま・文の終わりと1秒以上の間で切る・文字数を超えない・1文字ずつ空白で区切らない
-// ⑥ engine:'aai' なら AssemblyAI。英語の指定は eng で渡す
+// ⑥ engine:'aai' なら AssemblyAI。話されている言語が英語なら AssemblyAI・日本語は ElevenLabs に jpn で渡す（v53.280）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,6 +38,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (url === 'https://api.elevenlabs.io/v1/speech-to-text') {
     if (elMode === 'failkt' && o.body.getAll('keyterms').length) return Response.json({ detail: { message: 'keyterms rejected' } }, { status: 422 });
     if (elMode === 'fail') return Response.json({ detail: { message: 'Failed to download the file' } }, { status: 400 });
+    if (elMode === 'quota') return Response.json({ detail: { status: 'quota_exceeded', message: 'This request exceeds your quota of 10000. You have 0 credits remaining.' } }, { status: 401 });
     if (elMode === 'empty') return Response.json({ language_code: 'jpn', text: '', words: [], transcription_id: 'zzz999' });
     return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
   }
@@ -71,14 +72,14 @@ ck('鍵は xi-api-key で送る', calls[0].o.headers['xi-api-key'] === 'e');
 ck('返事: el_ の id・終わっている・言語は2文字', s.status === 200 && s.d.id === 'el_abc123' && s.d.status === 'completed' && s.d.engine === 'elevenlabs' && s.d.lang === 'ja', s.d);
 ck('JSON として読める（前の空白は読み飛ばせる）', JSON.parse('   ' + s.raw).id === 'el_abc123');
 
-console.log('③ 失敗したら AssemblyAI で頼み直す');
+console.log('③ 失敗しても AssemblyAI には切り替えない（v53.280）');
 elMode = 'fail'; s = await start(EENV);
-ck('ElevenLabs → AssemblyAI の順に呼ぶ', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io', 'api.assemblyai.com']), hosts());
-ck('AssemblyAI の id で返し、ElevenLabs の失敗の理由を添える', s.d.id === 'aai-1' && /Failed to download/.test(s.d.elFailed), s.d);
+ck('ElevenLabs だけを呼ぶ（AssemblyAI を呼ばない）', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io']), hosts());
+ck('id なし・理由と engine:elevenlabs を返す・クレジット切れの印は付けない', !s.d.id && /Failed to download/.test(s.d.detail) && s.d.engine === 'elevenlabs' && !s.d.quota && !s.d.elFailed, s.d);
 elMode = 'empty'; s = await start(EENV);
-ck('空の書き起こしも失敗として AssemblyAI へ', s.d.id === 'aai-1' && /空/.test(s.d.elFailed || ''), s.d);
-elMode = 'fail'; s = await start({ URL_SIGNING_KEY: 'k', ELEVENLABS_API_KEY: 'e' });
-ck('AssemblyAI の鍵も無ければ失敗を返す（id なし）', !s.d.id && s.d.error && hosts().length === 1, s.d);
+ck('空の書き起こしも失敗として返す（AssemblyAI へ行かない）', !s.d.id && /空/.test(s.d.error || '') && !hosts().includes('api.assemblyai.com'), s.d);
+elMode = 'quota'; s = await start(EENV, { elTerms: ['デラヒーバ'] });
+ck('クレジット切れ: 付けて・付けずの2回とも ElevenLabs・quota の印', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io', 'api.elevenlabs.io']) && !s.d.id && s.d.quota === true && /0 credits/.test(s.d.detail), s.d);
 elMode = 'ok';
 
 console.log('④ 状態・字幕・文');
@@ -114,7 +115,9 @@ console.log('⑥ 指定');
 s = await start(EENV, { engine: 'aai' });
 ck("engine:'aai' なら AssemblyAI", hosts().length === 1 && hosts()[0] === 'api.assemblyai.com', hosts());
 s = await start(EENV, { langCode: 'en' });
-ck('英語の指定は eng で渡す', calls[0].o.body.get('language_code') === 'eng');
+ck('話されている言語が英語なら AssemblyAI だけ（言語は en）', JSON.stringify(hosts()) === JSON.stringify(['api.assemblyai.com']) && JSON.parse(calls[0].o.body).language_code === 'en' && s.d.id === 'aai-1', hosts());
+s = await start(EENV, { langCode: 'ja' });
+ck('日本語なら ElevenLabs に jpn で渡す', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io']) && calls[0].o.body.get('language_code') === 'jpn' && s.d.id === 'el_abc123', hosts());
 
 console.log('⑦ 技の名前（keyterms・v53.256）');
 elMode = 'ok';
@@ -127,12 +130,12 @@ s = await start(EENV);
 ck('渡されなければ付けない（今までと同じ）', calls[0].o.body.getAll('keyterms').length === 0);
 elMode = 'failkt'; s = await start(EENV, { elTerms: KT });
 ck('付けて断られたら、付けずに ElevenLabs へ1回だけ頼み直す（AssemblyAI へは行かない）', JSON.stringify(hosts()) === JSON.stringify(['api.elevenlabs.io', 'api.elevenlabs.io']) && calls[1].o.body.getAll('keyterms').length === 0 && s.d.id === 'el_abc123', hosts());
-elMode = 'fail'; s = await start(EENV, { elTerms: KT });
+s = await start(EENV, { elTerms: KT, langCode: 'en' });
 const aaiBody = JSON.parse(calls.find(c => c.url.includes('assemblyai')).o.body);
 ck('AssemblyAI には技の名前の一覧を渡さない（題名の語だけ）', !(aaiBody.keyterms_prompt || []).includes('ラッソーガード'), aaiBody.keyterms_prompt);
 elMode = 'ok';
 const vp = fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8');
-ck('画面は検索辞書の日本語の呼び名を elTerms で渡す・英語を選んだら渡さない', /elTerms: subLang === 'en' \? \[\] : _elKeytermsOf\(\)/.test(vp) && /window\.SEARCH_DICT/.test(vp.slice(vp.indexOf('const _elKeytermsOf'), vp.indexOf('const _elKeytermsOf') + 400)));
+ck('画面は検索辞書の日本語の呼び名を elTerms で渡す・話されている言語が英語なら渡さない', /elTerms: \(srcLang \? srcLang === 'en' : subLang === 'en'\) \? \[\] : _elKeytermsOf\(\)/.test(vp) && /window\.SEARCH_DICT/.test(vp.slice(vp.indexOf('const _elKeytermsOf'), vp.indexOf('const _elKeytermsOf') + 400)));
 
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ 全部通りました');
 process.exit(fail ? 1 : 0);

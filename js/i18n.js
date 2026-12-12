@@ -220,7 +220,12 @@
     '時刻を指定':'Set times','時刻は 1:23 の形で入れてください':'Enter times like 1:23','終了は開始より後にしてください':'The end must be after the start','開始が動画の長さより後ろです':'The start is past the end of the video','動画を止めずに「今の位置」で決められます。短い範囲（1〜5分）ほど細かい解説になります。':'Use “Now” to set them without stopping the video. Shorter ranges (1–5 min) give finer notes.',
     '🎥 実演':'🎥 Demonstration','この解説に入っていない所':'Not covered by this note','下の時間帯は、どのパートにも入っていません（言葉の少ない実演などが抜けていることがあります）。札で中身を確かめられます。':'These stretches are in no part (quiet demonstrations may have been skipped). Use the chips to check them.',
     'AI の返事が途中で切れました（':'The AI reply was cut off (','）。範囲を短くして作り直してください':'). Shorten the range and try again',
-    '解説ノート（Opus）':'Study notes (Opus)','この動画の字幕とブックマークを Opus のページへ送って開きます。API は使いません。':'Sends this video’s subtitles and bookmarks to the Opus page and opens it. No API is used.','送る':'Send','解説ノート（Opus）のページへ送りました。':'Sent to the Study notes (Opus) page.','字幕をコピーしました。':'Subtitles copied.','ページを開く':'Open page','この機能はオーナーだけです':'This feature is for the owner only','解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください':'Sent to the Study notes (Opus) page. Press “Load from WAZA” on that page','字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください':'Subtitles copied. Paste them into the Study notes (Opus) page','送れませんでした（Drive にもクリップボードにも書けませんでした）':'Could not send (could not write to Drive or the clipboard)','字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください':'No subtitles. Create them with “Subtitles” under AI first',   // 解説ノート（Opus）へ送る（v53.265）
+    '解説ノート（Opus）':'Study notes (Opus)','この動画の字幕とブックマークを Opus のページへ送って開きます。API は使いません。':'Sends this video’s subtitles and bookmarks to the Opus page and opens it. No API is used.','送る':'Send','解説ノート（Opus）のページへ送りました。':'Sent to the Study notes (Opus) page.','字幕をコピーしました。':'Subtitles copied.','ページを開く':'Open page',
+    // 字幕生成で話されている言語を聞く（v53.280）
+    '話されている言語':'Spoken language','英語':'English','ElevenLabs で書き起こします':'Transcribed with ElevenLabs','AssemblyAI で書き起こします':'Transcribed with AssemblyAI',
+    '翻訳しない（日本語のまま）':'No translation (keep Japanese)','翻訳しない（英語のまま）':'No translation (keep English)','話されている言語のまま字幕にする':'Subtitles in the spoken language',
+    '日本語（ElevenLabs で書き起こします）':'Japanese (transcribed with ElevenLabs)','英語（AssemblyAI で書き起こします）':'English (transcribed with AssemblyAI)',
+    '字幕を作れませんでした（書き起こしサービスが使えません）':'Could not create subtitles (the transcription service is unavailable)','この機能はオーナーだけです':'This feature is for the owner only','解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください':'Sent to the Study notes (Opus) page. Press “Load from WAZA” on that page','字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください':'Subtitles copied. Paste them into the Study notes (Opus) page','送れませんでした（Drive にもクリップボードにも書けませんでした）':'Could not send (could not write to Drive or the clipboard)','字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください':'No subtitles. Create them with “Subtitles” under AI first',   // 解説ノート（Opus）へ送る（v53.265）
     '📘 解説ノート（Opus）を新しい形に直すには、Google ドライブの認証が要ります（動画を一度再生すると出る「Googleで認証」から）':'📘 Google Drive sign-in is needed to update Study notes (Opus) (use "Sign in with Google" shown when playing a video)',
   '📘 解説ノート（Opus）の写真: 写真を選ぶ部品が読み込めていません（再読み込みしてください）':'📘 Study notes (Opus) photos: the photo tool did not load (please reload)',
   '📘 解説ノート（Opus）の写真: 動画を読み込めなかったので、写真を入れられませんでした（次に開いたときにもう一度試します）':'📘 Study notes (Opus) photos: could not load the video, so no photos were added (will retry next time)',
@@ -2645,8 +2650,9 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
-    // 字幕: ElevenLabs で作れず AssemblyAI に切り替えた（v53.278）。理由は向こうの返事のまま
-    [/^字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ([\s\S]*)）$/, (m, r) => `Subtitles: could not use ElevenLabs, making them with AssemblyAI (reason: ${r})`],
+    // 字幕生成で ElevenLabs が失敗した（v53.280・オーナーにだけ出る）。理由は向こうの返事のまま
+    [/^ElevenLabs のクレジットが切れています。ElevenLabs の画面（サブスクリプション → 請求）でクレジットを追加してください([\s\S]*)$/, (m, r) => `ElevenLabs is out of credits. Add credits on the ElevenLabs page (Subscription → Billing)${r}`],
+    [/^ElevenLabs で書き起こせませんでした：([\s\S]*)$/, (m, r) => `Could not transcribe with ElevenLabs: ${r}`],
     // ブックマークの説明（v53.199）
     [/^見本（(名前だけ|1〜2文|2〜3文|要点＋箇条書き3〜5個)・約(\d+)文字）$/, (m, h, n) => `Sample (${({'名前だけ':'name only','1〜2文':'1–2 sentences','2〜3文':'2–3 sentences','要点＋箇条書き3〜5個':'key point + 3–5 bullets'})[h]}, about ${n} characters in Japanese)`],
     [/^(\d+)件は字幕から読み取れず、変えていません( 字幕が長いため後半は読み取れていません)?$/, (m, n, c) => `${n} could not be read from the subtitles and were left unchanged` + (c ? '. The subtitles are long, so the later part was not read' : '')],

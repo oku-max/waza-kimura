@@ -59,7 +59,9 @@ await pg.evaluate((SRT) => {
     if (/googleapis\.com\/drive\/v3\/files\/VID1\?/.test(u)) return J({ name: 'V.mp4', parents: ['P1'] });
     if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) return J({ files: window.__hasSub ? [{ id: 'S1', name: 'V.ja.srt' }] : [] });
     if (/upload\/drive\/v3\/files/.test(u)) { window.__log.push(m + ' ' + (u.match(/files\/(\w+)\?/) || [,'(new)'])[1]); return J({ id: 'S1', name: 'V.ja.srt' }); }
-    if (u.startsWith('/api/asr-start')) { window.__log.push('asr-start'); return J({ id: 'el_1', status: 'completed' }); }
+    if (u.startsWith('/api/asr-start')) { window.__log.push('asr-start'); window.__body = JSON.parse(o.body);
+      if (window.__elFail) return J({ error: '書き起こしを依頼できませんでした', detail: 'You have 0 credits remaining.', quota: window.__elFail === 'quota', engine: 'elevenlabs' });
+      return J({ id: 'el_1', status: 'completed' }); }
     if (u.startsWith('/api/asr-status')) return J({ status: 'completed', lang: 'ja', sec: 60, model: 'scribe' });
     if (u.startsWith('/api/asr-srt')) return new Response(SRT, { status: 200 });
     return new Response('{}', { status: 404 }); };
@@ -67,14 +69,19 @@ await pg.evaluate((SRT) => {
   try { const k = 'wk_subOpts'; const o = JSON.parse(localStorage.getItem(k) || '{}'); o.genEngine = 'asr'; localStorage.setItem(k, JSON.stringify(o)); } catch (_) {}
 }, SRT);
 
-// 言語のメニューで「日本語」を押して進める
-const run = async (hasSub, yes) => {
-  answer = yes; dialogs.length = 0;
-  await pg.evaluate(h => { window.__hasSub = h; window.__log.length = 0; window.__r = null; window.vpGenSubtitle('gd-VID1').then(r => window.__r = r || {}); }, hasSub);
-  await pg.waitForSelector('.vp-subgen-item[data-lang="ja"]', { timeout: 5000 });
-  await pg.click('.vp-subgen-item[data-lang="ja"]');
+// 言語のメニュー（v53.280 から2つ）: 話されている言語 → 字幕の言語。既定は「日本語」→「翻訳しない」
+const menus = [];
+const run = async (hasSub, yes, src = 'ja', to = 'orig') => {
+  answer = yes; dialogs.length = 0; menus.length = 0;
+  await pg.evaluate(h => { window.__hasSub = h; window.__log.length = 0; window.__r = null; window.__body = null; window.vpGenSubtitle('gd-VID1').then(r => window.__r = r || {}); }, hasSub);
+  await pg.waitForSelector('#vp-subgen-menu .vp-subgen-item', { timeout: 5000 });
+  menus.push(await pg.evaluate(() => document.getElementById('vp-subgen-menu').textContent.replace(/\s+/g, ' ')));
+  await pg.click(`.vp-subgen-item[data-lang="${src}"]`);
+  await pg.waitForFunction(() => /字幕の言語/.test(document.getElementById('vp-subgen-menu')?.textContent || ''), null, { timeout: 5000 });
+  menus.push(await pg.evaluate(() => document.getElementById('vp-subgen-menu').textContent.replace(/\s+/g, ' ')));
+  await pg.click(`.vp-subgen-item[data-lang="${to}"]`);
   await pg.waitForFunction(() => window.__r, null, { timeout: 15000 });
-  return pg.evaluate(() => ({ r: window.__r, log: window.__log.slice() }));
+  return pg.evaluate(() => ({ r: window.__r, log: window.__log.slice(), body: window.__body }));
 };
 
 const no = await run(true, false);
@@ -86,6 +93,22 @@ ck('③ 「はい」なら書き起こしを頼み、保存のときはもう聞
 
 const none = await run(false, false);
 ck('④ 字幕が無い動画では聞かずに作る', dialogs.length === 0 && none.log.includes('asr-start') && none.log.includes('POST (new)') && none.r.ok, { dialogs, none });
+
+ck('⑤ 先に「話されている言語」（日本語・英語）、次に「字幕の言語」（翻訳しない・英語）を聞く（v53.280）', /話されている言語/.test(menus[0]) && /日本語/.test(menus[0]) && /英語/.test(menus[0]) && /翻訳しない（日本語のまま）/.test(menus[1]) && /英語/.test(menus[1]), menus);
+ck('⑤ 日本語なら langCode:ja と技の名前を送る（サーバーが ElevenLabs で書き起こす）', none.body && none.body.langCode === 'ja' && Array.isArray(none.body.elTerms) && none.body.elTerms.length > 0, none.body);
+const en = await run(false, false, 'en', 'ja');
+ck('⑥ 英語なら langCode:en・技の名前は送らない（サーバーが AssemblyAI で書き起こす）', en.body && en.body.langCode === 'en' && en.body.elTerms.length === 0 && /翻訳しない（英語のまま）/.test(menus[1]) && /日本語/.test(menus[1]), { body: en.body, menus });
+
+await pg.evaluate(() => { window.__elFail = 'quota'; window.__ownerSave = window.wkIsOwner; window.wkIsOwner = () => true; });
+const q = await run(false, false);
+ck('⑦ ElevenLabs のクレジット切れ: オーナーには「クレジットが切れています」・何も保存しない', /クレジットが切れています/.test(String(q.r.error || '')) && !q.log.some(x => /^(PATCH|POST)/.test(x)), q);
+await pg.evaluate(() => { window.wkIsOwner = () => false; });
+const q2 = await run(false, false);
+ck('⑦ オーナーでなければ理由を出さない（「字幕を作れませんでした」だけ）', /字幕を作れませんでした/.test(String(q2.r.error || '')) && !/クレジット|ElevenLabs/.test(String(q2.r.error || '')), q2.r);
+await pg.evaluate(() => { window.__elFail = 'other'; window.wkIsOwner = () => true; });
+const q3 = await run(false, false);
+ck('⑦ ほかの失敗はオーナーに ElevenLabs の理由を出す', /ElevenLabs で書き起こせませんでした/.test(String(q3.r.error || '')), q3.r);
+await pg.evaluate(() => { window.__elFail = null; window.wkIsOwner = window.__ownerSave; });
 
 ck('JSエラーなし', !errs.length, errs);
 await b.close(); srv.close();

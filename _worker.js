@@ -2205,7 +2205,7 @@ function _aaiGuard(env) {
 }
 
 // ① 投げる: Driveの動画IDを受け取り、封筒URLを作って書き起こしに渡す
-//   ElevenLabs の鍵（ELEVENLABS_API_KEY）があれば ElevenLabs、無ければ・失敗したら AssemblyAI（今まで）。
+//   英語は AssemblyAI、日本語は ElevenLabs（v53.280。失敗しても切り替えない）。ElevenLabs の鍵が無ければ AssemblyAI。
 //   2026-12-10 の比べ（日本語5本）: ElevenLabs Scribe v3 1.32% / AssemblyAI 3.4%（docs/handoff-asr-eval.md）。
 async function handleAsrStart(request, env) {
   if (!env.ELEVENLABS_API_KEY) { const bad = _aaiGuard(env); if (bad) return bad; }
@@ -2225,7 +2225,12 @@ async function handleAsrStart(request, env) {
   const sealed = await _seal(env, { fileId, token }, 30 * 60);
   const srcUrl = new URL(request.url).origin + '/api/asr-src?t=' + sealed;
 
-  if (env.ELEVENLABS_API_KEY && !(body && body.engine === 'aai')) {
+  // どちらで書き起こすか（v53.280・オーナー「日本語の時だけ ElevenLabs」「AssemblyAI はいらない」）:
+  //   話されている言語（langCode）が英語なら AssemblyAI（英語は 2026-12-10 の比べで互角）。
+  //   日本語（と、言語を聞いていない前の呼び方）は ElevenLabs。失敗しても AssemblyAI には切り替えず、理由を返す
+  //   （v53.247〜279 は切り替えていたので、クレジットが切れた後の日本語の字幕が黙って AssemblyAI で作られていた）。
+  const isEn = /^en/i.test(String(langCode || ''));
+  if (env.ELEVENLABS_API_KEY && !isEn && !(body && body.engine === 'aai')) {
     // ElevenLabs は書き終えるまで返事をしない（非同期の受け取り口は管理画面で webhook を作らないと使えない）。
     // 長い動画で 100 秒を超えても切れないよう、待っている間は空白を流し、最後に JSON を書く
     // （画面は res.json() で読む。前の空白は JSON として読み飛ばされる）。
@@ -2240,10 +2245,8 @@ async function handleAsrStart(request, env) {
         el = await _elStart(env, srcUrl, langCode);
       } else if (el.id) el.kt = elTerms.length;
       if (el.id) return el;
-      console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
-      if (!env.ASSEMBLYAI_API_KEY) return el;
-      const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
-      return Object.assign(r.data, { elFailed: [el.error, el.detail].filter(Boolean).join('：').slice(0, 300) });
+      console.warn('[asr] ElevenLabs で書き起こせませんでした:', el.error, el.detail || '');
+      return Object.assign({}, el, { engine: 'elevenlabs' });
     });
   }
   const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
@@ -2334,7 +2337,7 @@ async function _elStart(env, srcUrl, langCode, keyterms) {
   // 言いよどみ（uh・like・えー・言い直し）を書かない。今までの AssemblyAI の字幕と同じ読みやすさになり、
   // 日本語5本の文字誤りも 1.32% → 0.88% に下がった（2026-12-10）。
   fd.append('no_verbatim', 'true');
-  if (langCode) fd.append('language_code', langCode === 'en' ? 'eng' : String(langCode));   // 無ければ向こうが自動判定
+  if (langCode) fd.append('language_code', ({ en: 'eng', ja: 'jpn' })[langCode] || String(langCode));   // 無ければ向こうが自動判定
   for (const t of (Array.isArray(keyterms) ? keyterms : [])) fd.append('keyterms', t);   // 技の名前（渡されたときだけ）
   let res;
   try {
@@ -2346,7 +2349,10 @@ async function _elStart(env, srcUrl, langCode, keyterms) {
   if (r.error) return r;
   if (!res.ok) {
     const d = r.data && r.data.detail;
-    return { error: '書き起こしを依頼できませんでした', detail: String((d && (d.message || d)) || _httpErrText(res.status)).slice(0, 300) };
+    const detail = String((d && (d.message || d)) || _httpErrText(res.status)).slice(0, 300);
+    // クレジット切れ（v53.280）: 向こうの返事の status か文に quota / credit が入っていれば印を付ける（画面はオーナーにだけ理由を出す）
+    const quota = /quota|credit/i.test(String((d && d.status) || '') + ' ' + detail);
+    return { error: '書き起こしを依頼できませんでした', detail, quota, http: res.status };
   }
   const tid = r.data && r.data.transcription_id;
   if (!tid || !Array.isArray(r.data.words) || !r.data.words.length) {

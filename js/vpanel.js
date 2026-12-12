@@ -4938,40 +4938,40 @@ async function _driveUploadText(token, { name, parentId, text, existingId }) {
 }
 
 // 生成言語を選ぶ小メニュー。選択で resolve、外クリック/Escで null
-function _subGenLangChoices() {
+// src（話されている言語）が分かっているとき（音声認識の経路・v53.280）は「翻訳しない」とほかの言語を並べる
+function _subGenLangChoices(src) {
+  if (src) {
+    const out = [['orig', `翻訳しない（${src === 'en' ? '英語' : '日本語'}のまま）`]];
+    for (const c of ['ja', 'en']) if (c !== src) out.push([c, c === 'en' ? '英語' : '日本語']);
+    return out;
+  }
   const cur = subOpts().genLang;
   const list = [['ja', SUB_LANGS.ja], ['orig', '原語のまま']];
   // 設定画面で選んでいる言語を先頭に出す
   list.sort((a, b) => (b[0] === cur) - (a[0] === cur));
   return list;
 }
+// 話されている言語（v53.280・オーナー「字幕生成をした後にオリジナルの言語は何かっていうのと翻訳する言語は何かっていうのをユーザーに押させる」）。
+// 日本語は ElevenLabs、英語は AssemblyAI で書き起こす（どちらで頼むかはサーバーがこの言語で決める）
+const _SUB_SRC_CHOICES = [['ja', '日本語'], ['en', '英語']];
 
-function _askSubtitleLang(anchorEl) {
-  // 共通の窓（_flowWin）の持ち主が答えを待っているとき（onAsked があるとき）は、その窓の中に出す（v52.955・v53.086 で戻した）。
-  // onAsked が無いとき（AI のメニューから字幕生成を押した等）は、押したボタンの下（v53.024）。
-  // 窓が開いているだけで窓に出すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう。
-  // 窓の持ち主は onAsked で「答えた」ことを知る（字幕は窓の持ち主を知らない）
-  if (_flowWin.el && _flowWin.onAsked) {
-    return _flowWinChoose(_subGenLangChoices().map(([c, l]) => ({
-      v: c, label: l, sub: c === 'orig' ? '話されている言語で文字起こし' : 'この言語に翻訳して字幕にする' })), false)
-      .then(v => { const f = _flowWin.onAsked; _flowWin.onAsked = null; if (v && f) f(v); return v; });
-  }
+// 小さなメニュー（押したボタンの下）。items = [{v, label, sub}]。押した v で resolve、外クリック/Esc で null
+function _subPopMenu(anchorEl, items, title) {
   return new Promise(resolve => {
     document.getElementById('vp-subgen-menu')?.remove();
-    const r = anchorEl?.getBoundingClientRect();
     const menu = document.createElement('div');
     menu.id = 'vp-subgen-menu';
     menu.style.cssText = 'position:fixed;z-index:10000;background:var(--surface,#222);border:1.5px solid var(--border,#444);'
       + 'border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.35);min-width:190px;'
       + 'top:0;left:0;visibility:hidden';
-    const item = (code, label) =>
-      `<button class="vp-subgen-item" data-lang="${code}"
+    const item = it =>
+      `<button class="vp-subgen-item" data-lang="${_vpEsc(it.v)}"
          style="display:block;width:100%;text-align:left;padding:8px 10px;border:none;border-radius:7px;background:transparent;
                 color:var(--text,#eee);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer">
-         ${label}<div style="font-size:10px;font-weight:400;color:var(--text3,#999);margin-top:2px">${
-           code === 'orig' ? '話されている言語で文字起こし' : `この言語に翻訳して字幕にする`}</div>
+         ${_vpEsc(it.label)}<div style="font-size:10px;font-weight:400;color:var(--text3,#999);margin-top:2px">${_vpEsc(it.sub || '')}</div>
        </button>`;
-    menu.innerHTML = _subGenLangChoices().map(([c, l]) => item(c, l)).join('');
+    menu.innerHTML = (title ? `<div class="vp-subgen-title" style="font-size:10.5px;font-weight:700;color:var(--text3,#999);padding:4px 10px 2px">${_vpEsc(title)}</div>` : '')
+      + items.map(item).join('');
     document.body.appendChild(menu);
     // 実寸が出てから位置を決める（項目数が増えても見切れない）
     _fitPopup(menu, anchorEl);
@@ -4995,6 +4995,30 @@ function _askSubtitleLang(anchorEl) {
       document.addEventListener('keydown', onKey, true);
     }, 0);
   });
+}
+
+// 話されている言語を聞く（音声認識の経路だけ・v53.280）。窓の持ち主が待っているときは窓の中に出す。
+// 答えは窓の持ち主に渡さない（持ち主に渡すのは次の「字幕の言語」）。やめたときだけ持ち主の待ちを外す
+function _askSubtitleSrcLang(anchorEl) {
+  const items = _SUB_SRC_CHOICES.map(([c, l]) => ({ v: c, label: l, sub: c === 'ja' ? 'ElevenLabs で書き起こします' : 'AssemblyAI で書き起こします' }));
+  if (_flowWin.el && _flowWin.onAsked) {
+    return _flowWinChoose(items, false).then(v => { if (!v) _flowWin.onAsked = null; return v; });
+  }
+  return _subPopMenu(anchorEl, items, '話されている言語');
+}
+
+function _askSubtitleLang(anchorEl, src) {
+  // 共通の窓（_flowWin）の持ち主が答えを待っているとき（onAsked があるとき）は、その窓の中に出す（v52.955・v53.086 で戻した）。
+  // onAsked が無いとき（AI のメニューから字幕生成を押した等）は、押したボタンの下（v53.024）。
+  // 窓が開いているだけで窓に出すと、ほかの作業の窓が開いている間に字幕生成を押したとき、言語の選択がその窓に入ってしまう。
+  // 窓の持ち主は onAsked で「答えた」ことを知る（字幕は窓の持ち主を知らない）
+  const items = _subGenLangChoices(src).map(([c, l]) => ({
+    v: c, label: l, sub: c === 'orig' ? (src ? '話されている言語のまま字幕にする' : '話されている言語で文字起こし') : 'この言語に翻訳して字幕にする' }));
+  if (_flowWin.el && _flowWin.onAsked) {
+    return _flowWinChoose(items, false)
+      .then(v => { const f = _flowWin.onAsked; _flowWin.onAsked = null; if (v && f) f(v); return v; });
+  }
+  return _subPopMenu(anchorEl, items, src ? '字幕の言語' : '');
 }
 
 // 生成に関係する設定だけを抜き出してサーバへ渡す（整形・表示設定はクライアント側の話なので送らない）
@@ -5257,7 +5281,7 @@ const _subFileName = (base, lang) => base + (lang === 'en' ? '.srt' : `.${lang}.
 // 時刻は音声から実測された値をそのまま使う。折り返しも1行の文字数も向こうに任せ、
 // こちらでは一切いじらない。ここを触ると今回の「ズレる字幕」に逆戻りする。
 async function _asrGenerateAndSave(ctx) {
-  const { id, fileId, gdToken, subLang, setBtn, silent, preset, t0 } = ctx;
+  const { id, fileId, gdToken, subLang, srcLang, setBtn, silent, preset, t0 } = ctx;
 
   setBtn('⏳ 確認中…');
   const meta   = await _driveApiGet(`files/${encodeURIComponent(fileId)}?fields=name,parents`, gdToken);
@@ -5345,16 +5369,23 @@ async function _asrGenerateAndSave(ctx) {
     try {
       startRes = await fetch('/api/asr-start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileId, token: gdToken, langCode: subLang === 'en' ? 'en' : null, title: base, plain, elTerms: subLang === 'en' ? [] : _elKeytermsOf() }),
+        // langCode は話されている言語（v53.280。ja＝ElevenLabs・en＝AssemblyAI）。聞いていない呼び方（前の一括処理）は今までどおり
+        body: JSON.stringify({ fileId, token: gdToken, langCode: srcLang || (subLang === 'en' ? 'en' : null), title: base, plain,
+                               elTerms: (srcLang ? srcLang === 'en' : subLang === 'en') ? [] : _elKeytermsOf() }),
       });
       startD = await startRes.json().catch(() => ({}));
     } finally { clearInterval(reqTick); }
     if (!startRes.ok || !startD.id) {
+      // ElevenLabs で書き起こせなかったとき（v53.280）: AssemblyAI には切り替えない。理由はオーナーにだけ出す
+      // （オーナー「クレジットが切れたら俺だけに分かるようなメッセージで伝えればいい」）
+      if (startD.engine === 'elevenlabs') {
+        console.warn('[asr] ElevenLabs で書き起こせませんでした:', startD.error, startD.detail || '');
+        if (!window.wkIsOwner?.()) throw new Error('字幕を作れませんでした（書き起こしサービスが使えません）');
+        if (startD.quota) throw new Error('ElevenLabs のクレジットが切れています。ElevenLabs の画面（サブスクリプション → 請求）でクレジットを追加してください' + (startD.detail ? `（${startD.detail}）` : ''));
+        throw new Error('ElevenLabs で書き起こせませんでした：' + (startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
+      }
       throw new Error((startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
     }
-    if (startD.elFailed) console.warn('[asr] ElevenLabs で書き起こせず AssemblyAI で作りました:', startD.elFailed);
-    // ElevenLabs で作れず AssemblyAI に切り替えたことを画面にも出す（v53.278・オーナー「なんでElevenLabsになってないんだよ」。前はコンソールだけで、黙って聞き間違いの多い字幕が保存された）
-    if (startD.elFailed) window.toast?.('字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ' + String(startD.elFailed).slice(0, 160) + '）', 15000);
 
     // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）。ElevenLabs は依頼の時点で終わっている。
     st = null;
@@ -5541,7 +5572,15 @@ async function _vpGenSubtitleBody(id, preset) {
   if (!gdToken) return fail('Google Drive の認証が必要です。動画を一度再生してください。');
 
   const btn = null;   // ボタンは AI のメニューに移った（v53.024）。言語のメニューは AI ボタンの下
-  const subLang = preset ? preset.subLang : await _askSubtitleLang(window._wkAiAnchor?.(id));
+  // 音声認識で作るときは、先に話されている言語を聞き、次に字幕の言語を聞く（v53.280）。
+  // 日本語は ElevenLabs、英語は AssemblyAI（サーバーが srcLang で決める）
+  const engine0 = (preset && preset.engine) || subOpts().genEngine || 'gemini';
+  let srcLang = preset ? (preset.srcLang || null) : null;
+  if (engine0 === 'asr' && !preset) {
+    srcLang = await _askSubtitleSrcLang(window._wkAiAnchor?.(id));
+    if (!srcLang) return { ok: false, skipped: true };
+  }
+  const subLang = preset ? preset.subLang : await _askSubtitleLang(window._wkAiAnchor?.(id), engine0 === 'asr' ? srcLang : null);
   if (!subLang) return { ok: false, skipped: true };
 
   const fileId = (v.id || '').replace(/^gd-/, '');
@@ -5553,9 +5592,9 @@ async function _vpGenSubtitleBody(id, preset) {
   window.wkAiBusyBegin();
   try {
     // 音声認識で作る場合はここで完結する（Gemini経路には触れていない）
-    const engine = (preset && preset.engine) || subOpts().genEngine || 'gemini';
+    const engine = engine0;
     if (engine === 'asr') {
-      return await _asrGenerateAndSave({ id, fileId, gdToken, subLang, setBtn, silent, preset, t0: _t0 });
+      return await _asrGenerateAndSave({ id, fileId, gdToken, subLang, srcLang, setBtn, silent, preset, t0: _t0 });
     }
 
     // 1. 保存先（動画と同じフォルダ）と、同名ファイルの有無を先に確認する
