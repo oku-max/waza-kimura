@@ -1100,6 +1100,7 @@
     '区間ループ中':'Looping section','表示中':'Shown',
     '⭐ お気に入りに追加':'⭐ Added to favorites','お気に入りを解除':'Unfavorited',
     // ── メモ書式ボタンのヘルプ ──
+    '解説ノート（Opus）: 講師の上下を映像から調べています（少しかかります）':'Explainer note (Opus): checking from the video whether the instructor is on top or bottom (takes a moment)',
     '✎ 編集':'✎ Edit','✔ 完了':'✔ Done','メモを編集する':'Edit memo','編集を終える':'Finish editing',
     '各ボタンの説明':'About each button','メモ書式ボタンの説明':'Memo formatting buttons',
     'AI要約':'AI summary','スナップショット':'Snapshot',
