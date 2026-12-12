@@ -203,6 +203,12 @@ const op4 = await pg.evaluate(async id => {
         const ch = d.querySelector('.memo-sum-ch'), nx = ch && ch.nextElementSibling, img = nx && nx.querySelector('img.snap-ref');
         res.f = { r7, sh, sh2, textFirst, shots, snaps, ok: textFirst && sh?.n === 1 && sh2?.n === 0 && ch?.dataset.opusPh === '1' && r7.added === 1 && shots.length === 1 && shots[0][0] === 40 && snaps.length === 1 && snaps[0][1] === 42 && snaps[0][2] === 'image/jpeg'
           && !!img && img.dataset.snapId === 'S1' && img.dataset.sec === '42' && /^data:image\/jpeg/.test(img.getAttribute('src')) && v.memo.startsWith(orig) };
+        // H) v53.267 で入った見出し（data-opus-s が無い）にも写真を入れる
+        { const h67 = window._vpOpusKit.html({ a: 0, b: 60, note: { title: 'H', sections: [{ name: 'N1', shot: '0:10', why: 'x。' }, { name: 'N2', shot: '0:20', why: 'y。' }] } }, 'RH').replace(/ data-opus-s="[^"]*"/g, '');
+          v.memo = orig + h67; if (el) el.innerHTML = v.memo; shots.length = 0; snaps.length = 0;
+          const hh = await window._vpOpusKit.shots(id, 'tok'); const d2 = document.createElement('div'); d2.innerHTML = v.memo;
+          const chs = [...d2.querySelectorAll('.memo-sum-ch')]; const ok2 = chs.every(c => c.dataset.opusPh === '1' && c.nextElementSibling?.querySelector('img.snap-ref'));
+          res.h = { hh, shots: shots.slice(), ok: hh.n === 2 && chs.length === 2 && ok2 && v.memo.startsWith(orig) }; }
         // G) 動画を読めないときは黙らずに知らせ、見出しに印を付けない（次に開いたときもう一度試す）
         { const memoG = window._vpOpusKit.html({ a: 0, b: 60, note: { title: 'G', sections: [{ name: 'NG', shot: '0:10', why: 'x。' }] } }, 'RG');
           v.memo = orig + memoG; if (el) el.innerHTML = v.memo; const toasts = []; const tw = window.toast; window.toast = (m) => toasts.push(String(m));
@@ -228,6 +234,7 @@ ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分�
 ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
 ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);
 ck('③ 解説ノート（Opus）の結果: 文字は先にすぐ入り、Drive の動画は後からパートごとに写真を選んでスナップショットに保存し、見出しのすぐ下に入れる・同じ見出しに二度入れない（v53.268）', op4.f.ok, op4.f);
+ck('③ 解説ノート（Opus）の写真: v53.267 で入った見出し（印が無い）にも写真を入れる（v53.270）', op4.h?.ok, op4.h);
 ck('③ 解説ノート（Opus）の写真: 動画を読めないときは画面に知らせ、見出しに印を付けない（次に開いたときもう一度試す）（v53.269）', op4.g?.ok, op4.g);
 ck('③ 解説ノート（Opus）の結果: プレーンテキストのメモも元の文と時刻のリンクを残して最後に足す（v53.266）', op4.b.r3.added === 1 && op4.b.keep && op4.b.n === 1, op4.b);
 ck('③ 解説ノート（Opus）の結果: メモに入力中は入れない（v53.266）', op4.c.r4.skipped && op4.c.memo === 'X', op4.c);

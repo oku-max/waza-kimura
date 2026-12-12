@@ -10231,16 +10231,26 @@ function _opusOldRun(memoEl, pack, fid) {
 // 対象はメモの中の解説ノート（Opus）の見出し（.memo-sum-ch[data-opus-s]）のうち、まだ写真を試していないもの（data-opus-ph が無い）。
 // 入れたら見出しに data-opus-ph="1"（その後に写真を手で消しても入れ直さない）。動画を読めない・撮れないときは印を付けない（次に開いたとき試す）。
 const _opusShotBusy = new Set(), _opusShotTried = new Set();
+// 解説ノート（Opus）の見出しの一覧（メモの直下の要素の並びから）。v53.267 で入った見出しには data-opus-s が無いので、
+// 題（.memo-sum-t[data-opus]）の後ろの何番目の見出しか（ファイルid#番号）で見分ける（v53.270）
+function _opusHeads(root) {
+  const out = []; let fid = null, k = 0;
+  for (const el of root.children) {
+    if (el.matches('.memo-sum-t')) { fid = el.dataset.opus || null; k = 0; continue; }
+    if (fid && el.matches('.memo-sum-ch')) out.push({ h: el, key: el.dataset.opusS || `${fid}#${k++}` });
+  }
+  return out;
+}
 function _opusShotTodo(v) {
   const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
-  return [...box.querySelectorAll(':scope > .memo-sum-ch[data-opus-s]:not([data-opus-ph])')].map(h => {
+  return _opusHeads(box).filter(x => !x.h.hasAttribute('data-opus-ph')).map(({ h, key }) => {
     const a = h.querySelector('a.ts-link[data-sec]'); const sec = a ? parseInt(a.dataset.sec) : NaN;
     const body = [], pts = [];
     for (let n = h.nextElementSibling; n && !n.matches('.memo-sum-ch, .memo-sum-t'); n = n.nextElementSibling) {
       if (n.matches('.memo-sum-tx')) body.push(n.textContent.trim()); else if (n.matches('.memo-sum-it')) pts.push({ text: n.textContent.replace(/^[▶↻][^\s]*\s*/, '').trim() });
     }
     const name = [...h.childNodes].filter(x => !(x.nodeType === 1 && x.matches('.memo-sum-no, a.ts-link'))).map(x => x.textContent).join('').trim();
-    return { key: h.dataset.opusS, sec, s: { name, why: body.join('').slice(0, 1500), steps: [], points: pts } };
+    return { key, sec, s: { name, why: body.join('').slice(0, 1500), steps: [], points: pts } };
   }).filter(x => isFinite(x.sec) && !_opusShotTried.has(v.id + '|' + x.key));
 }
 async function _opusShots(id, token) {
@@ -10277,15 +10287,15 @@ async function _opusShots(id, token) {
         cur = null; await _opusWait(1500);
       }
       if (!cur || !window.snapAddBlob) { stop = cur ? 'snap' : 'closed'; if (cur) say('スナップショットの保存先が使えないので、写真を入れられませんでした'); break; }
-      const sel = `:scope > .memo-sum-ch[data-opus-s="${CSS.escape(t.key)}"]`;
+      const find = root => (_opusHeads(root).find(x => x.key === t.key) || {}).h || null;
       const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
-      const h = box.querySelector(sel); if (!h || h.hasAttribute('data-opus-ph')) continue;   // 見出しを消した・もう入っている
+      const h = find(box); if (!h || h.hasAttribute('data-opus-ph')) continue;   // 見出しを消した・もう入っている
       let snapId = null; try { snapId = await window.snapAddBlob(id, blob, r.t, ''); } catch (_) {}
       if (!snapId) continue;
       const row = `<div class="memo-sum-tx">${_thumbHtml(snapId, r.t, tc.toDataURL('image/jpeg', 0.5), 'block')}</div>`;
       h.setAttribute('data-opus-ph', '1'); h.insertAdjacentHTML('afterend', row);
       v.memo = box.innerHTML;   // 見出しの印と写真の行を足しただけ（ほかの行は変えない）
-      const ch = cur.querySelector(sel); if (ch) { ch.setAttribute('data-opus-ph', '1'); ch.insertAdjacentHTML('afterend', row); }
+      const ch = find(cur); if (ch) { ch.setAttribute('data-opus-ph', '1'); ch.insertAdjacentHTML('afterend', row); }
       _bindTsLinks(cur); autoSaveVp(id); n++;
     }
     if (n) { const ss = document.getElementById('vp-snap-section-' + id); if (ss && window.initSnapshotSection) window.initSnapshotSection(id, ss); }
