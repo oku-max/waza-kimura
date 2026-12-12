@@ -68,7 +68,7 @@ if (!removed.size) { console.log('✓ 消えた宣言なし'); process.exit(0); 
 // （2026-09-21、同名のローカル const を1つ消しただけで、モジュール直下の
 //   function _esc が健在なのに警告が出た。狼少年にしないための追加。）
 {
-  const all = sh(`git ls-files '*.js' '*.html'`).trim().split('\n').filter(Boolean)
+  const all = sh(`git -c core.quotepath=false ls-files '*.js' '*.html'`).trim().split('\n').filter(Boolean)
     .map(f => sh(`cat ${JSON.stringify(f)}`)).join('\n');
   for (const name of [...removed.keys()]) {
     const still = new RegExp(
@@ -82,7 +82,7 @@ if (!removed.size) { console.log('✓ 消えた宣言なし'); process.exit(0); 
 if (!removed.size) { console.log('✓ 消えた宣言なし（同名の宣言が残っているものを除く）'); process.exit(0); }
 
 // 消えた名前が、いまのソースでまだ使われていないか
-const files = sh(`git ls-files '*.js' '*.html'`).trim().split('\n').filter(Boolean);
+const files = sh(`git -c core.quotepath=false ls-files '*.js' '*.html'`).trim().split('\n').filter(Boolean);
 const bodies = files.map(f => ({ f, t: sh(`cat ${JSON.stringify(f)}`) }));
 
 const problems = [];

@@ -206,6 +206,16 @@
       rows.push({ k: 'note', ic: '📖', nm: '解説ノート', ds: '字幕から、噛み砕いた解説を作ります。メモには書きません。', st, cls, btn,
         dis: !!(dis || mine), busy: !!mine, start: mine ? ns.busy.start : 0, go: ns.has ? '開く' : '' });
     }
+    if (K.isOwner?.() && window.vpOpusNoteSend) {
+      // 解説ノート（Opus）（v53.265・オーナーだけ）: 字幕・ブックマーク・仕切りを Drive の1ファイルに送り、Opus のページを開く。
+      // AI はここでは呼ばない（ページの中で、Claude のプランの Opus が作る）。字幕が無ければ押せない
+      let st = '', cls = '', dis = false;
+      if (block) { st = block; dis = true; }
+      else if (subs?.loading) { st = '字幕を確かめています…'; dis = true; }
+      else if (has === false) { st = '先に字幕生成が必要です'; cls = 'warn'; dis = true; }
+      rows.push({ k: 'opus', ic: '📘', nm: '解説ノート（Opus）', ds: 'この動画の字幕とブックマークを Opus のページへ送って開きます。API は使いません。', st, cls,
+        btn: `<button class="vp-ai-run" data-run="opus" ${dis ? 'disabled' : ''}>送る</button>`, dis, busy: false, start: 0 });
+    }
     return rows;
   }
   function renderMenu() {
@@ -226,6 +236,7 @@
     else if (k === 'chap') window.vpGenChapters?.(vid);
     else if (k === 'desc') window.vpBmDescAuto?.(vid);
     else if (k === 'note') window.wkAiNoteGo?.(vid);
+    else if (k === 'opus') window.vpOpusNoteSend?.(vid);
   }
   // ⚙ の引き出し（js/vp-drawer.js）から: 字幕の有無を確かめ（同じ動画なら1回だけ）、行の中身を返す。確かめ終わったら onReady
   const subsCache = {};

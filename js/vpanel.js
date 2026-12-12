@@ -10054,6 +10054,54 @@ window._vpNoteKit = {
     return canvas ? { canvas, t } : null;
   },
 };
+// ── 解説ノート（Opus）へ送る（v53.265・オーナーだけ・オーナー決定 2026-12-12「Opus の解説ノートは自分専用。API は使わずアーティファクトで作る。探し方は WAZA のライブラリから」）──
+// 動画パネルで開いている動画の字幕・ブックマーク・仕切りを1つの JSON にして、オーナーの Google ドライブの
+// マイドライブ直下の決まった1ファイル（OPUS_NOTE_FILE）に上書きし、解説ノート（Opus）のページを開く。
+// ページは Google Drive のコネクタでこのファイルを読み、範囲を選んで Opus（Claude のプランの中・API ではない）で解説ノートを作る。
+// 【データ】書くのはこの1ファイルだけ。動画・メモ・ブックマーク・Firestore・localStorage には何も書かない（読むだけ）。
+//   Drive の認証が無いときは、同じ JSON をクリップボードにコピーしてページを開く（ページの「貼り付ける」に貼る）。
+const OPUS_NOTE_FILE = 'WAZA_解説ノート依頼.json';
+const OPUS_NOTE_URL = 'https://claude.ai/artifact/6jSFUC6KuyAA9QF8A4bFUg';
+async function _opusNoteFileId(token) {
+  const q = encodeURIComponent(`name='${OPUS_NOTE_FILE}' and 'root' in parents and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Drive を読めませんでした (${res.status})`);
+  return ((await res.json()).files || [])[0]?.id || '';
+}
+window.vpOpusNoteSend = async function (id) {
+  const v = (window.videos || []).find(x => x.id === id);
+  const say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
+  if (!window._vpAiKit?.isOwner?.()) return say('この機能はオーナーだけです');
+  if (!v || (!_vYtId(v) && v.pt !== 'gdrive')) return say('YouTube または Google Drive の動画のみ対応しています');
+  const gdToken = window.getDriveTokenIfAvailable?.() || null;
+  if (v.pt === 'gdrive' && !gdToken) return say('Google Drive の認証が必要です。動画を一度再生してください。');
+  // ポップアップを止められないよう、押した瞬間に窓だけ開いておく（読み込みが終わったらページへ）
+  const win = window.open('about:blank', '_blank');
+  let tr;
+  try { tr = await _subTranscriptOf(v, gdToken); }
+  catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
+  const num = x => Math.max(0, Math.round(Number(x) || 0));
+  const pack = {
+    kind: 'waza-ainote-request', v: 1, at: new Date().toISOString(),
+    vid: v.id, title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '',
+    dur: num(v.duration || v.dur || 0),
+    bookmarks: _getBookmarks(id).map(b => ({ t: num(b.time), label: String(b.label || ''), note: String(b.note || ''), star: b.star === true ? 1 : (Number(b.star) || 0) })).sort((a, b) => a.t - b.t),
+    dividers: _divList(v).filter(d => d && isFinite(Number(d.time))).map(d => ({ t: num(d.time), label: String(d.label || '') })).sort((a, b) => a.t - b.t),
+    transcript: tr.text, clipped: !!tr.clipped,
+  };
+  const text = JSON.stringify(pack);
+  let how = '';
+  if (gdToken) {
+    try { const existingId = await _opusNoteFileId(gdToken); await _driveUploadText(gdToken, { name: OPUS_NOTE_FILE, parentId: 'root', text, existingId }); how = 'drive'; }
+    catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
+  }
+  if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
+  if (!how) { try { win?.close(); } catch (_) {} return say('送れませんでした（Drive にもクリップボードにも書けませんでした）'); }
+  if (win) win.location.href = OPUS_NOTE_URL; else window.open(OPUS_NOTE_URL, '_blank');
+  window.toast?.(how === 'drive' ? '解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください'
+    : '字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください', 7000);
+  return { ok: true, how, pack };
+};
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),

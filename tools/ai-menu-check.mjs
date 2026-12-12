@@ -71,7 +71,7 @@ await pg.evaluate(() => {
 const ID = 'AAAAAAAAAAA';
 const openMenu = async () => { await pg.evaluate(() => window.wkVpDrawerClose?.()); await pg.click('#vp-more-btn'); await pg.waitForSelector('#vp-more-menu .vpd-g-ai .vpd-tile');
   for (let i = 0; i < 40; i++) { if (!await pg.evaluate(() => /確かめています/.test(document.getElementById('vp-more-menu')?.textContent || ''))) break; await pg.waitForTimeout(100); } };
-const AIK = { '字幕生成': 'sub', '自動ブックマーク': 'chap', 'ブックマークの説明': 'desc' };
+const AIK = { '字幕生成': 'sub', '自動ブックマーク': 'chap', 'ブックマークの説明': 'desc', '解説ノート（Opus）': 'opus' };
 const menu = () => pg.evaluate(AIK => { const notes = {};
   document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-notes > div').forEach(d => { const k = AIK[d.querySelector('b')?.textContent]; if (k) notes[k] = d.textContent.replace(/^[^:]*:\s*/, ''); });
   return [...document.querySelectorAll('#vp-more-menu .vpd-g-ai .vpd-tile')].map(r => ({ k: r.dataset.k,
@@ -87,7 +87,9 @@ ck('① ブックマークの見出しの「AI」も、前の「📑 自動ブ�
 console.log('── ② 並び・説明・字幕が無いとき ──');
 await openMenu();
 let m = await menu();
-ck('② ⚙ の引き出しの AI に 字幕生成 → 自動ブックマーク → ブックマークの説明 → 解説ノート の順（要約は無い）', m.map(r => r.k).join() === 'sub,chap,desc,note', m);
+ck('② ⚙ の引き出しの AI に 字幕生成 → 自動ブックマーク → ブックマークの説明 → 解説ノート → 解説ノート（Opus） の順（要約は無い）', m.map(r => r.k).join() === 'sub,chap,desc,note,opus', m);
+const op0 = m.find(r => r.k === 'opus');
+ck('② 字幕が無い: 解説ノート（Opus）は押せず「先に字幕生成が必要です」（v53.265）', op0 && op0.dis && /先に字幕生成が必要です/.test(op0.st), op0);
 const sum0 = m.find(r => r.k === 'desc'), chap0 = m.find(r => r.k === 'chap'), sub0 = m.find(r => r.k === 'sub');
 ck('② 字幕が無い: ブックマークの説明は押せず「先に字幕生成が必要です」', sum0.dis && /先に字幕生成が必要です/.test(sum0.st), sum0);
 ck('② 字幕が無い: 自動ブックマークは押せる・「字幕を作ってからブックマークを検出します」と書く（v53.086）', !chap0.dis && /字幕を作ってからブックマークを検出します/.test(chap0.st), chap0);
@@ -100,6 +102,41 @@ const sub1 = m.find(r => r.k === 'sub'), sum1 = m.find(r => r.k === 'desc'), cha
 ck('③ 字幕がある: 字幕生成に「日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。」', !sub1.dis && /日本語 の字幕がすでに存在しています。再度作成する場合は上書きされます。/.test(sub1.st), sub1);
 ck('③ 字幕がある: ブックマークの説明は押せる・「説明が空のブックマークが3件あります」', !sum1.dis && /説明が空のブックマークが3件あります/.test(sum1.st), sum1);
 ck('③ 字幕がある: 自動ブックマークに「字幕を作ってから」は出ない', !/字幕を作ってから/.test(chap1.st), chap1);
+const op1 = m.find(r => r.k === 'opus');
+ck('③ 字幕がある: 解説ノート（Opus）は押せる（v53.265）', op1 && !op1.dis, op1);
+// 送る（v53.265）: Drive の認証が無いので、同じ JSON をクリップボードに入れてページを開く。動画のデータは書かない
+await pg.evaluate(() => window.wkVpDrawerClose?.());
+const op2 = await pg.evaluate(async id => {
+  const before = JSON.stringify((window.videos || []).find(v => v.id === id));
+  let clip = '', opened = [];
+  const ow = window.open; window.open = (u) => { opened.push(u); return { close() {}, location: { set href(x) { opened.push(x); } } }; };
+  const cw = navigator.clipboard.writeText; navigator.clipboard.writeText = async t => { clip = t; };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
+  let r; try { r = await window.vpOpusNoteSend(id); } finally { window.open = ow; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
+  let pack = null; try { pack = JSON.parse(clip); } catch (_) {}
+  return { ok: r && r.ok, how: r && r.how, opened, kind: pack && pack.kind, nBm: pack && pack.bookmarks.length, tr: !!(pack && /^\[\d+:\d\d\]/.test(pack.transcript)),
+    same: before === JSON.stringify((window.videos || []).find(v => v.id === id)) };
+}, ID);
+ck('③ 解説ノート（Opus）へ送る: Drive の認証が無ければ字幕・ブックマークの JSON をクリップボードへ・ページを開く・動画のデータは1文字も変えない（v53.265）',
+  op2.ok && op2.how === 'clip' && op2.kind === 'waza-ainote-request' && op2.nBm === 3 && op2.tr && op2.opened.includes('https://claude.ai/artifact/6jSFUC6KuyAA9QF8A4bFUg') && op2.same, op2);
+// Drive の認証があるとき: マイドライブ直下の「WAZA_解説ノート依頼.json」1つだけを作り、2回目は同じファイルに上書きする（ほかのファイルには書かない）
+const op3 = await pg.evaluate(async id => {
+  const calls = []; let made = '';
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) { calls.push(['list', decodeURIComponent(u)]); return new Response(JSON.stringify({ files: made ? [{ id: made }] : [] }), { status: 200 }); }
+    if (/upload\/drive\/v3\/files/.test(u)) { const body = o.body instanceof Blob ? await o.body.text() : String(o.body);
+      calls.push([o.method, u.replace(/\?.*$/, ''), /"name":"WAZA_解説ノート依頼\.json"/.test(body), /"parents":\["root"\]/.test(body), /"kind":"waza-ainote-request"/.test(body)]); made = made || 'F1';
+      return new Response(JSON.stringify({ id: made, name: 'x' }), { status: 200 }); }
+    return of(u, o); };
+  const ow = window.open; window.open = () => ({ close() {}, location: {} });
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  let r1, r2; try { r1 = await window.vpOpusNoteSend(id); r2 = await window.vpOpusNoteSend(id); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
+  return { h1: r1 && r1.how, h2: r2 && r2.how, calls };
+}, ID);
+const up = op3.calls.filter(c => c[0] !== 'list');
+ck('③ 解説ノート（Opus）へ送る: Drive に「WAZA_解説ノート依頼.json」をマイドライブ直下に1つ作り、2回目は同じファイルに上書き（v53.265）',
+  op3.h1 === 'drive' && op3.h2 === 'drive' && up.length === 2 && up[0][0] === 'POST' && up[0][2] && up[0][3] && up[0][4] && up[1][0] === 'PATCH' && /files\/F1$/.test(up[1][1]) && up[1][4]
+  && op3.calls.filter(c => c[0] === 'list').every(c => /name='WAZA_解説ノート依頼\.json' and 'root' in parents and trashed=false/.test(c[1])), op3);
 
 console.log('── ④ 確かめられないとき・ログインしていないとき・オーナーでないとき ──');
 await pg.evaluate(() => { window.__subsSave = window._vpAiKit.subsOf; window._vpAiKit.subsOf = async () => ({ ok: false, why: 'error' }); });
@@ -110,7 +147,7 @@ await openMenu(); m = await menu();
 ck('④ ログインしていない: どれも押せず「Googleにログインしてください」（字幕が無いとは言わない）', m.every(r => r.dis && /ログイン/.test(r.st) && !/字幕生成が必要/.test(r.st)), m);
 await pg.evaluate(() => { window.__me = { uid:'u1', email:'someone@example.com', getIdToken: async () => 'tok' }; });
 await openMenu(); m = await menu();
-ck('④ オーナーでない: 字幕生成・ブックマークの説明の行は無い（AI を使うものはオーナーだけ）', m.map(r => r.k).join() === 'chap', m);
+ck('④ オーナーでない: 字幕生成・ブックマークの説明・解説ノート（Opus）の行は無い（AI を使うものはオーナーだけ）', m.map(r => r.k).join() === 'chap', m);
 await pg.evaluate(() => { window.__me = window.__meSave; window.__ytSubs = false; });
 await pg.evaluate(() => window.wkVpDrawerClose?.());
 
