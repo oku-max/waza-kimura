@@ -37,6 +37,8 @@ globalThis.fetch = async (url, o = {}) => {
   }
   if (url === 'https://api.elevenlabs.io/v1/speech-to-text') {
     if (elMode === 'failkt' && o.body.getAll('keyterms').length) return Response.json({ detail: { message: 'keyterms rejected' } }, { status: 422 });
+    // 実物（2026-12-12）: 利用枠が 0 のときの返事
+    if (elMode === 'quota') return Response.json({ detail: { type: 'invalid_request', code: 'quota_exceeded', status: 'quota_exceeded', message: 'This request exceeds your quota of 10000. You have 0 credits remaining, while 161 credits are required for this request.' } }, { status: 401 });
     if (elMode === 'fail') return Response.json({ detail: { message: 'Failed to download the file' } }, { status: 400 });
     if (elMode === 'empty') return Response.json({ language_code: 'jpn', text: '', words: [], transcription_id: 'zzz999' });
     return Response.json({ language_code: elLang, text: 'x', words: WORDS, audio_duration_secs: 13.5, transcription_id: 'abc123' });
@@ -77,6 +79,14 @@ ck('ElevenLabs → AssemblyAI の順に呼ぶ', JSON.stringify(hosts()) === JSON
 ck('AssemblyAI の id で返し、ElevenLabs の失敗の理由を添える', s.d.id === 'aai-1' && /Failed to download/.test(s.d.elFailed), s.d);
 elMode = 'empty'; s = await start(EENV);
 ck('空の書き起こしも失敗として AssemblyAI へ', s.d.id === 'aai-1' && /空/.test(s.d.elFailed || ''), s.d);
+ck('ふつうの失敗には利用枠切れの印を付けない', s.d.elQuota === false, s.d);
+elMode = 'quota'; s = await start(EENV, { elTerms: ['ラッソー', 'デラヒーバ'] });
+ck('利用枠切れ: AssemblyAI で作り、印（elQuota）と理由を返す（画面が黙らずに知らせる・v53.279）', s.d.id === 'aai-1' && s.d.elQuota === true && /quota/i.test(s.d.elFailed || ''), s.d);
+ck('利用枠切れ: 語を外して ElevenLabs に頼み直さない（1回だけ呼ぶ）', hosts().filter(h => h === 'api.elevenlabs.io').length === 1, hosts());
+{
+  const vp = (await import('fs')).readFileSync(new URL('../js/vpanel.js', import.meta.url), 'utf8');
+  ck('画面: elFailed をトーストと結果の枠に出す（コンソールだけにしない）', /elNote = startD\.elFailed/.test(vp) && /window\.toast\?\.\('⚠️ ' \+ elNote/.test(vp) && /_subGenShowResult\(id, false, elNote/.test(vp));
+}
 elMode = 'fail'; s = await start({ URL_SIGNING_KEY: 'k', ELEVENLABS_API_KEY: 'e' });
 ck('AssemblyAI の鍵も無ければ失敗を返す（id なし）', !s.d.id && s.d.error && hosts().length === 1, s.d);
 elMode = 'ok';

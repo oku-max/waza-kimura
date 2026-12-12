@@ -2646,7 +2646,7 @@
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
     // 字幕: ElevenLabs で作れず AssemblyAI に切り替えた（v53.278）。理由は向こうの返事のまま
-    [/^字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ([\s\S]*)）$/, (m, r) => `Subtitles: could not use ElevenLabs, making them with AssemblyAI (reason: ${r})`],
+    [/^字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ([\s\S]*)）$/, (m, r) => `Subtitles: could not use ElevenLabs, making them with AssemblyAI (reason: ${r === 'ElevenLabs の利用枠（クレジット）が残っていません' ? 'no ElevenLabs credits remaining' : r})`],
     // ブックマークの説明（v53.199）
     [/^見本（(名前だけ|1〜2文|2〜3文|要点＋箇条書き3〜5個)・約(\d+)文字）$/, (m, h, n) => `Sample (${({'名前だけ':'name only','1〜2文':'1–2 sentences','2〜3文':'2–3 sentences','要点＋箇条書き3〜5個':'key point + 3–5 bullets'})[h]}, about ${n} characters in Japanese)`],
     [/^(\d+)件は字幕から読み取れず、変えていません( 字幕が長いため後半は読み取れていません)?$/, (m, n, c) => `${n} could not be read from the subtitles and were left unchanged` + (c ? '. The subtitles are long, so the later part was not read' : '')],
@@ -2882,6 +2882,11 @@
         return `Subtitles created: ${name} / ${min} min audio · $${usd} / ${sec}s` + tail;
       }],
     [/^書き起こしに失敗しました（(.+)）$/, 'The transcription failed ($1)'],
+    // ElevenLabs が失敗して前の音声認識で作ったときの知らせ（v53.279。ファイル名は訳さない）
+    [/^(⚠️ )?ElevenLabs で書き起こせなかったため、前の音声認識（AssemblyAI）で作りました。聞き取りの精度が下がります。理由: (.+?)(?: ／ 字幕: (.+))?$/,
+      (m, pre, why, names) => `${pre || ''}ElevenLabs could not transcribe this, so the previous speech recognition (AssemblyAI) was used. Accuracy will be lower. Reason: `
+        + (why === 'ElevenLabs の利用枠（クレジット）が残っていません' ? 'no ElevenLabs credits remaining' : why)
+        + (names ? ` / Subtitles: ${names}` : '')],
     [/^⚠ この動画には ([+-]?[\d.]+)秒 のタイミング補正が掛かっています$/,
       (m, sec) => `⚠ A ${sec}s timing correction is applied to this video`],
     // 上書き確認（ファイル名はユーザーデータなので訳さず埋める）

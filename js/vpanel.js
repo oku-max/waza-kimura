@@ -5319,7 +5319,7 @@ async function _asrGenerateAndSave(ctx) {
   //    聞き取りの手がかり（v53.242）: 動画の名前を渡すと、サーバーが題名の語と音声の説明1文を付ける。
   //    手がかりを付けた書き起こしが途中で失敗したら、付けずに1回だけ頼み直す
   //    （v53.240 は依頼の後の書き起こしの途中で失敗し、字幕が作れなくなった）。
-  let startD = null, st = null;
+  let startD = null, st = null, elNote = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const plain = attempt > 0;
     // ElevenLabs はこの依頼の中で書き起こしまで終える（長い動画は数分）。経過を出しておく。
@@ -5339,7 +5339,12 @@ async function _asrGenerateAndSave(ctx) {
     }
     if (startD.elFailed) console.warn('[asr] ElevenLabs で書き起こせず AssemblyAI で作りました:', startD.elFailed);
     // ElevenLabs で作れず AssemblyAI に切り替えたことを画面にも出す（v53.278・オーナー「なんでElevenLabsになってないんだよ」。前はコンソールだけで、黙って聞き間違いの多い字幕が保存された）
-    if (startD.elFailed) window.toast?.('字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ' + String(startD.elFailed).slice(0, 160) + '）', 15000);
+    // v53.279: 利用枠（クレジット）切れは日本語で言う（2026-12-12 実測: 残り 0 で断られていた）。終わった後の結果の枠にも残す（elNote）
+    const elWhy = startD.elFailed ? (startD.elQuota ? 'ElevenLabs の利用枠（クレジット）が残っていません' : String(startD.elFailed).slice(0, 160)) : '';
+    if (startD.elFailed) window.toast?.('字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ' + elWhy + '）', 15000);
+    elNote = startD.elFailed
+      ? ('ElevenLabs で書き起こせなかったため、前の音声認識（AssemblyAI）で作りました。聞き取りの精度が下がります。理由: ' + elWhy)
+      : '';
 
     // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）。ElevenLabs は依頼の時点で終わっている。
     st = null;
@@ -5478,8 +5483,15 @@ async function _asrGenerateAndSave(ctx) {
     _subGenShowResult(id, true,
       `字幕を作成しました: ${names} / 音声${min}分 · $${cost.toFixed(3)} / ${Math.round((Date.now() - t0) / 1000)}秒${note}`);
   }
+  // 一括（silent）でも知らせる。同じ知らせを本数ぶん重ねないよう、ページを開いている間に1回だけ。
+  if (elNote && (!silent || !window._wkElNoteShown)) {
+    window._wkElNoteShown = true;
+    window.toast?.('⚠️ ' + elNote, 12000);
+  }
+  // トーストは消えるので、結果の枠にも残す（赤い枠）
+  if (elNote && !silent) _subGenShowResult(id, false, elNote + ' ／ 字幕: ' + names);
   await _gdSubReload(fileId, gdToken, trTarget || target);
-  return { ok: true, target: trTarget || target, cost };
+  return { ok: true, target: trTarget || target, cost, elNote: elNote || undefined };
 }
 
 // AI のメニュー（js/vp-ai.js）から呼ばれたとき（preset なし）は、進み具合と結果を AI の帯に知らせる（v53.024）。

@@ -2235,7 +2235,8 @@ async function handleAsrStart(request, env) {
       // 語を付けて断られたら、付けずに ElevenLabs へ1回だけ頼み直す（今までの頼み方）。
       const elTerms = plain ? [] : _elKeyterms(body && body.elTerms);
       let el = await _elStart(env, srcUrl, langCode, elTerms);
-      if (!el.id && elTerms.length) {
+      // 利用枠（クレジット）切れは、語を外しても通らないので頼み直さない
+      if (!el.id && elTerms.length && !el.quota) {
         console.warn('[asr] 技の名前を付けた ElevenLabs が失敗したので、付けずに頼み直します:', el.error, el.detail || '');
         el = await _elStart(env, srcUrl, langCode);
       } else if (el.id) el.kt = elTerms.length;
@@ -2243,7 +2244,9 @@ async function handleAsrStart(request, env) {
       console.warn('[asr] ElevenLabs で書き起こせなかったので AssemblyAI で頼みます:', el.error, el.detail || '');
       if (!env.ASSEMBLYAI_API_KEY) return el;
       const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
-      return Object.assign(r.data, { elFailed: [el.error, el.detail].filter(Boolean).join('：').slice(0, 300) });
+      // elQuota: ElevenLabs の利用枠（クレジット）切れ。画面はこれを見て、黙らずに知らせる（v53.279。
+      // 2026-12-11〜12、枠が 0 のまま2本が AssemblyAI で作られ、画面には何も出ていなかった）
+      return Object.assign(r.data, { elFailed: [el.error, el.detail].filter(Boolean).join('：').slice(0, 300), elQuota: !!el.quota });
     });
   }
   const r = await _aaiStart(env, srcUrl, langCode, terms, prompt);
@@ -2346,7 +2349,8 @@ async function _elStart(env, srcUrl, langCode, keyterms) {
   if (r.error) return r;
   if (!res.ok) {
     const d = r.data && r.data.detail;
-    return { error: '書き起こしを依頼できませんでした', detail: String((d && (d.message || d)) || _httpErrText(res.status)).slice(0, 300) };
+    const quota = !!(d && (d.code === 'quota_exceeded' || d.status === 'quota_exceeded' || /quota/i.test(String(d.message || ''))));
+    return { error: '書き起こしを依頼できませんでした', quota, detail: String((d && (d.message || d)) || _httpErrText(res.status)).slice(0, 300) };
   }
   const tid = r.data && r.data.transcription_id;
   if (!tid || !Array.isArray(r.data.words) || !r.data.words.length) {
