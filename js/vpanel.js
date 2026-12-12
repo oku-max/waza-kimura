@@ -10142,8 +10142,6 @@ window.vpOpusNoteSend = async function (id) {
   // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
   let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
   if (v.pt === 'gdrive' && gdToken) {
-    window.toast?.('解説ノート（Opus）: 講師の上下を映像から調べています（少しかかります）', 8000);
-    winSay('講師の上下を映像から調べています（少しかかります。長い動画ほど時間がかかります）…\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。');
     try {
       const u = window._firebaseCurrentUser?.();
       const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },

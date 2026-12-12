@@ -171,8 +171,8 @@ const op3v = await pg.evaluate(async () => {
 ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師の上下を取って roles に入れる（vrole に動画の id とトークン）・字幕は1行ずつ・動画のデータは変えない（v53.275）',
   op3v.ok && op3v.how === 'drive' && op3v.vr && op3v.vr.step === 'vrole' && op3v.vr.src === 'ainote2' && op3v.vr.id === 'VID1' && op3v.vr.tok === 'tok'
   && op3v.lines === '[0:02] 一つ目\n[0:06] 二つ目' && op3v.roles && op3v.roles.src === 'video' && op3v.roles.segments[0].position === 'bottom' && op3v.roles.instructor === '白' && op3v.same, op3v);
-ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に何をしているかを書き、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
-  /講師の上下を映像から調べています/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
+ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に「閉じないでください」を書き（講師の上下を調べている文言は出さない）、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
+  !/講師の上下/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
   && op3v.ok2 && op3v.closedHref === '' && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
