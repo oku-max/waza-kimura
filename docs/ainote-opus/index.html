@@ -106,9 +106,9 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 </section>
 
 <section id="pick" class="card" hidden>
-  <div class="hd"><b>作る</b><small>動画全体の字幕（1行ごとの時刻つき・全文）と、映像から取った講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-opus.txt）に入れて、Opus に1回で頼みます。</small></div>
+  <div class="hd"><b>範囲</b><small>選んだ範囲の字幕（1行ごとの時刻つき）と講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-opus.txt）に入れて Opus に頼みます。範囲ごとに1回・1つの解説になります。</small></div>
   <div class="sc" id="pickSc"></div>
-  <div class="ft"><span id="sum" class="sum"></span><button id="go" class="btn go" type="button" disabled>解説ノートを作る</button></div>
+  <div class="ft"><span id="sum" class="sum"></span><button id="go" class="btn go" type="button" disabled>解説を作る</button></div>
 </section>
 
 <section id="busy" hidden></section>
@@ -203,19 +203,74 @@ function rolesText(R) {
 }
 // {{roles}} と {{transcript}} だけを差し替える（1回で・差し込んだ中身の中の {{…}} はもう一度差し替えない）
 function fill(tpl, roles, transcript) { return String(tpl).replace(/\{\{(roles|transcript)\}\}/g, (_, k) => k === 'roles' ? roles : transcript); }
-function prompt() { return fill(P.prompt, rolesText(P.roles), String(P.transcript || '')); }
-window.__opusKit = { fill, rolesText, prompt: () => prompt(), parseJson: t => parseJson(t) };   // 検査で使う
-async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
-function initPick() {
-  const okTpl = P.prompt && P.prompt.includes('{{roles}}') && P.prompt.includes('{{transcript}}');
-  const bytes = okTpl ? new TextEncoder().encode(prompt()).length : 0;
-  $('pick').hidden = false;
-  $('pickSc').innerHTML = okTpl
-    ? `<div class="all"><span>動画全体（${P.dur ? fmt(P.dur) : '長さ不明'}・字幕 ${cues.length}行）を1つの解説ノートにします。</span><small>頼み方の文: WAZA の prompts/ainote-opus.txt（${P.prompt.length}文字）をそのまま使います。講師の上下: ${P.roles && P.roles.src === 'video' && (P.roles.segments || []).length ? '映像から' : '不明'}。</small>${bytes > 262144 ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超えています。</small>' : ''}</div>`
-    : `<div class="all"><span style="color:var(--red)">頼み方の文がありません。</span><small>WAZA を再読み込みしてから、動画パネルの ⚙ → AI →「解説ノート（Opus）」でもう一度送ってください（前の版の WAZA から送ったファイル・SRT を貼ったものには入っていません）。</small></div>`;
-  $('go').disabled = !okTpl || bytes > 262144 || busy;
-  $('sum').innerHTML = okTpl ? '<span>Opus・考える量 high・1回</span>' : '';
+// 範囲の字幕（WAZA が送った1行ずつの字幕のうち、範囲の中の行）・範囲に重なる講師の上下の区間。動画全体ならそのまま全部
+const inR = (t, r) => t >= r.a && (r.b == null || t < r.b);
+function rangeTr(r) { if (r.a === 0 && r.b == null) return String(P.transcript || ''); return cues.filter(c => inR(c.t, r)).map(c => `[${fmt(c.t)}] ${c.text}`).join('\n'); }
+function rangeRoles(r) {
+  const R = P.roles; if (!R || r.a === 0 && r.b == null) return R;
+  const segs = (Array.isArray(R.segments) ? R.segments : []).filter(x => { const t = pSec(x.t), e = pSec(x.e); return t != null && e != null && e > r.a && (r.b == null || t < r.b); });
+  return Object.assign({}, R, { segments: segs });
 }
+function prompt(r) { r = r || { a: 0, b: null }; return fill(P.prompt, rolesText(rangeRoles(r)), rangeTr(r)); }
+window.__opusKit = { fill, rolesText, prompt: r => prompt(r), parseJson: t => parseJson(t) };   // 検査で使う
+async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
+// ── 範囲（前と同じ窓: 仕切り／ブックマーク／時刻を指定／動画全体。隣り合うものは1つにつなぐ・範囲ごとに1回）──
+let mode = 'all'; const sel = { div: new Set(), bm: new Set() }; const tm = { a: '0:00', b: '1:00' };
+const D = () => ({ dur: Number(P.dur) || 0, divs: (P.dividers || []).filter(d => String(d.label || '').trim()), bms: P.bookmarks || [] });
+const okTpl = () => !!(P && P.prompt && P.prompt.includes('{{roles}}') && P.prompt.includes('{{transcript}}'));
+function initPick() {
+  const d = D(); mode = d.divs.length ? 'div' : d.bms.length ? 'bm' : 'all'; sel.div.clear(); sel.bm.clear();
+  tm.a = '0:00'; tm.b = fmt(Math.min(d.dur || 60, 60)); $('pick').hidden = false; draw();
+}
+function rangesOf(arr, s, dur) {
+  const out = [];
+  [...s].filter(k => arr[k]).sort((a, b) => a - b).forEach(k => {
+    const r = { a: arr[k].t, b: k + 1 < arr.length ? arr[k + 1].t : (dur || null), labels: [arr[k].label].filter(Boolean) }, last = out[out.length - 1];
+    if (last && last.b != null && r.a <= last.b) { last.b = r.b; last.labels.push(...r.labels); } else out.push(r);
+  });
+  return out.map(r => ({ a: r.a, b: r.b, label: r.labels.join(' ／ ').slice(0, 120) }));
+}
+function tmRange() { const d = D(), a = pSec(tm.a), b = pSec(tm.b); if (a == null || b == null) return { err: '時刻は 1:23 の形で入れてください' }; if (b <= a) return { err: '終了は開始より後にしてください' }; if (d.dur && a >= d.dur) return { err: '開始が動画の長さより後ろです' }; const e = d.dur ? Math.min(b, d.dur) : b; return { r: { a, b: e, label: fmt(a) + '〜' + fmt(e) } }; }
+function picked() { const d = D(); return mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
+function draw() {
+  if (!okTpl()) {
+    $('pick').hidden = false;
+    $('pickSc').innerHTML = `<div class="all"><span style="color:var(--red)">頼み方の文がありません。</span><small>WAZA を再読み込みしてから、動画パネルの ⚙ → AI →「解説ノート（Opus）」でもう一度送ってください（前の版の WAZA から送ったファイル・SRT を貼ったものには入っていません）。</small></div>`;
+    $('sum').innerHTML = ''; $('go').disabled = true; return;
+  }
+  const d = D(), arr = mode === 'div' ? d.divs : d.bms;
+  const list = mode === 'time'
+    ? `<div class="all time"><label><span>開始</span><input type="text" inputmode="numeric" data-tm="a" value="${esc(tm.a)}" placeholder="0:00"></label><label><span>終了</span><input type="text" inputmode="numeric" data-tm="b" value="${esc(tm.b)}" placeholder="1:00"></label><small class="tmerr">${tmRange().err || ''}</small></div>`
+    : mode === 'all'
+    ? `<div class="all"><span>${d.dur ? `動画の最初から最後まで（${fmt(d.dur)}・字幕 ${cues.length}行）を1つの解説にします。` : '動画の最初から最後までを1つの解説にします。'}</span></div>`
+    : arr.length ? arr.map((x, k) => `<label class="r${sel[mode].has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${sel[mode].has(k) ? 'checked' : ''}><em>${fmt(x.t)}</em><span>${esc(x.label || '（名前なし）')}</span>${x.star ? `<i>${'★'.repeat(Math.min(3, x.star))}</i>` : ''}</label>`).join('')
+    : `<div class="all"><span>${mode === 'div' ? 'この動画には仕切りがありません。' : 'この動画にはブックマークがありません。'}</span></div>`;
+  $('pickSc').innerHTML = `<div class="seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="tools"><button type="button" class="btn" data-selall="1">全部選ぶ</button><button type="button" class="btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
+    <div class="list">${list}</div>
+    <small class="msg">頼み方の文: WAZA の prompts/ainote-opus.txt（${P.prompt.length}文字）をそのまま使います。講師の上下: ${P.roles && P.roles.src === 'video' && (P.roles.segments || []).length ? '映像から' : '不明'}。</small>`;
+  sumDraw();
+}
+function sumDraw() {
+  if (!okTpl()) return;
+  const rs = picked(), big = rs.some(r => new TextEncoder().encode(prompt(r)).length > 262144);
+  $('sum').innerHTML = rs.length ? (rs.length === 1 ? `<span>${esc(mode === 'all' ? '動画全体' : rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span><small>範囲ごとに1回ずつ Opus を使います</small>`)
+    + (big ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超える範囲があります。</small>' : '') : '<span>範囲を選んでください</span>';
+  $('go').disabled = !rs.length || busy || big;
+}
+$('pickSc').addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
+  const a = e.target.closest('[data-selall]'); if (a) { const d = D(), arr = mode === 'div' ? d.divs : d.bms; sel[mode] = new Set(a.dataset.selall === '1' ? arr.map((_, i) => i) : []); return draw(); }
+});
+$('pickSc').addEventListener('change', e => {
+  const c = e.target.closest('input[data-k]'); if (!c) return;
+  const k = Number(c.dataset.k); if (c.checked) sel[mode].add(k); else sel[mode].delete(k);
+  c.closest('.r').classList.toggle('on', c.checked); sumDraw();
+});
+$('pickSc').addEventListener('input', e => {   // 打っている間は作り直さない（入力欄からカーソルが外れるため）
+  const i = e.target.closest('input[data-tm]'); if (!i) return;
+  tm[i.dataset.tm] = i.value; const er = $('pickSc').querySelector('.tmerr'); if (er) er.textContent = tmRange().err || ''; sumDraw();
+});
 // 返事の JSON を読む。崩れていたら、かっこの対応だけ直して読み直す（WAZA のサーバーの _jsonBalance と同じ直し方・中身は足さない）
 function jsonBalance(t) {
   const st = []; let out = '', inS = false, es = false;
@@ -244,37 +299,42 @@ function parseJson(s) {
 let sample = null, busy = false, ctl = null, notes = [];
 claude.use('sample').then(s => { sample = s; });
 $('go').addEventListener('click', async () => {
-  if (!P || busy) return;
+  const rs = picked(); if (!P || busy || !rs.length) return;
   if (!sample) { busyShow(`<b>このページからは Claude に頼めません（claude.ai で開いてください）。</b>`); return; }
-  const tpl = P.prompt, text = prompt();
+  const tpl = P.prompt, tplSha = await sha(tpl);
   busy = true; $('go').disabled = true; notes = []; $('out').hidden = true;
-  ctl = new AbortController(); const t0 = Date.now();
-  busyShow(`<span class="spin"></span>Opus が書いています（動画全体・1回）<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
-  $('stop').onclick = () => ctl.abort();
+  ctl = new AbortController();
   let stopMsg = '';
-  try {
-    const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
-      onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
-    const sec = Math.round((Date.now() - t0) / 1000);
-    const note = parseJson(res.text);
-    const r = { a: 0, b: null, label: '動画全体' };
-    if (!note || !Array.isArray(note.sections)) {   // 読めなければ保存しない（WAZA にも送らない）
-      notes.push({ r, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', raw: res.text });
-    } else {
-      const it = { r, note, fmt: 2, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
-        sec, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha: await sha(tpl), dur: Number(P.dur) || 0 };
-      notes.push(it); render();
-      it.sent = await sendToWaza(it);
+  // 範囲ごとに1回（範囲の中は区切らない・段を分けない）。失敗しても自動で頼み直さない
+  for (let i = 0; i < rs.length && !stopMsg; i++) {
+    const r = rs[i], lab = rs.length > 1 ? `（${i + 1}/${rs.length}）${r.label}` : r.label, text = prompt(r), t0 = Date.now();
+    busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
+    $('stop').onclick = () => ctl.abort();
+    try {
+      const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
+        onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
+      const sec = Math.round((Date.now() - t0) / 1000);
+      const note = parseJson(res.text);
+      if (!note || !Array.isArray(note.sections)) {   // 読めなければ保存しない（WAZA にも送らない）
+        notes.push({ r, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', raw: res.text });
+      } else {
+        const it = { r, note, fmt: 2, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
+          sec, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha, dur: Number(P.dur) || 0 };
+        notes.push(it); render();
+        it.sent = await sendToWaza(it);
+      }
+      render();
+    } catch (e) {
+      const c = e && e.code;
+      if (ctl.signal.aborted) stopMsg = 'やめました。';
+      else if (c === 'not_granted') stopMsg = 'Claude に頼む許可がありません。';
+      else if (c === 'rate_limited') stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。';
+      else { notes.push({ r, err: (c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。' : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。') + 'この範囲だけ、あとでもう一度作ってください。' }); render(); }
     }
-  } catch (e) {
-    const c = e && e.code;
-    stopMsg = ctl.signal.aborted ? 'やめました。' : c === 'not_granted' ? 'Claude に頼む許可がありません。'
-      : c === 'rate_limited' ? 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。'
-      : c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。'
-      : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。もう一度押してください。';
-  } finally { busy = false; initPick(); }
+  }
+  busy = false; sumDraw();
   const failed = notes.filter(x => x.err).length;
-  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : failed ? `<b style="color:var(--red)">作れませんでした（下に出しています）。</b>` : '');
+  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>` : '');
   render();
 });
 // 作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
@@ -282,7 +342,7 @@ $('go').addEventListener('click', async () => {
 const safeId = x => String(x || '').replace(/[^\w-]/g, '_').slice(0, 120);
 async function sendToWaza(it) {
   if (!P || !P.vid || !mcp) return { ok: false, why: P && P.vid ? 'Drive に書けません' : 'WAZA から送った動画ではありません' };
-  const item = { a: 0, b: null, label: '動画全体', fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha, dur: it.dur, note: it.note };
+  const item = { a: it.r.a, b: it.r.b, label: it.r.label, fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha, dur: it.dur, note: it.note };
   const pack = { kind: 'waza-ainote-result', v: 2, at: it.at, vid: P.vid, title: P.title || '', dur: Number(P.dur) || 0, items: [item] };
   try {
     await mcp.callTool('Google Drive', 'create_file', { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true });
@@ -323,7 +383,7 @@ function render() {
   if (!notes.length) { $('out').hidden = true; return; }
   $('out').hidden = false;
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><span class="fz"><button id="fzm" class="btn" type="button" aria-label="文字を小さく">A−</button><b id="fzv"></b><button id="fzp" class="btn" type="button" aria-label="文字を大きく">A＋</button></span><p id="cpMsg" class="msg"></p></div><div class="an">`
-    + notes.map(x => `<div class="an-part">`
+    + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
       + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
         : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());

@@ -381,6 +381,8 @@
     const host = cur?.el; if (!host) return null;
     const oh = ev.target.closest?.('.op-note > .op-h1, .op-note > .op-sec > .op-h2');
     if (oh && host.contains(oh) && ev.clientX - oh.getBoundingClientRect().left < 28) return { e: oh, op: true, act: 'fold' };
+    // パートの見出しの右の ⋯（Drive の動画・オーナーだけ）: この場面をサムネにする（v53.228 と同じ）
+    if (oh && host.contains(oh) && oh.matches('.op-h2') && host.classList.contains('vp-memo-gd') && oh.getBoundingClientRect().right - ev.clientX < 28) return { e: oh, op: true, act: 'opshot' };
     let e = ev.target; while (e && e.parentElement !== host) e = e.parentElement;
     if (!e) return null;
     const k = kind(e), r = e.getBoundingClientRect(), x = ev.clientX;
@@ -449,12 +451,30 @@
     });
   }
 
+  // パートの写真を手で差し替えるメニュー（解説ノート（Opus）の今の形・vpanel.js の vpOpusSetShot を呼ぶだけ）
+  function opShotMenu(h) {
+    document.getElementById('memo-act-pop')?.remove();
+    const pop = document.createElement('div'); pop.id = 'memo-act-pop'; pop.className = 'memo-act-pop';
+    const now = window._vpSumKit?.nowSec?.();
+    pop.innerHTML = `<button data-a="shot">📷 この場面をサムネにする<small>${now != null && isFinite(now) ? fmtT(now) : ''}</small></button>`;
+    document.body.appendChild(pop);
+    const er = h.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, k = window.wkZoomK?.() || 1;
+    const vw = window.innerWidth / k, vh = window.innerHeight / k, top = er.top / k + Math.min(er.height / k, 28) + 2;
+    pop.style.left = Math.max(8, Math.min(er.right / k - w, vw - w - 8)) + 'px';
+    pop.style.top = (top + ph > vh - 8 ? Math.max(8, er.top / k - ph - 2) : top) + 'px';
+    const close = () => { pop.remove(); document.removeEventListener('pointerdown', off, true); };
+    const off = e => { if (!e.target.closest('#memo-act-pop')) close(); };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+    pop.addEventListener('click', e => { if (!e.target.closest('button[data-a="shot"]')) return; close(); window.vpOpusSetShot?.(cur.id, h); });
+  }
+
   function onDown(ev) { if (zone(ev)) ev.preventDefault(); }   // 押しても文字の入力に入らない（ts-link と同じ）
   function onClick(ev) {
     const z = zone(ev); if (!z) return;
     ev.preventDefault(); ev.stopPropagation();
     if (document.activeElement === cur.el) { try { cur.el.blur(); } catch (_) {} }
-    if (z.op) { OPEN.set(z.e, !opOpen(z.e)); paint(); }
+    if (z.op && z.act === 'opshot') opShotMenu(z.e);
+    else if (z.op) { OPEN.set(z.e, !opOpen(z.e)); paint(); }
     else if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); AUTO.delete(z.e); paint(); }   // 手で触った所は、オートが閉じない
     else menu(z);
   }
@@ -462,6 +482,8 @@
   // 動画パネルがメモを描くたびに呼ぶ（vpanel.js の _initMemoEditor の直後）
   window.wkMemoSumUi = function (id) {
     const el = document.getElementById('vp-memo-' + id); if (!el || el.tagName === 'TEXTAREA') return;   // 閲覧モード（v53.273）でも付ける
+    // Drive の動画でオーナーなら、解説ノート（Opus）のパートの見出しに ⋯（この場面をサムネにする）。クラスはメモ欄そのものに付く（中身ではない＝保存されない）
+    { const v = (window.videos || []).find(x => x.id === id); el.classList.toggle('vp-memo-gd', !!(v && v.pt === 'gdrive' && window._vpAiKit?.isOwner?.())); }
     if (cur?.el === el) { paint(); return; }
     cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove(); cur?.nowStyle?.remove();
     document.getElementById('memo-act-pop')?.remove();

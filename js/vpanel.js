@@ -10603,7 +10603,9 @@ function _opusNoteV2Html(pack, item, fid, opt) {
   // 9. 最後に小さく: モデル・作った日時・料金（と時間・トークン）
   const at = item.at || pack.at; let when = '';
   try { when = at ? new Date(at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '（日本時間）' : ''; } catch (_) {}
+  const whole = !(item.a > 0) && item.b == null;
   const ft = [
+    whole ? '' : `範囲 ${_fmtSec(Number(item.a) || 0)}–${item.b != null ? _fmtSec(Number(item.b)) : '最後'}${item.label ? '（' + e(item.label) + '）' : ''}`,
     `モデル ${e(item.model || '不明')}${item.effort ? '・考える量 ' + e(item.effort) : ''}`,
     when ? `作成 ${e(when)}` : '',
     '料金 Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）',
@@ -10614,8 +10616,11 @@ function _opusNoteV2Html(pack, item, fid, opt) {
     dropped ? `動画の長さの外などで出さなかった時刻 ${dropped}` : '',
   ].filter(Boolean).join('・');
   L.push(`<div class="op-ft">${ft}</div>`);
-  return `<div class="op-note" data-opus="${e(fid)}" data-opus-vid="${e(pack.vid || '')}">${L.join('')}</div>`;
+  return `<div class="op-note" data-opus="${e(fid)}" data-opus-vid="${e(pack.vid || '')}" data-opus-r="${_opusRKey(item)}">${L.join('')}</div>`;
 }
+// 範囲の印（同じ動画でも範囲ごとに別のブロック。作り直しは同じ範囲のブロックだけ入れ替える）。印の無い前のブロックは動画全体
+const _opusRKey = it => `${Math.round(Number(it && it.a) || 0)}_${it && it.b != null ? Math.round(Number(it.b)) : 'end'}`;
+const _opusSameR = (c, vid, rk) => c.matches('.op-note') && c.dataset.opusVid === vid && (c.dataset.opusR || '0_end') === rk;
 async function _opusSha(t) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; }
 }
@@ -10625,13 +10630,57 @@ function _opusPutBlock(memoEl, html, vid) {
   const tpl = document.createElement('div'); tpl.innerHTML = html;
   const nb = tpl.firstElementChild; if (!nb) return null;
   nb.setAttribute('data-opus-fp', _opusFp(nb));
-  const olds = [...memoEl.children].filter(c => c.matches('.op-note') && c.dataset.opusVid === vid);
+  const rk = nb.dataset.opusR || '0_end';
+  const olds = [...memoEl.children].filter(c => _opusSameR(c, vid, rk));
   const same = olds.filter(c => c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
   if (same.length) { same[0].replaceWith(nb); same.slice(1).forEach(c => c.remove()); return { how: 'replace', kept: olds.length - same.length }; }
   if (memoEl.lastElementChild && !memoEl.lastElementChild.matches('.op-note')) memoEl.insertAdjacentHTML('beforeend', '<div><br></div>');
   memoEl.appendChild(nb);
   return { how: 'add', kept: olds.length };
 }
+// パートの写真を手で差し替える（v53.228 の「この場面をサムネにする」と同じ: 動画パネルで再生中のコマ・Drive の動画だけ・オーナーだけ）。
+// 入れるのはそのパートの見出しのすぐ下の .op-shot だけ（前の写真の行があれば置き換える・無ければ足す）。前のスナップショットは消さない。
+// 直後の「元に戻す」は、そのパートの写真が今入れたままのときだけ前の写真（無ければ写真なし）に戻す。メモに入力中は入れない。
+async function _opusSetShot(id, h2) {
+  const v = (window.videos || []).find(x => x.id === id);
+  if (!v || v.pt !== 'gdrive' || !window._vpAiKit?.isOwner?.()) return { ok: false };
+  const secEl = h2 && h2.closest('.op-sec'), nEl = secEl && secEl.closest('.op-note');
+  if (!secEl || !nEl) return { ok: false };
+  const fid = nEl.dataset.opus, j = [...nEl.children].indexOf(secEl);
+  const g = await window._vpNoteKit?.liveGrab?.(v, 960);
+  if (!g || !g.canvas) { window.toast?.('今のコマを撮れませんでした。動画を一度再生してから押してください', 6000); return { ok: false }; }
+  const c = g.canvas, tc = document.createElement('canvas'), sc = Math.min(1, 320 / Math.max(c.width, c.height));
+  tc.width = Math.round(c.width * sc); tc.height = Math.round(c.height * sc); tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.75));
+  const t = Math.round(Number(g.t) * 10) / 10;
+  let snapId = null; try { snapId = blob && window.snapAddBlob ? await window.snapAddBlob(id, blob, t, '') : null; } catch (_) {}
+  if (!snapId) { window.toast?.('写真を保存できませんでした（解説が作り直されたか、通信に失敗しました）', 7000); return { ok: false }; }
+  const cur = document.getElementById('vp-memo-' + id);
+  if (window.openVPanelId !== id || !cur || cur.contains(document.activeElement)) { window.toast?.('メモに入力中なので入れませんでした', 6000); return { ok: false }; }
+  const find = root => { const n = [...root.children].find(x => x.matches('.op-note') && x.dataset.opus === fid && x.dataset.opusVid === id); const s = n && n.children[j]; return s && s.matches('.op-sec') ? s : null; };
+  const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
+  const s = find(box), h = s && s.querySelector(':scope > .op-h2');
+  if (!h) { window.toast?.('写真を保存できませんでした（解説が作り直されたか、通信に失敗しました）', 7000); return { ok: false }; }
+  const old = s.querySelector(':scope > .op-shot'), prev = old ? old.outerHTML : null;
+  const row = `<div class="op-shot">${_thumbHtml(snapId, t, tc.toDataURL('image/jpeg', 0.5), 'block')}</div>`;
+  if (old) old.outerHTML = row; else h.insertAdjacentHTML('afterend', row);
+  s.setAttribute('data-opus-ph', '1');
+  v.memo = box.innerHTML; cur.innerHTML = v.memo; _bindTsLinks(cur); autoSaveVp(id);
+  const back = () => {
+    const c0 = document.getElementById('vp-memo-' + id);
+    if (c0 && c0.contains(document.activeElement)) { window.toast?.('メモに入力中なので戻せませんでした', 6000); return; }
+    const b2 = document.createElement('div'); b2.innerHTML = _memoToHtml(v.memo || '');
+    const s2 = find(b2), now = s2 && s2.querySelector(':scope > .op-shot img.snap-ref');
+    if (!now || now.dataset.snapId !== String(snapId)) { window.toast?.('戻せませんでした（その後に変わっています）', 6000); return; }
+    const sh = s2.querySelector(':scope > .op-shot');
+    if (prev) sh.outerHTML = prev; else sh.remove();
+    v.memo = b2.innerHTML; if (c0) { c0.innerHTML = v.memo; _bindTsLinks(c0); }
+    autoSaveVp(id); window.toast?.('↩ 前の写真に戻しました', 4000);
+  };
+  (window.toastUndo || window.toast)?.('📷 このパートの写真を変えました', back, '元に戻す');
+  return { ok: true, snapId, t };
+}
+window.vpOpusSetShot = _opusSetShot;
 window._vpOpusKit = { html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld, v2: _opusNoteV2Html, put: _opusPutBlock, fp: _opusFp };   // 検査で使う
 window.vpOpusNoteImport = async function (id) {
   if (!id || _opusBusy.has(id) || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
@@ -10681,9 +10730,10 @@ window.vpOpusNoteImport = async function (id) {
         const box = document.createElement('div'); box.innerHTML = base;
         let how = 'add', kept = 0, addHtml = '';
         for (const b of blocks) {
-          const hasOld = [...box.children].some(c => c.matches('.op-note') && c.dataset.opusVid === id && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
+          const rk = (b.match(/data-opus-r="([^"]*)"/) || [])[1] || '0_end';
+          const hasOld = [...box.children].some(c => _opusSameR(c, id, rk) && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
           if (hasOld) { const r = _opusPutBlock(box, b, id); how = 'replace'; kept += r ? r.kept : 0; }
-          else { const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb)); addHtml += nb.outerHTML; kept += [...box.children].filter(c => c.matches('.op-note') && c.dataset.opusVid === id).length; }
+          else { const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb)); addHtml += nb.outerHTML; kept += [...box.children].filter(c => _opusSameR(c, id, rk)).length; }
         }
         if (how === 'replace') {   // 入れ替えたブロックの外は、元の並びのまま（ほかの行は触らない）
           if (addHtml) box.insertAdjacentHTML('beforeend', addHtml);

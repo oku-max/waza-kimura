@@ -90,7 +90,7 @@ const NOTE = {
   unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
-const runPage = async ({ packText, resp }) => {
+const runPage = async ({ packText, resp, act }) => {
   const p2 = await ctx.newPage();
   p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
   await p2.addInitScript(({ packText, resp }) => {
@@ -106,7 +106,9 @@ const runPage = async ({ packText, resp }) => {
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
   }, { packText, resp });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
-  await p2.waitForSelector('#go:not([disabled])', { timeout: 8000 }).catch(() => {});
+  await p2.waitForFunction(() => document.getElementById('pickSc').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+  if (act) { await act(p2); await p2.waitForTimeout(100); }
+  await p2.waitForSelector('#go:not([disabled])', { timeout: 3000 }).catch(() => {});
   const goOk = await p2.evaluate(() => !document.getElementById('go').disabled);
   if (goOk) { await p2.click('#go'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(300); }
   const out = await p2.evaluate(() => ({ calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
@@ -130,6 +132,17 @@ const made = a.made[0]; let res = null; try { res = JSON.parse(made.textContent)
 ck('③ 返事の JSON の閉じかっこが欠けていても、かっこの対応を直して読み、結果を1つだけドライブに書く', a.made.length === 1 && res && res.kind === 'waza-ainote-result' && res.v === 2 && res.items[0].note.sections.length === 2 && res.items[0].fmt === 2 && res.items[0].model === 'claude-opus-5-5', a.made.map(m => m.title));
 const bad = await runPage({ packText: req.clip, resp: 'すみません、作れませんでした。' });
 ck('③ 読めない返事は保存しない（ドライブに書かない）・画面に「読めませんでした」', bad.calls.length === 1 && bad.made.length === 0 && /読めませんでした/.test(bad.out), { made: bad.made.length, out: bad.out.slice(0, 120) });
+// ⑪ 範囲の窓（前と同じ: 仕切り／ブックマーク／時刻を指定／動画全体）。範囲ごとに1回・文はファイルと1文字も違わない（範囲の字幕・範囲に重なる講師の上下だけ差し込む）
+const packR = Object.assign({}, packV, { bookmarks: [{ t: 0, label: '始まり', note: '', star: 0 }, { t: 5, label: '深く入れる', note: '', star: 0 }, { t: 70, label: '最後', note: '', star: 0 }], dur: 232 });
+const ar = await runPage({ packText: JSON.stringify(packR), resp: JSON.stringify(NOTE), act: async p => {
+  await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); await p.check('#pickSc input[data-k="2"]'); } });
+const trR = (a, b) => pack.transcript.split('\n').filter(l => { const m = l.match(/^\[(\d+):(\d+)\]/); const t = +m[1] * 60 + +m[2]; return t >= a && (b == null || t < b); }).join('\n');
+const R1 = '講師: 白い道着\n受けの人: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）';
+const R2 = '講師: 白い道着\n受けの人: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）\n1:30〜1:50 講師＝上（トップ）';
+const mr = ar.made.map(m => { try { return JSON.parse(m.textContent).items[0]; } catch (_) { return null; } });
+ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下だけ',
+  ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5)) && sameAsFile(ar.calls[1].input, R2, trR(70, 232)), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
+ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブに書く', mr.length === 2 && mr[0].a === 0 && mr[0].b === 5 && mr[0].label === '始まり' && mr[1].a === 70 && mr[1].b === 232, mr.map(x => x && [x.a, x.b, x.label]));
 const noTpl = await runPage({ packText: JSON.stringify(Object.assign({}, pack, { prompt: undefined })), resp: '{}' });
 ck('② 頼み方の文が入っていない依頼では作れない（自分の文で代わりに頼まない）', !noTpl.goOk && noTpl.calls.length === 0 && /頼み方の文がありません/.test(noTpl.pick), noTpl.pick);
 const pageSrc = fs.readFileSync(path.join(ROOT, 'docs/ainote-opus/index.html'), 'utf8');
@@ -285,6 +298,65 @@ ck('⑧ 写真が入った後でも「元に戻す」で入れる前のメモに
 ck('⑨ 入れた直後は開いて出る・パートの ▾ で閉じる／開く・題の ▾ で全部閉じる／開く・開閉はメモの中身に入らない',
   ph.fold && ph.fold.newOpen && ph.fold.secClosed && ph.fold.secOpen && ph.fold.allClosed && ph.fold.allOpen && ph.fold.same, ph.fold);
 ck('⑨ 開き直すと題は開いて、パートは閉じて始まる（要約の見出しと同じ）', ph.fold && ph.fold.reopen, ph.fold);
+// ⑫ 範囲ごとに別のブロック・作り直しは同じ範囲のブロックだけ入れ替える
+// ⑬ この場面をサムネにする（パートの見出しの ⋯・再生中のコマ）と元に戻す
+const rg = await pg.evaluate(async ({ id, orig, r1, r2 }) => {
+  const v = window.videos.find(x => x.id === id); const el = () => document.getElementById('vp-memo-' + id);
+  const files = []; const names = {};
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, name: names[f.id] })) }), { status: 200 });
+    let m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = files.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    m = u.match(/files\/([^?/]+)\?fields/); if (m && o.method === 'PATCH') { names[m[1]] = JSON.parse(o.body).name; return new Response('{}', { status: 200 }); }
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const add = (fid, body) => { files.push({ id: fid, body }); names[fid] = 'WAZA_解説ノート結果_' + id + '_' + fid + '.json'; };
+  const out = {};
+  const pt0 = v.pt, pk = window._wkAiNoteKit.pickShot, lg = window._vpNoteKit.liveGrab, sa = window.snapAddBlob;
+  try {
+    v.memo = orig; el().innerHTML = orig;
+    window._wkAiNoteKit.pickShot = async () => null;
+    add('G1', r1); add('G2', r2); await window.vpOpusNoteImport(id);
+    const blocks = () => { const d = document.createElement('div'); d.innerHTML = v.memo; return [...d.querySelectorAll(':scope > .op-note')].map(b => [b.dataset.opus, b.dataset.opusR, b.querySelector('.op-h1').textContent]); };
+    out.two = blocks();
+    const n3 = JSON.parse(r1); n3.items[0].note.title = '範囲1の作り直し'; add('G3', JSON.stringify(n3)); await window.vpOpusNoteImport(id);
+    out.redo = blocks(); out.keep = v.memo.startsWith(orig);
+    // ⑬ Drive の動画で、パートの見出しの ⋯ → この場面をサムネにする
+    v.pt = 'gdrive'; window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
+    out.gd = el().classList.contains('vp-memo-gd');
+    window._vpNoteKit.liveGrab = async () => { const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.getContext('2d').fillRect(0, 0, 160, 90); return { canvas: c, t: 42.3 }; };
+    const snaps = []; window.snapAddBlob = async (vid, blob, t) => { snaps.push([vid, t]); return 'H' + snaps.length; };
+    const memo0 = v.memo;
+    const h2 = el().querySelector('.op-note .op-sec > .op-h2'); h2.closest('.op-note').querySelector(':scope > .op-h1');
+    // 見出しの ▾ を開いてから ⋯ を押す（閉じていても押せる）
+    const r = h2.getBoundingClientRect();
+    h2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.right - 6, clientY: r.top + 8 }));
+    await new Promise(r => setTimeout(r, 50));
+    const btn = document.querySelector('#memo-act-pop button[data-a="shot"]'); out.menu = !!btn; btn?.click();
+    await new Promise(r => setTimeout(r, 300));
+    const d = document.createElement('div'); d.innerHTML = v.memo; const s0 = d.querySelector('.op-note .op-sec'), h = s0.querySelector(':scope > .op-h2'), nx = h.nextElementSibling;
+    out.set = { n: snaps.length, under: !!(nx && nx.matches('.op-shot') && nx.querySelector('img.snap-ref[data-snap-id="H1"][data-sec="42.3"]')), ph: s0.dataset.opusPh === '1', onScreen: !!el().querySelector('.op-shot img[data-snap-id="H1"]') };
+    // 元に戻す（写真が無かったパート → 写真なしに戻る）
+    const ub = document.querySelector('#toast .toast-undo-btn'); out.undoLabel = ub && ub.textContent; ub?.click();
+    out.undo = v.memo === memo0 || (() => { const e2 = document.createElement('div'); e2.innerHTML = v.memo; return !e2.querySelector('.op-shot img[data-snap-id="H1"]'); })();
+    // 2回目: 1枚目を入れてから2枚目 → 元に戻すと1枚目に戻る
+    await window.vpOpusSetShot(id, el().querySelector('.op-note .op-sec > .op-h2'));
+    await window.vpOpusSetShot(id, el().querySelector('.op-note .op-sec > .op-h2'));
+    document.querySelector('#toast .toast-undo-btn')?.click();
+    const d2 = document.createElement('div'); d2.innerHTML = v.memo;
+    out.back = [...d2.querySelectorAll('.op-note .op-sec')][0].querySelectorAll(':scope > .op-shot img').length === 1 && !!d2.querySelector('.op-shot img[data-snap-id="H2"]') && !d2.querySelector('img[data-snap-id="H3"]');
+    out.keep2 = v.memo.startsWith(orig);
+    // YouTube の動画には ⋯ を出さない・押しても何もしない
+    v.pt = pt0; window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
+    out.yt = !el().classList.contains('vp-memo-gd') && (await window.vpOpusSetShot(id, el().querySelector('.op-note .op-sec > .op-h2'))).ok === false;
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; v.pt = pt0; window._wkAiNoteKit.pickShot = pk; window._vpNoteKit.liveGrab = lg; window.snapAddBlob = sa; }
+  return out;
+}, { id: ID, orig: ORIG, r1: mr[0] ? JSON.stringify({ kind: 'waza-ainote-result', v: 2, vid: ID, title: 't', dur: 232, items: [Object.assign({}, mr[0])] }) : '{}', r2: mr[1] ? JSON.stringify({ kind: 'waza-ainote-result', v: 2, vid: ID, title: 't', dur: 232, items: [Object.assign({}, mr[1])] }) : '{}' });
+ck('⑫ 範囲ごとに別のブロック・作り直すと同じ範囲のブロックだけ入れ替わる（ほかの範囲・今のメモはそのまま）',
+  rg.two && rg.two.length === 2 && rg.two[0][1] === '0_5' && rg.two[1][1] === '70_232' && rg.redo.length === 2 && rg.redo[0][0] === 'G3' && rg.redo[0][1] === '0_5' && /範囲1の作り直し/.test(rg.redo[0][2]) && rg.redo[1][0] === 'G2' && rg.keep, rg);
+ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサムネにする」で再生中のコマが見出しのすぐ下に入る（スナップショットに保存・押すと大きく見る絵）',
+  rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
+ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);
+ck('⑬ YouTube の動画には ⋯ を出さず、差し替えもしない', rg.yt, rg);
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

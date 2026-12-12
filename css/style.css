@@ -1979,6 +1979,9 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 /* 開閉の ▾（js/vp-memo-sum-ui.js の opFold。要約の見出しの ▾ と同じ見た目） */
 .vp-memo-sumui .op-note>.op-h1,.vp-memo-sumui .op-note>.op-sec>.op-h2{position:relative;padding-left:28px}
 .vp-memo-sumui .op-note>.op-h1::before,.vp-memo-sumui .op-note>.op-sec>.op-h2::before{content:'▾';position:absolute;left:0;top:.15em;width:20px;height:20px;box-sizing:border-box;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text2);font-size:11px;font-weight:400;line-height:18px;text-align:center;cursor:pointer;user-select:none}
+/* Drive の動画（オーナー）: パートの見出しの右の ⋯ ＝この場面をサムネにする */
+.vp-memo-sumui.vp-memo-gd .op-note>.op-sec>.op-h2{padding-right:30px}
+.vp-memo-sumui.vp-memo-gd .op-note>.op-sec>.op-h2::after{content:'⋯';position:absolute;right:0;top:.15em;width:24px;height:20px;line-height:18px;text-align:center;color:var(--text2);font-weight:400;cursor:pointer;user-select:none;border-radius:5px}
 /* 場面写真（パートの見出しのすぐ下・押すと大きく見る） */
 .op-note .op-shot{margin:4px 0 6px}
 .op-note .op-shot img.snap-ref{max-width:min(100%,360px)!important;width:100%!important;aspect-ratio:16/9;object-fit:cover;border-radius:8px!important}
