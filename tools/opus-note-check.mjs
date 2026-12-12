@@ -1,0 +1,229 @@
+// ═══ 解説ノート（Opus）の今の形（今の決定 2026-12-12）═══
+// 使い方: node tools/opus-note-check.mjs
+// 本物の index.html（WAZA）と本物の docs/ainote-opus/index.html（ページ）で、Claude と Google ドライブを偽物にして踏む:
+//   ① WAZA が依頼のファイルに prompts/ainote-opus.txt の中身をそのまま入れる・字幕は1行ずつの全文（切らない）
+//   ② ページが Opus に渡した文が、prompts/ainote-opus.txt と1文字も違わない（{{roles}} と {{transcript}} の差し込みを除く）
+//      ・呼び出しは1回・モデル claude-opus-5-5・考える量 high・講師の上下が取れなければ「不明」・映像からなら「受けの人」
+//   ③ 返事の JSON のかっこが崩れていても対応を直して読む・読めなければ WAZA に送らない
+//   ④ WAZA のメモ: 今のメモの文字列はそのまま、最後にブロック（div.op-note）1つを足す・描き方の順・時刻の札（動画の長さの外・終わりが前は出さない）
+//   ⑤ 書いた直後は「元に戻す」で入れる前のメモに戻る（その後にメモが変わっていたら戻さない）
+//   ⑥ 作り直し: 前に AI が足したブロック（入れたときのまま）だけを入れ替える・手で書いた行は触らない・手で直したブロックは残して最後に足す
+//   ⑦ 札を押すとその区間をくり返す・もう一度で止まる
+import http from 'http'; import fs from 'fs'; import path from 'path';
+import { fileURLToPath } from 'url';
+setTimeout(() => { console.log('⏱ 90秒で打ち切り'); process.exit(3); }, 90000).unref?.();
+const { execSync } = await import('child_process');
+let chromium;
+for (const c of ['playwright', path.join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'playwright', 'index.mjs')]) {
+  try { chromium = (await import(c)).chromium; break; } catch {} }
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8311;
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+const FILE = fs.readFileSync(path.join(ROOT, 'prompts/ainote-opus.txt'), 'utf8');
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+  if (p.startsWith('/api/')) { r.writeHead(500); return r.end('{}'); }
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(''); }
+  r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); });
+await new Promise(r => srv.listen(PORT, r));
+const exe = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const b = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+const ctx = await b.newContext({ viewport: { width: 1300, height: 900 }, locale: 'ja-JP' });
+await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`), r => r.abort());
+const FB_STUB = `(function(){ if (window.firebase) return;
+  const noop=()=>{}; const p=(v)=>Promise.resolve(v);
+  const SRT='1\\n00:00:01,000 --> 00:00:04,000\\nこんにちは\\n\\n2\\n00:00:05,000 --> 00:00:09,000\\nラストを深く入れて\\n\\n3\\n00:01:10,000 --> 00:01:12,000\\n{{roles}} は字幕の中の文字\\n';
+  const doc=(id)=>({ get:()=>p(String(id||'').startsWith('ytsub_') ? {exists:true,data:()=>({tracks:{ja:{srt:SRT}}})} : {exists:false,data:()=>({})}), set:()=>p(), update:()=>p(), delete:()=>p(), collection, onSnapshot:()=>noop });
+  function collection(){ return { doc, get:()=>p({empty:true,docs:[],forEach:noop}), where(){return this}, orderBy(){return this}, limit(){return this}, onSnapshot:()=>noop }; }
+  const auth=()=>({ onAuthStateChanged:(cb)=>{ setTimeout(()=>cb(null),0); return noop; }, signInWithPopup:()=>p({user:null}), signOut:()=>p(), currentUser:null });
+  auth.GoogleAuthProvider=function(){ this.addScope=noop; this.setCustomParameters=noop; };
+  const firestore=()=>({ collection, doc, settings:noop, batch:()=>({set:noop,update:noop,delete:noop,commit:()=>p()}), enablePersistence:()=>p(), runTransaction:()=>p() });
+  firestore.FieldValue={ arrayUnion:(...a)=>a, arrayRemove:(...a)=>a, serverTimestamp:()=>new Date(), delete:()=>null };
+  window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
+ })();`;
+await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: FB_STUB }));
+await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done', '1'); localStorage.setItem('wk_hint_ts', String(Date.now())); });
+let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (d !== undefined && !ok ? '  → ' + JSON.stringify(d).slice(0, 600) : '')); if (!ok) fail++; };
+const errs = [];
+
+// ── WAZA: 依頼を作る ──
+const pg = await ctx.newPage();
+pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|YT is not|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
+pg.on('dialog', d => d.dismiss().catch(() => {}));
+await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+await pg.waitForFunction(() => window.videos && window.vpOpusNoteSend && window.openVPanel, null, { timeout: 15000 });
+const ID = 'AAAAAAAAAAA';
+const ORIG = '<div>自分のメモ <a class="ts-link" contenteditable="false" data-sec="5">▶ 0:05</a></div><div>2行目</div>';
+await pg.evaluate(({ id, orig }) => {
+  window.videos.length = 0;
+  window.videos.push({ id, ytId: id, pt: 'youtube', title: '2.ラッソーXガードからのリアスイープ', duration: 232, tb: [], cat: [], pos: [], tags: [], memo: orig, bookmarks: [] });
+  window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
+  window._firebaseCurrentUser = () => window.__me;
+  window.debounceSave = () => {};
+}, { id: ID, orig: ORIG });
+await pg.evaluate(id => window.openVPanel(id), ID);
+await pg.waitForSelector('#vp-memo-' + ID, { timeout: 8000 });
+const req = await pg.evaluate(async id => {
+  let clip = '';
+  const ow = window.open; window.open = () => ({ close() {}, location: {} });
+  const cw = navigator.clipboard.writeText; navigator.clipboard.writeText = async t => { clip = t; };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
+  let r; try { r = await window.vpOpusNoteSend(id); } finally { window.open = ow; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
+  return { ok: r && r.ok, clip };
+}, ID);
+const pack = JSON.parse(req.clip || '{}');
+ck('① WAZA は依頼のファイルに prompts/ainote-opus.txt の中身をそのまま入れる', req.ok && pack.prompt === FILE, { ok: req.ok, len: (pack.prompt || '').length, file: FILE.length });
+ck('① 字幕は1行ごとの時刻つきで全文（まとめない・切らない）', pack.transcript === '[0:01] こんにちは\n[0:05] ラストを深く入れて\n[1:10] {{roles}} は字幕の中の文字' && pack.clipped === false, pack.transcript);
+
+// ── ページ: Opus に頼む ──
+const NOTE = {
+  title: '耐えられたら後ろへ返す', lead: '耐えられたときの次の一手です。\n**抜かずに**返します。{{寄せると届きます。}}',
+  who: '講師が下、受けの人が上（立っている）',
+  runs: [['0:01', '1:21', '1回目：全体の流れ'], ['1:24', '3:10', '2回目：細かいポイント'], ['3:50', '4:30', '動画の外'], ['2:00', '1:00', '終わりが前']],
+  sections: [
+    { name: '肩を寄せて右手で捕まえる', shot: '0:52', body: '肩を寄せます。右手を足の下から通します。\n持てないときは腿を巻きます。',
+      table: { cols: ['受けの人の手', '講師の右手'], rows: [['膝の上', '袖口'], ['襟', '肘あたりの道着'], ['無い', '腿を巻く']] },
+      clips: [['1:37', '1:41', '肩を寄せる'], ['0:26', '0:54', '足の下から袖口'], ['1:41', '1:53', '持てない場合']] },
+    { name: '右足で押して後ろへ返す', shot: '2:37', body: '右足で押すだけで返せます。', clips: [['1:04', '1:14', '1回目の返し'], ['2:31', '2:40', '右足で押す']] },
+  ],
+  pitfalls: [['左足を全部抜く', '2:09', '2:21'], ['掴んだまま返す', '2:44', '9:99']],
+  check: [['なぜ左足を抜かない？', '深く入っていて抜きにくいから'], ['袖口が持てないときは？', '肘か腿']],
+  unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足']],
+};
+const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
+const runPage = async ({ packText, resp }) => {
+  const p2 = await ctx.newPage();
+  p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
+  await p2.addInitScript(({ packText, resp }) => {
+    window.__calls = []; window.__made = [];
+    const mcp = { callTool: async (srv, tool, args) => {
+      if (tool === 'search_files') return { payload: { files: [{ id: 'Q1' }] } };
+      if (tool === 'read_file_content') return { payload: packText };
+      if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
+      throw { code: 'x' };
+    } };
+    const sample = async (input, opts) => { window.__calls.push({ input, opts: { model: opts.model, effort: opts.effort, modelTier: opts.modelTier, cache: opts.cache } });
+      opts.onText && opts.onText({ text: resp, delta: resp }); return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
+    window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
+  }, { packText, resp });
+  await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
+  await p2.waitForSelector('#go:not([disabled])', { timeout: 8000 }).catch(() => {});
+  const goOk = await p2.evaluate(() => !document.getElementById('go').disabled);
+  if (goOk) { await p2.click('#go'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(300); }
+  const out = await p2.evaluate(() => ({ calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
+  await p2.close(); return { goOk, ...out };
+};
+// 差し込みを外すと、ファイルと1文字も違わないか（差し込んだ中身そのものは比べない）
+const [P0, rest] = FILE.split('{{roles}}'); const [P1, P2] = rest.split('{{transcript}}');
+const sameAsFile = (sent, roles, tr) => sent === P0 + roles + P1 + tr + P2 && sent.startsWith(P0) && sent.endsWith(P2) && sent.slice(P0.length + roles.length, P0.length + roles.length + P1.length) === P1;
+const a = await runPage({ packText: req.clip, resp: RESP_BROKEN });
+const sent = a.calls[0] && a.calls[0].input;
+ck('② ページが Opus に渡した文は prompts/ainote-opus.txt と1文字も違わない（差し込み以外）・講師の上下が取れなければ「不明」・字幕は WAZA が送った全文',
+  a.goOk && !!sent && sameAsFile(sent, '不明', pack.transcript), { goOk: a.goOk, head: sent && sent.slice(0, 80), roles: sent && sent.slice(P0.length, P0.length + 10) });
+ck('② 呼び出しは1回・モデル claude-opus-5-5・考える量 high・答えを使い回さない', a.calls.length === 1 && a.calls[0].opts.model === 'claude-opus-5-5' && a.calls[0].opts.effort === 'high' && a.calls[0].opts.cache === false, a.calls.map(c => c.opts));
+// 映像から講師の上下が取れたとき（Drive の動画）
+const packV = Object.assign({}, pack, { roles: { src: 'video', instructor: '白い道着', partner: '青い道着', segments: [{ t: '0:00', e: '1:30', position: 'bottom', see: '仰向け' }, { t: '1:30', e: '1:50', position: 'top', see: '' }] } });
+const av = await runPage({ packText: JSON.stringify(packV), resp: JSON.stringify(NOTE) });
+const ROLESV = '講師: 白い道着\n受けの人: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）\n1:30〜1:50 講師＝上（トップ）';
+ck('② 映像から取った講師の上下を渡す（相手は「受けの人」）・文はファイルと1文字も違わない', av.calls.length === 1 && sameAsFile(av.calls[0].input, ROLESV, pack.transcript), av.calls[0] && av.calls[0].input.slice(P0.length, P0.length + ROLESV.length + 5));
+// ③ かっこの崩れ
+const made = a.made[0]; let res = null; try { res = JSON.parse(made.textContent); } catch (_) {}
+ck('③ 返事の JSON の閉じかっこが欠けていても、かっこの対応を直して読み、結果を1つだけドライブに書く', a.made.length === 1 && res && res.kind === 'waza-ainote-result' && res.v === 2 && res.items[0].note.sections.length === 2 && res.items[0].fmt === 2 && res.items[0].model === 'claude-opus-5-5', a.made.map(m => m.title));
+const bad = await runPage({ packText: req.clip, resp: 'すみません、作れませんでした。' });
+ck('③ 読めない返事は保存しない（ドライブに書かない）・画面に「読めませんでした」', bad.calls.length === 1 && bad.made.length === 0 && /読めませんでした/.test(bad.out), { made: bad.made.length, out: bad.out.slice(0, 120) });
+const noTpl = await runPage({ packText: JSON.stringify(Object.assign({}, pack, { prompt: undefined })), resp: '{}' });
+ck('② 頼み方の文が入っていない依頼では作れない（自分の文で代わりに頼まない）', !noTpl.goOk && noTpl.calls.length === 0 && /頼み方の文がありません/.test(noTpl.pick), noTpl.pick);
+const pageSrc = fs.readFileSync(path.join(ROOT, 'docs/ainote-opus/index.html'), 'utf8');
+ck('② ページに頼み方の文を持たない（文は prompts/ainote-opus.txt だけ）', !pageSrc.includes('あなたは柔術の指導経験') && !pageSrc.includes('書く前に、字幕を最後まで読んで'), null);
+
+// ── WAZA: 結果をメモに入れる ──
+const imp = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id);
+  const files = []; const names = {};
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, name: names[f.id] })) }), { status: 200 });
+    let m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = files.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    m = u.match(/files\/([^?/]+)\?fields/); if (m && o.method === 'PATCH') { names[m[1]] = JSON.parse(o.body).name; return new Response('{}', { status: 200 }); }
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const add = (fid, body) => { files.push({ id: fid, body }); names[fid] = 'WAZA_解説ノート結果_' + id + '_' + fid + '.json'; };
+  const el = () => document.getElementById('vp-memo-' + id);
+  const out = {};
+  try {
+    v.memo = orig; el().innerHTML = orig;
+    add('R1', resText);
+    const r1 = await window.vpOpusNoteImport(id);
+    const d = document.createElement('div'); d.innerHTML = v.memo; const blk = d.querySelectorAll(':scope > .op-note');
+    const B = blk[0]; const T = s => [...B.querySelectorAll(s)].map(x => x.textContent);
+    const kids = B ? [...B.children].map(c => c.className) : [];
+    out.a = { r1, keepStr: v.memo.startsWith(orig), nBlk: blk.length, last: d.lastElementChild === B, kids,
+      h1: T('.op-h1')[0], lead: B && B.querySelector('.op-lead').innerHTML, who: T('.op-who')[0],
+      runs: [...B.children].find(c => c.classList.contains('op-chips'))?.querySelectorAll('a.op-chip').length,
+      h2: T('.op-h2'), body: [...B.querySelectorAll('.op-sec')][0]?.querySelectorAll(':scope > .op-p').length,
+      th: T('.op-sec table.op-tbl:not(.op-unk) th').join('|'), td: [...B.querySelectorAll('.op-sec')][0]?.querySelectorAll('table td').length,
+      clips: [...B.querySelectorAll('.op-sec')].map(s => s.querySelectorAll(':scope > .op-chips a.op-chip').length),
+      loop1: !!B.querySelector('a.ts-loop.op-chip[data-sec="97"][data-end="101"]'),
+      ng: T('.op-ng .op-ngl'), ngChip: B.querySelectorAll('.op-ng a.op-chip').length,
+      q: B.querySelectorAll('details.op-q').length, qA: T('details.op-q .op-p'),
+      unk: B.querySelectorAll('.op-unk tbody tr').length, ft: T('.op-ft')[0], vid: B && B.dataset.opusVid, fp: !!(B && B.dataset.opusFp),
+      add: !!B.querySelector('.op-lead span.memo-add') && !/\{\{/.test(B.innerHTML), b: !!B.querySelector('.op-lead b'),
+      shown: !!el().querySelector('.op-note'), renamed: names.R1, toast: document.getElementById('toast')?.textContent || '' };
+    // ⑦ 札を押すとくり返す・もう一度で止まる
+    { const K = window._vpDrillKit; K.loopStop?.(); const c = el().querySelector('a.ts-loop.op-chip[data-sec="97"]');
+      c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 101 && !s2.on }; }
+    // ⑤ 元に戻す
+    const undoBtn = document.querySelector('#toast .toast-undo-btn'); out.undoLabel = undoBtn && undoBtn.textContent; undoBtn?.click();
+    out.undo = { back: v.memo === orig, el: el().innerHTML === orig };
+    // 戻した後に、同じファイルをもう一度入れない（名前が「取込済_」になっている）
+    const r1b = await window.vpOpusNoteImport(id); out.again = { r1b, memo: v.memo === orig };
+    // ⑥ 作り直し: 前のブロック（入れたときのまま）だけ入れ替える・あとで手で書いた行は触らない
+    add('R2', resText); await window.vpOpusNoteImport(id);
+    const after2 = '<div>ブロックの後に手で書いた行</div>';
+    v.memo = v.memo + after2; el().innerHTML = v.memo;
+    const pre = v.memo.slice(0, v.memo.indexOf('<div class="op-note"'));
+    const n2 = JSON.parse(resText); n2.items[0].note.title = '作り直した題'; add('R3', JSON.stringify(n2));
+    const r3 = await window.vpOpusNoteImport(id);
+    const d3 = document.createElement('div'); d3.innerHTML = v.memo;
+    out.redo = { r3, n: d3.querySelectorAll(':scope > .op-note').length, title: d3.querySelector('.op-note .op-h1')?.textContent, fid: d3.querySelector('.op-note')?.dataset.opus,
+      pre: v.memo.startsWith(pre) && pre.startsWith(orig), tail: v.memo.endsWith(after2) };
+    // 元に戻す（入れ替えの前に戻る）
+    document.querySelector('#toast .toast-undo-btn')?.click();
+    const d4 = document.createElement('div'); d4.innerHTML = v.memo;
+    out.redoUndo = { title: d4.querySelector('.op-note .op-h1')?.textContent, tail: v.memo.endsWith(after2) };
+    // 手で直したブロックは入れ替えず、新しいものを最後に足す
+    const B4 = d4.querySelector('.op-note .op-p'); B4.textContent = B4.textContent + '（自分で足した）'; v.memo = d4.innerHTML; el().innerHTML = v.memo;
+    const hand = v.memo;
+    const n5 = JSON.parse(resText); n5.items[0].note.title = '三回目の題'; add('R5', JSON.stringify(n5));
+    const r5 = await window.vpOpusNoteImport(id);
+    const d5 = document.createElement('div'); d5.innerHTML = v.memo;
+    out.hand = { r5, keep: v.memo.startsWith(hand), n: d5.querySelectorAll(':scope > .op-note').length, last: d5.lastElementChild?.querySelector('.op-h1')?.textContent, toast: document.getElementById('toast')?.textContent || '' };
+    // その後にメモが変わっていたら、元に戻すを押しても戻さない
+    const btn = document.querySelector('#toast .toast-undo-btn'); v.memo = v.memo + '<div>さらに書いた</div>'; const now = v.memo; btn?.click();
+    out.noUndo = v.memo === now;
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; }
+  return out;
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+const A = imp.a || {};
+ck('④ 今のメモの文字列はそのまま、最後にブロック1つを足す', A.keepStr && A.nBlk === 1 && A.last && A.shown, A);
+ck('④ 描き方の順: 題 → lead（段落）→ 立ち位置 → 実演の回の札 → AI の補足の印の説明 → パート → 講師が挙げた失敗 → 理解チェック → 字幕で聞き取れていなかった所 → 最後に小さく',
+  JSON.stringify(A.kids) === JSON.stringify(['op-h1', 'op-lead', 'op-who', 'op-chips', 'op-legend', 'op-sec', 'op-sec', 'op-sec op-ng', 'op-sec', 'op-sec', 'op-ft']), A.kids);
+ck('④ 立ち位置は「この動画の立ち位置：」の1行・{{ }} は点線の印（かっこは出さない）・**…** は太字',
+  A.who === 'この動画の立ち位置：講師が下、受けの人が上（立っている）' && A.add && A.b, { who: A.who, lead: A.lead });
+ck('④ パート: 見出し・本文は段落のまま（箇条書きに割らない）・表は本物の表・場面の札は全部',
+  A.h2 && A.h2[0] === '肩を寄せて右手で捕まえる' && A.body === 2 && A.th === '受けの人の手|講師の右手' && A.td === 6 && JSON.stringify(A.clips) === '[3,2,0,0,0]' && A.loop1, A);
+ck('④ 動画の長さの外・終わりが始まりより前の区間は札を出さない（文は残す）・出さなかった数を最後に書く',
+  A.runs === 2 && A.ng && A.ng.length === 2 && A.ngChip === 1 && /出さなかった時刻 3/.test(A.ft || ''), { runs: A.runs, ngChip: A.ngChip, ft: A.ft });
+ck('④ 理解チェックは開くと答えが見える形・字幕で聞き取れていなかった所は表', A.q === 2 && A.qA && A.qA[0] === '深く入っていて抜きにくいから' && A.unk === 2, A);
+ck('④ 最後に小さく: モデル・作った日時・料金（と時間・文字数）・頼み方の文がファイルと一致', /モデル claude-opus-5-5/.test(A.ft || '') && /作成 .*日本時間/.test(A.ft || '') && /料金/.test(A.ft || '') && /かかった時間/.test(A.ft || '') && /頼み方の文 prompts\/ainote-opus\.txt と一致/.test(A.ft || ''), A.ft);
+ck('④ 入れたファイルは名前の頭に「取込済_」', /^取込済_/.test(A.renamed || ''), A.renamed);
+ck('⑦ 札を押すとその区間をくり返し、もう一度押すと止まる', imp.click && imp.click.ok, imp.click);
+ck('⑤ 書いた直後は「元に戻す」で入れる前のメモに戻る（文字列も画面も）', imp.undoLabel === '元に戻す' && imp.undo.back && imp.undo.el, imp.undo);
+ck('⑤ 戻した後に同じ結果をもう一度入れない', imp.again && imp.again.memo, imp.again);
+ck('⑥ 作り直しは前に AI が足したブロックだけ入れ替える（前の行・後に手で書いた行はそのまま・ブロックは1つ）',
+  imp.redo && imp.redo.n === 1 && imp.redo.title === '📘 作り直した題' && imp.redo.fid === 'R3' && imp.redo.pre && imp.redo.tail && imp.redo.r3.redone === 1, imp.redo);
+ck('⑤ 入れ替えの直後の「元に戻す」で前のブロックに戻る', imp.redoUndo && imp.redoUndo.title === '📘 耐えられたら後ろへ返す' && imp.redoUndo.tail, imp.redoUndo);
+ck('⑥ 手で直したブロックは入れ替えず残し、新しいものを最後に足す（そう知らせる）', imp.hand && imp.hand.keep && imp.hand.n === 2 && imp.hand.last === '📘 三回目の題' && /手で直してあった/.test(imp.hand.toast), imp.hand);
+ck('⑤ その後にメモが変わっていたら、元に戻すを押しても戻さない', imp.noUndo === true, imp.noUndo);
+ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
+await b.close(); srv.close();
+console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');
+process.exit(fail ? 1 : 0);

@@ -226,6 +226,7 @@
     '翻訳しない（日本語のまま）':'No translation (keep Japanese)','翻訳しない（英語のまま）':'No translation (keep English)','話されている言語のまま字幕にする':'Subtitles in the spoken language',
     '日本語（ElevenLabs で書き起こします）':'Japanese (transcribed with ElevenLabs)','英語（AssemblyAI で書き起こします）':'English (transcribed with AssemblyAI)',
     '字幕を作れませんでした（書き起こしサービスが使えません）':'Could not create subtitles (the transcription service is unavailable)','この機能はオーナーだけです':'This feature is for the owner only','解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください':'Sent to the Study notes (Opus) page. Press “Load from WAZA” on that page','字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください':'Subtitles copied. Paste them into the Study notes (Opus) page','送れませんでした（Drive にもクリップボードにも書けませんでした）':'Could not send (could not write to Drive or the clipboard)','字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください':'No subtitles. Create them with “Subtitles” under AI first',   // 解説ノート（Opus）へ送る（v53.265）
+    'その後にメモが変わったので、元に戻せません（今のメモのままです）':'The memo has changed since then, so it cannot be undone (the memo is unchanged)','解説ノート（Opus）を入れる前のメモに戻しました':'Restored the memo to before the Study notes (Opus) were added','頼み方の文（prompts/ainote-opus.txt）を読めませんでした。再読み込みしてからもう一度押してください':'Could not read the prompt (prompts/ainote-opus.txt). Reload and press again',   // 解説ノート（Opus）の今の形（2026-12-12）
     '📘 解説ノート（Opus）を新しい形に直すには、Google ドライブの認証が要ります（動画を一度再生すると出る「Googleで認証」から）':'📘 Google Drive sign-in is needed to update Study notes (Opus) (use "Sign in with Google" shown when playing a video)',
   '📘 解説ノート（Opus）の写真: 写真を選ぶ部品が読み込めていません（再読み込みしてください）':'📘 Study notes (Opus) photos: the photo tool did not load (please reload)',
   '📘 解説ノート（Opus）の写真: 動画を読み込めなかったので、写真を入れられませんでした（次に開いたときにもう一度試します）':'📘 Study notes (Opus) photos: could not load the video, so no photos were added (will retry next time)',
@@ -2650,6 +2651,8 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    // 解説ノート（Opus）の今の形（2026-12-12）: メモの最後に入れた・入れ替えた
+    [/^📘 (前に入れた解説ノート（Opus）を新しいものに入れ替えました|解説ノート（Opus）をメモの最後に入れました)(?:（手で直してあった前の解説ノート(\d+)件はそのまま残しています）)?$/, (m, w, n) => (w.startsWith('前に') ? '📘 Replaced the earlier Study notes (Opus) with the new one' : '📘 Added the Study notes (Opus) to the end of the memo') + (n ? ` (${n} earlier note(s) you had edited by hand were kept)` : '')],
     // 字幕生成で ElevenLabs が失敗した（v53.281・オーナーにだけ出る）。理由は向こうの返事のまま
     [/^ElevenLabs のクレジットが切れています。ElevenLabs の画面（サブスクリプション → 請求）でクレジットを追加してください([\s\S]*)$/, (m, r) => `ElevenLabs is out of credits. Add credits on the ElevenLabs page (Subscription → Billing)${r}`],
     [/^ElevenLabs で書き起こせませんでした：([\s\S]*)$/, (m, r) => `Could not transcribe with ElevenLabs: ${r}`],

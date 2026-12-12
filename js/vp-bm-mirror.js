@@ -108,6 +108,7 @@
     for (const line of lines(root)) {
       const e = line.el || null;
       if (cls(e, 'memo-sum-t') || cls(e, 'memo-sum-ov')) { cur = -1; fromHead = false; continue; }   // 要約の題・全体の要約
+      if (cls(e, 'op-note')) { cur = -1; fromHead = false; continue; }   // 解説ノート（Opus）のブロック（2026-12-12）は丸ごと1行なので映さない
       const s = secOf(line);
       if (cls(e, 'memo-sum-ch')) { cur = s != null ? bmAt(s) : -1; fromHead = cur >= 0; continue; }   // 見出し＝ブックマーク名（出さない）
       const inSum = cls(e, 'memo-sum-it') || cls(e, 'memo-sum-dh') || cls(e, 'memo-sum-pt') || cls(e, 'memo-sum-tx');

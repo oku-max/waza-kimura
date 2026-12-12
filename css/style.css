@@ -1952,6 +1952,30 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .memo-tbl{border-collapse:collapse;width:100%;font-size:.95em;line-height:1.6}
 .memo-tbl th,.memo-tbl td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
 .memo-tbl th{background:var(--surface2);font-weight:700;color:var(--text2)}
+/* 解説ノート（Opus）の今の形（2026-12-12 今の決定）: メモの中のひとまとまりのブロック。見た目の見本はラッソーXの解説ノートのページ */
+.op-note{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);line-height:1.75}
+.op-note .op-h1{font-size:1.3em;font-weight:800;line-height:1.3;margin:0 0 8px}
+.op-note .op-lead{background:var(--blue-soft);border-radius:10px;padding:10px 14px;margin:8px 0 0}
+.op-note .op-lead b{color:var(--blue)}
+.op-note .op-who{font-size:.92em;border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:10px 0 0}
+.op-note .op-legend{font-size:.82em;color:var(--text3);margin:8px 0 0}
+.op-note .op-p{margin:6px 0}
+.op-note .op-sec{padding:14px 0 4px;margin-top:12px;border-top:1px solid var(--border)}
+.op-note .op-h2{font-size:1.12em;font-weight:800;line-height:1.35;margin:0 0 6px}
+.op-note .op-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+#vpanelInner .op-note a.ts-link.op-chip{display:inline-flex;align-items:center;gap:5px;white-space:normal;text-align:left;min-height:32px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);font-size:.88em;font-weight:700;font-variant-numeric:tabular-nums}
+#vpanelInner .op-note a.ts-link.op-chip::before{content:"";flex:none;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+#vpanelInner .op-note a.ts-link.op-chip span{font-weight:400;color:var(--text)}
+#vpanelInner .op-note a.ts-link.op-chip:hover{background:var(--blue-soft)}
+.op-note .op-ng{background:var(--red-soft);border-radius:10px;padding:12px 14px;border-top:none}
+.op-note .op-ng .op-h2{color:var(--red)}
+.op-note .op-ngl{margin:6px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+#vpanelInner .op-note .op-ngl a.ts-link.op-chip{min-height:26px;padding:1px 10px}
+.op-note details.op-q{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:8px 0}
+.op-note details.op-q summary{cursor:pointer;font-weight:700}
+.op-note .op-tblw{margin:8px 0;overflow-x:auto}
+.op-note .op-unk td:first-child{white-space:nowrap}
+.op-note .op-ft{font-size:.75em;color:var(--text3);margin-top:12px;line-height:1.6}
 .memo-sum-lb{margin:12px 0 3px;font-size:.78em;font-weight:800;color:var(--text3);letter-spacing:.04em}
 .memo-sum-ch+.memo-sum-lb,.memo-sum-ch+.memo-sum-tx{margin-top:6px}
 .ts-link.ts-loop{color:#1d7a4a;background:#e3f5ea;border-color:#9bd3b2}

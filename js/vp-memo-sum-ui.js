@@ -187,7 +187,8 @@
       if (k === 'C' || k === 'I') { const r = rangeOf({ e, k }); if (r) out.push({ i, a: r.a, b: r.b }); }
       // 要約でない行（手で書いた ⏱ の行・前の形式の要約など）も、時刻のリンクがあれば同じ見た目で印を付ける（v53.087）。
       // 範囲はその行の時刻〜時刻のリンクがある次の行の時刻（無ければ次のブックマーク・動画の終わり）
-      else if (k === 'O') { const a = secOf(e); if (a != null) out.push({ i, a, b: nextTimed(kids, i, a) }); }
+      // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）は、ブロック全体が1行に見えて丸ごと色が付くので対象にしない
+      else if (k === 'O' && !e.classList.contains('op-note')) { const a = secOf(e); if (a != null) out.push({ i, a, b: nextTimed(kids, i, a) }); }
     });
     cur.ranges = out;
     return out;
