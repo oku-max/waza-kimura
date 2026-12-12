@@ -5338,6 +5338,8 @@ async function _asrGenerateAndSave(ctx) {
       throw new Error((startD.error || ('HTTP ' + startRes.status)) + (startD.detail ? `（${startD.detail}）` : ''));
     }
     if (startD.elFailed) console.warn('[asr] ElevenLabs で書き起こせず AssemblyAI で作りました:', startD.elFailed);
+    // ElevenLabs で作れず AssemblyAI に切り替えたことを画面にも出す（v53.278・オーナー「なんでElevenLabsになってないんだよ」。前はコンソールだけで、黙って聞き間違いの多い字幕が保存された）
+    if (startD.elFailed) window.toast?.('字幕: ElevenLabs で作れず AssemblyAI で作ります（理由: ' + String(startD.elFailed).slice(0, 160) + '）', 15000);
 
     // 2. 待つ（長尺でも向こうで走り続ける。5秒おきに最大60分）。ElevenLabs は依頼の時点で終わっている。
     st = null;
