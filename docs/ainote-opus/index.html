@@ -189,8 +189,29 @@ function rangesOf(arr, s, dur) {
   });
   return out.map(r => ({ a: r.a, b: r.b, label: r.labels.join(' ／ ').slice(0, 120) }));
 }
+// 長い範囲は1回で頼むと途中で接続が切れる（2026-12-12 オーナーの画面・46分を1回で）。仕切り→ブックマークの切れ目で12分までの塊に分ける。切れ目が無ければ10分ごと
+const MAXR = 720;
+function splitLong(r) {
+  const d = D(), end = r.b != null ? r.b : (cues.length ? cues[cues.length - 1].t + 1 : r.a + MAXR);
+  if (end - r.a <= MAXR) return [r];
+  const ts = arr => [...new Set(arr.map(x => x.t))].filter(t => t > r.a && t < end).sort((x, y) => x - y);
+  const dv = ts(d.divs), bm = ts(d.bms);
+  const out = []; let a = r.a;
+  while (end - a > MAXR) {
+    const fit = arr => arr.filter(t => t >= a + 60 && t - a <= MAXR);
+    const f1 = fit(dv), f2 = fit(bm);
+    const b = f1.length ? f1[f1.length - 1] : f2.length ? f2[f2.length - 1] : a + 600;   // 仕切り → ブックマーク → 10分
+    out.push({ a, b }); a = b;
+  }
+  out.push({ a, b: r.b != null ? r.b : null });
+  const inC = (arr, c) => arr.filter(x => x.t >= c.a && (c.b == null || x.t < c.b)).map(x => x.label).filter(Boolean);
+  const lab = c => { const n = inC(d.divs, c).length ? inC(d.divs, c) : inC(d.bms, c);
+    return n.length ? (n.length > 2 ? `${n[0]} ほか${n.length - 1}件` : n.join(' ／ ')) : `${fmt(c.a)}〜${c.b != null ? fmt(c.b) : '最後'}`; };
+  return out.map(c => ({ a: c.a, b: c.b, label: lab(c) }));
+}
 function tmRange() { const d = D(), a = pSec(tm.a), b = pSec(tm.b); if (a == null || b == null) return { err: '時刻は 1:23 の形で入れてください' }; if (b <= a) return { err: '終了は開始より後にしてください' }; if (d.dur && a >= d.dur) return { err: '開始が動画の長さより後ろです' }; const e = d.dur ? Math.min(b, d.dur) : b; return { r: { a, b: e, label: fmt(a) + '〜' + fmt(e) } }; }
-function picked() { const d = D(); return mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
+function pickedRaw() { const d = D(); return mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
+function picked() { return pickedRaw().flatMap(splitLong); }
 function draw() {
   const d = D(), arr = mode === 'div' ? d.divs : d.bms;
   const list = mode === 'time'
@@ -206,7 +227,10 @@ function draw() {
 }
 function sumDraw() {
   const rs = picked();
-  $('sum').innerHTML = rs.length ? (mode === 'all' ? '<span>動画全体</span>' : mode === 'time' ? `<span>${esc(rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`) + (rs.length > 1 ? '<small>範囲ごとに1回ずつ Opus を使います</small>' : '') : '<span>範囲を選んでください</span>';
+  const raw = pickedRaw();
+  $('sum').innerHTML = rs.length ? (raw.length === 1 && rs.length === 1 ? `<span>${esc(mode === 'all' ? '動画全体' : rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span>`)
+    + (rs.length > raw.length ? '<small>長いので、12分くらいずつに分けて作ります（1回で頼むと途中で切れるため）</small>' : '')
+    + (rs.length > 1 ? '<small>範囲ごとに1回ずつ Opus を使います</small>' : '') : '<span>範囲を選んでください</span>';
   $('go').disabled = !rs.length || busy;
 }
 $('pickSc').addEventListener('click', e => {
@@ -274,24 +298,33 @@ $('go').addEventListener('click', async () => {
   busy = true; sumDraw(); notes = []; $('out').hidden = true;
   ctl = new AbortController(); const t0 = Date.now();
   try {
-    for (let i = 0; i < rs.length; i++) {
-      const r = rs[i], lab = rs.length > 1 ? `（${i + 1}/${rs.length}）${r.label}` : r.label;
+  let stopMsg = '';
+  for (let i = 0; i < rs.length && !stopMsg; i++) {
+    const r = rs[i], lab = rs.length > 1 ? `（${i + 1}/${rs.length}）${r.label}` : r.label;
+    for (let tr = 0; tr < 2; tr++) {
       const t1 = Date.now();
-      busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
+      busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}${tr ? '（接続が切れたので頼み直しています）' : ''}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
       $('stop').onclick = () => ctl.abort();
-      const res = await sample(prompt(r), { model: 'claude-opus-5-5', modelTier: 'complex', signal: ctl.signal, cache: false,
-        onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t1) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
-      const note = parseJson(res.text);
-      if (!note || !Array.isArray(note.sections)) { notes.push({ r, err: res.truncated ? '返事が途中で切れました。範囲を短くして作り直してください。' : '返事を読めませんでした。', raw: res.text }); continue; }
-      const used = res.modelApplied && typeof res.modelApplied === 'object' ? (res.modelApplied.model || JSON.stringify(res.modelApplied)) : (res.modelApplied || '');
-      notes.push({ r, note, model: used, sec: Math.round((Date.now() - t1) / 1000) });
-      render();
+      try {
+        const res = await sample(prompt(r), { model: 'claude-opus-5-5', modelTier: 'complex', signal: ctl.signal, cache: false,
+          onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t1) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
+        const note = parseJson(res.text);
+        if (!note || !Array.isArray(note.sections)) { notes.push({ r, err: res.truncated ? '返事が途中で切れました。範囲を短くして作り直してください。' : '返事を読めませんでした。', raw: res.text }); render(); break; }
+        const used = res.modelApplied && typeof res.modelApplied === 'object' ? (res.modelApplied.model || JSON.stringify(res.modelApplied)) : (res.modelApplied || '');
+        notes.push({ r, note, model: used, sec: Math.round((Date.now() - t1) / 1000) }); render(); break;
+      } catch (e) {
+        const c = e && e.code;
+        if (ctl.signal.aborted) { stopMsg = 'やめました。'; break; }
+        if (c === 'not_granted') { stopMsg = 'Claude に頼む許可がありません。'; break; }
+        if (c === 'rate_limited') { stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。'; break; }
+        if (tr === 0) { await new Promise(ok => setTimeout(ok, 1500)); continue; }   // 接続が切れた等は1回だけ頼み直す
+        notes.push({ r, err: '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。この範囲だけ、あとでもう一度作ってください。' }); render();
+      }
     }
-    busyShow(''); render();
-  } catch (e) {
-    const c = e && e.code;
-    busyShow(`<b style="color:var(--red)">${esc(c === 'not_granted' ? 'Claude に頼む許可がありません。' : c === 'rate_limited' ? 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。' : ctl.signal.aborted ? 'やめました。' : '作れませんでした（' + (e && (e.message || c) || '不明') + '）。')}</b>`);
-    render();
+  }
+  const failed = notes.filter(x => x.err).length;
+  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>` : '');
+  render();
   } finally { busy = false; sumDraw(); }
 });
 function busyShow(h) { const b = $('busy'); b.hidden = !h; b.className = h ? 'busy' : ''; b.innerHTML = h; }
