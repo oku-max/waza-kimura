@@ -303,18 +303,26 @@ function parseJson(s) {
 let sample = null, busy = false, ctl = null, notes = [];
 // 計測の記録（表示だけ・保存しない・動き方は変えない）。押し直しても消えずにたまる（ページを開き直すと消える）
 const mlog = [];
+// 開いている表示側を見分ける（表示だけ）。見分け方は UA の文字だけ＝Claude のアプリが UA に何を書くかは未確認なので、UA そのものも残す
+function viewerOf() {
+  const ua = String(navigator.userAgent || ''), mob = /Android|iPhone|iPad|Mobile/i.test(ua);
+  const app = /Electron|Claude\//i.test(ua) && !mob ? 'デスクトップアプリ' : mob && (/; wv\)|Claude/i.test(ua) || (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua))) ? 'スマホのアプリ' : null;
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) && !mob ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Linux/.test(ua) ? 'Linux' : '';
+  return { label: app || ((mob ? 'スマホのブラウザ' : 'ブラウザ') + (br ? '（' + br + '）' : '')), os, ua };
+}
 function mlogAdd(r, t0, first, o) {
   const end = r.b != null ? r.b : (Number(P && P.dur) || null);
   mlog.push({ label: (r.tag ? r.tag + '：' : '') + r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
-    first: first ? Math.round((first - t0) / 1000) : null, sec: Math.round((Date.now() - t0) / 1000), ...o });
+    first: first ? Math.round((first - t0) / 1000) : null, sec: Math.round((Date.now() - t0) / 1000), view: viewerOf(), ...o });
   mlogDraw();
 }
 function mlogDraw() {
   const el = $('mlog'); if (!el) return;
   if (!mlog.length) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<h4 class="st">計測の記録（押した順）</h4><table class="mlog"><thead><tr><th>#</th><th>範囲</th><th>長さ</th><th>書き始めるまで</th><th>全体</th><th>結果</th><th>料金</th></tr></thead><tbody>`
-    + mlog.map((x, i) => `<tr><td class="n">${i + 1}</td><td>${esc(x.label)}<br><small>${fmt(x.a)}–${x.b != null ? fmt(x.b) : '最後'}</small></td><td class="n">${x.min != null ? x.min + '分' : '不明'}</td><td class="n">${x.first != null ? x.first + '秒' : '書き始める前'}</td><td class="n">${x.sec}秒</td>`
+  el.innerHTML = `<h4 class="st">計測の記録（押した順）</h4><table class="mlog"><thead><tr><th>#</th><th>範囲</th><th>長さ</th><th>書き始めるまで</th><th>全体</th><th>開き方</th><th>結果</th><th>料金</th></tr></thead><tbody>`
+    + mlog.map((x, i) => `<tr><td class="n">${i + 1}</td><td>${esc(x.label)}<br><small>${fmt(x.a)}–${x.b != null ? fmt(x.b) : '最後'}</small></td><td class="n">${x.min != null ? x.min + '分' : '不明'}</td><td class="n">${x.first != null ? x.first + '秒' : '書き始める前'}</td><td class="n">${x.sec}秒</td><td>${esc(x.view.label)}${x.view.os ? '<br><small>' + esc(x.view.os) + '</small>' : ''}<details><summary><small>UA</small></summary><small style="overflow-wrap:anywhere">${esc(x.view.ua)}</small></details></td>`
       + `<td${x.ok ? '' : ' class="ng"'}>${x.ok ? `できた・返事 ${x.chars}文字${x.trunc ? '・途中で切れた印あり' : ''}` : `切れた／失敗・届いた文字 ${x.chars}文字・${esc(x.kind || '')}${x.msg ? '（' + esc(x.msg) + '）' : ''}`}</td><td>ページから分からない（プランの使用量）</td></tr>`).join('')
     + `</tbody></table>`;
 }
