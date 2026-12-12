@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>解説ノート（Opus）</title>
+<meta name="claude:search" content="柔術の教則動画の字幕から、Claude Opus に解説ノートを作らせる自分用のページ。Google ドライブの字幕を探すかファイルを選び、範囲を決めて作ると、パートごとの解説と時刻が並び、WAZA KIMURA のノートに貼れる形でコピーできる。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#14171c,#e6e9ee);--mute:light-dark(#5d6470,#9aa3b0);--line:light-dark(#dfe3e9,#2b323c);--ac:light-dark(#1d4ea0,#7ea6f2);--acbg:light-dark(#eaf0fa,#1a2438);--warn:light-dark(#a1330f,#ff9d6e);--ok:light-dark(#176b3a,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:820px;margin:0 auto;padding:18px 16px 80px}
+h1{font-size:24px;line-height:1.3;margin:6px 0 2px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;margin:0 0 14px}
+legend{font-weight:700;padding:0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+input[type=text],textarea{font:16px/1.5 inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+textarea{min-height:90px;font-size:14px}
+.row input[type=text]{flex:1 1 200px;width:auto}
+.tm{flex:0 0 6.5em!important;text-align:center}
+button{font:15px/1.2 inherit;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{min-height:38px;font-size:14px}
+.tabs button.on{background:var(--acbg);border-color:var(--ac);color:var(--ac);font-weight:700}
+.hits{list-style:none;padding:0;margin:6px 0 0;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.hits:empty{display:none}
+.hits li{border-bottom:1px solid var(--line)}.hits li:last-child{border:0}
+.hits button{width:100%;text-align:left;border:0;border-radius:0;min-height:44px;font-size:14px;background:transparent}
+.hits button:hover{background:var(--acbg)}
+.msg{font-size:14px;color:var(--mute);margin:6px 0 0}
+.msg.err{color:var(--warn)}.msg.good{color:var(--ok)}
+.radio{display:flex;gap:14px;flex-wrap:wrap;font-size:15px}
+.radio label{display:flex;gap:6px;align-items:center;min-height:36px}
+#out{margin-top:10px}
+#out:empty{display:none}
+.bar{position:sticky;top:0;background:var(--bg);display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);z-index:2}
+.note h2{font-size:22px;line-height:1.35;margin:16px 0 6px}
+.lead{font-size:16px;margin:0 0 12px}
+.map{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:14px}
+.map b{color:var(--ac)}
+.sec{border-top:2px solid var(--ink);padding-top:4px;margin-top:22px}
+.sec h3{font-size:18px;margin:6px 0 2px}
+.type{display:inline-block;font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:999px;padding:0 8px;margin-left:6px;vertical-align:2px;font-weight:400}
+.lab{font-size:13px;color:var(--mute);margin:10px 0 2px}
+.sec p{margin:2px 0 8px}
+.sec ol,.sec ul{margin:2px 0 8px;padding-left:1.4em}
+.sec li{margin:3px 0}
+.t{font-size:13px;color:var(--ac);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ng{color:var(--warn)}
+details{margin:4px 0 8px}summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:30px}
+.meta{font-size:13px;color:var(--mute);margin:14px 0 0}
+.live{font-size:13px;color:var(--mute);white-space:pre-wrap;max-height:160px;overflow:auto;border:1px dashed var(--line);border-radius:8px;padding:8px;margin-top:8px}
+.live:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>解説ノート（Opus）</h1>
+<p class="sub">自分専用。字幕を読み込んで範囲を決め、Claude Opus に解説ノートを作らせます。できたものは WAZA KIMURA のノートに貼れる形でコピーできます。Claude のプラン（サブスク）の中で動き、API は使いません。</p>
+
+<fieldset>
+<legend>1. 字幕</legend>
+<div class="tabs" role="tablist">
+<button id="tb-drive" class="on" type="button">ドライブで探す</button>
+<button id="tb-file" type="button">ファイルを選ぶ</button>
+<button id="tb-paste" type="button">貼り付ける</button>
+</div>
+<div id="pn-drive">
+<div class="row"><input id="q" type="text" placeholder="動画の名前の一部（例：Frames）" enterkeyhint="search"><button id="find" type="button">探す</button></div>
+<ul id="hits" class="hits"></ul>
+</div>
+<div id="pn-file" hidden><input id="file" type="file" accept=".srt,.vtt,.txt"></div>
+<div id="pn-paste" hidden><textarea id="paste" placeholder="SRT の中身をそのまま貼る"></textarea><div class="row"><button id="usePaste" type="button">この字幕を使う</button></div></div>
+<p id="srcMsg" class="msg">まだ読み込んでいません。</p>
+</fieldset>
+
+<fieldset>
+<legend>2. 範囲</legend>
+<div class="radio"><label><input type="radio" name="rg" value="all" checked> 動画全体</label><label><input type="radio" name="rg" value="part"> 時刻を指定</label></div>
+<div class="row" id="rgRow" hidden><input id="ra" class="tm" type="text" inputmode="numeric" placeholder="0:00"> 〜 <input id="rb" class="tm" type="text" inputmode="numeric" placeholder="5:00"></div>
+<p id="rgMsg" class="msg"></p>
+</fieldset>
+
+<div class="row"><button id="go" class="pri" type="button" disabled>Opus で解説ノートを作る</button><button id="stop" type="button" hidden>やめる</button></div>
+<p id="goMsg" class="msg"></p>
+<div id="live" class="live"></div>
+
+<section id="out"></section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const tsec = v => { const p = String(v || '').replace(/[０-９：]/g, c => c === '：' ? ':' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim().split(':').map(Number); if (!p.length || p.some(n => !isFinite(n))) return NaN; return p.length === 1 ? p[0] * 60 : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 3600 + p[1] * 60 + p[2]; };
+
+// ── 字幕 ──
+let cues = [], srcName = '', srcLang = '';
+function parseSrt(text) {
+  const out = [];
+  String(text).replace(/\r/g, '').split(/\n\s*\n/).forEach(b => {
+    const L = b.trim().split('\n'); const i = L.findIndex(l => /-->/.test(l)); if (i < 0) return;
+    const m = L[i].match(/(\d+):(\d+):(\d+)[,.]\d+\s*-->\s*(\d+):(\d+):(\d+)/) || L[i].match(/(\d+):(\d+)[,.]\d+\s*-->\s*(\d+):(\d+)/);
+    if (!m) return;
+    const t = m.length > 6 ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]);
+    const e = m.length > 6 ? (+m[4]) * 3600 + (+m[5]) * 60 + (+m[6]) : (+m[3]) * 60 + (+m[4]);
+    const text = L.slice(i + 1).join(' ').replace(/<[^>]+>/g, '').replace(/([^\x00-\x7F])\s+(?=[^\x00-\x7F])/g, '$1').trim();
+    if (text) out.push({ t, e, text });
+  });
+  return out;
+}
+function setSource(text, name) {
+  const c = parseSrt(text);
+  if (!c.length) { msg('srcMsg', '字幕として読めませんでした（SRT の形か確かめてください）。', 'err'); return; }
+  cues = c; srcName = String(name || '').replace(/\.(srt|vtt|txt)$/i, '').replace(/\.(ja|en)$/i, '').replace(/\.(mp4|m4v|mov|mkv)$/i, '');
+  srcLang = c.filter(x => /[ぁ-んァ-ヶ一-龠]/.test(x.text)).length > c.length / 2 ? '日本語' : '英語';
+  msg('srcMsg', `読み込みました：${srcName || '（名前なし）'}・${srcLang}の字幕・${c.length}行・長さ ${fmt(c[c.length - 1].e)}`, 'good');
+  if (!$('rb').value) $('rb').value = fmt(c[c.length - 1].e);
+  check();
+}
+function msg(id, text, cls) { const el = $(id); el.textContent = text; el.className = 'msg' + (cls ? ' ' + cls : ''); }
+
+// タブ
+const tabs = ['drive', 'file', 'paste'];
+tabs.forEach(k => $('tb-' + k).addEventListener('click', () => tabs.forEach(j => { $('tb-' + j).classList.toggle('on', j === k); $('pn-' + j).hidden = j !== k; })));
+$('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) setSource(await f.text(), f.name); });
+$('usePaste').addEventListener('click', () => setSource($('paste').value, '貼り付けた字幕'));
+
+// ドライブ
+let mcp = null;
+claude.use('mcp').then(m => { mcp = m; if (!m) msg('srcMsg', 'このページからはドライブを読めません。「ファイルを選ぶ」か「貼り付ける」を使ってください。'); });
+const textOf = r => { if (!r) return ''; const p = r.payload; if (typeof p === 'string') return p; if (p && typeof p === 'object') { for (const k of ['content', 'text', 'fileContent', 'body']) if (typeof p[k] === 'string') return p[k]; } return (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n'); };
+const mcpWhy = e => ({ needs_reauth: 'Google Drive のつなぎ直しが必要です（claude.ai の設定 → コネクタ）。', server_not_connected: 'Google Drive がつながっていません（claude.ai の設定 → コネクタ）。', not_in_manifest: 'このページで Google Drive が許可されていません。', approval_required: 'Google Drive を使う許可が必要です。もう一度押すと聞かれます。', blocked_by_policy: 'Google Drive のこの操作は使えません。', response_too_large: 'ファイルが大きすぎて受け取れませんでした。「ファイルを選ぶ」を使ってください。' }[e && e.code] || ('ドライブを読めませんでした（' + ((e && (e.code || e.message)) || '不明') + '）。'));
+async function find() {
+  const q = $('q').value.trim(); if (!q) return;
+  if (!mcp) { msg('srcMsg', 'このページからはドライブを読めません。', 'err'); return; }
+  $('hits').innerHTML = ''; msg('srcMsg', '探しています…');
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 4).map(w => `title contains '${w.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`);
+  try {
+    const r = await mcp.callTool('Google Drive', 'search_files', { query: words.join(' and ') + " and title contains '.srt' and trashed = false", excludeContentSnippets: true, pageSize: 30 });
+    const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+    const files = (p.files || []).filter(f => /\.srt$/i.test(f.title || ''));
+    if (!files.length) { msg('srcMsg', '見つかりませんでした。別の言葉で探してください。'); return; }
+    $('hits').innerHTML = files.map((f, i) => `<li><button type="button" data-i="${i}">${esc(f.title)}</button></li>`).join('');
+    $('hits').querySelectorAll('button').forEach(b => b.addEventListener('click', () => load(files[+b.dataset.i])));
+    msg('srcMsg', `${files.length}件。使う字幕を押してください（.ja.srt は日本語訳の字幕）。`);
+  } catch (e) { msg('srcMsg', mcpWhy(e), 'err'); }
+}
+async function load(f) {
+  msg('srcMsg', '読み込んでいます…');
+  try { const r = await mcp.callTool('Google Drive', 'read_file_content', { fileId: f.id }); setSource(textOf(r), f.title); }
+  catch (e) { msg('srcMsg', mcpWhy(e), 'err'); }
+}
+$('find').addEventListener('click', find);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') find(); });
+
+// ── 範囲 ──
+document.querySelectorAll('input[name=rg]').forEach(r => r.addEventListener('change', () => { $('rgRow').hidden = rg() !== 'part'; check(); }));
+['ra', 'rb'].forEach(id => $(id).addEventListener('input', check));
+const rg = () => document.querySelector('input[name=rg]:checked').value;
+function range() {
+  if (!cues.length) return null;
+  if (rg() === 'all') return { a: 0, b: cues[cues.length - 1].e + 1, label: '動画全体' };
+  const a = tsec($('ra').value), b = tsec($('rb').value);
+  if (isNaN(a) || isNaN(b)) return { err: '時刻は 1:23 の形で入れてください。' };
+  if (b <= a) return { err: '終わりは始まりより後にしてください。' };
+  return { a, b, label: `${fmt(a)}〜${fmt(b)}` };
+}
+function check() {
+  const r = range(); let ok = !!r && !r.err;
+  if (r && !r.err) { const n = cues.filter(c => c.t >= r.a && c.t < r.b).length; if (!n) { ok = false; msg('rgMsg', 'この範囲に字幕がありません。', 'err'); } else msg('rgMsg', `${r.label}・字幕 ${n}行`); }
+  else msg('rgMsg', r && r.err ? r.err : '', r && r.err ? 'err' : '');
+  $('go').disabled = !ok || busy;
+}
+
+// ── 頼み方（引き継ぎ書「ノート生成」の文。字幕の言語と時刻の書き方だけ合わせた） ──
+function prompt(r) {
+  const lines = cues.filter(c => c.t >= r.a && c.t < r.b).map(c => `[${fmt(c.t)}] ${c.text}`).join('\n');
+  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画の${srcLang}字幕です（[m:ss] は時刻）。
+学ぶ人のために、要約ではなく「咀嚼した解説ノート」を作ってください。
+
+手順：
+1. 字幕を内容のまとまり（パート）に分け、各パートの型を判定する。
+   theory＝原則や理由の説明 / procedure＝技の手順 / live＝スパーや実戦の解説 / drill＝ドリル
+2. 型に合わせて書く。
+   theory：講師が言わなかった前提を補い、体の構造や力の向きまでさかのぼって「なぜ」を説明する。間違えやすい点と、理解を確かめる問いを付ける。
+   procedure：番号付きの手順にし、各ステップに開始・終了の時刻を付ける。「なぜこの順番・この形か」を一言添え、講師が実演する失敗例があれば時刻付きで入れる。
+   live：何が起きたか → どの原則が出ているか。
+   drill：やり方・回数・意識する点。
+3. 技が「前の技を防がれたら次」という順で並ぶ章なら map を true にし、各パートの trig に「使う場面（相手の反応）」を書く。
+
+守ること：
+・日本語。技名はカタカナで統一。
+・講師が言っていないことを講師の発言にしない。一般論で補うときは「一般的には」と書く。
+・時刻は必ず字幕にある時刻を、行頭の m:ss の形のまま写す。各パートの代表場面を shot に入れる。
+・出力は次の JSON のみ（前置き・コードフェンスなし）：
+{"title":"章の核心を一言で","lead":"章全体の核心を2〜3文で","map":false,
+ "sections":[{"type":"theory|procedure|live|drill","name":"パートの名前","trig":"使う場面（map のときだけ）","shot":"m:ss",
+   "why":"なぜそうなるか・なぜこの順番か（咀嚼した説明）",
+   "steps":[["手順の文","m:ss","m:ss"]],
+   "points":[["要点の文","m:ss","m:ss"]],
+   "ng":[["よくある失敗・間違えやすい点","m:ss","m:ss"]],
+   "check":[{"q":"理解を確かめる問い","a":"答え"}],
+   "happened":"（live）何が起きたか","principle":"（live）どの原則が出ているか",
+   "how":"（drill）やり方","reps":"（drill）回数","focus":"（drill）意識する点"}]}
+使わない欄は省いてよい。
+
+字幕：
+${lines}`;
+}
+
+// ── 作る ──
+let sample = null, busy = false, ctl = null;
+claude.use('sample').then(s => { sample = s; if (!s) msg('goMsg', 'このページからは Claude に頼めません（claude.ai で開いてください）。', 'err'); });
+function parseJson(t) {
+  t = String(t || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(t); } catch (_) {}
+  const m = t.match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
+  return null;
+}
+$('go').addEventListener('click', async () => {
+  const r = range(); if (!r || r.err || !sample) return;
+  busy = true; check(); $('stop').hidden = false; $('live').textContent = '';
+  const t0 = Date.now(); msg('goMsg', 'Opus が書いています…（長い動画は数分かかります）');
+  ctl = new AbortController();
+  try {
+    const res = await sample(prompt(r), { model: 'claude-opus-5-5', modelTier: 'complex', signal: ctl.signal, cache: false,
+      onText: ({ text }) => { $('live').textContent = text.length > 600 ? '…' + text.slice(-600) : text; msg('goMsg', `Opus が書いています…（${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒）`); } });
+    const note = parseJson(res.text);
+    if (!note || !Array.isArray(note.sections)) { msg('goMsg', res.truncated ? '返事が途中で切れました。範囲を短くして作り直してください。' : '返事を読めませんでした。もう一度作ってください。', 'err'); $('live').textContent = res.text || ''; return; }
+    const used = res.modelApplied && res.modelApplied.model ? res.modelApplied.model : (res.modelApplied || '');
+    const meta = { name: srcName, range: r.label, model: typeof used === 'string' ? used : JSON.stringify(used), sec: Math.round((Date.now() - t0) / 1000), at: new Date().toLocaleString('ja-JP') };
+    render(note, meta);
+    try { localStorage.setItem('opusnote:last', JSON.stringify({ note, meta })); } catch (_) {}
+    msg('goMsg', `できました（${meta.sec}秒）。`, 'good'); $('live').textContent = '';
+  } catch (e) {
+    const c = e && e.code;
+    msg('goMsg', c === 'not_granted' ? 'Claude に頼む許可がありません。' : c === 'rate_limited' ? 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度。' : (ctl.signal.aborted ? 'やめました。' : '作れませんでした（' + (e && (e.message || c) || '不明') + '）。'), 'err');
+  } finally { busy = false; $('stop').hidden = true; check(); }
+});
+$('stop').addEventListener('click', () => ctl && ctl.abort());
+
+// ── 表示とコピー ──
+const TYPES = { theory: '理論', procedure: '手順', live: '実戦', drill: 'ドリル' };
+const tt = x => Array.isArray(x) ? [String(x[0] || ''), x[1] ? String(x[1]) : '', x[2] ? String(x[2]) : ''] : [String(x || ''), '', ''];
+const span = (a, b) => a ? (b && b !== a ? `${a}–${b}` : a) : '';
+function render(note, meta) {
+  const S = note.sections || [];
+  const map = note.map && S.some(s => s.trig) ? `<div class="map"><div class="lab">判断の地図</div>${S.map((s, i) => s.trig ? `<div>${esc(s.trig)} → <b>${i + 1}. ${esc(s.name)}</b></div>` : '').join('')}</div>` : '';
+  const list = (arr, tag, cls) => arr && arr.length ? `<${tag}${cls ? ` class="${cls}"` : ''}>${arr.map(x => { const [a, b, c] = tt(x); return `<li>${esc(a)} ${span(b, c) ? `<span class="t">${esc(span(b, c))}</span>` : ''}</li>`; }).join('')}</${tag}>` : '';
+  const secs = S.map((s, i) => `<div class="sec"><h3>${i + 1}. ${esc(s.name)}<span class="type">${esc(TYPES[s.type] || s.type || '')}</span></h3>
+    ${s.trig ? `<div class="lab">使う場面</div><p>${esc(s.trig)}</p>` : ''}
+    ${s.shot ? `<div class="lab">代表の場面 <span class="t">${esc(s.shot)}</span></div>` : ''}
+    ${s.happened ? `<div class="lab">何が起きたか</div><p>${esc(s.happened)}</p>` : ''}
+    ${s.principle ? `<div class="lab">どの原則が出ているか</div><p>${esc(s.principle)}</p>` : ''}
+    ${s.why ? `<div class="lab">なぜ</div><p>${esc(s.why)}</p>` : ''}
+    ${s.steps && s.steps.length ? `<div class="lab">手順</div>${list(s.steps, 'ol')}` : ''}
+    ${s.points && s.points.length ? `<div class="lab">要点</div>${list(s.points, 'ul')}` : ''}
+    ${s.how ? `<div class="lab">やり方</div><p>${esc(s.how)}</p>` : ''}${s.reps ? `<div class="lab">回数</div><p>${esc(s.reps)}</p>` : ''}${s.focus ? `<div class="lab">意識する点</div><p>${esc(s.focus)}</p>` : ''}
+    ${s.ng && s.ng.length ? `<div class="lab">よくある失敗・間違えやすい点</div>${list(s.ng, 'ul', 'ng')}` : ''}
+    ${s.check && s.check.length ? `<div class="lab">理解チェック</div>${s.check.map(q => `<details><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join('')}` : ''}</div>`).join('');
+  $('out').innerHTML = `<div class="bar"><button id="cp" class="pri" type="button">WAZA のノート用にコピー</button><button id="cpj" type="button">JSON をコピー</button></div>
+   <div class="note"><h2>${esc(note.title)}</h2><p class="lead">${esc(note.lead)}</p>${map}${secs}</div>
+   <p class="meta">${esc(meta.name)}・${esc(meta.range)}・モデル ${esc(meta.model || '不明')}・${meta.sec}秒・${esc(meta.at)}</p><p id="cpMsg" class="msg"></p>`;
+  $('cp').addEventListener('click', () => copy(plain(note, meta)));
+  $('cpj').addEventListener('click', () => copy(JSON.stringify({ note, meta }, null, 1)));
+}
+function plain(note, meta) {
+  const L = [`■ ${note.title || ''}`, `（${meta.name}・${meta.range}・Opus で作成）`, '', note.lead || ''];
+  const S = note.sections || [];
+  if (note.map && S.some(s => s.trig)) { L.push('', '【判断の地図】'); S.forEach((s, i) => s.trig && L.push(`${s.trig} → ${i + 1}. ${s.name}`)); }
+  const ln = x => { const [a, b, c] = tt(x); return a + (span(b, c) ? `（${span(b, c)}）` : ''); };
+  S.forEach((s, i) => {
+    L.push('', `【${i + 1}. ${s.name}】${TYPES[s.type] ? '（' + TYPES[s.type] + '）' : ''}${s.shot ? '　代表の場面 ' + s.shot : ''}`);
+    if (s.trig) L.push(`使う場面：${s.trig}`);
+    if (s.happened) L.push(`何が起きたか：${s.happened}`);
+    if (s.principle) L.push(`どの原則か：${s.principle}`);
+    if (s.why) L.push(`なぜ：${s.why}`);
+    (s.steps || []).forEach((x, k) => L.push(`${k + 1}. ${ln(x)}`));
+    (s.points || []).forEach(x => L.push(`・${ln(x)}`));
+    if (s.how) L.push(`やり方：${s.how}`); if (s.reps) L.push(`回数：${s.reps}`); if (s.focus) L.push(`意識する点：${s.focus}`);
+    (s.ng || []).forEach(x => L.push(`✕ ${ln(x)}`));
+    (s.check || []).forEach(q => L.push(`Q. ${q.q}`, `A. ${q.a}`));
+  });
+  return L.join('\n');
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); msg('cpMsg', 'コピーしました。WAZA KIMURA のノートのテキスト欄に貼ってください。', 'good'); }
+  catch (_) { msg('cpMsg', 'コピーできませんでした。下に出した文を長押しで全部選んでコピーしてください。', 'err'); const ta = document.createElement('textarea'); ta.value = text; ta.style.minHeight = '240px'; $('out').appendChild(ta); ta.select(); }
+}
+// 前回の結果（この端末だけ）
+try { const last = JSON.parse(localStorage.getItem('opusnote:last') || 'null'); if (last && last.note) { render(last.note, last.meta); msg('goMsg', '前回作ったノートを出しています（この端末に残っていた分）。'); } } catch (_) {}
+}
+</script>
+</body>
+</html>
