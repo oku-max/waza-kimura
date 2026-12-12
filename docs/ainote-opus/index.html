@@ -84,6 +84,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 .an-clips{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:6px 0}.an-clips small{font-size:11.5px;color:var(--text2);margin:0 8px 0 4px}
 .an-tb{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:12.5px}.an-tb th,.an-tb td{border-bottom:1px solid var(--border);padding:5px 6px;text-align:left;vertical-align:top}.an-tb th{font-size:11px;color:var(--text3);font-weight:500}
 .an-ft{font-size:10.5px;color:var(--text3);margin-top:8px}
+.mlog{width:100%;border-collapse:collapse;font-size:12px}.mlog th,.mlog td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}.mlog td.n{text-align:right;white-space:nowrap}.mlog .ng{color:var(--red)}
 .bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:.5px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
 .bar .msg{flex-basis:100%}
 .an{zoom:var(--anz,1)}.fz{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.fz .btn{min-width:42px;padding:7px 8px}.fz b{font-size:12px;min-width:3.2em;text-align:center;color:var(--text2)}
@@ -113,6 +114,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 </section>
 
 <section id="busy" hidden></section>
+<section id="mlog" class="card" hidden></section>
 <section id="out" class="card" hidden></section>
 </main>
 
@@ -298,6 +300,23 @@ function parseJson(s) {
   return null;
 }
 let sample = null, busy = false, ctl = null, notes = [];
+// 計測の記録（表示だけ・保存しない・動き方は変えない）。押し直しても消えずにたまる（ページを開き直すと消える）
+const mlog = [];
+function mlogAdd(r, t0, first, o) {
+  const end = r.b != null ? r.b : (Number(P && P.dur) || null);
+  mlog.push({ label: r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
+    first: first ? Math.round((first - t0) / 1000) : null, sec: Math.round((Date.now() - t0) / 1000), ...o });
+  mlogDraw();
+}
+function mlogDraw() {
+  const el = $('mlog'); if (!el) return;
+  if (!mlog.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<h4 class="st">計測の記録（押した順）</h4><table class="mlog"><thead><tr><th>#</th><th>範囲</th><th>長さ</th><th>書き始めるまで</th><th>全体</th><th>結果</th><th>料金</th></tr></thead><tbody>`
+    + mlog.map((x, i) => `<tr><td class="n">${i + 1}</td><td>${esc(x.label)}<br><small>${fmt(x.a)}–${x.b != null ? fmt(x.b) : '最後'}</small></td><td class="n">${x.min != null ? x.min + '分' : '不明'}</td><td class="n">${x.first != null ? x.first + '秒' : '書き始める前'}</td><td class="n">${x.sec}秒</td>`
+      + `<td${x.ok ? '' : ' class="ng"'}>${x.ok ? `できた・返事 ${x.chars}文字${x.trunc ? '・途中で切れた印あり' : ''}` : `切れた／失敗・届いた文字 ${x.chars}文字・${esc(x.kind || '')}${x.msg ? '（' + esc(x.msg) + '）' : ''}`}</td><td>ページから分からない（プランの使用量）</td></tr>`).join('')
+    + `</tbody></table>`;
+}
 claude.use('sample').then(s => { sample = s; });
 $('go').addEventListener('click', async () => {
   const rs = picked(); if (!P || busy || !rs.length) return;
@@ -321,9 +340,12 @@ $('go').addEventListener('click', async () => {
       const note = parseJson(res.text);
       if (!note || !Array.isArray(note.sections)) {   // 読めなければ保存しない（WAZA にも送らない）
         notes.push({ r, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', info: why({ chars: res.text.length, trunc: !!res.truncated }), raw: res.text });
+        mlogAdd(r, t0, first, { ok: false, chars: res.text.length, kind: res.truncated ? '途中で切れた印あり・JSON として読めない' : 'JSON として読めない' });
       } else {
         const it = { r, note, fmt: 2, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
           sec, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha, dur: Number(P.dur) || 0 };
+        it.first = first ? Math.round((first - t0) / 1000) : null;
+        mlogAdd(r, t0, first, { ok: true, chars: res.text.length, trunc: !!res.truncated });
         notes.push(it); render();
         it.sent = await sendToWaza(it);
       }
@@ -332,6 +354,7 @@ $('go').addEventListener('click', async () => {
       const c = e && e.code;
       const info = why({ chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: c || '不明', msg: e && e.message ? String(e.message).slice(0, 200) : '' });
       console.warn('[opusnote] 失敗:', info, e);
+      mlogAdd(r, t0, first, { ok: false, chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: ctl.signal.aborted ? 'やめた' : (c || '不明'), msg: e && e.message ? String(e.message).slice(0, 120) : '' });
       if (ctl.signal.aborted) stopMsg = 'やめました。';
       else if (c === 'not_granted') stopMsg = 'Claude に頼む許可がありません。';
       else if (c === 'rate_limited') stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。（' + info + '）';
@@ -390,7 +413,7 @@ function render() {
   $('out').hidden = false;
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><span class="fz"><button id="fzm" class="btn" type="button" aria-label="文字を小さく">A−</button><b id="fzv"></b><button id="fzp" class="btn" type="button" aria-label="文字を大きく">A＋</button></span><p id="cpMsg" class="msg"></p></div><div class="an">`
     + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
-      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
+      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.first != null ? '書き始め ' + x.first + '秒後・' : ''}全体 ${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
         : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}${x.info ? `<div class="an-why-fail">${esc(x.info)}</div>` : ''}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes: notes.map(x => ({ note: x.note, model: x.model, sec: x.sec, err: x.err })) }, null, 1));
