@@ -317,7 +317,7 @@ function noteHTML(n) {
     + (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object').map(s => `<div class="an-sec"><h4 class="st">${esc(s.name || '')}</h4><div class="an-body">${bodyHTML(s.body)}</div>${tableHTML(s.table)}${chips(s.clips)}</div>`).join('')
     + (pits.length ? `<div class="an-sec an-ngbox"><h4 class="st">講師が挙げた失敗</h4>${pits.map(x => `<div class="an-ngl"><span>${rich(x[0])}</span>${chip(x[1], x[2])}</div>`).join('')}</div>` : '')
     + (cks.length ? `<div class="an-sec"><h4 class="st">理解チェック</h4>${cks.map(q => `<details class="an-q"><summary>${rich(q[0])}</summary><p>${rich(q[1] || '')}</p></details>`).join('')}</div>` : '')
-    + (unk.length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><table class="an-tb"><thead><tr><th>時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unk.map(u => `<tr><td>${esc(u[0] || '')}</td><td>${esc(u[1] || '')}</td><td>${rich(u[2] || '')}</td></tr>`).join('')}</tbody></table></div>` : '');
+    + (unk.length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><table class="an-tb"><thead><tr><th>時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unk.map(u => { const t0 = String(u[0] || '').replace(/\s*[〜~～–-].*$/, ''); return `<tr><td>${pSec(t0) == null || rng(t0) ? esc(u[0] || '') : ''}</td><td>${esc(u[1] || '')}</td><td>${rich(u[2] || '')}</td></tr>`; }).join('')}</tbody></table></div>` : '');
 }
 function render() {
   if (!notes.length) { $('out').hidden = true; return; }

@@ -10553,7 +10553,7 @@ function _opusNoteV2Html(pack, item, fid, opt) {
   const mark = s => e(s).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="memo-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
   const chip = (a, b, label) => {
     const r = _opusRange(a, b, dur);
-    if (!r) { if (String(a == null ? '' : a).trim()) dropped++; return ''; }
+    if (!r) { if (_opusSec(a) != null) dropped++; return ''; }   // 時刻として読めたのに出さなかったものだけ数える
     const loop = r.b != null && r.b > r.a;
     return `<a class="ts-link${loop ? ' ts-loop' : ''} op-chip" contenteditable="false" data-sec="${r.a}"${loop ? ` data-end="${r.b}"` : ''}><b>${_fmtSec(r.a)}${loop ? '–' + _fmtSec(r.b) : ''}</b>${label ? ` <span>${e(label)}</span>` : ''}</a>`;
   };
@@ -10583,7 +10583,7 @@ function _opusNoteV2Html(pack, item, fid, opt) {
   if (cks.length) L.push(`<div class="op-sec"><div class="op-h2">理解チェック</div>${cks.map(q => `<details class="op-q"><summary>${mark(q[0])}</summary><div class="op-p">${mark(q[1] || '')}</div></details>`).join('')}</div>`);
   // 8. 字幕で聞き取れていなかった所（空なら出さない）
   const unk = (Array.isArray(n.unclear) ? n.unclear : []).filter(Array.isArray);
-  if (unk.length) L.push(`<div class="op-sec"><div class="op-h2">字幕で聞き取れていなかった所</div><div class="op-tblw"><table class="memo-tbl op-tbl op-unk"><thead><tr><th>時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unk.map(u => { const c = chip(u[0], null); return `<tr><td>${c || e(u[0] || '')}</td><td>${e(u[1] || '')}</td><td>${mark(u[2] || '')}</td></tr>`; }).join('')}</tbody></table></div></div>`);
+  if (unk.length) L.push(`<div class="op-sec"><div class="op-h2">字幕で聞き取れていなかった所</div><div class="op-tblw"><table class="memo-tbl op-tbl op-unk"><thead><tr><th>時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unk.map(u => { const c = chip(u[0], null); return `<tr><td>${c || (_opusSec(u[0]) == null ? e(u[0] || '') : '')}</td><td>${e(u[1] || '')}</td><td>${mark(u[2] || '')}</td></tr>`; }).join('')}</tbody></table></div></div>`);
   // 9. 最後に小さく: モデル・作った日時・料金（と時間・トークン）
   const at = item.at || pack.at; let when = '';
   try { when = at ? new Date(at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '（日本時間）' : ''; } catch (_) {}

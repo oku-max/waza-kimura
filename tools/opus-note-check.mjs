@@ -87,7 +87,7 @@ const NOTE = {
   ],
   pitfalls: [['左足を全部抜く', '2:09', '2:21'], ['掴んだまま返す', '2:44', '9:99']],
   check: [['なぜ左足を抜かない？', '深く入っていて抜きにくいから'], ['袖口が持てないときは？', '肘か腿']],
-  unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足']],
+  unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
 const runPage = async ({ packText, resp }) => {
@@ -164,7 +164,7 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
       loop1: !!B.querySelector('a.ts-loop.op-chip[data-sec="97"][data-end="101"]'),
       ng: T('.op-ng .op-ngl'), ngChip: B.querySelectorAll('.op-ng a.op-chip').length,
       q: B.querySelectorAll('details.op-q').length, qA: T('details.op-q .op-p'),
-      unk: B.querySelectorAll('.op-unk tbody tr').length, ft: T('.op-ft')[0], vid: B && B.dataset.opusVid, fp: !!(B && B.dataset.opusFp),
+      unk: B.querySelectorAll('.op-unk tbody tr').length, unkT: [...B.querySelectorAll('.op-unk tbody tr')].map(r => r.cells[0].textContent), ft: T('.op-ft')[0], vid: B && B.dataset.opusVid, fp: !!(B && B.dataset.opusFp),
       add: !!B.querySelector('.op-lead span.memo-add') && !/\{\{/.test(B.innerHTML), b: !!B.querySelector('.op-lead b'),
       shown: !!el().querySelector('.op-note'), renamed: names.R1, toast: document.getElementById('toast')?.textContent || '' };
     // ⑦ 札を押すとくり返す・もう一度で止まる
@@ -211,8 +211,8 @@ ck('④ 立ち位置は「この動画の立ち位置：」の1行・{{ }} は�
 ck('④ パート: 見出し・本文は段落のまま（箇条書きに割らない）・表は本物の表・場面の札は全部',
   A.h2 && A.h2[0] === '肩を寄せて右手で捕まえる' && A.body === 2 && A.th === '受けの人の手|講師の右手' && A.td === 6 && JSON.stringify(A.clips) === '[3,2,0,0,0]' && A.loop1, A);
 ck('④ 動画の長さの外・終わりが始まりより前の区間は札を出さない（文は残す）・出さなかった数を最後に書く',
-  A.runs === 2 && A.ng && A.ng.length === 2 && A.ngChip === 1 && /出さなかった時刻 3/.test(A.ft || ''), { runs: A.runs, ngChip: A.ngChip, ft: A.ft });
-ck('④ 理解チェックは開くと答えが見える形・字幕で聞き取れていなかった所は表', A.q === 2 && A.qA && A.qA[0] === '深く入っていて抜きにくいから' && A.unk === 2, A);
+  A.runs === 2 && A.ng && A.ng.length === 2 && A.ngChip === 1 && /出さなかった時刻 4/.test(A.ft || ''), { runs: A.runs, ngChip: A.ngChip, ft: A.ft });
+ck('④ 理解チェックは開くと答えが見える形・字幕で聞き取れていなかった所は表', A.q === 2 && A.qA && A.qA[0] === '深く入っていて抜きにくいから' && A.unk === 4 && JSON.stringify(A.unkT) === JSON.stringify(['0:05', '2:10', '', '冒頭']), A);
 ck('④ 最後に小さく: モデル・作った日時・料金（と時間・文字数）・頼み方の文がファイルと一致', /モデル claude-opus-5-5/.test(A.ft || '') && /作成 .*日本時間/.test(A.ft || '') && /料金/.test(A.ft || '') && /かかった時間/.test(A.ft || '') && /頼み方の文 prompts\/ainote-opus\.txt と一致/.test(A.ft || ''), A.ft);
 ck('④ 入れたファイルは名前の頭に「取込済_」', /^取込済_/.test(A.renamed || ''), A.renamed);
 ck('⑦ 札を押すとその区間をくり返し、もう一度押すと止まる', imp.click && imp.click.ok, imp.click);
