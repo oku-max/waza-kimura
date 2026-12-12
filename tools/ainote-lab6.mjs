@@ -16,7 +16,7 @@ const [srtPath, outDir] = pos;
 if (!srtPath || !outDir) { console.log('使い方: node tools/ainote-lab6.mjs <字幕.srt> <出力ディレクトリ> [--name 動画名]'); process.exit(1); }
 const MOCK = process.env.LAB6_MOCK === '1';
 const KEY = process.env.ANTHROPIC_API_KEY;
-if (!KEY && !MOCK) { console.log('ANTHROPIC_API_KEY がありません'); process.exit(1); }
+if (!KEY && !MOCK && !process.env.LAB6_REPLAY) { console.log('ANTHROPIC_API_KEY がありません'); process.exit(1); }
 const MODEL = 'claude-haiku-5-5';
 const price = inT => inT > 100000 ? { in: 0.5, out: 2.5 } : { in: 0.10, out: 0.50 };
 
@@ -89,7 +89,9 @@ function aiJson(s) { const t = String(s || '').replace(/^```(?:json)?\s*/i, '').
   try { return JSON.parse(t); } catch (_) {} const m = t.match(/[\[{][\s\S]*[\]}]/); if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
   try { return JSON.parse(jsonBalance(m ? m[0] : t)); } catch (_) {} return null; }
 const log = []; let cost = 0, inTok = 0, outTok = 0;
-async function CG(prompt, effort) {
+const REPLAY = process.env.LAB6_REPLAY ? JSON.parse(fs.readFileSync(process.env.LAB6_REPLAY, 'utf8')) : null;
+async function CG(prompt, effort, label) {
+  if (REPLAY) { const o = label === '選ぶ' ? REPLAY.pick : REPLAY.trs[+label.replace(/\D/g, '') - 1]; return { text: JSON.stringify(o), inT: 0, outT: 0, cost: 0 }; }
   if (MOCK) return mock(prompt);
   const body = { model: MODEL, max_tokens: 64000, stream: true, messages: [{ role: 'user', content: prompt }], output_config: { effort } };
   const headers = { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' };
@@ -106,7 +108,7 @@ async function CG(prompt, effort) {
 async function ask(label, prompt, effort) {
   const t0 = Date.now();
   for (let tr = 0; tr < 2; tr++) {
-    const r = await CG(prompt, effort);
+    const r = await CG(prompt, effort, label);
     cost += r.cost || 0; inTok += r.inT || 0; outTok += r.outT || 0;
     log.push({ step: label, model: MODEL, effort, sec: Math.round((Date.now() - t0) / 10) / 100, in: r.inT || 0, out: r.outT || 0, cost: r.cost || 0, err: r.error || '' });
     if (r.error) throw new Error(label + ': ' + r.error);
@@ -135,11 +137,19 @@ const tPick = (Date.now() - T0) / 1000;
 const done = await Promise.all(parts.map(async (p, k) => {
   const items = p.points.map(([a, b], i) => `【p${i + 1}】\n前後：\n${S(Math.max(1, a - 2), a - 1)}\n対象：\n${S(a, b)}\n前後：\n${S(b + 1, Math.min(N, b + 2))}`).join('\n\n');
   let v; try { v = await ask('訳す' + (k + 1), TR(items), 'medium'); } catch (e) { v = { v: [], err: e.message }; }
-  // 番号の書き方の揺れ（p1・【p1】・1・"1"）を全部 p1 として読む。番号が1つも読めず、数が同じなら並び順で当てる
+  // 返事の id の書き方は揺れる（p1・p1-3・文の番号 6 など）。id の中の数を見て、それが入る要点に当てる。
+  //   ・文の番号（要点の範囲に入る数）なら、その要点に足す（1つの要点が2文なら2つの訳をつなぐ）
+  //   ・p の番号なら、その要点に当てる
   const arr = Array.isArray(v.v) ? v.v : Array.isArray(v) ? v : Array.isArray(v.items) ? v.items : [];
-  const idOf = x => { const d = String(x && (x.id ?? x.p ?? '')).match(/\d+/); return d ? 'p' + d[0] : ''; };
-  const m = new Map(arr.map(x => [idOf(x), String(x && (x.ja ?? x.text ?? '') || '').trim()]).filter(([k]) => k));
-  if (!m.size && arr.length === p.points.length) arr.forEach((x, i) => m.set('p' + (i + 1), String(x && (x.ja ?? x.text ?? '') || '').trim()));
+  const got = p.points.map(() => []);
+  arr.forEach((x, k) => { const ja = String(x && (x.ja ?? x.text ?? '') || '').trim(); if (!ja) return;
+    const id = String(x && (x.id ?? x.p ?? '')); const nums = (id.match(/\d+/g) || []).map(Number);
+    let i = -1;
+    for (const n of nums.slice().reverse()) { i = p.points.findIndex(([a, b]) => n >= a && n <= b); if (i >= 0) break; }
+    if (i < 0 && /^\s*[【\[]?p/i.test(id) && nums.length) i = nums[0] - 1;
+    if (i < 0 && arr.length === p.points.length) i = k;
+    if (i >= 0 && i < got.length && !got[i].includes(ja)) got[i].push(ja); });
+  const m = new Map(got.map((g, i) => ['p' + (i + 1), g.join('')]));
   const pts = p.points.map(([a, b], i) => ({ t: fmt(sents[a - 1].t), e: fmt(sents[b - 1].e), ja: m.get('p' + (i + 1)) || '', src: sents.slice(a - 1, b).map(s => s.text).join(' ') })).filter(x => x.ja);
   return { name: p.head, t: fmt(sents[p.from - 1].t), e: fmt(sents[p.to - 1].e), points: pts, err: v.err || '', raw: v };
 }));

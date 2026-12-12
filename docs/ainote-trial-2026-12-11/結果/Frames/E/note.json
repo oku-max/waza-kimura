@@ -41,6 +41,102 @@
      }
     ],
     "err": ""
+   },
+   {
+    "name": "両肩へのフレーム",
+    "body": "・フレームに関しては、必ず両方の肩をフレームするようにする。その理由は、相手がフレームを回転させたりそらしたりできるからだ。（0:36）\n・講師はこの肩をフレームしてうまくできているが、もう一方の肩をフレームしないと、受けの人がフレームから回転して抜けるのは非常に簡単だ。しかし、講師がこの肩をフレームで押さえ、今度は手でもう一方の肩を押さえていると、受けの人が回転するのは非常に難しい。（0:51）\n・後で見るが、ニーカットに対しては、好みとしてここで両方の肩をフレームするのをよくする。それによって、リカバリーのチャンスがはるかに大きくなる。（1:25）",
+    "clips": [
+     [
+      "0:36",
+      "1:40",
+      "両肩へのフレーム"
+     ]
+    ],
+    "points": [
+     {
+      "t": "0:36",
+      "e": "0:51",
+      "ja": "フレームに関しては、必ず両方の肩をフレームするようにする。その理由は、相手がフレームを回転させたりそらしたりできるからだ。",
+      "src": "In regards to frames, we always want to make sure that we frame both of the shoulders. The reason why is because my opponent can rotate or deflect the frame."
+     },
+     {
+      "t": "0:51",
+      "e": "1:13",
+      "ja": "講師はこの肩をフレームしてうまくできているが、もう一方の肩をフレームしないと、受けの人がフレームから回転して抜けるのは非常に簡単だ。しかし、講師がこの肩をフレームで押さえ、今度は手でもう一方の肩を押さえていると、受けの人が回転するのは非常に難しい。",
+      "src": "I'm doing a good job by framing this shoulder, but if I don't frame the other shoulder, it's really easy for Lachlan to rotate out of the frame. However, if I have this shoulder occupied with the frame and now my hand occupying the second shoulder, it's really hard for him to rotate."
+     },
+     {
+      "t": "1:25",
+      "e": "1:40",
+      "ja": "後で見るが、ニーカットに対しては、好みとしてここで両方の肩をフレームするのをよくする。それによって、リカバリーのチャンスがはるかに大きくなる。",
+      "src": "So you'll see later, but we often like to— where our preference is to frame both shoulders here for the knee cut. That's going to give us a much better chance at recovering."
+     }
+    ],
+    "err": ""
+   },
+   {
+    "name": "足によるフレーム",
+    "body": "・さて、講師が受けの人の上半身とポスチャーのコントロールを持っていないなら、足を腰に置くのはひどい考えだ。それは受けの人を動き回らせてしまうだけだ。（2:02）\n・しかし、上半身のコントロールがまったくないまま足を腰に置くことは望まず、上腕二頭筋と肩の方へ向かいたい。そうすることで、相手が反応するのははるかに難しくなる。（2:29）",
+    "clips": [
+     [
+      "1:36",
+      "2:41",
+      "足によるフレーム"
+     ]
+    ],
+    "points": [
+     {
+      "t": "2:02",
+      "e": "2:14",
+      "ja": "さて、講師が受けの人の上半身とポスチャーのコントロールを持っていないなら、足を腰に置くのはひどい考えだ。それは受けの人を動き回らせてしまうだけだ。",
+      "src": "Now, if I don't have control of Ari's upper body and his posture, it's a terrible idea to put my feet on the hips. It just lets him move around."
+     },
+     {
+      "t": "2:29",
+      "e": "2:41",
+      "ja": "しかし、上半身のコントロールがまったくないまま足を腰に置くことは望まず、上腕二頭筋と肩の方へ向かいたい。そうすることで、相手が反応するのははるかに難しくなる。",
+      "src": "But we don't want to go feet on the hips without any upper body control, we want to go towards the biceps and the shoulders. Which makes it much more difficult for our opponent to react."
+     }
+    ],
+    "err": ""
+   },
+   {
+    "name": "フレームの維持とクリア",
+    "body": "・多くの場合、良いフレームは、外すことによってのみ回されたり、パメルされたりできる。（2:44）\n・フレームを持っているとき、多くの場合、それを引き込むことで確実に保つための何らかの逆方向の圧力が欲しくなる。（3:02）\n・講師の少なくとも片方の手は、たいてい前に伸ばされていて、脚がそれに取って代わることができるように、伸ばすためのフレームを作ろうとしているのを見ることができる。（4:25）\n・腕でも脚でも、使えるほうでフレームを作るよう取り組むことが、本当に重要だ。（5:08）",
+    "clips": [
+     [
+      "2:37",
+      "5:19",
+      "フレームの維持とクリア"
+     ]
+    ],
+    "points": [
+     {
+      "t": "2:44",
+      "e": "2:52",
+      "ja": "多くの場合、良いフレームは、外すことによってのみ回されたり、パメルされたりできる。",
+      "src": "Often a good frame can only be circled or pummeled by disengaging."
+     },
+     {
+      "t": "3:02",
+      "e": "3:13",
+      "ja": "フレームを持っているとき、多くの場合、それを引き込むことで確実に保つための何らかの逆方向の圧力が欲しくなる。",
+      "src": "Okay, so often when we've got frames, we want some sort of counter-pressure to keep it secure by pulling in."
+     },
+     {
+      "t": "4:25",
+      "e": "4:36",
+      "ja": "講師の少なくとも片方の手は、たいてい前に伸ばされていて、脚がそれに取って代わることができるように、伸ばすためのフレームを作ろうとしているのを見ることができる。",
+      "src": "You can see my hand is— at least one hand is usually outstretched, looking to, to create a frame to outstretch so my legs can replace it."
+     },
+     {
+      "t": "5:08",
+      "e": "5:19",
+      "ja": "腕でも脚でも、使えるほうでフレームを作るよう取り組むことが、本当に重要だ。",
+      "src": "And it's really important that you are working to frame whether your arms or your legs, whatever's available. And if it's not, then you need to find and make space to do that."
+     }
+    ],
+    "err": ""
    }
   ],
   "pitfalls": [],
@@ -209,50 +305,50 @@
    "step": "選ぶ",
    "model": "claude-haiku-5-5",
    "effort": "medium",
-   "sec": 8.64,
-   "in": 2892,
-   "out": 1923,
-   "cost": 0.0012507,
+   "sec": 0,
+   "in": 0,
+   "out": 0,
+   "cost": 0,
    "err": ""
   },
   {
    "step": "訳す1",
    "model": "claude-haiku-5-5",
    "effort": "medium",
-   "sec": 6.32,
-   "in": 1227,
-   "out": 1419,
-   "cost": 0.0008322000000000001,
+   "sec": 0,
+   "in": 0,
+   "out": 0,
+   "cost": 0,
    "err": ""
   },
   {
    "step": "訳す2",
    "model": "claude-haiku-5-5",
    "effort": "medium",
-   "sec": 8.85,
-   "in": 1613,
-   "out": 1953,
-   "cost": 0.0011378,
+   "sec": 0,
+   "in": 0,
+   "out": 0,
+   "cost": 0,
    "err": ""
   },
   {
    "step": "訳す3",
    "model": "claude-haiku-5-5",
    "effort": "medium",
-   "sec": 9.22,
-   "in": 1235,
-   "out": 1838,
-   "cost": 0.0010425,
+   "sec": 0,
+   "in": 0,
+   "out": 0,
+   "cost": 0,
    "err": ""
   },
   {
    "step": "訳す4",
    "model": "claude-haiku-5-5",
    "effort": "medium",
-   "sec": 11.14,
-   "in": 1584,
-   "out": 2467,
-   "cost": 0.0013919000000000002,
+   "sec": 0,
+   "in": 0,
+   "out": 0,
+   "cost": 0,
    "err": ""
   }
  ],
@@ -263,17 +359,18 @@
   "inTok": 8551,
   "outTok": 9600,
   "nSents": 53,
-  "nParts": 1,
-  "nPoints": 2,
+  "nParts": 4,
+  "nPoints": 11,
   "steps": [
    {
     "step": "選ぶ",
-    "sec": 9
+    "sec": 0
    },
    {
     "step": "訳す",
-    "sec": 11
+    "sec": 0
    }
-  ]
+  ],
+  "rebuilt": "AI の返事（2回目の実行）から、読み方を直して組み立て直した"
  }
 }
