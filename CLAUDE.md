@@ -455,6 +455,16 @@ SRTの `HH:MM:SS,mmm` ではない／構造化出力(responseSchema)で形を強
   頼み方（ページの `prompt`）: 先に流れをつかむ・実演の回を runs に・段階ごとのパート（name・body（\n で段落）・table・clips 2〜5・ng）・who・map/trig・unk・補足は {{…}}・lead の **…**。字数の上限は外した。
   表示はページの `noteHTML`／`plain` と WAZA のメモ `_opusMemoHtml`（`.memo-add` の点線・立ち位置・実演の回の札・本文の段落・パートの表・「字幕で聞き取れていなかった所」）。前の形（steps・why・common 等）もそのまま読む。
   間違えやすいポイント・理解チェックは v53.272 のオーナー決定どおり作らない（参考にはある）。参考は映像から取った「講師が上か下か」も使っているが、ページには渡していない（未着手）。検査 `ai-menu-check` ③（v53.274）。
+- **v53.275 オーナーが元の解説ノートを作ったチャットに書かせた依頼文で作る**（オーナー「いっぺんこれでやってみ」）:
+  ① WAZA は字幕を**1行ごとの時刻つきの全文**で送る（`vpOpusNoteSend`。`_subTranscriptOf` の text は近い行を10秒・140字までまとめた塊なので、元の行 `tr.cues` から作り直す）。
+  ② Drive の動画は送る前に**映像から講師の上下**を取る（解説ノートと同じ `step:'vrole'`・Gemini・1本ごとに料金・待つ間トースト）。依頼ファイルの `roles = {src:'video', instructor, partner, segments:[{t,e,position,see}]}`、
+  取れない・YouTube は `{src:'none', why}`。書くのは今までどおり依頼ファイルだけ。
+  ③ ページの頼み方は依頼文そのまま（AI に渡す文・出力の形）。`{{roles}}` は範囲（前後3分）に重なる区間を「m:ss〜m:ss 講師＝上（トップ）」で、`{{transcript}}` は1行ずつの字幕。範囲が動画の一部のときの前後の字幕の案内だけ前のまま足している。
+  呼び出しは1つの範囲に1回・`effort:'high'`（sample の opts）。12分を超える範囲を分けるのは今までどおり。
+  ④ 出力の形は title・lead・who・runs・sections{name,shot,body,table,clips}・pitfalls [[失敗,開始,終了]]・check [[問い,答え]]・unclear [[m:ss,字幕の言葉,どう読んだか]]。
+  ページとメモは失敗の一覧・理解チェックを**また出す**（v53.272 で外したが、依頼文に入っている）。前の形（unk・{q,a}・文字だけの pitfalls）も読む。
+  検査 `ai-menu-check` ③（1行ずつ・YouTube の理由・Drive は vrole を呼んで roles に入る・メモの失敗／理解チェック／unclear）。1行ずつを塊に戻すと2件赤くなることを確認済み。
+  Opus が high で実際にどう書くか・vrole が長い動画でどれだけ待つかは未確認。
 - 実際の Opus の出来は、オーナーの画面でしか確かめられない（この環境から claude.ai の中の Claude は呼べない）。
 - 検査 `ai-menu-check` ②③（行の出し方・クリップボード・Drive に同じ1ファイルだけ書く・動画のデータを変えない・結果を元のメモの最後に足す・二度入れない・ほかの動画の分を入れない・入力中は入れない。上書きにすると赤くなることを確認済み）、`vp-drawer-check` ②（並び）。
 

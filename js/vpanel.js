@@ -10130,13 +10130,32 @@ window.vpOpusNoteSend = async function (id) {
   try { tr = await _subTranscriptOf(v, gdToken); }
   catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
   const num = x => Math.max(0, Math.round(Number(x) || 0));
+  // 字幕は1行ごとの時刻つきで全文（v53.275・オーナーの依頼文「まとめた塊の時刻にしない」）。
+  // _subTranscriptOf の text は近い行を10秒・140字までまとめた塊なので、ここでは元の行（cues）から作り直す
+  let lines = (tr.cues || []).map(c => { const t = String(c.text || '').replace(/<[^>]*>/g, '').replace(/\s*\n\s*/g, ' ').trim(); return t ? `[${_chapFmt(c.start)}] ${t}` : ''; }).filter(Boolean).join('\n');
+  if (!lines) lines = tr.text;
+  const clipped = !!tr.clipped || lines.length > CHAP_TR_MAX; if (lines.length > CHAP_TR_MAX) lines = lines.slice(0, CHAP_TR_MAX);
+  // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
+  let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
+  if (v.pt === 'gdrive' && gdToken) {
+    window.toast?.('解説ノート（Opus）: 講師の上下を映像から調べています（少しかかります）', 8000);
+    try {
+      const u = window._firebaseCurrentUser?.();
+      const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote2', step: 'vrole', gdFileId: (v.id || '').replace(/^gd-/, ''), accessToken: gdToken }) });
+      const d = await res.json().catch(() => ({}));
+      const segs = Array.isArray(d && d.json && d.json.segments) ? d.json.segments : [];
+      if (segs.length) { roles = { src: 'video', instructor: String(d.json.instructor || ''), partner: String(d.json.partner || ''), segments: segs.slice(0, 400).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), position: String(x.position || ''), see: String(x.see || '').slice(0, 80) })) }; console.log('[opusnote] 講師の上下:', segs.length, '区間 / $', d.costUsd); }
+      else roles.why = '映像から取れませんでした' + (d && d.error ? `（${String(d.error).slice(0, 80)}）` : '');
+    } catch (e) { roles.why = '映像から取れませんでした（' + String(e?.message || e).slice(0, 80) + '）'; }
+  }
   const pack = {
     kind: 'waza-ainote-request', v: 1, at: new Date().toISOString(),
     vid: v.id, title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '',
     dur: num(v.duration || v.dur || 0),
     bookmarks: _getBookmarks(id).map(b => ({ t: num(b.time), label: String(b.label || ''), note: String(b.note || ''), star: b.star === true ? 1 : (Number(b.star) || 0) })).sort((a, b) => a.t - b.t),
     dividers: _divList(v).filter(d => d && isFinite(Number(d.time))).map(d => ({ t: num(d.time), label: String(d.label || '') })).sort((a, b) => a.t - b.t),
-    transcript: tr.text, clipped: !!tr.clipped,
+    transcript: lines, clipped, roles,
   };
   const text = JSON.stringify(pack);
   let how = '';
@@ -10236,12 +10255,14 @@ function _opusMemoHtml(item, fid, photos) {
     if (ng.length) L.push(lb('よくある失敗') + ng.map(y => row(y, '✕ ')).join(''));
   });
   // ノート全体に1回だけ付くもの（v53.271）。見出しに時刻が無いので写真は入らない
-  // 間違えやすいポイント・理解チェックは出さない（v53.272・オーナー「いらない」。前の版の解説に入っていても出さない）
+  // v53.272 で外した失敗の一覧・理解チェックは、v53.275 のオーナーの依頼文の形（pitfalls [[失敗,開始,終了]]・check [[問い,答え]]）に入っているので出す
   const strs = y => (Array.isArray(y) ? y : y ? [y] : []).map(z => Array.isArray(z) ? String(z[0] || '') : String(z || '')).filter(Boolean);
   const tail = (name, body) => body && L.push(`<div class="memo-sum-ch">${e(name)}</div>` + body);
   tail('全体を通しての共通点', strs(n.common).map(y => `<div class="memo-sum-it">・${_opusInline(y)}</div>`).join(''));
-  // 字幕で聞き取れていなかった所（v53.274）: 音声認識の崩れをどう読んだか
-  tail('字幕で聞き取れていなかった所', (Array.isArray(n.unk) ? n.unk : []).filter(Array.isArray).map(u => `<div class="memo-sum-it">${head(u[0])}「${e(u[1])}」→ ${e(u[2])}</div>`).join(''));
+  tail('講師が挙げた失敗', (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(y => Array.isArray(y) ? y : [String(y || '')]).filter(y => y[0]).map(y => `<div class="memo-sum-it">${head(y[1], y[2])}✕ ${mark(y[0])}</div>`).join(''));
+  tail('理解チェック', (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && q[0]).map(q => `<div class="memo-sum-tx">Q. ${mark(q[0])}<br>A. ${mark(q[1] || '')}</div>`).join(''));
+  // 字幕で聞き取れていなかった所（v53.274・v53.275 から名前は unclear）: 音声認識の崩れをどう読んだか
+  tail('字幕で聞き取れていなかった所', (Array.isArray(n.unclear) && n.unclear.length ? n.unclear : Array.isArray(n.unk) ? n.unk : []).filter(Array.isArray).map(u => `<div class="memo-sum-it">${head(u[0])}「${e(u[1])}」→ ${e(u[2])}</div>`).join(''));
   return L.length > 1 ? '<div><br></div>' + L.join('') : '';
 }
 // v53.266 で入れた形（1行ずつの div・文の中の時刻は文字のまま）。前に入った解説を見つけて置き換えるときだけ使う

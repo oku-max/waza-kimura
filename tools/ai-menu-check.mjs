@@ -114,11 +114,13 @@ const op2 = await pg.evaluate(async id => {
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
   let r; try { r = await window.vpOpusNoteSend(id); } finally { window.open = ow; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
   let pack = null; try { pack = JSON.parse(clip); } catch (_) {}
-  return { ok: r && r.ok, how: r && r.how, opened, kind: pack && pack.kind, nBm: pack && pack.bookmarks.length, tr: !!(pack && /^\[\d+:\d\d\]/.test(pack.transcript)),
+  return { ok: r && r.ok, how: r && r.how, opened, kind: pack && pack.kind, nBm: pack && pack.bookmarks.length, tr: !!(pack && /^\[\d+:\d\d\]/.test(pack.transcript)), lines: pack && pack.transcript, roles: pack && pack.roles,
     same: before === JSON.stringify((window.videos || []).find(v => v.id === id)) };
 }, ID);
 ck('③ 解説ノート（Opus）へ送る: Drive の認証が無ければ字幕・ブックマークの JSON をクリップボードへ・ページを開く・動画のデータは1文字も変えない（v53.265）',
   op2.ok && op2.how === 'clip' && op2.kind === 'waza-ainote-request' && op2.nBm === 3 && op2.tr && op2.opened.includes('https://claude.ai/artifact/6jSFUC6KuyAA9QF8A4bFUg') && op2.same, op2);
+ck('③ 解説ノート（Opus）へ送る: 字幕は1行ごとの時刻つき（まとめた塊にしない）・YouTube は講師の上下を「取れません」と書いて渡す（v53.275）',
+  op2.lines === '[0:01] こんにちは\n[0:05] グリップの話' && op2.roles && op2.roles.src === 'none' && /YouTube/.test(op2.roles.why), { lines: op2.lines, roles: op2.roles });
 // Drive の認証があるとき: マイドライブ直下の「WAZA_解説ノート依頼.json」1つだけを作り、2回目は同じファイルに上書きする（ほかのファイルには書かない）
 const op3 = await pg.evaluate(async id => {
   const calls = []; let made = '';
@@ -137,6 +139,28 @@ const up = op3.calls.filter(c => c[0] !== 'list');
 ck('③ 解説ノート（Opus）へ送る: Drive に「WAZA_解説ノート依頼.json」をマイドライブ直下に1つ作り、2回目は同じファイルに上書き（v53.265）',
   op3.h1 === 'drive' && op3.h2 === 'drive' && up.length === 2 && up[0][0] === 'POST' && up[0][2] && up[0][3] && up[0][4] && up[1][0] === 'PATCH' && /files\/F1$/.test(up[1][1]) && up[1][4]
   && op3.calls.filter(c => c[0] === 'list').every(c => /name='WAZA_解説ノート依頼\.json' and 'root' in parents and trashed=false/.test(c[1])), op3);
+// Drive の動画（v53.275）: 映像から講師の上下を取り（サーバーの vrole・Drive の動画の id とトークンを渡す）、依頼ファイルに roles として入れる。字幕は1行ずつ
+const op3v = await pg.evaluate(async () => {
+  const v = { id: 'gd-VID1', title: 'v', pt: 'gdrive', duration: 60, tb: [], cat: [], pos: [], tags: [], bookmarks: [] }; window.videos.push(v);
+  const before = JSON.stringify(v); let pack = null, vr = null;
+  const SRT = '1\n00:00:02,000 --> 00:00:04,000\n一つ目\n\n2\n00:00:06,000 --> 00:00:08,000\n二つ目\n';
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/googleapis\.com\/drive\/v3\/files\/VID1\?/.test(u)) return new Response(JSON.stringify({ name: 'v.mp4', parents: ['P1'] }), { status: 200 });
+    if (/googleapis\.com\/drive\/v3\/files\?q=.*P1/.test(decodeURIComponent(u))) return new Response(JSON.stringify({ files: [{ id: 'S1', name: 'v.srt' }] }), { status: 200 });
+    if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [] }), { status: 200 });
+    if (/\/api\/drive\?fileId=S1/.test(u)) return new Response(new TextEncoder().encode(SRT), { status: 200 });
+    if (/\/api\/ai-summary/.test(u)) { vr = JSON.parse(o.body); return new Response(JSON.stringify({ step: 'vrole', json: { instructor: '白', partner: '青', segments: [{ t: '0:00', e: '0:30', position: 'bottom', see: '仰向け' }] }, costUsd: 0.01 }), { status: 200 }); }
+    if (/upload\/drive\/v3\/files/.test(u)) { pack = JSON.parse((o.body instanceof Blob ? await o.body.text() : String(o.body)).match(/\{"kind":"waza-ainote-request"[\s\S]*\}(?=\s*\r?\n--)/)[0]); return new Response(JSON.stringify({ id: 'F2' }), { status: 200 }); }
+    return of(u, o); };
+  const ow = window.open; window.open = () => ({ close() {}, location: {} });
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  let r; try { r = await window.vpOpusNoteSend('gd-VID1'); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
+  window.videos.splice(window.videos.indexOf(v), 1);
+  return { ok: r && r.ok, how: r && r.how, vr: vr && { step: vr.step, src: vr.source, id: vr.gdFileId, tok: vr.accessToken }, lines: pack && pack.transcript, roles: pack && pack.roles, same: before === JSON.stringify(v), err: r && r.error };
+});
+ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師の上下を取って roles に入れる（vrole に動画の id とトークン）・字幕は1行ずつ・動画のデータは変えない（v53.275）',
+  op3v.ok && op3v.how === 'drive' && op3v.vr && op3v.vr.step === 'vrole' && op3v.vr.src === 'ainote2' && op3v.vr.id === 'VID1' && op3v.vr.tok === 'tok'
+  && op3v.lines === '[0:02] 一つ目\n[0:06] 二つ目' && op3v.roles && op3v.roles.src === 'video' && op3v.roles.segments[0].position === 'bottom' && op3v.roles.instructor === '白' && op3v.same, op3v);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
   const v = window.videos.find(x => x.id === id);
@@ -181,19 +205,21 @@ const op4 = await pg.evaluate(async id => {
       const heads = [...d.querySelectorAll('.memo-sum-ch')].map(x => x.textContent);
       res.a.v71 = { heads, ok: !!d.querySelector('a.ts-loop[data-sec="60"][data-end="80"]') && /膝を開く/.test(T) && !!d.querySelector('a.ts-loop[data-sec="120"][data-end="130"]')
         && !!d.querySelector('a.ts-loop[data-sec="90"][data-end="100"]') && /✕ 失敗の文/.test(T) && /相手 ｜ 閉め方/.test(T) && /上を回る ｜ 膝を肩へ/.test(T)
-        && !heads.includes('間違えやすいポイント') && !heads.includes('理解チェック') && !/間違い2|問い|理解チェック/.test(T) && heads.includes('全体を通しての共通点') && /・共通1/.test(T) }; }
+        && heads.includes('講師が挙げた失敗') && /✕ 間違い2/.test(T) && heads.includes('理解チェック') && /Q\. 問い/.test(T) && heads.includes('全体を通しての共通点') && /・共通1/.test(T) }; }
     // 参考の解説ノートと同じ形（v53.274）: 立ち位置・実演の回・本文の段落・AI の補足の印・パートの表・場面の区間2つ以上・講師が挙げた失敗・字幕の読み替え
     { const h = window._vpOpusKit.html({ a: 0, b: 232, note: { title: 'T', lead: '**抜かずに**返す。', who: '講師が下', runs: [['0:01', '1:21', '1回目：全体の流れ']],
         sections: [{ name: '肩を寄せる', shot: '0:52', body: '肩を寄せる。{{寄せると届く。}}\n右手で袖口。', table: { cols: ['手', '右手'], rows: [['膝の上', '袖口']] },
           clips: [['1:37', '1:41', '肩を寄せる'], ['0:26', '0:54', '袖口']], ng: [['全部抜く', '2:09', '2:21']] }],
-        unk: [['2:10', '十四歩左足', '重要なのは左足']] } }, 'N74');
+        pitfalls: [['掴んだまま返す', '2:44', '2:57']], check: [['なぜ抜かない？', '抜きにくいから']],
+        unclear: [['2:10', '十四歩左足', '重要なのは左足']] } }, 'N74');
       const d = document.createElement('div'); d.innerHTML = h; const T = d.textContent;
       const heads = [...d.querySelectorAll('.memo-sum-ch')].map(x => x.textContent);
       const tx = [...d.querySelectorAll('.memo-sum-tx')].map(x => x.textContent);
       res.a.v74 = { heads, tx, ok: !!d.querySelector('b') && /講師が下/.test(T) && !!d.querySelector('a.ts-loop[data-sec="1"][data-end="81"]') && /1回目：全体の流れ/.test(T)
         && [...d.querySelectorAll('span.memo-add')].some(x => x.textContent === '寄せると届く。') && tx.includes('右手で袖口。') && /膝の上 ｜ 袖口/.test(T)
         && !!d.querySelector('a.ts-loop[data-sec="97"][data-end="101"]') && !!d.querySelector('a.ts-loop[data-sec="26"][data-end="54"]') && /✕ 全部抜く/.test(T)
-        && heads.includes('字幕で聞き取れていなかった所') && /「十四歩左足」→ 重要なのは左足/.test(T) && /点線の下線/.test(T) && !/\{\{|\*\*/.test(T) }; }
+        && heads.includes('字幕で聞き取れていなかった所') && /「十四歩左足」→ 重要なのは左足/.test(T) && /点線の下線/.test(T) && !/\{\{|\*\*/.test(T)
+        && heads.includes('講師が挙げた失敗') && !!d.querySelector('a.ts-loop[data-sec="164"][data-end="177"]') && /✕ 掴んだまま返す/.test(T) && heads.includes('理解チェック') && /Q\. なぜ抜かない？A\. 抜きにくいから/.test(T) }; }
     // D) v53.266 の形で入っている解説（作ったときのまま）は新しい形に置き換える。前のメモはそのまま
     { const item = { a: 36, b: 120, label: '両肩', note };
       const v1 = window._vpOpusKit.htmlV1(item, 'R1');
@@ -252,7 +278,7 @@ ck('③ 解説ノート（Opus）の結果: 元のメモの最後に足す（元
 ck('③ 解説ノート（Opus）の結果: 前の要約と同じ部品（題・番号の見出し・小見出し）で入り、区間のある行は「↻ はじめ–おわり」のくり返しの札（v53.267）', op4.a.loop, op4.a);
 ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押すと止まる（v53.267）', op4.a.click?.ok, op4.a.click);
 ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
-ck('③ 解説ノート（Opus）の結果: 元の見本と同じ形（場面の区間・失敗は1つ・表・全体の共通点）をメモに入れる・間違えやすいポイントと理解チェックは出さない（v53.271〜272）', op4.a.v71?.ok, op4.a.v71);
+ck('③ 解説ノート（Opus）の結果: 元の見本と同じ形（場面の区間・失敗は1つ・表・全体の共通点）をメモに入れる（v53.271。失敗の一覧・理解チェックは v53.272 で外し v53.275 で戻した）', op4.a.v71?.ok, op4.a.v71);
 ck('③ 解説ノート（Opus）の結果: 参考の解説ノートと同じ形（立ち位置・実演の回・段落・AI の補足の印・パートの表・場面の区間・失敗・字幕の読み替え）でメモに入る（v53.274）', op4.a.v74?.ok, op4.a.v74);
 ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
 ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);

@@ -141,7 +141,7 @@ function usePack(p, from) {
   const lang = c.filter(x => /[ぁ-んァ-ヶ一-龠]/.test(x.text)).length > c.length / 2 ? '日本語' : '英語';
   P.lang = lang;
   const when = p.at ? new Date(p.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  $('vid').innerHTML = `<b>${esc(p.title || '（名前なし）')}</b><small>${esc([p.channel, p.playlist].filter(Boolean).join(' ／ '))}</small><small>${p.dur ? '長さ ' + fmt(p.dur) + '・' : ''}${lang}の字幕 ${c.length}行・ブックマーク ${p.bookmarks.length}・仕切り ${p.dividers.length}${when ? '・' + when + ' に送信' : ''}${p.clipped ? '・字幕が長すぎて途中まで' : ''}</small>`;
+  $('vid').innerHTML = `<b>${esc(p.title || '（名前なし）')}</b><small>${esc([p.channel, p.playlist].filter(Boolean).join(' ／ '))}</small><small>${p.dur ? '長さ ' + fmt(p.dur) + '・' : ''}${lang}の字幕 ${c.length}行・ブックマーク ${p.bookmarks.length}・仕切り ${p.dividers.length}${when ? '・' + when + ' に送信' : ''}${p.clipped ? '・字幕が長すぎて途中まで' : ''}</small><small>講師の上下: ${p.roles && p.roles.src === 'video' ? `映像から ${(p.roles.segments || []).length}区間` : esc((p.roles && p.roles.why) || '映像からの記録なし')}</small>`;
   msg('srcMsg', from === 'drive' ? 'WAZA から読み込みました。' : '貼ったものを読み込みました。', 'good');
   initPick(); return true;
 }
@@ -267,39 +267,55 @@ function prompt(r) {
 範囲の前後の字幕も【範囲の前】【範囲の後】として付けます。これは話のつながりを読むためだけに使い、ノートに書くのは範囲の中のことだけ、時刻も範囲の中の時刻だけを使ってください。
 範囲の最初や最後で話が途中から始まる・後ろへ続く場合は、前後の字幕で意味を補って書いてかまいません。「字幕が途中で終わっている」「以降は不明」とは書かないでください（字幕は途中で終わっていません）。話が範囲の後ろへ続く場合は「続きは ${r.b != null ? fmt(r.b) : ''} 以降」と書いてください。
 ` : '';
-  return `あなたは柔術の指導経験が豊富なコーチです。以下は教則動画「${P.title || ''}」の${P.lang}字幕です（[m:ss] は時刻）。
-学ぶ人のために、要約ではなく「咀嚼した解説ノート」を作ってください。
-${part}
-作り方：
-1. 字幕を先に最後まで読み、この範囲の流れ（技なら仕掛け → 相手の反応 → 対応 → 仕上げ、考え方の説明なら1つずつの原則）をつかむ。字幕を順に区切って訳し、並べるのではない。
-2. 講師が同じ技を何度か実演しているときは、その回ごとに runs に入れる（「1回目：全体の流れ」「2回目：細かいポイント」のように、その回で何を見せているかが分かる名前）。
-3. 流れの1段階、または原則1つを1つのパートにする（3〜7個）。どの回で言ったことでも、同じ段階の話は同じパートにまとめる。
-   name はそのパートで何をするか・何が大事かを言い切る見出し（番号は付けない）。
-   body は、その段階でどちらの手・足で相手のどこを、どちらへ、どうするか、そしてなぜそうするのかを、講師の言葉をもとに咀嚼して書く。2〜6文。話の切れ目で改行（\\n）して段落に分ける。
-   講師が「こうすると失敗する」と言っていれば、その理由と一緒に body に入れ、ng にも区間つきで入れる。
-   2つ以上の場合分け（相手の手の位置によって変える等）があるときだけ、そのパートに table（列2〜3・行2〜4・短い言葉）。
-   clips はそのパートを見せる場面を2〜5個。ほかの回の同じ場面も入れてよい（ラベルに「2回目の〜」）。
-4. ノート全体に1回だけ付けるもの:
-   who（この動画の立ち位置: 講師が上か下か・相手は何をしているか。字幕から読み取れるときだけ1文）。
-   技が「前の技を防がれたら次」という順で並ぶ章なら map を true にし、各パートの trig に「使う場面（相手の反応）」を書く。
-   unk: 字幕は音声認識なので崩れていることがある。崩れていて読み替えた所（技の名前の聞き違い等）と、読み取れずノートに使わなかった所を、時刻・字幕の文字・どう読んだか で並べる。
+  // 講師の上下（映像から・WAZA が送る roles）。範囲に重なる区間だけ
+  const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
+  const R = P.roles || {};
+  const rl = R.src === 'video' && Array.isArray(R.segments) ? R.segments.filter(x => { const t = pSec(x.t), e = pSec(x.e); return t != null && e != null && e >= r.a - 180 && (r.b == null || t <= r.b + 180); }) : [];
+  const roles = rl.length ? [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `受けの人: ${R.partner}` : '', ...rl.map(x => `${x.t}〜${x.e} 講師＝${POS[x.position] || x.position}${x.see ? `（${x.see}）` : ''}`)].filter(Boolean).join('\n')
+    : `（映像からの記録はありません${R.why ? '：' + R.why : ''}）`;
+  // v53.275 オーナーが元の解説ノートを作ったチャットに書かせた依頼文そのまま（範囲が動画の一部のときの前後の字幕の案内だけ足している）
+  return `あなたは柔術の指導経験が豊富なコーチです。教則動画の字幕（行頭は時刻）から、学ぶ人のための解説ノートを作ります。要約ではなく、道場の先輩が横で「この動画はこう見るといい」と教える内容にします。
 
-守ること：
-・日本語。技名はカタカナで統一。道場の先輩が横で話すような、やわらかい言い切りで書く。
-・講師が言っていないことを講師の発言にしない。講師が言っていない補足（理由の説明・言い換え・例え）を足すときは、その部分を {{…}} で囲む（画面で印を付けて区別する）。補足は全体で0〜3か所・読んですぐ分かるものだけ。
-・文の中に時刻を書かない。時刻は shot・clips・ng・runs・unk の時刻の欄にだけ、字幕にある時刻を行頭の m:ss の形のまま写す。
-・区間（clips・ng・runs）は字幕の行の時刻から取る。clips のラベルは中身が分かる10字以内の言葉。
-・lead では、いちばん大事な語を **…** で囲んでよい（2か所まで）。
-・出力は次の JSON のみ（前置き・コードフェンスなし）：
-{"title":"章の核心を一言で（言い切り・20字前後）","lead":"どんな場面で何をする技・考え方か、核心を2〜3文で","who":"立ち位置を1文","map":false,
- "runs":[["m:ss","m:ss","1回目：全体の流れ"]],
- "sections":[{"name":"このパートの見出し","trig":"使う場面（map のときだけ）","shot":"m:ss",
-   "body":"段落1\\n段落2",
-   "table":{"cols":["列の名前"],"rows":[["セル"]]},
-   "clips":[["m:ss","m:ss","ラベル"]],
-   "ng":[["講師が挙げた失敗","m:ss","m:ss"]]}],
- "unk":[["m:ss","字幕の文字","どう読んだか"]]}
-使わない欄は省いてよい。
+書く前に、字幕を最後まで読んで次を決めてください。
+1. この動画はどんな場面で何をする話か。題と lead はここから作る。
+2. 同じ技を何回か実演し直していないか。していれば各回の区間と役割（全体／細部／通し）を runs に書く。
+3. 講師が場合分けをしている所（相手がこうならこう、持てなければこう）。あれば表にする。
+4. 講師が自分の口で言った理由と失敗例。
+
+書き方
+- パートは時間順ではなく、理解しやすい手順の順に3〜6個。1つの手順＝1つのパート。全部を1つのパートに詰め込まない。
+- 同じ手順を講師が別の回でも話していたら、同じパートにまとめ、各回の区間を clips に全部入れる。
+- body は段落で書く。「何をするか」に続けて、講師が言った理由を「〜だから」でつなぐ。一言の箇条書きにしない。
+- 主語は「講師」と「受けの人」。上か下かは who に書き、主語にしない。
+- 区間は字幕の行の時刻をそのまま使い、5〜30秒にする。その話をしている行だけを囲む。
+- 講師が言っていないことを足すときは {{ }} で囲む。ノート全体で2文まで。無くてよい。
+- 講師の言い方を強めない（「つきそうになったら」を「ついたら」にしない、など）。
+- pitfalls は講師が言った失敗だけ。無ければ空。数をそろえるために作らない。
+- 字幕は音声認識で崩れていることがある。技の名前は文脈から直してよい。読めなかった所・自分で読み替えた所は unclear に全部書く。読めない所を推測で本文に書かない。
+- 日本語。やさしい言い切り。命令形にしない。出力は JSON のみ。
+
+出力の形：
+{
+ "title": "核を言い切る一言（20字前後）",
+ "lead": "どんな場面で使うか・何をするか（2〜3文）",
+ "who": "講師が上か下か、受けの人はどうしているか（1行）",
+ "runs": [["開始","終了","1回目：全体の流れ"]],
+ "sections": [{
+   "name": "何をするかが分かる見出し",
+   "shot": "m:ss",
+   "body": "2〜5文の段落。何をするか＋講師が言った理由",
+   "table": {"cols":[],"rows":[]},
+   "clips": [["開始","終了","中身が分かる札の名前"]]
+ }],
+ "pitfalls": [["講師が言った失敗","開始","終了"]],
+ "check": [["問い","答え"]],
+ "unclear": [["m:ss","字幕の言葉","どう読んだか"]]
+}
+table は場合分けがあるパートだけ。clips は複数可。
+${part}
+講師の上下（映像から）：
+${roles}
+
 
 ${pre ? `【範囲の前】（読むだけ・書かない）
 ${pre}
@@ -334,7 +350,7 @@ $('go').addEventListener('click', async () => {
       busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}${tr ? '（接続が切れたので頼み直しています）' : ''}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
       $('stop').onclick = () => ctl.abort();
       try {
-        const res = await sample(prompt(r), { model: 'claude-opus-5-5', modelTier: 'complex', signal: ctl.signal, cache: false,
+        const res = await sample(prompt(r), { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
           onText: ({ text }) => { const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t1) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
         const note = parseJson(res.text);
         if (!note || !Array.isArray(note.sections)) { notes.push({ r, err: res.truncated ? '返事が途中で切れました。範囲を短くして作り直してください。' : '返事を読めませんでした。', raw: res.text }); render(); break; }
@@ -391,7 +407,13 @@ function noteHTML(n) {
   const li = (arr, tag) => `<${tag}>${arr.map(x => { const [a, b, c] = tt(x); return `<li><span>${esc(a)}</span>${chip(b, c)}</li>`; }).join('')}</${tag}>`;
   const runs = Array.isArray(n.runs) && n.runs.length ? `<div class="an-clips an-runs">${n.runs.map(x => Array.isArray(x) ? `${chip(x[0], x[1])}<small>${esc(x[2] || '')}</small>` : '').join('')}</div>` : '';
   const hasAdd = /\{\{/.test(JSON.stringify(n));
-  const unk = Array.isArray(n.unk) && n.unk.length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><p class="an-note">字幕は音声認識です。崩れていた所をこう読みました。動画で確かめてください。</p><table class="an-tb">${n.unk.map(u => Array.isArray(u) ? `<tr><td>${esc(u[0])}</td><td>${esc(u[1])}</td><td>${esc(u[2])}</td></tr>` : '').join('')}</table></div>` : '';
+  // 依頼文の形（v53.275）: pitfalls [[失敗,開始,終了]]・check [[問い,答え]]・unclear [[m:ss,字幕の言葉,どう読んだか]]（前の形の unk も読む）
+  const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => x[0]);
+  const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && q[0]);
+  const unkL = Array.isArray(n.unclear) && n.unclear.length ? n.unclear : n.unk;
+  const tail = (pits.length ? `<div class="an-sec"><h4 class="st">講師が挙げた失敗</h4>${pits.map(x => `<div class="an-ng"><span>${rich(x[0])}</span>${chip(x[1], x[2])}</div>`).join('')}</div>` : '')
+    + (cks.length ? `<div class="an-sec"><h4 class="st">理解チェック</h4>${cks.map(q => `<details class="an-q"><summary>${rich(q[0])}</summary><p>${rich(q[1] || '')}</p></details>`).join('')}</div>` : '');
+  const unk = Array.isArray(unkL) && unkL.length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><p class="an-note">字幕は音声認識です。崩れていた所をこう読みました。動画で確かめてください。</p><table class="an-tb">${unkL.map(u => Array.isArray(u) ? `<tr><td>${esc(u[0])}</td><td>${esc(u[1])}</td><td>${esc(u[2])}</td></tr>` : '').join('')}</table></div>` : '';
   return `<h3>${esc(n.title)}</h3>${n.lead ? `<div class="an-ld">${rich(n.lead)}</div>` : ''}${n.who ? `<div class="an-who">${rich(n.who)}</div>` : ''}${runs}${hasAdd ? '<p class="an-note"><span class="an-add">点線の下線</span>は、講師が言っていない AI の補足です。</p>' : ''}${tableHTML(n.table)}${map}` + S.map((s, i) => `<div class="an-sec">
     <h4 class="st">${i + 1}. ${esc(s.name)}<span class="tp">${esc(TYPES[s.type] || s.type || '')}</span>${s.shot ? chip(s.shot) : ''}</h4>
     ${s.trig ? `<div class="an-when"><b>使う場面</b><span>${esc(s.trig)}</span></div>` : ''}
@@ -403,7 +425,7 @@ function noteHTML(n) {
     ${clipsHTML(s.clips)}
     ${ngList(s.ng).map(x => { const [a, b, c] = tt(x); return `<div class="an-ng"><b>よくある失敗</b><span>${esc(a)}</span>${chip(b, c)}</div>`; }).join('')}
     </div>`).join('')
-    + (strs(n.common).length ? `<div class="an-sec"><h4 class="st">全体を通しての共通点</h4><ul>${strs(n.common).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '') + unk;
+    + (strs(n.common).length ? `<div class="an-sec"><h4 class="st">全体を通しての共通点</h4><ul>${strs(n.common).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '') + tail + unk;
 }
 function render() {
   if (!notes.length) { $('out').hidden = true; return; }
@@ -435,7 +457,12 @@ function plain(n, r) {
   });
   if (n.table && Array.isArray(n.table.rows) && n.table.rows.length) { L.splice(4, 0, '', ...[n.table.cols || [], ...n.table.rows].map(r => (Array.isArray(r) ? r : r && r.c || []).join('｜')).filter(Boolean)); }
   if (strs(n.common).length) L.push('', '【全体を通しての共通点】', ...strs(n.common).map(x => '・' + x));
-  if (Array.isArray(n.unk) && n.unk.length) { L.push('', '【字幕で聞き取れていなかった所】'); n.unk.forEach(u => Array.isArray(u) && L.push(`${u[0]}　${u[1]} → ${u[2]}`)); }
+  const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => x[0]);
+  if (pits.length) { L.push('', '【講師が挙げた失敗】'); pits.forEach(x => L.push('✕ ' + plainText(x[0]) + (span(x[1], x[2]) ? `（${span(x[1], x[2])}）` : ''))); }
+  const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && q[0]);
+  if (cks.length) { L.push('', '【理解チェック】'); cks.forEach(q => L.push(`Q. ${plainText(q[0])}`, `A. ${plainText(q[1] || '')}`)); }
+  const unkL = Array.isArray(n.unclear) && n.unclear.length ? n.unclear : n.unk;
+  if (Array.isArray(unkL) && unkL.length) { L.push('', '【字幕で聞き取れていなかった所】'); unkL.forEach(u => Array.isArray(u) && L.push(`${u[0]}　${u[1]} → ${u[2]}`)); }
   return L.join('\n');
 }
 const plainAll = () => notes.filter(x => x.note).map(x => plain(x.note, x.r)).join('\n\n――――――――\n\n');
