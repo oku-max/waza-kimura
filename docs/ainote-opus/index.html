@@ -260,7 +260,7 @@ function sumDraw() {
   $('sum').innerHTML = rs.length ? (rs.length === 1 ? `<span>${esc(mode === 'all' ? '動画全体' : rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span><small>範囲ごとに1回ずつ Opus を使います</small>`)
     + (big ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超える範囲があります。</small>' : '') : '<span>範囲を選んでください</span>';
   $('go').disabled = !rs.length || busy || big;
-  const tl = trialList(); $('trial').disabled = busy || tl.length < 2 || big; $('trial').title = tl.length ? `計測用: つないだ範囲 ${tl.filter(r => r.tag === 'つないだ範囲').length}回 → 1つずつ ${tl.filter(r => r.tag === '1つずつ').length}回（WAZA へは送りません）` : '仕切りかブックマークを2つ以上選ぶと押せます';
+  const tl = trialList(); $('trial').disabled = busy || tl.length < 2 || big; $('trial').title = tl.length ? `計測用: つないだ範囲 ${tl.filter(r => r.tag === 'つないだ範囲').length}回 → 1つずつ ${tl.filter(r => r.tag === '1つずつ').length}回（できた解説は WAZA へ送ります）` : '仕切りかブックマークを2つ以上選ぶと押せます';
 }
 $('pickSc').addEventListener('click', e => {
   const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
@@ -322,7 +322,7 @@ claude.use('sample').then(s => { sample = s; });
 $('go').addEventListener('click', () => { const rs = picked(); if (rs.length) runRanges(rs, {}); });
 // 試し（計測用）: 選んだ範囲をつないだもの（「解説を作る」と同じ）を1回ずつ → 選んだものを1つずつ。
 // 頼み方・モデル・考える量は「解説を作る」と同じ。途中で切れても次へ進む（止まるのは「やめる」を押したときだけ）。
-// できた解説は WAZA へ自動では送らない（メモに試しの解説がたまらないように）。送りたいものは解説の下のボタンで送る
+// できた解説は「解説を作る」と同じく1つずつ WAZA へ送る（オーナー決定 2026-12-12「つくったやつはきむらにおくる」）
 function trialList() {
   if (mode !== 'div' && mode !== 'bm') return [];
   const d = D(), arr = mode === 'div' ? d.divs : d.bms, ks = [...sel[mode]].filter(k => arr[k]).sort((a, b) => a - b);
@@ -360,7 +360,7 @@ async function runRanges(rs, opt) {
         it.first = first ? Math.round((first - t0) / 1000) : null;
         mlogAdd(r, t0, first, { ok: true, chars: res.text.length, trunc: !!res.truncated });
         notes.push(it); render();
-        if (!opt.trial) it.sent = await sendToWaza(it); else it.trialSend = true;
+        it.sent = await sendToWaza(it);
       }
       render();
     } catch (e) {
@@ -426,10 +426,9 @@ function render() {
   $('out').hidden = false;
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><span class="fz"><button id="fzm" class="btn" type="button" aria-label="文字を小さく">A−</button><b id="fzv"></b><button id="fzp" class="btn" type="button" aria-label="文字を大きく">A＋</button></span><p id="cpMsg" class="msg"></p></div><div class="an">`
     + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
-      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.first != null ? '書き始め ' + x.first + '秒後・' : ''}全体 ${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.trialSend ? `・<button class="btn" type="button" data-send="${notes.indexOf(x)}">この解説を WAZA へ送る</button>` : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
+      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.first != null ? '書き始め ' + x.first + '秒後・' : ''}全体 ${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
         : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}${x.info ? `<div class="an-why-fail">${esc(x.info)}</div>` : ''}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
-  $('out').querySelectorAll('[data-send]').forEach(b => b.onclick = async () => { const x = notes[+b.dataset.send]; if (!x || x.sent) return; b.disabled = true; x.trialSend = false; x.sent = await sendToWaza(x); render(); });
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes: notes.map(x => ({ note: x.note, model: x.model, sec: x.sec, err: x.err })) }, null, 1));
   $('fzm').onclick = () => fzStep(-1); $('fzp').onclick = () => fzStep(1); fzApply();
 }

@@ -158,9 +158,9 @@ ck('⑭ できたときも計測の記録に1行・解説の下に「書き始�
 const tr = await runPage({ packText: JSON.stringify(packR), resp: RESP_BROKEN, btn: 'trial', failAt: 2, act: async p => {
   await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); await p.check('#pickSc input[data-k="1"]'); } });
 const trRows = (tr.mlog.match(/(できた|切れた／失敗)/g) || []);
-ck('試し: 1回押すと つないだ範囲1回 → 1つずつ2回（計3回）・文は「解説を作る」と同じ・2回目が切れても3回目へ進む・計測の表に3行・WAZA へは送らない',
-  tr.goOk && tr.calls.length === 3 && tr.made.length === 0 && trRows.length === 3 && trRows[1] === '切れた／失敗' && /つないだ範囲：/.test(tr.mlog) && /1つずつ：/.test(tr.mlog)
-  && tr.calls.every(c => c.opts.model === 'claude-opus-5-5' && c.opts.effort === 'high') && tr.calls[0].input.length > tr.calls[1].input.length && /この解説を WAZA へ送る/.test(tr.html2),
+ck('試し: 1回押すと つないだ範囲1回 → 1つずつ2回（計3回）・文は「解説を作る」と同じ・2回目が切れても3回目へ進む・計測の表に3行・できた2つは WAZA へ送る',
+  tr.goOk && tr.calls.length === 3 && tr.made.length === 2 && trRows.length === 3 && trRows[1] === '切れた／失敗' && /つないだ範囲：/.test(tr.mlog) && /1つずつ：/.test(tr.mlog)
+  && tr.calls.every(c => c.opts.model === 'claude-opus-5-5' && c.opts.effort === 'high') && tr.calls[0].input.length > tr.calls[1].input.length && /WAZA へ送りました/.test(tr.html2),
   { n: tr.calls.length, made: tr.made.length, mlog: tr.mlog.slice(0, 400) });
 ck("試し: 仕切り・ブックマークが1つだけなら押せない", (await runPage({ packText: JSON.stringify(packR), resp: '{}', btn: 'trial', act: async p => { await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); } })).goOk === false, null);
 const noTpl = await runPage({ packText: JSON.stringify(Object.assign({}, pack, { prompt: undefined })), resp: '{}' });
