@@ -135,9 +135,13 @@ const tPick = (Date.now() - T0) / 1000;
 const done = await Promise.all(parts.map(async (p, k) => {
   const items = p.points.map(([a, b], i) => `【p${i + 1}】\n前後：\n${S(Math.max(1, a - 2), a - 1)}\n対象：\n${S(a, b)}\n前後：\n${S(b + 1, Math.min(N, b + 2))}`).join('\n\n');
   let v; try { v = await ask('訳す' + (k + 1), TR(items), 'medium'); } catch (e) { v = { v: [], err: e.message }; }
-  const m = new Map((Array.isArray(v.v) ? v.v : []).map(x => [String(x && x.id).replace(/[【】]/g, ''), String(x && x.ja || '').trim()]));
+  // 番号の書き方の揺れ（p1・【p1】・1・"1"）を全部 p1 として読む。番号が1つも読めず、数が同じなら並び順で当てる
+  const arr = Array.isArray(v.v) ? v.v : Array.isArray(v) ? v : Array.isArray(v.items) ? v.items : [];
+  const idOf = x => { const d = String(x && (x.id ?? x.p ?? '')).match(/\d+/); return d ? 'p' + d[0] : ''; };
+  const m = new Map(arr.map(x => [idOf(x), String(x && (x.ja ?? x.text ?? '') || '').trim()]).filter(([k]) => k));
+  if (!m.size && arr.length === p.points.length) arr.forEach((x, i) => m.set('p' + (i + 1), String(x && (x.ja ?? x.text ?? '') || '').trim()));
   const pts = p.points.map(([a, b], i) => ({ t: fmt(sents[a - 1].t), e: fmt(sents[b - 1].e), ja: m.get('p' + (i + 1)) || '', src: sents.slice(a - 1, b).map(s => s.text).join(' ') })).filter(x => x.ja);
-  return { name: p.head, t: fmt(sents[p.from - 1].t), e: fmt(sents[p.to - 1].e), points: pts, err: v.err || '' };
+  return { name: p.head, t: fmt(sents[p.from - 1].t), e: fmt(sents[p.to - 1].e), points: pts, err: v.err || '', raw: v };
 }));
 const sections = done.filter(s => s.points.length).map(s => ({ name: s.name, body: s.points.map(x => `・${x.ja}（${x.t}）`).join('\n'), clips: [[s.t, s.e, s.name]], points: s.points, err: s.err }));
 const wall = (Date.now() - T0) / 1000;
@@ -145,7 +149,7 @@ const note = { title: opt.name || '', lead: '', table: null, sections, pitfalls:
 const stats = { tier: 'E', sec: Math.round(wall), cost, inTok, outTok, nSents: N, nParts: sections.length, nPoints: sections.reduce((n, s) => n + s.points.length, 0),
   steps: [{ step: '選ぶ', sec: Math.round(tPick) }, { step: '訳す', sec: Math.round(wall - tPick) }] };
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, 'note.json'), JSON.stringify({ name: opt.name || path.basename(srtPath).replace(/\.[a-z]{2}\.srt$|\.srt$/i, ''), tier: 'E', models: { pick: [MODEL, 'medium'], tr: [MODEL, 'medium'] }, note, pick, log, stats }, null, 1));
+fs.writeFileSync(path.join(outDir, 'note.json'), JSON.stringify({ name: opt.name || path.basename(srtPath).replace(/\.[a-z]{2}\.srt$|\.srt$/i, ''), tier: 'E', models: { pick: [MODEL, 'medium'], tr: [MODEL, 'medium'] }, note, pick, trs: done.map(d => d.raw), log, stats }, null, 1));
 // 人が読む用（見出し・時刻・要点・その下に元の字幕）
 const md = [`# ${opt.name || ''}（作り方 E・${fmt(wall)}・$${cost.toFixed(4)}）`, ...sections.map(s => [`\n## ${s.name}（${s.clips[0][0]}–${s.clips[0][1]}）`, ...s.points.map(x => `- ${x.ja}（${x.t}）\n  - 元: ${x.src}`)].join('\n'))].join('\n');
 fs.writeFileSync(path.join(outDir, 'note.md'), md + '\n');
