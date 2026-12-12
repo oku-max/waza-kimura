@@ -10191,14 +10191,11 @@ function _opusMemoHtml(item, fid, photos) {
     // ng は前の形が [["文",a,b],…]・今の形が ["文",a,b]（1つだけ）
     const ng = !x.ng ? [] : Array.isArray(x.ng) ? (typeof x.ng[0] === 'string' ? [x.ng] : x.ng) : [x.ng];
     if (ng.length) L.push(lb('よくある失敗') + ng.map(y => row(y, '✕ ')).join(''));
-    const ck = (Array.isArray(x.check) ? x.check : []).filter(q => q && q.q);
-    if (ck.length) L.push(lb('理解チェック') + ck.map(q => `<div class="memo-sum-tx">Q. ${_opusInline(q.q)}<br>A. ${_opusInline(q.a)}</div>`).join(''));
   });
   // ノート全体に1回だけ付くもの（v53.271）。見出しに時刻が無いので写真は入らない
+  // 間違えやすいポイント・理解チェックは出さない（v53.272・オーナー「いらない」。前の版の解説に入っていても出さない）
   const strs = y => (Array.isArray(y) ? y : y ? [y] : []).map(z => Array.isArray(z) ? String(z[0] || '') : String(z || '')).filter(Boolean);
   const tail = (name, body) => body && L.push(`<div class="memo-sum-ch">${e(name)}</div>` + body);
-  tail('間違えやすいポイント', strs(n.pitfalls).map(y => `<div class="memo-sum-it">✕ ${_opusInline(y)}</div>`).join(''));
-  tail('理解チェック', (Array.isArray(n.check) ? n.check : []).filter(q => q && q.q).map(q => `<div class="memo-sum-tx">Q. ${_opusInline(q.q)}<br>A. ${_opusInline(q.a)}</div>`).join(''));
   tail('全体を通しての共通点', strs(n.common).map(y => `<div class="memo-sum-it">・${_opusInline(y)}</div>`).join(''));
   return L.length > 1 ? '<div><br></div>' + L.join('') : '';
 }

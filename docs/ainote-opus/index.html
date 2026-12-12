@@ -279,7 +279,6 @@ ${part}
    live：why に何が起きたか → どの原則が出ているかを2〜3文。clips に場面を1〜2個。
    drill：how（やり方）・reps（回数）・focus（意識する点）をそれぞれ1〜2文。
 4. ノート全体に1回だけ付けるもの:
-   theory が中心なら pitfalls（間違えやすい点・1行ずつ・3つまで）と check（理解を確かめる問い・3問まで・答えは1〜2文）。
    procedure が中心なら common（全体を通しての共通点・1行ずつ・3〜4つ）。
    技が「前の技を防がれたら次」という順で並ぶ章なら map を true にし、各パートの trig に「使う場面（相手の反応）」を書く。
    2つ以上のやり方・場面を比べると分かりやすいときだけ table（列2〜3・行2〜4・短い言葉）。
@@ -301,8 +300,6 @@ ${part}
    "ng":["よくある失敗を1文","m:ss","m:ss"],
    "clips":[["m:ss","m:ss","ラベル"]],
    "how":"（drill）やり方","reps":"（drill）回数","focus":"（drill）意識する点"}],
- "pitfalls":["間違えやすい点を1行"],
- "check":[{"q":"理解を確かめる問い","a":"答え"}],
  "common":["全体を通しての共通点を1行"]}
 使わない欄は省いてよい。
 
@@ -399,9 +396,7 @@ function noteHTML(n) {
     ${s.how ? `<p><b>やり方</b> ${esc(s.how)}</p>` : ''}${s.reps ? `<p><b>回数</b> ${esc(s.reps)}</p>` : ''}${s.focus ? `<p><b>意識する点</b> ${esc(s.focus)}</p>` : ''}
     ${clipsHTML(s.clips)}
     ${ngList(s.ng).map(x => { const [a, b, c] = tt(x); return `<div class="an-ng"><b>よくある失敗</b><span>${esc(a)}</span>${chip(b, c)}</div>`; }).join('')}
-    ${(s.check || []).map(q => `<details class="an-q"><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join('')}</div>`).join('')
-    + (strs(n.pitfalls).length ? `<div class="an-sec"><h4 class="st">間違えやすいポイント</h4>${strs(n.pitfalls).map(x => `<div class="an-ng"><span>${esc(x)}</span></div>`).join('')}</div>` : '')
-    + ((n.check || []).filter(q => q && q.q).length ? `<div class="an-sec"><h4 class="st">理解チェック</h4>${n.check.filter(q => q && q.q).map(q => `<details class="an-q"><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join('')}</div>` : '')
+    </div>`).join('')
     + (strs(n.common).length ? `<div class="an-sec"><h4 class="st">全体を通しての共通点</h4><ul>${strs(n.common).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
 }
 function render() {
@@ -428,11 +423,8 @@ function plain(n, r) {
     if (s.how) L.push(`やり方：${s.how}`); if (s.reps) L.push(`回数：${s.reps}`); if (s.focus) L.push(`意識する点：${s.focus}`);
     (s.clips || []).forEach(x => Array.isArray(x) && L.push(`▶ ${span(x[0], x[1])} ${x[2] || ''}`));
     ngList(s.ng).forEach(x => L.push(`✕ ${ln(x)}`));
-    (s.check || []).forEach(q => L.push(`Q. ${q.q}`, `A. ${q.a}`));
   });
   if (n.table && Array.isArray(n.table.rows) && n.table.rows.length) { L.splice(4, 0, '', ...[n.table.cols || [], ...n.table.rows].map(r => (Array.isArray(r) ? r : r && r.c || []).join('｜')).filter(Boolean)); }
-  if (strs(n.pitfalls).length) L.push('', '【間違えやすいポイント】', ...strs(n.pitfalls).map(x => '✕ ' + x));
-  if ((n.check || []).length) { L.push('', '【理解チェック】'); n.check.forEach(q => q && q.q && L.push(`Q. ${q.q}`, `A. ${q.a}`)); }
   if (strs(n.common).length) L.push('', '【全体を通しての共通点】', ...strs(n.common).map(x => '・' + x));
   return L.join('\n');
 }
