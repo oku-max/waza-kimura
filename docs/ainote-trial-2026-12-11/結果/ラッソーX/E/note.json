@@ -1,0 +1,161 @@
+{
+ "name": "ラッソーX",
+ "tier": "E",
+ "models": {
+  "pick": [
+   "claude-haiku-5-5",
+   "medium"
+  ],
+  "tr": [
+   "claude-haiku-5-5",
+   "medium"
+  ]
+ },
+ "note": {
+  "title": "ラッソーX",
+  "lead": "",
+  "table": null,
+  "sections": [],
+  "pitfalls": [],
+  "check": []
+ },
+ "pick": {
+  "parts": [
+   {
+    "from": 1,
+    "to": 13,
+    "head": "ラストからのリアスイープ",
+    "points": [
+     [
+      4,
+      4
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      12,
+      12
+     ],
+     [
+      13,
+      13
+     ]
+    ]
+   },
+   {
+    "from": 17,
+    "to": 39,
+    "head": "ラストスイープの掛け方",
+    "points": [
+     [
+      20,
+      20
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      31,
+      32
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      37,
+      37
+     ]
+    ]
+   },
+   {
+    "from": 43,
+    "to": 50,
+    "head": "相手の袖口の持ち方",
+    "points": [
+     [
+      44,
+      45
+     ],
+     [
+      46,
+      46
+     ],
+     [
+      48,
+      48
+     ],
+     [
+      50,
+      50
+     ]
+    ]
+   }
+  ]
+ },
+ "log": [
+  {
+   "step": "選ぶ",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 10.16,
+   "in": 2416,
+   "out": 2359,
+   "cost": 0.0014211,
+   "err": ""
+  },
+  {
+   "step": "訳す3",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 6.75,
+   "in": 1099,
+   "out": 1559,
+   "cost": 0.0008893999999999999,
+   "err": ""
+  },
+  {
+   "step": "訳す1",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 9.05,
+   "in": 1379,
+   "out": 2192,
+   "cost": 0.0012339,
+   "err": ""
+  },
+  {
+   "step": "訳す2",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 10.53,
+   "in": 1466,
+   "out": 2630,
+   "cost": 0.0014616,
+   "err": ""
+  }
+ ],
+ "stats": {
+  "tier": "E",
+  "sec": 21,
+  "cost": 0.005006,
+  "inTok": 6360,
+  "outTok": 8740,
+  "nSents": 51,
+  "nParts": 0,
+  "nPoints": 0,
+  "steps": [
+   {
+    "step": "選ぶ",
+    "sec": 10
+   },
+   {
+    "step": "訳す",
+    "sec": 11
+   }
+  ]
+ }
+}

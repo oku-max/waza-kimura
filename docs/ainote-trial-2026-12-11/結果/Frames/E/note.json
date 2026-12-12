@@ -1,0 +1,197 @@
+{
+ "name": "Frames",
+ "tier": "E",
+ "models": {
+  "pick": [
+   "claude-haiku-5-5",
+   "medium"
+  ],
+  "tr": [
+   "claude-haiku-5-5",
+   "medium"
+  ]
+ },
+ "note": {
+  "title": "Frames",
+  "lead": "",
+  "table": null,
+  "sections": [
+   {
+    "name": "フレームの目的",
+    "body": "・つまり、フレームの目的は多くの場合、それの周りを動けるようにして、より多くの距離を作り、次のフレームを組むことである。（0:08）\n・フレームを1つ持っているとき、多くの場合、スペースを作って別のフレームを取り、またスペースを作って別のフレームを取り、その上にさらに構造を組み始めて、相手との良い距離を得るまで続けることができる。（0:24）",
+    "clips": [
+     [
+      "0:01",
+      "0:39",
+      "フレームの目的"
+     ]
+    ],
+    "points": [
+     {
+      "t": "0:08",
+      "e": "0:20",
+      "ja": "つまり、フレームの目的は多くの場合、それの周りを動けるようにして、より多くの距離を作り、次のフレームを組むことである。",
+      "src": "So really, the purpose of a frame is often to allow you to move around it and make more distance and build your next frame."
+     },
+     {
+      "t": "0:24",
+      "e": "0:39",
+      "ja": "フレームを1つ持っているとき、多くの場合、スペースを作って別のフレームを取り、またスペースを作って別のフレームを取り、その上にさらに構造を組み始めて、相手との良い距離を得るまで続けることができる。",
+      "src": "So when you've got one frame, you can often make space, get another frame, make space, get another frame, and start to build more structure on top of that until you've got good distance on your opponent."
+     }
+    ],
+    "err": ""
+   }
+  ],
+  "pitfalls": [],
+  "check": []
+ },
+ "pick": {
+  "parts": [
+   {
+    "from": 1,
+    "to": 5,
+    "head": "フレームの目的",
+    "points": [
+     [
+      3,
+      3
+     ],
+     [
+      5,
+      5
+     ]
+    ]
+   },
+   {
+    "from": 6,
+    "to": 14,
+    "head": "両肩へのフレーム",
+    "points": [
+     [
+      6,
+      7
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      13,
+      14
+     ]
+    ]
+   },
+   {
+    "from": 15,
+    "to": 40,
+    "head": "脚でのフレームの置き方",
+    "points": [
+     [
+      19,
+      20
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      38,
+      38
+     ]
+    ]
+   },
+   {
+    "from": 41,
+    "to": 53,
+    "head": "先回りして作るフレーム",
+    "points": [
+     [
+      44,
+      44
+     ],
+     [
+      48,
+      48
+     ],
+     [
+      51,
+      52
+     ]
+    ]
+   }
+  ]
+ },
+ "log": [
+  {
+   "step": "選ぶ",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 11.5,
+   "in": 2892,
+   "out": 2637,
+   "cost": 0.0016077,
+   "err": ""
+  },
+  {
+   "step": "訳す1",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 7.51,
+   "in": 1227,
+   "out": 1622,
+   "cost": 0.0009337000000000001,
+   "err": ""
+  },
+  {
+   "step": "訳す3",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 8.32,
+   "in": 1421,
+   "out": 1800,
+   "cost": 0.0010421,
+   "err": ""
+  },
+  {
+   "step": "訳す4",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 8.4,
+   "in": 1315,
+   "out": 1840,
+   "cost": 0.0010515,
+   "err": ""
+  },
+  {
+   "step": "訳す2",
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "sec": 11.73,
+   "in": 1613,
+   "out": 2627,
+   "cost": 0.0014747999999999999,
+   "err": ""
+  }
+ ],
+ "stats": {
+  "tier": "E",
+  "sec": 23,
+  "cost": 0.0061098,
+  "inTok": 8468,
+  "outTok": 10526,
+  "nSents": 53,
+  "nParts": 1,
+  "nPoints": 2,
+  "steps": [
+   {
+    "step": "選ぶ",
+    "sec": 12
+   },
+   {
+    "step": "訳す",
+    "sec": 12
+   }
+  ]
+ }
+}
