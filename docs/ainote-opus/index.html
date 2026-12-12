@@ -110,7 +110,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 <section id="pick" class="card" hidden>
   <div class="hd"><b>範囲</b><small>選んだ範囲の字幕（1行ごとの時刻つき）と講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-opus.txt）に入れて Opus に頼みます。範囲ごとに1回・1つの解説になります。</small></div>
   <div class="sc" id="pickSc"></div>
-  <div class="ft"><span id="sum" class="sum"></span><button id="go" class="btn go" type="button" disabled>解説を作る</button></div>
+  <div class="ft"><span id="sum" class="sum"></span><button id="trial" class="btn" type="button" disabled title="計測用">試し</button><button id="go" class="btn go" type="button" disabled>解説を作る</button></div>
 </section>
 
 <section id="busy" hidden></section>
@@ -239,7 +239,7 @@ function draw() {
   if (!okTpl()) {
     $('pick').hidden = false;
     $('pickSc').innerHTML = `<div class="all"><span style="color:var(--red)">頼み方の文がありません。</span><small>WAZA を再読み込みしてから、動画パネルの ⚙ → AI →「解説ノート（Opus）」でもう一度送ってください（前の版の WAZA から送ったファイル・SRT を貼ったものには入っていません）。</small></div>`;
-    $('sum').innerHTML = ''; $('go').disabled = true; return;
+    $('sum').innerHTML = ''; $('go').disabled = true; $('trial').disabled = true; return;
   }
   const d = D(), arr = mode === 'div' ? d.divs : d.bms;
   const list = mode === 'time'
@@ -260,6 +260,7 @@ function sumDraw() {
   $('sum').innerHTML = rs.length ? (rs.length === 1 ? `<span>${esc(mode === 'all' ? '動画全体' : rs[0].label)}</span>` : `<span>${rs.length}個の範囲</span><small>範囲ごとに1回ずつ Opus を使います</small>`)
     + (big ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超える範囲があります。</small>' : '') : '<span>範囲を選んでください</span>';
   $('go').disabled = !rs.length || busy || big;
+  const tl = trialList(); $('trial').disabled = busy || tl.length < 2 || big; $('trial').title = tl.length ? `計測用: つないだ範囲 ${tl.filter(r => r.tag === 'つないだ範囲').length}回 → 1つずつ ${tl.filter(r => r.tag === '1つずつ').length}回（WAZA へは送りません）` : '仕切りかブックマークを2つ以上選ぶと押せます';
 }
 $('pickSc').addEventListener('click', e => {
   const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
@@ -304,7 +305,7 @@ let sample = null, busy = false, ctl = null, notes = [];
 const mlog = [];
 function mlogAdd(r, t0, first, o) {
   const end = r.b != null ? r.b : (Number(P && P.dur) || null);
-  mlog.push({ label: r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
+  mlog.push({ label: (r.tag ? r.tag + '：' : '') + r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
     first: first ? Math.round((first - t0) / 1000) : null, sec: Math.round((Date.now() - t0) / 1000), ...o });
   mlogDraw();
 }
@@ -318,16 +319,28 @@ function mlogDraw() {
     + `</tbody></table>`;
 }
 claude.use('sample').then(s => { sample = s; });
-$('go').addEventListener('click', async () => {
-  const rs = picked(); if (!P || busy || !rs.length) return;
+$('go').addEventListener('click', () => { const rs = picked(); if (rs.length) runRanges(rs, {}); });
+// 試し（計測用）: 選んだ範囲をつないだもの（「解説を作る」と同じ）を1回ずつ → 選んだものを1つずつ。
+// 頼み方・モデル・考える量は「解説を作る」と同じ。途中で切れても次へ進む（止まるのは「やめる」を押したときだけ）。
+// できた解説は WAZA へ自動では送らない（メモに試しの解説がたまらないように）。送りたいものは解説の下のボタンで送る
+function trialList() {
+  if (mode !== 'div' && mode !== 'bm') return [];
+  const d = D(), arr = mode === 'div' ? d.divs : d.bms, ks = [...sel[mode]].filter(k => arr[k]).sort((a, b) => a - b);
+  if (ks.length < 2) return [];
+  return [...rangesOf(arr, sel[mode], d.dur).map(r => Object.assign({}, r, { tag: 'つないだ範囲' })), ...ks.map(k => Object.assign(rangesOf(arr, new Set([k]), d.dur)[0], { tag: '1つずつ' }))];
+}
+$('trial').addEventListener('click', () => { const rs = trialList(); if (rs.length) runRanges(rs, { trial: true }); });
+async function runRanges(rs, opt) {
+  if (!P || busy || !rs.length) return;
   if (!sample) { busyShow(`<b>このページからは Claude に頼めません（claude.ai で開いてください）。</b>`); return; }
   const tpl = P.prompt, tplSha = await sha(tpl);
-  busy = true; $('go').disabled = true; notes = []; $('out').hidden = true;
+  busy = true; $('go').disabled = true; $('trial').disabled = true; notes = []; $('out').hidden = true;
+  if (opt.trial) { mlog.length = 0; mlogDraw(); }
   ctl = new AbortController();
   let stopMsg = '';
   // 範囲ごとに1回（範囲の中は区切らない・段を分けない）。失敗しても自動で頼み直さない
   for (let i = 0; i < rs.length && !stopMsg; i++) {
-    const r = rs[i], lab = rs.length > 1 ? `（${i + 1}/${rs.length}）${r.label}` : r.label, text = prompt(r), t0 = Date.now();
+    const r = rs[i], lab = (opt.trial ? '試し ' : '') + (rs.length > 1 ? `（${i + 1}/${rs.length}）${r.tag ? r.tag + '：' : ''}${r.label}` : r.label), text = prompt(r), t0 = Date.now();
     // 失敗したときに何が起きたかを出すための記録（表示だけ・動き方は変えない）: 届いた文字数・書き始めた時刻
     let got = 0, first = 0;
     const why = (extra) => { const sec = Math.round((Date.now() - t0) / 1000); return `経過 ${sec}秒・届いていた文字 ${extra && extra.chars != null ? extra.chars : got}文字・書き始め ${first ? Math.round((first - t0) / 1000) + '秒後' : '書き始める前'}・渡した文 ${text.length}文字${extra && extra.kind ? '・エラーの種類 ' + extra.kind : ''}${extra && extra.msg ? '（' + extra.msg + '）' : ''}${extra && extra.trunc != null ? '・途中で切れた印 ' + (extra.trunc ? 'あり' : 'なし') : ''}`; };
@@ -347,7 +360,7 @@ $('go').addEventListener('click', async () => {
         it.first = first ? Math.round((first - t0) / 1000) : null;
         mlogAdd(r, t0, first, { ok: true, chars: res.text.length, trunc: !!res.truncated });
         notes.push(it); render();
-        it.sent = await sendToWaza(it);
+        if (!opt.trial) it.sent = await sendToWaza(it); else it.trialSend = true;
       }
       render();
     } catch (e) {
@@ -357,15 +370,15 @@ $('go').addEventListener('click', async () => {
       mlogAdd(r, t0, first, { ok: false, chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: ctl.signal.aborted ? 'やめた' : (c || '不明'), msg: e && e.message ? String(e.message).slice(0, 120) : '' });
       if (ctl.signal.aborted) stopMsg = 'やめました。';
       else if (c === 'not_granted') stopMsg = 'Claude に頼む許可がありません。';
-      else if (c === 'rate_limited') stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。（' + info + '）';
+      else if (c === 'rate_limited' && !opt.trial) stopMsg = 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。（' + info + '）';
       else { notes.push({ r, err: (c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。' : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。') + 'この範囲だけ、あとでもう一度作ってください。', info, raw: e && typeof e.text === 'string' ? e.text : '' }); render(); }
     }
   }
   busy = false; sumDraw();
   const failed = notes.filter(x => x.err).length;
-  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>` : '');
-  render();
-});
+  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : opt.trial ? `<b>試しが終わりました（${rs.length}回）。上の「計測の記録」にまとめています。</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>` : '');
+  render(); if (opt.trial) { const el = $('mlog'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
+}
 // 作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
 // WAZA は動画パネルを開いたとき・画面に戻ったときにこれを探し、その動画のメモの最後にブロックとして足す（今のメモは消さない）
 const safeId = x => String(x || '').replace(/[^\w-]/g, '_').slice(0, 120);
@@ -413,9 +426,10 @@ function render() {
   $('out').hidden = false;
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><button id="cpj" class="btn" type="button">JSON をコピー</button><span class="fz"><button id="fzm" class="btn" type="button" aria-label="文字を小さく">A−</button><b id="fzv"></b><button id="fzp" class="btn" type="button" aria-label="文字を大きく">A＋</button></span><p id="cpMsg" class="msg"></p></div><div class="an">`
     + notes.map(x => `<div class="an-part"><div class="an-part-h"><b>${esc(x.r.label)}</b>${x.r.label !== '動画全体' ? `<em>${fmt(x.r.a)}–${x.r.b != null ? fmt(x.r.b) : '最後'}</em>` : ''}</div>`
-      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.first != null ? '書き始め ' + x.first + '秒後・' : ''}全体 ${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
+      + (x.note ? noteHTML(x.note) + `<div class="an-ft">モデル ${esc(x.model)}・考える量 high・${x.first != null ? '書き始め ' + x.first + '秒後・' : ''}全体 ${x.sec}秒・渡した文 ${x.inChars}文字・返事 ${x.outChars}文字・料金は Claude のプランの使用量に含まれます（1回ごとのトークン数・料金はページから分かりません）${x.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${x.trialSend ? `・<button class="btn" type="button" data-send="${notes.indexOf(x)}">この解説を WAZA へ送る</button>` : ''}${x.sent ? (x.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（動画パネルを開く・WAZA に戻るとメモの最後に入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(x.sent.why)}）</b>`) : ''}</div>`
         : `<div class="an-ng"><b>作れませんでした</b>${esc(x.err)}${x.info ? `<div class="an-why-fail">${esc(x.info)}</div>` : ''}</div>${x.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(x.raw)}</textarea></details>` : ''}`) + `</div>`).join('') + `</div>`;
   $('cp').onclick = () => copy(plainAll());
+  $('out').querySelectorAll('[data-send]').forEach(b => b.onclick = async () => { const x = notes[+b.dataset.send]; if (!x || x.sent) return; b.disabled = true; x.trialSend = false; x.sent = await sendToWaza(x); render(); });
   $('cpj').onclick = () => copy(JSON.stringify({ video: P && { vid: P.vid, title: P.title }, notes: notes.map(x => ({ note: x.note, model: x.model, sec: x.sec, err: x.err })) }, null, 1));
   $('fzm').onclick = () => fzStep(-1); $('fzp').onclick = () => fzStep(1); fzApply();
 }

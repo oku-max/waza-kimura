@@ -90,10 +90,10 @@ const NOTE = {
   unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
-const runPage = async ({ packText, resp, act, fail }) => {
+const runPage = async ({ packText, resp, act, fail, failAt, btn }) => {
   const p2 = await ctx.newPage();
   p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
-  await p2.addInitScript(({ packText, resp, fail }) => {
+  await p2.addInitScript(({ packText, resp, fail, failAt }) => {
     window.__calls = []; window.__made = [];
     const mcp = { callTool: async (srv, tool, args) => {
       if (tool === 'search_files') return { payload: { files: [{ id: 'Q1' }] } };
@@ -103,17 +103,19 @@ const runPage = async ({ packText, resp, act, fail }) => {
     } };
     const sample = async (input, opts) => { window.__calls.push({ input, opts: { model: opts.model, effort: opts.effort, modelTier: opts.modelTier, cache: opts.cache } });
       opts.onText && opts.onText({ text: resp, delta: resp });
+      if (failAt && window.__calls.length === failAt) throw { code: 'upstream_error', message: 'the connection was lost — try again', text: '' };
       if (fail) { await new Promise(r => setTimeout(r, 1100)); throw { code: fail, message: 'the connection was lost — try again', text: resp }; }
       return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
-  }, { packText, resp, fail });
+  }, { packText, resp, fail, failAt: failAt || 0 });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
   await p2.waitForFunction(() => document.getElementById('pickSc').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
   if (act) { await act(p2); await p2.waitForTimeout(100); }
   await p2.waitForSelector('#go:not([disabled])', { timeout: 3000 }).catch(() => {});
-  const goOk = await p2.evaluate(() => !document.getElementById('go').disabled);
-  if (goOk) { await p2.click('#go'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(300); }
-  const out = await p2.evaluate(() => ({ calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, mlog: document.getElementById('mlog').textContent, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
+  const B = btn || 'go';
+  const goOk = await p2.evaluate(B => !document.getElementById(B).disabled, B);
+  if (goOk) { await p2.click('#' + B); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(300); }
+  const out = await p2.evaluate(() => ({ calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, mlog: document.getElementById('mlog').textContent, html2: document.getElementById('out').innerHTML, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
   await p2.close(); return { goOk, ...out };
 };
 // 差し込みを外すと、ファイルと1文字も違わないか（差し込んだ中身そのものは比べない）
@@ -152,6 +154,15 @@ ck('⑭ 失敗したら「経過 N秒・届いていた文字 N文字・書き�
 ck('⑭ 計測の記録（表示だけ）: 範囲・長さ・書き始めるまで・全体・結果・料金の表に1行（失敗も）',
   /計測の記録/.test(fl.mlog) && /動画全体0:00–最後/.test(fl.mlog) && /3\.9分/.test(fl.mlog) && /0秒/.test(fl.mlog) && /届いた文字 12文字・upstream_error/.test(fl.mlog) && /ページから分からない/.test(fl.mlog), fl.mlog);
 ck('⑭ できたときも計測の記録に1行・解説の下に「書き始め N秒後・全体 N秒」', /できた・返事 \d+文字/.test(a.mlog) && /書き始め \d+秒後・全体 \d+秒/.test(a.out), a.mlog);
+// 試し: 選んだものをつないだ範囲で1回 → 1つずつ。途中で切れても次へ・WAZA へは送らない・計測の表にまとめる
+const tr = await runPage({ packText: JSON.stringify(packR), resp: RESP_BROKEN, btn: 'trial', failAt: 2, act: async p => {
+  await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); await p.check('#pickSc input[data-k="1"]'); } });
+const trRows = (tr.mlog.match(/(できた|切れた／失敗)/g) || []);
+ck('試し: 1回押すと つないだ範囲1回 → 1つずつ2回（計3回）・文は「解説を作る」と同じ・2回目が切れても3回目へ進む・計測の表に3行・WAZA へは送らない',
+  tr.goOk && tr.calls.length === 3 && tr.made.length === 0 && trRows.length === 3 && trRows[1] === '切れた／失敗' && /つないだ範囲：/.test(tr.mlog) && /1つずつ：/.test(tr.mlog)
+  && tr.calls.every(c => c.opts.model === 'claude-opus-5-5' && c.opts.effort === 'high') && tr.calls[0].input.length > tr.calls[1].input.length && /この解説を WAZA へ送る/.test(tr.html2),
+  { n: tr.calls.length, made: tr.made.length, mlog: tr.mlog.slice(0, 400) });
+ck("試し: 仕切り・ブックマークが1つだけなら押せない", (await runPage({ packText: JSON.stringify(packR), resp: '{}', btn: 'trial', act: async p => { await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); } })).goOk === false, null);
 const noTpl = await runPage({ packText: JSON.stringify(Object.assign({}, pack, { prompt: undefined })), resp: '{}' });
 ck('② 頼み方の文が入っていない依頼では作れない（自分の文で代わりに頼まない）', !noTpl.goOk && noTpl.calls.length === 0 && /頼み方の文がありません/.test(noTpl.pick), noTpl.pick);
 const pageSrc = fs.readFileSync(path.join(ROOT, 'docs/ainote-opus/index.html'), 'utf8');
