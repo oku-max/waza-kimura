@@ -787,7 +787,7 @@ export async function bulkAiRun() {
   const estSec  = avgSec ? totalSec + avgSec * (cands.length - known.length) : 0;
   const est     = estSec ? window.wkEstimateAiCost?.(estSec) : null;
 
-  // 話されている言語（v53.280）: 日本語は ElevenLabs・英語は AssemblyAI で書き起こす（音声認識で作るときだけ使う）
+  // 話されている言語（v53.281）: 日本語は ElevenLabs・英語は AssemblyAI で書き起こす（音声認識で作るときだけ使う）
   const langRow = `
     <div style="margin-top:12px">
       <div style="font-size:11.5px;font-weight:700;margin-bottom:5px">話されている言語</div>

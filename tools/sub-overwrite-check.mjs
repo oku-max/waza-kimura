@@ -69,7 +69,7 @@ await pg.evaluate((SRT) => {
   try { const k = 'wk_subOpts'; const o = JSON.parse(localStorage.getItem(k) || '{}'); o.genEngine = 'asr'; localStorage.setItem(k, JSON.stringify(o)); } catch (_) {}
 }, SRT);
 
-// 言語のメニュー（v53.280 から2つ）: 話されている言語 → 字幕の言語。既定は「日本語」→「翻訳しない」
+// 言語のメニュー（v53.281 から2つ）: 話されている言語 → 字幕の言語。既定は「日本語」→「翻訳しない」
 const menus = [];
 const run = async (hasSub, yes, src = 'ja', to = 'orig') => {
   answer = yes; dialogs.length = 0; menus.length = 0;
@@ -94,7 +94,7 @@ ck('③ 「はい」なら書き起こしを頼み、保存のときはもう聞
 const none = await run(false, false);
 ck('④ 字幕が無い動画では聞かずに作る', dialogs.length === 0 && none.log.includes('asr-start') && none.log.includes('POST (new)') && none.r.ok, { dialogs, none });
 
-ck('⑤ 先に「話されている言語」（日本語・英語）、次に「字幕の言語」（翻訳しない・英語）を聞く（v53.280）', /話されている言語/.test(menus[0]) && /日本語/.test(menus[0]) && /英語/.test(menus[0]) && /翻訳しない（日本語のまま）/.test(menus[1]) && /英語/.test(menus[1]), menus);
+ck('⑤ 先に「話されている言語」（日本語・英語）、次に「字幕の言語」（翻訳しない・英語）を聞く（v53.281）', /話されている言語/.test(menus[0]) && /日本語/.test(menus[0]) && /英語/.test(menus[0]) && /翻訳しない（日本語のまま）/.test(menus[1]) && /英語/.test(menus[1]), menus);
 ck('⑤ 日本語なら langCode:ja と技の名前を送る（サーバーが ElevenLabs で書き起こす）', none.body && none.body.langCode === 'ja' && Array.isArray(none.body.elTerms) && none.body.elTerms.length > 0, none.body);
 const en = await run(false, false, 'en', 'ja');
 ck('⑥ 英語なら langCode:en・技の名前は送らない（サーバーが AssemblyAI で書き起こす）', en.body && en.body.langCode === 'en' && en.body.elTerms.length === 0 && /翻訳しない（英語のまま）/.test(menus[1]) && /日本語/.test(menus[1]), { body: en.body, menus });

@@ -221,7 +221,7 @@
     '🎥 実演':'🎥 Demonstration','この解説に入っていない所':'Not covered by this note','下の時間帯は、どのパートにも入っていません（言葉の少ない実演などが抜けていることがあります）。札で中身を確かめられます。':'These stretches are in no part (quiet demonstrations may have been skipped). Use the chips to check them.',
     'AI の返事が途中で切れました（':'The AI reply was cut off (','）。範囲を短くして作り直してください':'). Shorten the range and try again',
     '解説ノート（Opus）':'Study notes (Opus)','この動画の字幕とブックマークを Opus のページへ送って開きます。API は使いません。':'Sends this video’s subtitles and bookmarks to the Opus page and opens it. No API is used.','送る':'Send','解説ノート（Opus）のページへ送りました。':'Sent to the Study notes (Opus) page.','字幕をコピーしました。':'Subtitles copied.','ページを開く':'Open page',
-    // 字幕生成で話されている言語を聞く（v53.280）
+    // 字幕生成で話されている言語を聞く（v53.281）
     '話されている言語':'Spoken language','英語':'English','ElevenLabs で書き起こします':'Transcribed with ElevenLabs','AssemblyAI で書き起こします':'Transcribed with AssemblyAI',
     '翻訳しない（日本語のまま）':'No translation (keep Japanese)','翻訳しない（英語のまま）':'No translation (keep English)','話されている言語のまま字幕にする':'Subtitles in the spoken language',
     '日本語（ElevenLabs で書き起こします）':'Japanese (transcribed with ElevenLabs)','英語（AssemblyAI で書き起こします）':'English (transcribed with AssemblyAI)',
@@ -2650,7 +2650,7 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
-    // 字幕生成で ElevenLabs が失敗した（v53.280・オーナーにだけ出る）。理由は向こうの返事のまま
+    // 字幕生成で ElevenLabs が失敗した（v53.281・オーナーにだけ出る）。理由は向こうの返事のまま
     [/^ElevenLabs のクレジットが切れています。ElevenLabs の画面（サブスクリプション → 請求）でクレジットを追加してください([\s\S]*)$/, (m, r) => `ElevenLabs is out of credits. Add credits on the ElevenLabs page (Subscription → Billing)${r}`],
     [/^ElevenLabs で書き起こせませんでした：([\s\S]*)$/, (m, r) => `Could not transcribe with ElevenLabs: ${r}`],
     // ブックマークの説明（v53.199）

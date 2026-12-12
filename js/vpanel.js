@@ -4938,7 +4938,7 @@ async function _driveUploadText(token, { name, parentId, text, existingId }) {
 }
 
 // 生成言語を選ぶ小メニュー。選択で resolve、外クリック/Escで null
-// src（話されている言語）が分かっているとき（音声認識の経路・v53.280）は「翻訳しない」とほかの言語を並べる
+// src（話されている言語）が分かっているとき（音声認識の経路・v53.281）は「翻訳しない」とほかの言語を並べる
 function _subGenLangChoices(src) {
   if (src) {
     const out = [['orig', `翻訳しない（${src === 'en' ? '英語' : '日本語'}のまま）`]];
@@ -4951,7 +4951,7 @@ function _subGenLangChoices(src) {
   list.sort((a, b) => (b[0] === cur) - (a[0] === cur));
   return list;
 }
-// 話されている言語（v53.280・オーナー「字幕生成をした後にオリジナルの言語は何かっていうのと翻訳する言語は何かっていうのをユーザーに押させる」）。
+// 話されている言語（v53.281・オーナー「字幕生成をした後にオリジナルの言語は何かっていうのと翻訳する言語は何かっていうのをユーザーに押させる」）。
 // 日本語は ElevenLabs、英語は AssemblyAI で書き起こす（どちらで頼むかはサーバーがこの言語で決める）
 const _SUB_SRC_CHOICES = [['ja', '日本語'], ['en', '英語']];
 
@@ -4997,7 +4997,7 @@ function _subPopMenu(anchorEl, items, title) {
   });
 }
 
-// 話されている言語を聞く（音声認識の経路だけ・v53.280）。窓の持ち主が待っているときは窓の中に出す。
+// 話されている言語を聞く（音声認識の経路だけ・v53.281）。窓の持ち主が待っているときは窓の中に出す。
 // 答えは窓の持ち主に渡さない（持ち主に渡すのは次の「字幕の言語」）。やめたときだけ持ち主の待ちを外す
 function _askSubtitleSrcLang(anchorEl) {
   const items = _SUB_SRC_CHOICES.map(([c, l]) => ({ v: c, label: l, sub: c === 'ja' ? 'ElevenLabs で書き起こします' : 'AssemblyAI で書き起こします' }));
@@ -5369,14 +5369,14 @@ async function _asrGenerateAndSave(ctx) {
     try {
       startRes = await fetch('/api/asr-start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        // langCode は話されている言語（v53.280。ja＝ElevenLabs・en＝AssemblyAI）。聞いていない呼び方（前の一括処理）は今までどおり
+        // langCode は話されている言語（v53.281。ja＝ElevenLabs・en＝AssemblyAI）。聞いていない呼び方（前の一括処理）は今までどおり
         body: JSON.stringify({ fileId, token: gdToken, langCode: srcLang || (subLang === 'en' ? 'en' : null), title: base, plain,
                                elTerms: (srcLang ? srcLang === 'en' : subLang === 'en') ? [] : _elKeytermsOf() }),
       });
       startD = await startRes.json().catch(() => ({}));
     } finally { clearInterval(reqTick); }
     if (!startRes.ok || !startD.id) {
-      // ElevenLabs で書き起こせなかったとき（v53.280）: AssemblyAI には切り替えない。理由はオーナーにだけ出す
+      // ElevenLabs で書き起こせなかったとき（v53.281）: AssemblyAI には切り替えない。理由はオーナーにだけ出す
       // （オーナー「クレジットが切れたら俺だけに分かるようなメッセージで伝えればいい」）
       if (startD.engine === 'elevenlabs') {
         console.warn('[asr] ElevenLabs で書き起こせませんでした:', startD.error, startD.detail || '');
@@ -5572,7 +5572,7 @@ async function _vpGenSubtitleBody(id, preset) {
   if (!gdToken) return fail('Google Drive の認証が必要です。動画を一度再生してください。');
 
   const btn = null;   // ボタンは AI のメニューに移った（v53.024）。言語のメニューは AI ボタンの下
-  // 音声認識で作るときは、先に話されている言語を聞き、次に字幕の言語を聞く（v53.280）。
+  // 音声認識で作るときは、先に話されている言語を聞き、次に字幕の言語を聞く（v53.281）。
   // 日本語は ElevenLabs、英語は AssemblyAI（サーバーが srcLang で決める）
   const engine0 = (preset && preset.engine) || subOpts().genEngine || 'gemini';
   let srcLang = preset ? (preset.srcLang || null) : null;
