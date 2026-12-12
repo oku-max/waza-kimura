@@ -5265,6 +5265,21 @@ async function _asrGenerateAndSave(ctx) {
   const base   = String(meta?.name || '').replace(/\.[^.]+$/, '');
   if (!parent || !base) throw new Error('動画の保存先フォルダを取得できませんでした');
 
+  // ボタンから作るとき（一括でないとき）、頼んだ言語の字幕がもうあれば、書き起こしを頼む前に上書きしてよいか聞く
+  // （v53.279・オーナー「すでに字幕が作ってあるトラックでもう一回字幕生成をしたときは、上書きして作ってもいいかを聞いて、はいなら作り直せるように」）。
+  // 前は書き起こしが終わって保存する時に初めて聞いていた（書き起こしの料金がかかった後）。
+  // 「はい」と答えたら保存の時にもう一度は聞かない（preOk）。「いいえ」なら書き起こしを頼まない。
+  let preOk = false;
+  if (!preset) {
+    const already = await _gdFindSubtitleFiles(fileId, gdToken).catch(() => []);
+    const want0   = (subLang && subLang !== 'orig') ? subLang : '';
+    const same    = want0 ? already.find(f => f && _subLangNorm(f.lang) === _subLangNorm(want0)) : already[0];
+    if (same) {
+      if (!confirm(`「${same.name}」はすでにあります。\n上書きして作り直しますか？`)) return { ok: false, skipped: true, target: same.name };
+      preOk = true;
+    }
+  }
+
   // 一括処理で「すでに字幕があるものは飛ばす」が指定されている時は、依頼する前に判定する。
   // ASRは依頼した時点で課金されるので、保存時の重複チェックでは遅い
   // （作り直さないつもりでも毎回書き起こし代がかかってしまう）。
@@ -5388,7 +5403,7 @@ async function _asrGenerateAndSave(ctx) {
       // そうでなければ、おまけは黙って残す（確認を出さない）。
       if (preset)      { if (preset.existing !== 'replace') return { skipped: true }; }
       else if (!ask)   { return { kept: true }; }
-      else if (!confirm(`「${name}」（${_langLabel(lg)}の字幕）はすでにあります。\n上書きして作り直しますか？`)) {
+      else if (!preOk && !confirm(`「${name}」（${_langLabel(lg)}の字幕）はすでにあります。\n上書きして作り直しますか？`)) {
         return { skipped: true };
       }
     }
