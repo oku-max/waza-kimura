@@ -1938,6 +1938,12 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 /* 章の要点（v53.005）: 見出しの下に1〜3文。行（写真と説明）より先に読む */
 /* 全体の要約（v53.022）: 題のすぐ下に1〜2文 */
 .memo-sum-ov{margin:2px 0 10px;font-size:1.02em;font-weight:600;line-height:1.75;color:var(--text)}
+/* 解説ノート（Opus）の本文（v53.267）: 1〜2文ずつの段落・小さな見出し（なぜ・要点…）・区間のくり返しの札 */
+.memo-sum-tx{margin:2px 0 9px;line-height:1.8}
+.memo-sum-lb{margin:12px 0 3px;font-size:.78em;font-weight:800;color:var(--text3);letter-spacing:.04em}
+.memo-sum-ch+.memo-sum-lb,.memo-sum-ch+.memo-sum-tx{margin-top:6px}
+.ts-link.ts-loop{color:#1d7a4a;background:#e3f5ea;border-color:#9bd3b2}
+body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-color:rgba(127,214,163,.4)}
 .memo-sum-pt{margin:4px 0 8px;padding:6px 10px;border-left:3px solid var(--text);background:var(--surface);border-radius:0 6px 6px 0;font-weight:600;line-height:1.7}
 /* くわしく（v53.001・js/vp-sum-range.js の さらにくわしく）: 一段下げる。data-lv はメモの中身（保存される） */
 .memo-sum-dh{font-size:.95em;font-weight:800;color:var(--accent);line-height:1.45;margin:8px 0 3px}

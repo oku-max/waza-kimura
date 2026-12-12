@@ -110,7 +110,7 @@
       if (cls(e, 'memo-sum-t') || cls(e, 'memo-sum-ov')) { cur = -1; fromHead = false; continue; }   // 要約の題・全体の要約
       const s = secOf(line);
       if (cls(e, 'memo-sum-ch')) { cur = s != null ? bmAt(s) : -1; fromHead = cur >= 0; continue; }   // 見出し＝ブックマーク名（出さない）
-      const inSum = cls(e, 'memo-sum-it') || cls(e, 'memo-sum-dh') || cls(e, 'memo-sum-pt');
+      const inSum = cls(e, 'memo-sum-it') || cls(e, 'memo-sum-dh') || cls(e, 'memo-sum-pt') || cls(e, 'memo-sum-tx');
       if (inSum && fromHead) { push(cur, htmlOf(line)); continue; }       // 見出しの下は、その見出しのブックマークへ
       if (s != null) { cur = bmAt(s); fromHead = false; push(cur, htmlOf(line)); continue; }
       if (inSum && cur >= 0) { push(cur, htmlOf(line)); continue; }       // 時刻の無い要点・くわしくの見出しは前の行と同じ所へ

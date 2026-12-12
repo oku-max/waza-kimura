@@ -164,6 +164,45 @@ const op4 = await pg.evaluate(async id => {
     v.memo = '元のメモ\n[0:30] 2行目';
     const r3 = await window.vpOpusNoteImport(id);
     res.b = { r3, keep: /^元のメモ<br>/.test(v.memo) && /data-sec="30"/.test(v.memo) && /2行目/.test(v.memo), n: (v.memo.match(/data-opus="R1"/g) || []).length };
+    res.a.loop = /class="ts-link ts-loop"[^>]*data-sec="36" data-end="45"/.test(v.memo) && /data-sec="116" data-end="122"/.test(v.memo)
+      && /class="memo-sum-t" data-opus="R1"/.test(v.memo) && /class="memo-sum-ch"/.test(v.memo) && /class="memo-sum-lb">なぜ/.test(v.memo);
+    // 区間の札を押すとその区間をくり返す・もう一度で止まる
+    { const K = window._vpDrillKit; K.loopStop?.(); const a = el && el.querySelector('a.ts-loop[data-sec="36"]');
+      a?.click(); const s1 = K.loopState(); a?.click(); const s2 = K.loopState(); res.a.click = { s1, s2, ok: !!a && s1.on && s1.a === 36 && s1.b === 45 && !s2.on }; }
+    // 長い段落は1〜2文ずつに分ける・文の中の「1:17〜1:28」もくり返しの札
+    { const h = window._vpOpusKit.html({ a: 0, b: 60, note: { title: 'T', sections: [{ name: 'N', why: '一文目です。二文目です（0:40〜0:52）。三文目です。四文目です。' }] } }, 'Z');
+      const d = document.createElement('div'); d.innerHTML = h; const tx = [...d.querySelectorAll('.memo-sum-tx')].map(x => x.textContent);
+      res.a.para = { tx, ok: tx.length === 2 && /0:40–0:52/.test(tx[0]) && !!d.querySelector('a.ts-loop[data-sec="40"][data-end="52"]') }; }
+    // D) v53.266 の形で入っている解説（作ったときのまま）は新しい形に置き換える。前のメモはそのまま
+    { const item = { a: 36, b: 120, label: '両肩', note };
+      const v1 = window._vpOpusKit.htmlV1(item, 'R1');
+      v.memo = orig + v1; if (el) el.innerHTML = v.memo;
+      const r5 = await window.vpOpusNoteImport(id);
+      res.d = { r5, keep: v.memo.startsWith(orig), gone: !/memo-opus-h/.test(v.memo), now: (v.memo.match(/class="memo-sum-t" data-opus="R1"/g) || []).length === 1 && /ts-loop/.test(v.memo),
+        el: !!el && !el.querySelector('.memo-opus-h') && !!el.querySelector('.memo-sum-t') };
+      // E) 手で直してあれば置き換えない（メモは1文字も変えない）
+      const v1e = v1.replace('片方だけだと回られる。', '片方だけだと回られる。自分で書き足した');
+      v.memo = orig + v1e; if (el) el.innerHTML = v.memo;
+      const r6 = await window.vpOpusNoteImport(id);
+      res.e = { r6, same: v.memo === orig + v1e }; }
+    // F) Drive の動画は、各パートの写真を選んで（v53.228 の決まり）スナップショットに保存し、見出しのすぐ下に入れる
+    { const pt0 = v.pt, nk = window._vpNoteKit.gdVideo, pk = window._wkAiNoteKit.pickShot, sa = window.snapAddBlob, shots = [], snaps = [];
+      v.pt = 'gdrive'; v.memo = orig; if (el) el.innerHTML = orig;
+      window._vpNoteKit.gdVideo = async () => ({ duration: 300, pause() {}, removeAttribute() {}, load() {}, remove() {} });
+      window._wkAiNoteKit.pickShot = async (vel, t0, dur, s) => { shots.push([t0, s.name, s.steps.length]); const c = document.createElement('canvas'); c.width = 96; c.height = 54; c.getContext('2d').fillRect(0, 0, 96, 54); return { t: t0 + 2, by: 'ai', canvas: c }; };
+      window.snapAddBlob = async (vid, blob, t) => { snaps.push([vid, t, blob?.type]); return 'S' + snaps.length; };
+      const note2 = Object.assign({}, note, { sections: [Object.assign({}, note.sections[0], { shot: '0:40' })] });
+      const pack2 = JSON.stringify({ kind: 'waza-ainote-result', v: 1, vid: id, title: 't', items: [{ a: 36, b: 120, label: '両肩', note: note2 }] });
+      const f0 = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+        if (/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [{ id: 'R9', name: 'WAZA_解説ノート結果_' + id + '_9.json' }] }), { status: 200 });
+        if (/files\/R9\?alt=media/.test(u)) return new Response(pack2, { status: 200 });
+        if (/files\/R9\?fields/.test(u)) return new Response('{}', { status: 200 });
+        return f0(u, o); };
+      try { const r7 = await window.vpOpusNoteImport(id); const d = document.createElement('div'); d.innerHTML = v.memo;
+        const ch = d.querySelector('.memo-sum-ch'), nx = ch && ch.nextElementSibling, img = nx && nx.querySelector('img.snap-ref');
+        res.f = { r7, shots, snaps, ok: r7.added === 1 && shots.length === 1 && shots[0][0] === 40 && snaps.length === 1 && snaps[0][1] === 42 && snaps[0][2] === 'image/jpeg'
+          && !!img && img.dataset.snapId === 'S1' && img.dataset.sec === '42' && /^data:image\/jpeg/.test(img.getAttribute('src')) && v.memo.startsWith(orig) };
+      } finally { window.fetch = f0; v.pt = pt0; window._vpNoteKit.gdVideo = nk; window._wkAiNoteKit.pickShot = pk; window.snapAddBlob = sa; } }
     // C) メモに入力中は入れない
     v.memo = 'X'; if (el) { el.innerHTML = 'X'; el.focus(); }
     const r4 = await window.vpOpusNoteImport(id);
@@ -176,6 +215,12 @@ const op4 = await pg.evaluate(async id => {
 }, ID);
 ck('③ 解説ノート（Opus）の結果: 元のメモの最後に足す（元のメモは1文字も変えない）・時刻はリンク・ほかの動画の分は入れない・同じファイルは二度入れない・取り込んだら名前の頭に「取込済_」（v53.266）',
   op4.a.r1.added === 1 && op4.a.r2.added === 0 && op4.a.keep && op4.a.n === 1 && !op4.a.other && op4.a.ts && op4.a.txt && op4.a.el && op4.calls.includes('rename 取込済_WAZA_解説ノート結果_' + ID + '_1.json'), op4);
+ck('③ 解説ノート（Opus）の結果: 前の要約と同じ部品（題・番号の見出し・小見出し）で入り、区間のある行は「↻ はじめ–おわり」のくり返しの札（v53.267）', op4.a.loop, op4.a);
+ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押すと止まる（v53.267）', op4.a.click?.ok, op4.a.click);
+ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
+ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
+ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);
+ck('③ 解説ノート（Opus）の結果: Drive の動画は、パートごとに写真を選んでスナップショットに保存し、見出しのすぐ下に入れる（v53.267）', op4.f.ok, op4.f);
 ck('③ 解説ノート（Opus）の結果: プレーンテキストのメモも元の文と時刻のリンクを残して最後に足す（v53.266）', op4.b.r3.added === 1 && op4.b.keep && op4.b.n === 1, op4.b);
 ck('③ 解説ノート（Opus）の結果: メモに入力中は入れない（v53.266）', op4.c.r4.skipped && op4.c.memo === 'X', op4.c);
 

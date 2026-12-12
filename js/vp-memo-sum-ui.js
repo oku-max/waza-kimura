@@ -40,7 +40,7 @@
 
   const kind = e => e.classList.contains('memo-sum-t') ? 'T' : e.classList.contains('memo-sum-ch') ? 'C'
     : e.classList.contains('memo-sum-dh') ? 'D' : e.classList.contains('memo-sum-it') ? 'I'
-    : (e.classList.contains('memo-sum-pt') || e.classList.contains('memo-sum-ov')) ? 'P' : 'O';   // ov＝全体の要約（題の下・v53.022）。題と一緒に開閉   // P＝章の要点（見出しの下の1〜3文・v53.005）。見出しと一緒に開閉する
+    : (e.classList.contains('memo-sum-pt') || e.classList.contains('memo-sum-ov') || e.classList.contains('memo-sum-tx') || e.classList.contains('memo-sum-lb')) ? 'P' : 'O';   // ov＝全体の要約（題の下・v53.022）。題と一緒に開閉   // P＝章の要点（見出しの下の1〜3文・v53.005）。見出しと一緒に開閉する
   const lvOf = e => Number(e.dataset?.lv) || 0;
   const isHead = k => k === 'T' || k === 'C' || k === 'D';
   const defOpen = k => k === 'T';   // 題は開いている・見出しは閉じている（オーナー決定 ③）
@@ -77,6 +77,7 @@
       css += `${sel}(${i + 1})::before{content:'▸'}`;
       const cnt = n ? (window.WK_LANG?.() === 'en' ? `${n} items` : `${n}件`) : '';
       css += `${sel}(${i + 1})::after{content:'${cnt}${k === 'C' ? '　⋯' : ''}'}`;
+      if (cnt) css += `${sel}(${i + 1}){padding-right:${k === 'C' ? 74 : 48}px}`;   // 件数が長い見出しの文字に重ならないように（v53.267）
     });
     // ── 仕切り: 要約ごとに、ブックマークの見出しを今の仕切りでまとめる ──
     const v = videoOf(), D = dividers(v), dur = durOf(v), bars = [], indent = new Map();

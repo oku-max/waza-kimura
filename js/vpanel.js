@@ -8687,6 +8687,16 @@ function _bindTsLinks(container) {
     const sec = parseInt(el.dataset.sec);
     if (isNaN(sec)) return;
     el.contentEditable = 'false';
+    // 区間の札（data-end つき・v53.267 解説ノート（Opus））: その区間をくり返す。もう一度押すと止まる
+    const end = parseFloat(el.dataset.end);
+    if (!isNaN(end) && end > sec) {
+      _tapWithoutFocus(el, () => {
+        const K = window._vpDrillKit, ls = K?.loopState?.() || {};
+        if (ls.on && Math.abs(ls.a - sec) < 0.5 && Math.abs(ls.b - end) < 0.5) K.loopStop?.();
+        else if (K?.loop) { K.loop(sec, end); K.play?.(); } else _seekTo(sec);
+      });
+      return;
+    }
     _tapWithoutFocus(el, () => _seekTo(sec));
   });
   // スナップショットサムネ → クリックで既存ライトボックス（フル画質）
@@ -10114,8 +10124,69 @@ const OPUS_RESULT_PREFIX = 'WAZA_解説ノート結果_';
 const _opusBusy = new Set();
 const _opusKey = id => String(id || '').replace(/[^\w-]/g, '_').slice(0, 120);
 function _opusSec(x) { const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/); return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; }
-// 解説（ページが返す形: title・lead・map・sections[{type,name,trig,why,steps,points,ng,check,…}]）→ メモに足す HTML
-function _opusMemoHtml(item, fid) {
+// 文の中の時刻を押せるようにする。「1:17〜1:28」のような区間はくり返しの札（↻）、1つだけの時刻は飛ぶ（▶）
+function _opusLoopHtml(a, b) {
+  return `<a class="ts-link ts-loop" contenteditable="false" data-sec="${a}" data-end="${b}">↻ ${_fmtSec(a)}–${_fmtSec(b)}</a>`;
+}
+function _opusInline(s) {
+  const e = String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return e.replace(/(\d{1,2}:\d{2})(?!\d)(?:\s*[〜~～–—-]\s*(\d{1,2}:\d{2})(?!\d))?/g, (m, x, y) => {
+    const a = _opusSec(x), b = y ? _opusSec(y) : null;
+    if (a == null) return m;
+    return b != null && b > a ? _opusLoopHtml(a, b) : _tsLinkHtml(a, _fmtSec(a));
+  });
+}
+// 長い段落を、1〜2文ずつの短い段落に分ける（文の区切り＝。！？）
+function _opusParas(s) {
+  const sent = String(s == null ? '' : s).split(/(?<=[。！？])/).map(x => x.trim()).filter(Boolean);
+  const out = []; let cur = '', n = 0;
+  sent.forEach(x => { if (cur && (n >= 2 || (cur + x).length > 90)) { out.push(cur); cur = ''; n = 0; } cur += x; n++; });
+  if (cur) out.push(cur);
+  return out;
+}
+// 解説（ページが返す形: title・lead・map・sections[{type,name,trig,why,steps,points,ng,check,…}]）→ メモに足す HTML（v53.267）
+// 見た目は前の ✨要約 と同じ部品（.memo-sum-*）: 題・全体の説明・番号つきの見出し（最初は閉じている・▾ で開閉）・行（右の ⋯）。
+// 手順・要点・よくある失敗の行の頭は、その区間のくり返しの札（↻ はじめ–おわり）。終わりが無ければ ▶ 時刻。
+// photos[i] = { snapId, t, thumb } … そのパートの場面写真（Drive の動画だけ・v53.228 と同じ選び方）
+function _opusMemoHtml(item, fid, photos) {
+  const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const n = item && item.note || {}; const L = [];
+  const head = (a, b) => { const x = _opusSec(a), y = _opusSec(b); return x == null ? '' : (y != null && y > x ? _opusLoopHtml(x, y) : _tsLinkHtml(x, _fmtSec(x))) + '&nbsp;'; };
+  const row = (x, pre) => Array.isArray(x) ? `<div class="memo-sum-it">${head(x[1], x[2])}${pre || ''}${_opusInline(x[0])}</div>`
+    : x && typeof x === 'object' ? `<div class="memo-sum-it">${head(x.t, x.e)}${pre || ''}${_opusInline(x.text)}</div>`
+    : x ? `<div class="memo-sum-it">${pre || ''}${_opusInline(x)}</div>` : '';
+  const lb = s => `<div class="memo-sum-lb">${e(s)}</div>`;
+  const paras = s => _opusParas(s).map(p => `<div class="memo-sum-tx">${_opusInline(p)}</div>`).join('');
+  const TY = { theory: '理論', procedure: '手順', live: '実戦', drill: 'ドリル' };
+  const rg = [item.a != null && item.b != null ? `${_fmtSec(item.a)}–${_fmtSec(item.b)}` : '', item.label || '', 'Opus'].filter(Boolean).join(' · ');
+  L.push(`<div class="memo-sum-t" data-opus="${e(fid)}">📘 ${e(n.title || '解説（Opus）')}<span class="memo-sum-rg">${e(rg)}</span></div>`);
+  if (n.lead) L.push(`<div class="memo-sum-ov">${_opusInline(n.lead)}</div>`);
+  const S = Array.isArray(n.sections) ? n.sections : [];
+  if (n.map && S.some(x => x && x.trig)) S.forEach((x, i) => x && x.trig && L.push(`<div class="memo-sum-tx">${_opusInline(x.trig)} → ${i + 1}. ${e(x.name)}</div>`));
+  S.forEach((x, i) => {
+    if (!x || typeof x !== 'object') return;
+    const t0 = _opusSec(x.shot);
+    L.push(`<div class="memo-sum-ch"><span class="memo-sum-no" contenteditable="false">${i + 1}</span>${e(x.name)}${TY[x.type] ? `（${TY[x.type]}）` : ''}${t0 == null ? '' : _tsLinkHtml(t0, _fmtSec(t0))}</div>`);
+    const ph = photos && photos[i];
+    if (ph) L.push(`<div class="memo-sum-tx">${_thumbHtml(ph.snapId, ph.t, ph.thumb, 'block')}</div>`);
+    if (x.trig) L.push(lb('使う場面') + paras(x.trig));
+    if (x.happened) L.push(lb('何が起きたか') + paras(x.happened));
+    if (x.principle) L.push(lb('どの原則か') + paras(x.principle));
+    if (x.why) L.push(lb('なぜ') + paras(x.why));
+    const steps = Array.isArray(x.steps) ? x.steps : [];
+    if (steps.length) L.push(lb('手順') + steps.map((y, k) => row(y, `${k + 1}. `)).join(''));
+    const pts = Array.isArray(x.points) ? x.points : [];
+    if (pts.length) L.push(lb('要点') + pts.map(y => row(y)).join(''));
+    if (x.how) L.push(lb('やり方') + paras(x.how)); if (x.reps) L.push(lb('回数') + paras(x.reps)); if (x.focus) L.push(lb('意識する点') + paras(x.focus));
+    const ng = Array.isArray(x.ng) ? x.ng : x.ng ? [x.ng] : [];
+    if (ng.length) L.push(lb('よくある失敗') + ng.map(y => row(y, '✕ ')).join(''));
+    const ck = (Array.isArray(x.check) ? x.check : []).filter(q => q && q.q);
+    if (ck.length) L.push(lb('理解チェック') + ck.map(q => `<div class="memo-sum-tx">Q. ${_opusInline(q.q)}<br>A. ${_opusInline(q.a)}</div>`).join(''));
+  });
+  return L.length > 1 ? '<div><br></div>' + L.join('') : '';
+}
+// v53.266 で入れた形（1行ずつの div・文の中の時刻は文字のまま）。前に入った解説を見つけて置き換えるときだけ使う
+function _opusMemoHtmlV1(item, fid) {
   const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const n = item && item.note || {}; const L = [];
   const ts = x => { const t = _opusSec(x); return t == null ? '' : ' ' + _tsLinkHtml(t, _fmtSec(t)); };
@@ -10140,42 +10211,124 @@ function _opusMemoHtml(item, fid) {
   });
   return L.length > 1 ? '<div><br></div>' + L.join('') : '';
 }
+// 前に v53.266 の形で入った解説の、メモの中の範囲（要素の並び）。作ったときのままのときだけ返す（手で直していたら null＝触らない）
+function _opusOldRun(memoEl, pack, fid) {
+  const first = [...memoEl.children].find(c => c.matches?.('.memo-opus-h') && c.dataset.opus === fid);
+  if (!first) return null;
+  const tpl = document.createElement('div');
+  tpl.innerHTML = (Array.isArray(pack.items) ? pack.items : []).map(it => _opusMemoHtmlV1(it, fid)).join('');
+  const want = [...tpl.children];
+  if (want.length && want[0].matches('.memo-opus-h') === false) want.shift();   // 先頭の空行（<div><br></div>）は無くてもよい
+  const norm = el => (el.textContent || '').replace(/[\s​ ]+/g, ' ').trim();
+  const kids = [...memoEl.children]; const i0 = kids.indexOf(first);
+  const run = kids.slice(i0, i0 + want.length);
+  if (run.length !== want.length || run.some((el, k) => norm(el) !== norm(want[k]) || el.tagName !== want[k].tagName)) return null;
+  const pre = kids[i0 - 1];
+  if (pre && pre.tagName === 'DIV' && !norm(pre) && pre.children.length === 1 && pre.firstElementChild.tagName === 'BR') run.unshift(pre);
+  return run;
+}
+// そのパートの場面写真を選ぶ（v53.228 と同じ決まり: shot から +0〜+8 秒を 0.5 秒ごと・暗い／ブレ／場面の切り替わりを外す・上位8枚から AI が1枚・答えなければ数がいちばん良いコマ）
+async function _opusPhotos(vel, v, pack, onStep) {
+  const pick = window._wkAiNoteKit?.pickShot; if (!vel || !pick) return [];
+  const dur = Number(vel.duration) || Number(v.duration) || 0;
+  const txt = x => Array.isArray(x) ? { text: String(x[0] || '') } : x && typeof x === 'object' ? { text: String(x.text || '') } : { text: String(x || '') };
+  const out = [];
+  for (const it of (Array.isArray(pack.items) ? pack.items : [])) {
+    const res = [];
+    for (const s of (Array.isArray(it?.note?.sections) ? it.note.sections : [])) {
+      const t0 = _opusSec(s && s.shot);
+      if (t0 == null) { res.push(null); continue; }
+      onStep?.();
+      try {
+        const r = await pick(vel, t0, dur, { name: s.name || '', why: s.why || s.what || s.how || '', steps: (s.steps || []).map(txt), points: (s.points || []).map(txt) });
+        if (!r || !r.canvas) { res.push(null); continue; }
+        const c = r.canvas, tc = document.createElement('canvas'), k = Math.min(1, 320 / Math.max(c.width, c.height));
+        tc.width = Math.round(c.width * k); tc.height = Math.round(c.height * k); tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+        const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.75));
+        res.push(blob ? { t: r.t, by: r.by, blob, thumb: tc.toDataURL('image/jpeg', 0.5) } : null);
+      } catch (e) { console.warn('[opusnote] 写真:', e); res.push(null); }
+    }
+    out.push(res);
+  }
+  return out;
+}
+const _opusWait = ms => new Promise(r => setTimeout(r, ms));
+window._vpOpusKit = { html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1 };   // 検査で使う
 window.vpOpusNoteImport = async function (id) {
   if (!id || _opusBusy.has(id) || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
   const v = (window.videos || []).find(x => x.id === id); if (!v) return { ok: false, skipped: true };
   const token = window.getDriveTokenIfAvailable?.(); if (!token) return { ok: false, skipped: true };
   const el = document.getElementById('vp-memo-' + id);
-  if (el && el.contains(document.activeElement)) return { ok: false, skipped: true };   // 入力中は入れない（次に開いた・戻ったとき）
+  if (el && el.contains(document.activeElement)) return { ok: false, skipped: true };   // 入力中は始めない（次に開いた・戻ったとき）
   _opusBusy.add(id);
+  let vel = null;
   try {
     const H = { Authorization: `Bearer ${token}` };
+    const jobs = [];
+    // ① まだ入れていない結果のファイル
     const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
     const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime`, { headers: H });
     if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
-    const mine = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'));
-    let added = 0;
-    for (const f of mine) {
-      if (String(v.memo || '').includes(`data-opus="${f.id}"`)) continue;   // もう入っている
-      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`, { headers: H });
+    ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
+      .forEach(f => { if (!String(v.memo || '').includes(`data-opus="${f.id}"`)) jobs.push({ fid: f.id, name: f.name, old: false }); });
+    // ② v53.266 の形で入っている解説（読みにくい形）。作ったときのままなら新しい形に置き換える
+    const box0 = document.createElement('div'); box0.innerHTML = _memoToHtml(v.memo || '');
+    new Set([...box0.querySelectorAll(':scope > .memo-opus-h[data-opus]')].map(x => x.dataset.opus)).forEach(fid => jobs.push({ fid, old: true }));
+    if (!jobs.length) return { ok: true, added: 0 };
+    let added = 0, redone = 0, kept = 0;
+    for (const job of jobs) {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?alt=media`, { headers: H });
       if (!r.ok) continue;
       let pack = null; try { pack = JSON.parse(await r.text()); } catch (_) {}
-      if (!pack || pack.kind !== 'waza-ainote-result' || pack.vid !== id) continue;
-      const html = (Array.isArray(pack.items) ? pack.items : []).map(it => _opusMemoHtml(it, f.id)).filter(Boolean).join('');
+      if (!pack || pack.kind !== 'waza-ainote-result' || pack.vid !== id || !Array.isArray(pack.items)) continue;
+      // 写真（Drive の動画だけ）。メモに入れる前に選んでおく
+      let photos = [];
+      if (v.pt === 'gdrive' && window._vpNoteKit?.gdVideo && window._wkAiNoteKit?.pickShot) {
+        if (!vel) vel = await window._vpNoteKit.gdVideo(v, token).catch(() => null);
+        if (vel) {
+          let k = 0; const all = pack.items.reduce((s, it) => s + (it?.note?.sections || []).filter(x => _opusSec(x && x.shot) != null).length, 0);
+          photos = await _opusPhotos(vel, v, pack, () => window.toast?.(`📘 解説ノート（Opus）の写真を選んでいます（${++k}/${all}）`, 4000));
+        }
+      }
+      // メモに入れるのは、その動画のパネルが開いていて、メモに入力していないときだけ（入力中は終わるまで待つ）
+      let cur = null;
+      for (;;) {
+        if (window.openVPanelId !== id) break;
+        cur = document.getElementById('vp-memo-' + id);
+        if (cur && !cur.contains(document.activeElement)) break;
+        cur = null; await _opusWait(1500);
+      }
+      if (!cur) break;   // パネルを閉じた・ほかの動画にした → 次に開いたとき入れ直す（ファイルの名前は変えていない）
+      // メモの正は v.memo（画面のメモは同じものを表示しているだけ）。v.memo の上で足す・置き換える
+      let box = null, run = null;
+      if (job.old) { box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || ''); run = _opusOldRun(box, pack, job.fid); if (!run) { kept++; continue; } }   // 手で直してある → 触らない
+      // 写真をスナップショットに保存（🖼 写真をメモに と同じ保存先）
+      const ph = await Promise.all(pack.items.map(async (it, ii) => Promise.all((photos[ii] || []).map(async p => {
+        if (!p || !window.snapAddBlob || window.openVPanelId !== id) return null;
+        try { return { snapId: await window.snapAddBlob(id, p.blob, p.t, ''), t: p.t, thumb: p.thumb }; } catch (_) { return null; }
+      }))));
+      const html = pack.items.map((it, ii) => _opusMemoHtml(it, job.fid, ph[ii])).filter(Boolean).join('');
       if (!html) continue;
-      const cur = document.getElementById('vp-memo-' + id);
-      if (cur && cur.contains(document.activeElement)) break;
-      // 今のメモの最後に足す（今のメモは消さない）。プレーンテキストのメモは表示と同じ HTML に直してから
-      v.memo = _memoToHtml(v.memo || '') + html;
-      if (cur) { cur.insertAdjacentHTML('beforeend', html); _bindTsLinks(cur); }
+      if (run) {   // 前の形で入れた分（作ったときのまま）だけを新しい形に置き換える。ほかの行は1文字も変えない
+        run[0].insertAdjacentHTML('beforebegin', html); run.forEach(x => x.remove());
+        v.memo = box.innerHTML; cur.innerHTML = v.memo; redone++;
+      } else {     // 今のメモの最後に足すだけ（今のメモは消さない・書き換えない）
+        v.memo = _memoToHtml(v.memo || '') + html; cur.insertAdjacentHTML('beforeend', html); added++;
+      }
+      _bindTsLinks(cur);
       autoSaveVp(id);
-      added++;
+      if (ph.some(a => a.some(Boolean))) { const ss = document.getElementById('vp-snap-section-' + id); if (ss && window.initSnapshotSection) window.initSnapshotSection(id, ss); }
       // 入れたファイルは名前の頭に「取込済_」（名前だけ・消さない。印があるので名前を変えられなくても二度は入らない）
-      fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + f.name }) }).catch(() => {});
+      if (!job.old) fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + job.name }) }).catch(() => {});
     }
-    if (added) window.toast?.(`📘 解説ノート（Opus）をメモに入れました（${added}件）`, 6000);
-    return { ok: true, added };
+    if (added || redone) window.toast?.(`📘 解説ノート（Opus）をメモに入れました（${added + redone}件）`, 6000);
+    if (kept) console.warn(`[opusnote] 前の形の解説 ${kept}件は手で直してあるので置き換えませんでした`);
+    return { ok: true, added, redone, kept };
   } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
-  finally { _opusBusy.delete(id); }
+  finally {
+    if (vel) { try { vel.pause(); vel.removeAttribute('src'); vel.load(); vel.remove(); } catch (_) {} }
+    _opusBusy.delete(id);
+  }
 };
 // ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId); });

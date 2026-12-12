@@ -75,6 +75,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 .an-ft{font-size:10.5px;color:var(--text3);margin-top:8px}
 .bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:.5px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
 .bar .msg{flex-basis:100%}
+.an-why .an-p{margin:0 0 .7em}.an-why .an-p:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -107,6 +108,8 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 長い段落を1〜2文ずつに分ける（文の区切り＝。！？）。WAZA のメモと同じ分け方
+const paras = t => { const out = []; let cur = '', n = 0; String(t || '').split(/(?<=[。！？])/).map(x => x.trim()).filter(Boolean).forEach(x => { if (cur && (n >= 2 || (cur + x).length > 90)) { out.push(cur); cur = ''; n = 0; } cur += x; n++; }); if (cur) out.push(cur); return out.map(p => `<p class="an-p">${esc(p)}</p>`).join(''); };
 const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const pSec = x => { const t = String(x || '').trim().replace(/[０-９：]/g, c => c === '：' ? ':' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null; return t.split(':').reduce((n, q) => n * 60 + Number(q), 0); };
 const msg = (id, t, c) => { const el = $(id); el.textContent = t; el.className = 'msg' + (c ? ' ' + c : ''); };
@@ -356,7 +359,7 @@ function noteHTML(n) {
     <h4 class="st">${i + 1}. ${esc(s.name)}<span class="tp">${esc(TYPES[s.type] || s.type || '')}</span>${s.shot ? chip(s.shot) : ''}</h4>
     ${s.trig ? `<div class="an-when"><b>使う場面</b><span>${esc(s.trig)}</span></div>` : ''}
     ${s.happened ? `<div class="an-why"><b>何が起きたか</b>${esc(s.happened)}</div>` : ''}${s.principle ? `<div class="an-why"><b>どの原則か</b>${esc(s.principle)}</div>` : ''}
-    ${s.why ? `<div class="an-why"><b>なぜ</b>${esc(s.why)}</div>` : ''}
+    ${s.why ? `<div class="an-why"><b>なぜ</b>${paras(s.why)}</div>` : ''}
     ${s.steps && s.steps.length ? li(s.steps, 'ol') : ''}${s.points && s.points.length ? li(s.points, 'ul') : ''}
     ${s.how ? `<p><b>やり方</b> ${esc(s.how)}</p>` : ''}${s.reps ? `<p><b>回数</b> ${esc(s.reps)}</p>` : ''}${s.focus ? `<p><b>意識する点</b> ${esc(s.focus)}</p>` : ''}
     ${(s.ng || []).map(x => { const [a, b, c] = tt(x); return `<div class="an-ng"><b>よくある失敗</b><span>${esc(a)}</span>${chip(b, c)}</div>`; }).join('')}

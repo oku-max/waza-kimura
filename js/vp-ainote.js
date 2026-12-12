@@ -998,7 +998,17 @@
     return { has: !!(st && st.doc), loaded: !!st && st.load === 'ok', busy: busy ? { id: busy.id, start: busy.start } : null };
   };
   // 検査用（読むだけ）
-  window._wkAiNoteKit = { rankFrames, queueShots, setShot, shotPending, normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, pick: pickDialog, partHTML };
+  // 1つの場面の写真を選ぶ（v53.228 の決まりそのまま）。解説ノート（Opus）をメモに入れるときにも使う（v53.267）。
+  // 戻り値 { t, by:'ai'|'score', canvas(960px) }。候補が撮れなければ null
+  async function pickShot(vel, t0, dur, s) {
+    const cands = await shotCands(vel, t0, dur); if (!cands.length) return null;
+    let pick = null, by = 'ai'; const u = user();
+    try { if (u) pick = await askShot(u, s, cands); } catch (e) { console.warn('[ainote] 写真を AI が選べませんでした:', e); }
+    if (!pick) { pick = cands.slice().sort((a, b) => b.score - a.score)[0]; by = 'score'; }
+    const big = await kit().grab(vel, pick.t, 960);
+    return { t: pick.t, by, canvas: big || pick.c };
+  }
+  window._wkAiNoteKit = { pickShot, rankFrames, queueShots, setShot, shotPending, normNote, secOf, keyOf, load, state: stOf, partsOf, rangesOf, sliceTranscript, pick: pickDialog, partHTML };
 
   // ── 押したとき（欄の中だけ） ──
   document.addEventListener('click', e => {
