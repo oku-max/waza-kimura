@@ -198,9 +198,10 @@ const op4 = await pg.evaluate(async id => {
         if (/files\/R9\?alt=media/.test(u)) return new Response(pack2, { status: 200 });
         if (/files\/R9\?fields/.test(u)) return new Response('{}', { status: 200 });
         return f0(u, o); };
-      try { const r7 = await window.vpOpusNoteImport(id); const d = document.createElement('div'); d.innerHTML = v.memo;
+      try { const r7 = await window.vpOpusNoteImport(id); const textFirst = /class="memo-sum-ch"/.test(v.memo) && !/snap-ref/.test(v.memo);
+        const sh = await r7.shots; const sh2 = await window._vpOpusKit.shots(id, 'tok'); const d = document.createElement('div'); d.innerHTML = v.memo;
         const ch = d.querySelector('.memo-sum-ch'), nx = ch && ch.nextElementSibling, img = nx && nx.querySelector('img.snap-ref');
-        res.f = { r7, shots, snaps, ok: r7.added === 1 && shots.length === 1 && shots[0][0] === 40 && snaps.length === 1 && snaps[0][1] === 42 && snaps[0][2] === 'image/jpeg'
+        res.f = { r7, sh, sh2, textFirst, shots, snaps, ok: textFirst && sh?.n === 1 && sh2?.n === 0 && ch?.dataset.opusPh === '1' && r7.added === 1 && shots.length === 1 && shots[0][0] === 40 && snaps.length === 1 && snaps[0][1] === 42 && snaps[0][2] === 'image/jpeg'
           && !!img && img.dataset.snapId === 'S1' && img.dataset.sec === '42' && /^data:image\/jpeg/.test(img.getAttribute('src')) && v.memo.startsWith(orig) };
       } finally { window.fetch = f0; v.pt = pt0; window._vpNoteKit.gdVideo = nk; window._wkAiNoteKit.pickShot = pk; window.snapAddBlob = sa; } }
     // C) メモに入力中は入れない
@@ -220,7 +221,7 @@ ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその
 ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
 ck('③ 解説ノート（Opus）の結果: v53.266 の形で入った解説は、作ったときのままなら新しい形に置き換える（前のメモは変えない）（v53.267）', op4.d.r5.redone === 1 && op4.d.keep && op4.d.gone && op4.d.now && op4.d.el, op4.d);
 ck('③ 解説ノート（Opus）の結果: 手で直してある前の形の解説は置き換えない（メモは1文字も変えない）（v53.267）', op4.e.r6.kept === 1 && op4.e.r6.redone === 0 && op4.e.same, op4.e);
-ck('③ 解説ノート（Opus）の結果: Drive の動画は、パートごとに写真を選んでスナップショットに保存し、見出しのすぐ下に入れる（v53.267）', op4.f.ok, op4.f);
+ck('③ 解説ノート（Opus）の結果: 文字は先にすぐ入り、Drive の動画は後からパートごとに写真を選んでスナップショットに保存し、見出しのすぐ下に入れる・同じ見出しに二度入れない（v53.268）', op4.f.ok, op4.f);
 ck('③ 解説ノート（Opus）の結果: プレーンテキストのメモも元の文と時刻のリンクを残して最後に足す（v53.266）', op4.b.r3.added === 1 && op4.b.keep && op4.b.n === 1, op4.b);
 ck('③ 解説ノート（Opus）の結果: メモに入力中は入れない（v53.266）', op4.c.r4.skipped && op4.c.memo === 'X', op4.c);
 
