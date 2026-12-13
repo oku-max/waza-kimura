@@ -10197,7 +10197,7 @@ async function _opusNoteFileId(token) {
 }
 window.vpOpusNoteSend = async function (id) {
   const v = (window.videos || []).find(x => x.id === id);
-  const say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
+  let say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
   if (!window._vpAiKit?.isOwner?.()) return say('この機能はオーナーだけです');
   if (!v || (!_vYtId(v) && v.pt !== 'gdrive')) return say('YouTube または Google Drive の動画のみ対応しています');
   const gdToken = window.getDriveTokenIfAvailable?.() || null;
@@ -10209,7 +10209,12 @@ window.vpOpusNoteSend = async function (id) {
   // 窓が最初の文のまま残っていた。スマホは準備ができたら「ページを開く」を出し、それを押した瞬間に開く（押した操作なのでアプリに渡る）。
   // PC は今までどおり（押した瞬間に窓を開き、準備ができたらページへ）。
   const touch = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
-  if (touch) window.toast?.('解説ノート（Opus）へ送る準備をしています…終わったら「ページを開く」が出ます', 60000);
+  // スマホの知らせは字幕生成と同じ左下の帯（wkAiJobs）に出す（2026-12-13・オーナー「メッセージウィンドウはもっと控えめに。字幕作成と同じ仕様で」）。
+  // 帯の「ページを開く」を押すと、押した操作の中で window.open する（Claude アプリに渡る）
+  const J = touch ? window.wkAiJobs : null;
+  if (J) J.set('opus', { phase: 'run', head: '解説ノート（Opus）へ送る準備中', label: '', title: v.title || '', start: Date.now(), go: '', onGo: null });
+  const say0 = say;
+  say = m => { if (J) J.set('opus', { phase: 'fail', head: '解説ノート（Opus）へ送れませんでした', label: m, title: v.title || '', go: '' }); return say0(m); };
   // ポップアップを止められないよう、押した瞬間に窓だけ開いておく（読み込みが終わったらページへ）
   const win = touch ? null : window.open('about:blank', '_blank');
   // 待つ間の窓が真っ白だと、何も起きていないように見えて閉じてしまう（v53.276・オーナー「ボタンを押してもアーティファクトに届かない」。
@@ -10267,6 +10272,8 @@ window.vpOpusNoteSend = async function (id) {
   let opened = false;
   if (win && !win.closed) { try { win.location.href = OPUS_NOTE_URL; opened = true; } catch (_) {} }
   if (opened) window.toast?.(msgDone, 7000);
+  else if (J) J.set('opus', { phase: 'done', head: how === 'drive' ? '解説ノート（Opus）へ送りました' : '字幕をコピーしました', label: how === 'drive' ? '' : 'ページの「貼り付ける」に貼ってください',
+    title: v.title || '', go: 'ページを開く', onGo: () => window.open(OPUS_NOTE_URL, '_blank'), ttl: 120000 });
   else if (window.toastUndo) {
     window.toastUndo(msgDone.replace(/。.*$/, '。'), () => window.open(OPUS_NOTE_URL, '_blank'), 'ページを開く');
     try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), touch ? 120000 : 30000); } catch (_) {}

@@ -194,6 +194,11 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '解説ノート（Opus）へ送る準備中': 'Preparing for Study notes (Opus)',
+    '解説ノート（Opus）へ送りました': 'Sent to Study notes (Opus)',
+    '解説ノート（Opus）へ送れませんでした': 'Could not send to Study notes (Opus)',
+    '字幕をコピーしました': 'Subtitles copied',
+    'ページの「貼り付ける」に貼ってください': 'Paste it with "Paste" on the page',
     '⏳ 書き起こし中…': '⏳ Transcribing...',
     'Haiku（分けて作る）': 'Haiku (split)',
     'Haiku（分けて作る）で作る': 'Make with Haiku (split)',
