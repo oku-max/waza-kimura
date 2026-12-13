@@ -201,7 +201,7 @@ claude.use('mcp').then(m => { mcp = m; if (m) readDrive(); else msg('srcMsg', '�
 const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
 function rolesText(R) {
   if (!R || R.src !== 'video' || !Array.isArray(R.segments) || !R.segments.length) return '不明';
-  return [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `受けの人: ${R.partner}` : '',
+  return [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `相手: ${R.partner}` : '',
     ...R.segments.map(x => `${x.t}〜${x.e} 講師＝${POS[x.position] || x.position}${x.see ? `（${x.see}）` : ''}`)].filter(Boolean).join('\n');
 }
 // {{roles}} と {{transcript}} だけを差し替える（1回で・差し込んだ中身の中の {{…}} はもう一度差し替えない）
