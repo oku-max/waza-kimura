@@ -90,14 +90,18 @@ const NOTE = {
   unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
-const runPage = async ({ packText, resp, act, fail, failAt, btn }) => {
+const runPage = async ({ packText, resp, act, fail, failAt, btn, oldText, oldTimes }) => {
   const p2 = await ctx.newPage();
   p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
-  await p2.addInitScript(({ packText, resp, fail, failAt }) => {
-    window.__calls = []; window.__made = [];
+  await p2.addInitScript(({ packText, resp, fail, failAt, oldText, oldTimes }) => {
+    window.__calls = []; window.__made = []; window.__tools = [];
+    // download_file_content は base64 の中身を返す（resource の blob）。oldText があれば最初の oldTimes 回はそれ（古い中身）を返す
+    const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
+    let dl = 0;
     const mcp = { callTool: async (srv, tool, args) => {
-      if (tool === 'search_files') return { payload: { files: [{ id: 'Q1' }] } };
-      if (tool === 'read_file_content') return { payload: packText };
+      window.__tools.push(tool);
+      if (tool === 'search_files') return { payload: { files: [{ id: 'Q1', modifiedTime: (() => { try { return JSON.parse(packText).at || '2026-12-13T02:34:54Z'; } catch (_) { return '2026-12-13T02:34:54Z'; } })() }] } };
+      if (tool === 'download_file_content') { const t = oldText && dl++ < (oldTimes || 1) ? oldText : packText; return { content: [{ type: 'resource', resource: { uri: 'googledrive://file/Q1', mimeType: 'text/plain', blob: b64(t) } }], cache: { storedAt: '2026-12-13T02:35:00Z' } }; }
       if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
       throw { code: 'x' };
     } };
@@ -107,7 +111,7 @@ const runPage = async ({ packText, resp, act, fail, failAt, btn }) => {
       if (fail) { await new Promise(r => setTimeout(r, 1100)); throw { code: fail, message: 'the connection was lost — try again', text: resp }; }
       return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
-  }, { packText, resp, fail, failAt: failAt || 0 });
+  }, { packText, resp, fail, failAt: failAt || 0, oldText: oldText || '', oldTimes: oldTimes || 1 });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
   await p2.waitForFunction(() => document.getElementById('pickSc').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
   if (act) { await act(p2); await p2.waitForTimeout(100); }
@@ -115,9 +119,22 @@ const runPage = async ({ packText, resp, act, fail, failAt, btn }) => {
   const B = btn || 'go';
   const goOk = await p2.evaluate(B => !document.getElementById(B).disabled, B);
   if (goOk) { await p2.click('#' + B); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(300); }
-  const out = await p2.evaluate(() => ({ calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, mlog: document.getElementById('mlog').textContent, html2: document.getElementById('out').innerHTML, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
+  const out = await p2.evaluate(() => ({ tools: window.__tools, srcMsg: document.getElementById('srcMsg').textContent, srcInfo: document.getElementById('srcInfo').textContent, vid: document.getElementById('vid').textContent, calls: window.__calls, made: window.__made, out: document.getElementById('out').textContent, mlog: document.getElementById('mlog').textContent, html2: document.getElementById('out').innerHTML, pick: document.getElementById('pickSc').textContent, html: document.documentElement.outerHTML.length }));
   await p2.close(); return { goOk, ...out };
 };
+// 依頼ファイルの読み方（2026-12-13・ページが古い中身を読んでいた件）: callTool で search_files → download_file_content（read_file_content は使わない）・時刻を画面に出す
+const rd = await runPage({ packText: req.clip, resp: RESP_BROKEN, act: async () => {} });
+ck('⓪ 依頼ファイルは search_files → download_file_content で読む（read_file_content は呼ばない）・ドライブの更新・中身の送信・結果の保存の時刻を出す',
+  rd.tools[0] === 'search_files' && rd.tools[1] === 'download_file_content' && !rd.tools.includes('read_file_content')
+  && /ドライブでの更新/.test(rd.srcInfo) && /中身の送信/.test(rd.srcInfo) && /結果の保存/.test(rd.srcInfo) && /WAZA から読み込みました/.test(rd.srcMsg), { tools: rd.tools.slice(0, 3), srcInfo: rd.srcInfo, srcMsg: rd.srcMsg });
+// 中身の送信時刻がドライブの更新より10秒以上古いと「古い中身」と出して、もう一度読み直す
+const oldPack = JSON.stringify(Object.assign({}, pack, { title: '前の動画', at: '2026-12-12T13:34:37Z' }));
+const st = await runPage({ packText: req.clip, resp: RESP_BROKEN, oldText: oldPack, oldTimes: 1 });
+ck('⓪ 古い中身を読んだら、もう一度 callTool で読み直して新しい中身を使う（読んだ回数 2）',
+  st.tools.filter(t => t === 'download_file_content').length >= 2 && st.tools.filter(t => t === 'search_files').length >= 2 && !/前の動画/.test(st.vid) && /読んだ回数 2/.test(st.srcInfo), { tools: st.tools.slice(0, 5), vid: st.vid.slice(0, 40), srcInfo: st.srcInfo });
+const st2 = await runPage({ packText: req.clip, resp: RESP_BROKEN, oldText: oldPack, oldTimes: 9 });
+ck('⓪ 読み直しても古い中身なら、画面にそう出す（黙って古いまま使わない）',
+  /読み直しても古い中身/.test(st2.srcMsg) && /読んだ回数 2/.test(st2.srcInfo), { srcMsg: st2.srcMsg, srcInfo: st2.srcInfo });
 // 差し込みを外すと、ファイルと1文字も違わないか（差し込んだ中身そのものは比べない）
 const [P0, rest] = FILE.split('{{roles}}'); const [P1, P2] = rest.split('{{transcript}}');
 const sameAsFile = (sent, roles, tr) => sent === P0 + roles + P1 + tr + P2 && sent.startsWith(P0) && sent.endsWith(P2) && sent.slice(P0.length + roles.length, P0.length + roles.length + P1.length) === P1;

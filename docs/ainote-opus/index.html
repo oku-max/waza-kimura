@@ -99,6 +99,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
     <div class="lb">動画</div>
     <div id="vid" class="vid"><small>まだ読み込んでいません。</small></div>
     <div class="tools"><button id="reload" class="btn" type="button">WAZA から読み込む</button><p id="srcMsg" class="msg"></p></div>
+    <p id="srcInfo" class="msg"></p>
     <details class="more"><summary>ほかの読み込み方（Drive の認証が無かったとき）</summary>
       <p class="msg">WAZA がクリップボードにコピーしたものを貼ります（頼み方の文が入っているのは WAZA から送ったものだけです）。</p>
       <textarea id="paste" placeholder="ここに貼る"></textarea>
@@ -169,17 +170,55 @@ function parsePack(t) {
 let mcp = null;
 const textOf = r => { if (!r) return ''; const p = r.payload; if (typeof p === 'string') return p; if (p && typeof p === 'object') { for (const k of ['content', 'text', 'fileContent', 'body']) if (typeof p[k] === 'string') return p[k]; } return (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n'); };
 const mcpWhy = e => ({ needs_reauth: 'Google Drive のつなぎ直しが必要です（claude.ai の設定 → コネクタ）。', server_not_connected: 'Google Drive がつながっていません（claude.ai の設定 → コネクタ）。', not_in_manifest: 'このページで Google Drive が許可されていません。', approval_required: 'Google Drive を使う許可が必要です。もう一度押すと聞かれます。', blocked_by_policy: 'Google Drive のこの操作は使えません。', response_too_large: '大きすぎて受け取れませんでした。WAZA で範囲の短い動画にするか、「ほかの読み込み方」で貼ってください。' }[e && e.code] || ('Drive を読めませんでした（' + ((e && (e.code || e.message)) || '不明') + '）。'));
+// 依頼ファイルを読む（2026-12-13・オーナー「ページで Drive の依頼ファイルが古いまま読める」）。
+// ・search_files も中身の読み取りも callTool（前の結果を覚えて返す watchTool は使わない）。ページを開いたときもボタンも同じ。
+// ・中身は download_file_content（ファイルそのもの・base64）で読む。read_file_content は使わない。
+// ・ドライブでの更新時刻（search_files の modifiedTime）・中身の送信時刻（at）・結果が保存された時刻（cache.storedAt があれば）を画面に出す。
+//   中身の at が modifiedTime より10秒以上古ければ「古い中身を読んでいます」と出して、もう一度 callTool で読み直す（1回）。
+const b64Text = b => { const s = atob(String(b).replace(/\s+/g, '')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder('utf-8').decode(u); };
+// download_file_content の返事から中身の文字を取り出す（返事の形は実物で確かめていないので、ありうる形を順に見る）
+function dlText(r) {
+  const tries = [];
+  const p = r && r.payload;
+  if (typeof p === 'string') tries.push(p);
+  if (p && typeof p === 'object') for (const k of ['content', 'data', 'blob', 'base64', 'text']) if (typeof p[k] === 'string') tries.push(p[k]);
+  for (const c of (r && r.content) || []) {
+    if (c && c.type === 'resource' && c.resource) { if (typeof c.resource.blob === 'string') tries.push(c.resource.blob); if (typeof c.resource.text === 'string') tries.push(c.resource.text); }
+    if (c && c.type === 'text' && typeof c.text === 'string') { tries.push(c.text); try { const o = JSON.parse(c.text); for (const k of ['content', 'data', 'blob', 'base64']) if (o && typeof o[k] === 'string') tries.push(o[k]); } catch (_) {} }
+  }
+  for (const t of tries) {
+    if (parsePack(t)) return t;
+    try { const d = b64Text(t); if (parsePack(d)) return d; } catch (_) {}
+  }
+  return '';
+}
+const tsOf = x => { const n = Date.parse(x || ''); return isFinite(n) ? n : NaN; };
+const whenOf = n => isFinite(n) ? new Date(n).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '分からない';
+async function readOnce() {
+  const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = '${FILE}' and trashed = false`, excludeContentSnippets: true, pageSize: 5, orderBy: 'modifiedTime desc' });
+  const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+  const f = (p.files || [])[0];
+  if (!f) return { none: true };
+  const d = await mcp.callTool('Google Drive', 'download_file_content', { fileId: f.id });
+  const pack = parsePack(dlText(d));
+  const mod = tsOf(f.modifiedTime), at = tsOf(pack && pack.at);
+  const stored = tsOf((d && d.cache && d.cache.storedAt) || (r && r.cache && r.cache.storedAt));
+  return { f, pack, mod, at, stored, stale: isFinite(mod) && isFinite(at) && at < mod - 10000 };
+}
+function showInfo(x, n) {
+  if (!x || x.none) { $('srcInfo').textContent = ''; return; }
+  $('srcInfo').textContent = `ドライブでの更新 ${whenOf(x.mod)}・中身の送信 ${whenOf(x.at)}${isFinite(x.stored) ? '・結果の保存 ' + whenOf(x.stored) : ''}（読んだ回数 ${n}）`;
+}
 async function readDrive() {
   if (!mcp) { msg('srcMsg', 'このページからは Drive を読めません。「ほかの読み込み方」で貼ってください。', 'err'); return; }
   msg('srcMsg', '読み込んでいます…'); $('reload').disabled = true;
   try {
-    const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = '${FILE}' and trashed = false`, excludeContentSnippets: true, pageSize: 5, orderBy: 'modifiedTime desc' });
-    const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
-    const f = (p.files || [])[0];
-    if (!f) { msg('srcMsg', 'まだ何も送られていません。WAZA の動画パネルの ⚙ → AI →「解説ノート（Opus）」を押してください。'); return; }
-    const t = textOf(await mcp.callTool('Google Drive', 'read_file_content', { fileId: f.id }));
-    const pack = parsePack(t);
-    if (!usePack(pack, 'drive')) msg('srcMsg', '送られたファイルを読めませんでした。WAZA からもう一度送ってください。', 'err');
+    let x = await readOnce(), n = 1;
+    if (x.none) { msg('srcMsg', 'まだ何も送られていません。WAZA の動画パネルの ⚙ → AI →「解説ノート（Opus）」を押してください。'); showInfo(x, n); return; }
+    if (x.stale) { showInfo(x, n); msg('srcMsg', '古い中身を読んでいます。もう一度読み直します…', 'err'); x = await readOnce(); n = 2; }
+    showInfo(x, n);
+    if (!usePack(x.pack, 'drive')) { msg('srcMsg', '送られたファイルを読めませんでした。WAZA からもう一度送ってください。', 'err'); return; }
+    if (x.stale) msg('srcMsg', '読み直しても古い中身でした（ドライブでの更新より前に送られたもの）。', 'err');
   } catch (e) { msg('srcMsg', mcpWhy(e), 'err'); }
   finally { $('reload').disabled = false; }
 }
