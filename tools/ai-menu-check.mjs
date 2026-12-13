@@ -174,6 +174,24 @@ ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師
 ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に「閉じないでください」を書き（講師の上下を調べている文言は出さない）、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
   !/講師の上下/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
   && op3v.ok2 && op3v.closedHref === '' && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
+// スマホ（指で触る端末）は先に空の窓を開かない（2026-12-13）。claude.ai の /artifact/* は Claude アプリで開くリンクで、
+// Chrome（Android）は指で押したその瞬間の移動しかアプリに渡さない。準備の後にプログラムが窓を移すと、窓が最初の文のまま残っていた。
+// 準備ができたら「ページを開く」を出し、押した瞬間に開く
+const opTouch = await pg.evaluate(async id => {
+  const opened = []; let clip = '';
+  const ow = window.open; window.open = (u) => { opened.push(u); return null; };
+  const mm = window.matchMedia; window.matchMedia = q => /pointer:\s*coarse/.test(q) ? { matches: true } : mm.call(window, q);
+  const cw = navigator.clipboard.writeText; navigator.clipboard.writeText = async t => { clip = t; };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
+  let r, before = [], btnTxt = '';
+  try {
+    r = await window.vpOpusNoteSend(id); before = opened.slice();
+    const btn = document.querySelector('#toast .toast-undo-btn'); btnTxt = btn ? btn.textContent : ''; btn?.click();
+  } finally { window.open = ow; window.matchMedia = mm; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
+  return { ok: r && r.ok, before, btnTxt, opened };
+}, ID);
+ck('③ 解説ノート（Opus）へ送る: スマホは先に窓を開かず（about:blank を開かない）、準備ができたら「ページを開く」を出し、押した瞬間にページを開く（2026-12-13）',
+  opTouch.ok && opTouch.before.length === 0 && opTouch.btnTxt === 'ページを開く' && opTouch.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(opTouch.opened[0]), opTouch);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
   const v = window.videos.find(x => x.id === id);

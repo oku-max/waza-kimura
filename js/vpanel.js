@@ -10202,8 +10202,16 @@ window.vpOpusNoteSend = async function (id) {
   if (!v || (!_vYtId(v) && v.pt !== 'gdrive')) return say('YouTube または Google Drive の動画のみ対応しています');
   const gdToken = window.getDriveTokenIfAvailable?.() || null;
   if (v.pt === 'gdrive' && !gdToken) return say('Google Drive の認証が必要です。動画を一度再生してください。');
+  // スマホ（指で触る端末）は先に窓を開かない（2026-12-13・オーナー「スマホのブラウザから Claude の Artifacts が立ち上がらない」）。
+  // claude.ai は /artifact/* を Claude アプリで開くリンクとして登録している（assetlinks.json・apple-app-site-association）。
+  // Chrome（Android）がリンクをアプリに渡すのは、指で押したその瞬間に始まった移動だけ（押してから15秒以内）。
+  // 先に開いた空の窓を、字幕・映像・ドライブの準備（数十秒）の後でプログラムが移すと、アプリにも渡らずブラウザでも開かず、
+  // 窓が最初の文のまま残っていた。スマホは準備ができたら「ページを開く」を出し、それを押した瞬間に開く（押した操作なのでアプリに渡る）。
+  // PC は今までどおり（押した瞬間に窓を開き、準備ができたらページへ）。
+  const touch = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  if (touch) window.toast?.('解説ノート（Opus）へ送る準備をしています…終わったら「ページを開く」が出ます', 60000);
   // ポップアップを止められないよう、押した瞬間に窓だけ開いておく（読み込みが終わったらページへ）
-  const win = window.open('about:blank', '_blank');
+  const win = touch ? null : window.open('about:blank', '_blank');
   // 待つ間の窓が真っ白だと、何も起きていないように見えて閉じてしまう（v53.276・オーナー「ボタンを押してもアーティファクトに届かない」。
   // v53.275 で講師の上下を映像から調べる待ち（数十秒）がこの窓を開いた後に入り、真っ白の時間が長くなった）。何をしているかを書いておく
   const winSay = (m) => { try { if (win && !win.closed) { win.document.title = '解説ノート（Opus）へ送っています'; win.document.body.style.cssText = 'font:16px/1.7 system-ui,sans-serif;padding:24px;color:#222;background:#fff;white-space:pre-wrap'; win.document.body.textContent = m; } } catch (_) {} };
@@ -10261,7 +10269,7 @@ window.vpOpusNoteSend = async function (id) {
   if (opened) window.toast?.(msgDone, 7000);
   else if (window.toastUndo) {
     window.toastUndo(msgDone.replace(/。.*$/, '。'), () => window.open(OPUS_NOTE_URL, '_blank'), 'ページを開く');
-    try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 30000); } catch (_) {}
+    try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), touch ? 120000 : 30000); } catch (_) {}
   } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
   return { ok: true, how, pack };
 };
