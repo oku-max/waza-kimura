@@ -10207,7 +10207,18 @@ window.vpOpusNoteSend = async function (id) {
   // 待つ間の窓が真っ白だと、何も起きていないように見えて閉じてしまう（v53.276・オーナー「ボタンを押してもアーティファクトに届かない」。
   // v53.275 で講師の上下を映像から調べる待ち（数十秒）がこの窓を開いた後に入り、真っ白の時間が長くなった）。何をしているかを書いておく
   const winSay = (m) => { try { if (win && !win.closed) { win.document.title = '解説ノート（Opus）へ送っています'; win.document.body.style.cssText = 'font:16px/1.7 system-ui,sans-serif;padding:24px;color:#222;background:#fff;white-space:pre-wrap'; win.document.body.textContent = m; } } catch (_) {} };
-  winSay('WAZA から字幕を読んでいます…\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。');
+  // 経過秒数を出し続ける（2026-12-13・オーナー「ここから変わらねーぞ」。止まって見えたのが、待っているのか止まったのか画面から分からなかった）。
+  // 数字が進まなくなったら、WAZA の側が止まっている（スマホで WAZA が裏に回って止められた等）
+  const t0 = Date.now(); let winMsg = 'WAZA から字幕を読んでいます…';
+  const winDraw = () => winSay(`${winMsg}（${Math.round((Date.now() - t0) / 1000)}秒）\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。`);
+  const winStep = m => { winMsg = m; winDraw(); };
+  winDraw(); const winTick = setInterval(winDraw, 1000);
+  try { return await _opusNoteSendBody(v, id, gdToken, win, winStep, say); } finally { clearInterval(winTick); }
+};
+// 講師の上下を映像から取るのを待つ上限（2026-12-13）。動画をまるごと Gemini へ送るので、長い・大きい動画は何分もかかり、上限が無かった。
+// 過ぎたら上下なし（roles.why に理由）で送る。ページは上下が無くても作れる（「不明」）
+const OPUS_VROLE_MS = 90000;
+async function _opusNoteSendBody(v, id, gdToken, win, winStep, say) {
   let tr;
   try { tr = await _subTranscriptOf(v, gdToken); }
   catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
@@ -10226,15 +10237,19 @@ window.vpOpusNoteSend = async function (id) {
   // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
   let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
   if (v.pt === 'gdrive' && gdToken) {
+    winStep('準備しています…');
+    const ac = new AbortController(); const lim = Number(window._opusVroleMs) || OPUS_VROLE_MS;
+    const tm = setTimeout(() => ac.abort(), lim);
     try {
       const u = window._firebaseCurrentUser?.();
-      const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
         body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote2', step: 'vrole', gdFileId: (v.id || '').replace(/^gd-/, ''), accessToken: gdToken }) });
       const d = await res.json().catch(() => ({}));
       const segs = Array.isArray(d && d.json && d.json.segments) ? d.json.segments : [];
       if (segs.length) { roles = { src: 'video', instructor: String(d.json.instructor || ''), partner: String(d.json.partner || ''), segments: segs.slice(0, 400).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), position: String(x.position || ''), see: String(x.see || '').slice(0, 80) })) }; console.log('[opusnote] 講師の上下:', segs.length, '区間 / $', d.costUsd); }
       else roles.why = '映像から取れませんでした' + (d && d.error ? `（${String(d.error).slice(0, 80)}）` : '');
-    } catch (e) { roles.why = '映像から取れませんでした（' + String(e?.message || e).slice(0, 80) + '）'; }
+    } catch (e) { roles.why = ac.signal.aborted ? `映像から取れませんでした（${Math.round(lim / 1000)}秒で打ち切り）` : '映像から取れませんでした（' + String(e?.message || e).slice(0, 80) + '）'; console.warn('[opusnote]', roles.why); }
+    finally { clearTimeout(tm); }
   }
   const pack = {
     kind: 'waza-ainote-request', v: 2, at: new Date().toISOString(), prompt: promptTpl,
@@ -10246,6 +10261,7 @@ window.vpOpusNoteSend = async function (id) {
   };
   const text = JSON.stringify(pack);
   let how = '';
+  winStep('ドライブに書いています…');
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken); await _driveUploadText(gdToken, { name: OPUS_NOTE_FILE, parentId: 'root', text, existingId }); how = 'drive'; }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
@@ -10264,7 +10280,7 @@ window.vpOpusNoteSend = async function (id) {
     try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 30000); } catch (_) {}
   } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
   return { ok: true, how, pack };
-};
+}
 // ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──
 // 解説ノート（Opus）のページは、作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
 // 動画パネルを開いたとき・WAZA の画面に戻ってきたとき、その動画の分を探して、メモの最後に足す。

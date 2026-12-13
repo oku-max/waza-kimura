@@ -174,6 +174,31 @@ ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師
 ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に「閉じないでください」を書き（講師の上下を調べている文言は出さない）、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
   !/講師の上下/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
   && op3v.ok2 && op3v.closedHref === '' && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
+// 講師の上下を待つ上限（2026-12-13・オーナー「ここから変わらねーぞ」）: vrole が返ってこなくても、上限で打ち切って上下なしで送る・窓に経過秒数
+const op3t = await pg.evaluate(async () => {
+  const v = { id: 'gd-VID2', title: 'v', pt: 'gdrive', duration: 60, tb: [], cat: [], pos: [], tags: [], bookmarks: [] }; window.videos.push(v);
+  let pack = null, aborted = false;
+  const SRT = '1\n00:00:02,000 --> 00:00:04,000\n一つ目\n';
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/googleapis\.com\/drive\/v3\/files\/VID2\?/.test(u)) return new Response(JSON.stringify({ name: 'v.mp4', parents: ['P2'] }), { status: 200 });
+    if (/googleapis\.com\/drive\/v3\/files\?q=.*P2/.test(decodeURIComponent(u))) return new Response(JSON.stringify({ files: [{ id: 'S2', name: 'v.srt' }] }), { status: 200 });
+    if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [] }), { status: 200 });
+    if (/\/api\/drive\?fileId=S2/.test(u)) return new Response(new TextEncoder().encode(SRT), { status: 200 });
+    if (/\/api\/ai-summary/.test(u)) return new Promise((_, rej) => o.signal?.addEventListener('abort', () => { aborted = true; rej(new DOMException('aborted', 'AbortError')); }));   // 返ってこない
+    if (/upload\/drive\/v3\/files/.test(u)) { pack = JSON.parse((o.body instanceof Blob ? await o.body.text() : String(o.body)).match(/\{"kind":"waza-ainote-request"[\s\S]*\}(?=\s*\r?\n--)/)[0]); return new Response(JSON.stringify({ id: 'F3' }), { status: 200 }); }
+    return of(u, o); };
+  let W; const texts = [];
+  const ow = window.open; window.open = (u) => { W = { closed: false, close() { this.closed = true; }, document: { title: '', body: { style: {}, set textContent(x) { texts.push(x); }, get textContent() { return texts[texts.length - 1] || ''; } } }, href: '' };
+    Object.defineProperty(W, 'location', { value: { set href(x) { W.href = x; } } }); return W; };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  window._opusVroleMs = 2500; let r; const t0 = Date.now();
+  try { r = await window.vpOpusNoteSend('gd-VID2'); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; delete window._opusVroleMs; }
+  window.videos.splice(window.videos.indexOf(v), 1);
+  return { ok: r && r.ok, ms: Date.now() - t0, aborted, roles: pack && pack.roles, href: W && W.href, secs: texts.map(t => (t.match(/（(\d+)秒）/) || [])[1]).filter(Boolean) };
+});
+ck('③ 解説ノート（Opus）へ送る: 講師の上下が返ってこなくても上限で打ち切り、上下なし（理由つき）で送ってページへ。待つ間の窓に経過秒数が進む（2026-12-13）',
+  op3t.ok && op3t.aborted && op3t.ms < 6000 && op3t.roles && op3t.roles.src === 'none' && /打ち切り/.test(op3t.roles.why) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3t.href)
+  && op3t.secs.includes('0') && op3t.secs.some(x => Number(x) >= 2), op3t);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
   const v = window.videos.find(x => x.id === id);
