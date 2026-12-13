@@ -183,15 +183,21 @@ const opTouch = await pg.evaluate(async id => {
   const mm = window.matchMedia; window.matchMedia = q => /pointer:\s*coarse/.test(q) ? { matches: true } : mm.call(window, q);
   const cw = navigator.clipboard.writeText; navigator.clipboard.writeText = async t => { clip = t; };
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
-  let r, before = [], btnTxt = '';
+  let r, before = [], btnTxt = '', seen = null;
   try {
     r = await window.vpOpusNoteSend(id); before = opened.slice();
-    const btn = document.querySelector('#toast .toast-undo-btn'); btnTxt = btn ? btn.textContent : ''; btn?.click();
+    const btn = document.querySelector('#toast .toast-undo-btn'); btnTxt = btn ? btn.textContent : '';
+    // 動画パネルを開いたまま、ボタンが本当に見えて押せるか（.main-area ごと隠れていた・2026-12-13）
+    if (btn) { const r0 = btn.getBoundingClientRect(); const e = document.elementFromPoint(r0.left + r0.width / 2, r0.top + r0.height / 2);
+      seen = { vis: getComputedStyle(btn).visibility, hit: !!(e && btn.contains(e)), panel: !!document.querySelector('.main-area.vpanel-main-blur') }; }
+    btn?.click();
   } finally { window.open = ow; window.matchMedia = mm; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
-  return { ok: r && r.ok, before, btnTxt, opened };
+  return { ok: r && r.ok, before, btnTxt, opened, seen };
 }, ID);
 ck('③ 解説ノート（Opus）へ送る: スマホは先に窓を開かず（about:blank を開かない）、準備ができたら「ページを開く」を出し、押した瞬間にページを開く（2026-12-13）',
   opTouch.ok && opTouch.before.length === 0 && opTouch.btnTxt === 'ページを開く' && opTouch.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(opTouch.opened[0]), opTouch);
+ck('③ 動画パネルを開いたままでも「ページを開く」が見えて押せる（お知らせが .main-area ごと隠れていた・2026-12-13）',
+  opTouch.seen && opTouch.seen.panel && opTouch.seen.vis === 'visible' && opTouch.seen.hit, opTouch.seen);
 // 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー「WAZA に自動で入れる」「解説ではなくメモ」「上書きしないように。もとのメモを」）
 const op4 = await pg.evaluate(async id => {
   const v = window.videos.find(x => x.id === id);

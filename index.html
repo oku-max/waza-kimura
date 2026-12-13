@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.290</title>
+<title>WAZA KIMURA v53.291</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -970,6 +970,11 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 .vpanel-main-blur {
   visibility: hidden !important;
   pointer-events: none;
+}
+/* お知らせ（#toast）は .main-area の中にあるので、動画パネルを開いている間は一緒に見えなくなっていた（2026-12-13 実測）。
+   動画パネルから出すお知らせ（解説ノート（Opus）の「ページを開く」など）が見えず押せなかった。お知らせだけは見せる */
+.vpanel-main-blur > .toast {
+  visibility: visible !important;
 }
 
 /* 動画ラッパー: iframe-container を包む position:relative の土台 */
