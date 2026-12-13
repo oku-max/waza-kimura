@@ -10459,20 +10459,23 @@ async function _opusShots(id, token) {
   const pick = window._wkAiNoteKit?.pickShot, mk = window._vpNoteKit?.gdVideo;
   if (!v || v.pt !== 'gdrive' || _opusShotBusy.has(id)) return { n: 0 };
   const todo = _opusShotTodo(v); if (!todo.length) return { n: 0 };
-  // 「元に戻す」のトーストが出ている間は写真の知らせで上書きしない（元に戻すを押せなくなるため・2026-12-12）。最後の知らせはそれが消えてから
-  const say = (m, ms) => { if (!_opusUndoUp()) window.toast?.('📘 解説ノート（Opus）の写真: ' + m, ms || 8000); };
+  // 知らせは字幕生成と同じ左下の帯（kind opusph・v53.295・オーナー「このメッセージもうざい」。前は画面の真ん中の大きなお知らせ）。
+  // 「元に戻す」の帯が出ている間は進み具合を出さない（帯が2つになると「元に戻す」が一覧の中に隠れるため）。最後の知らせはそれが消えてから
+  const J = window.wkAiJobs, t0 = Date.now(), HEAD = '解説ノート（Opus）の写真を選んでいます';
+  const run = label => { if (!_opusUndoUp()) J?.set('opusph', { phase: 'run', head: HEAD, label, title: '', start: t0, go: '', onGo: null }); };
+  const say = m => J?.set('opusph', { phase: 'fail', head: '解説ノート（Opus）の写真を入れられませんでした', label: m, title: '', go: '' });
   if (!pick || !mk) { say('写真を選ぶ部品が読み込めていません（再読み込みしてください）'); return { n: 0, error: 'kit' }; }
   _opusShotBusy.add(id);
   let vel = null, n = 0, k = 0;
   try {
-    say(`${todo.length}か所の写真を選びます（動画を読み込んでいます）`, 5000);
+    run(`${todo.length}か所・動画を読み込んでいます`);
     vel = await mk(v, token).catch(() => null);
     if (!vel) { say('動画を読み込めなかったので、写真を入れられませんでした（次に開いたときにもう一度試します）'); return { n: 0, error: 'video' }; }
     let miss = 0, stop = '', waitSaid = false;
     const dur = Number(vel.duration) || Number(v.duration) || 0;
     for (const t of todo) {
       if (window.openVPanelId !== id) { stop = 'closed'; break; }   // パネルを閉じた・ほかの動画にした → 残りは次に開いたとき
-      ++k; if (!_opusUndoUp()) window.toast?.(`📘 解説ノート（Opus）の写真を選んでいます（${k}/${todo.length}）`, 4000);
+      ++k; run(`${k}/${todo.length}`);
       let r = null; try { r = await pick(vel, t.sec, dur, t.s); } catch (e) { console.warn('[opusnote] 写真:', e); }
       _opusShotTried.add(id + '|' + t.key);
       if (!r || !r.canvas) { miss++; continue; }
@@ -10485,7 +10488,7 @@ async function _opusShots(id, token) {
         if (window.openVPanelId !== id) break;
         cur = document.getElementById('vp-memo-' + id);
         if (cur && !cur.contains(document.activeElement)) break;
-        if (!waitSaid) { waitSaid = true; say('メモの入力が終わったら（メモの外を押したら）入れます', 5000); }
+        if (!waitSaid) { waitSaid = true; run('メモの入力が終わったら（メモの外を押したら）入れます'); }
         cur = null; await _opusWait(1500);
       }
       if (!cur || !window.snapAddBlob) { stop = cur ? 'snap' : 'closed'; if (cur) say('スナップショットの保存先が使えないので、写真を入れられませんでした'); break; }
@@ -10501,7 +10504,8 @@ async function _opusShots(id, token) {
       _bindTsLinks(cur); autoSaveVp(id); n++;
     }
     if (n) { const ss = document.getElementById('vp-snap-section-' + id); if (ss && window.initSnapshotSection) window.initSnapshotSection(id, ss); }
-    if (stop !== 'closed') { for (let w = 0; w < 40 && _opusUndoUp(); w++) await _opusWait(1000); say(`${n}枚入れました` + (miss ? `（${miss}か所はコマを撮れませんでした）` : ''), 6000); }
+    if (stop === 'closed') J?.clear('opusph');
+    else if (stop !== 'snap') { for (let w = 0; w < 40 && _opusUndoUp(); w++) await _opusWait(1000); J?.set('opusph', { phase: 'done', head: `解説ノート（Opus）の写真を${n}枚入れました`, label: miss ? `${miss}か所はコマを撮れませんでした` : '', title: '', go: '', ttl: 20000 }); }
     return { n, miss };
   } finally {
     if (vel) { try { vel.pause(); vel.removeAttribute('src'); vel.load(); vel.remove(); } catch (_) {} }

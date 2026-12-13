@@ -314,6 +314,7 @@ const op4 = await pg.evaluate(async id => {
           v.memo = orig + memoG; if (el) el.innerHTML = v.memo; const toasts = []; const tw = window.toast; window.toast = (m) => toasts.push(String(m));
           window._vpNoteKit.gdVideo = async () => null;
           const g = await window._vpOpusKit.shots(id, 'tok'); window.toast = tw;
+          const dk = window.wkAiJobs?.get('opusph'); toasts.push(dk ? dk.head + ' ' + dk.label : ''); window.wkAiJobs?.clear('opusph');
           res.g = { g, toasts, ok: g.error === 'video' && toasts.some(m => /動画を読み込めなかった/.test(m)) && !/data-opus-ph/.test(v.memo) }; }
       } finally { window.fetch = f0; v.pt = pt0; window._vpNoteKit.gdVideo = nk; window._wkAiNoteKit.pickShot = pk; window.snapAddBlob = sa; } }
     // C) メモに入力中は入れない
