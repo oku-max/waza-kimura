@@ -10509,7 +10509,7 @@ async function _opusShots(id, token) {
   }
 }
 const _opusWait = ms => new Promise(r => setTimeout(r, ms));
-const _opusUndoUp = () => !!document.querySelector('#toast.show .toast-undo-btn');
+const _opusUndoUp = () => !!(window.wkAiJobs?.get('opus')?.undo || document.querySelector('#toast.show .toast-undo-btn'));
 // 写真の行（.op-shot）と写真済みの印を除いたメモ（元に戻すとき、後から入った写真だけの違いは「メモが変わった」に数えない）
 function _opusNoShots(x) {
   const d = document.createElement('div'); d.innerHTML = _memoToHtml(x || '');
@@ -10788,9 +10788,11 @@ window.vpOpusNoteImport = async function (id) {
       // 入れたファイルは名前の頭に「取込済_」（名前だけ・消さない。印があるので名前を変えられなくても二度は入らない）
       if (!job.old) fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + job.name }) }).catch(() => {});
     }
-    if (undoFn && window.toastUndo) {   // 書いた直後は元に戻せる（今の決定 2026-12-12）。30秒出す
+    if (undoFn && window.wkAiJobs) {   // 書いた直後は元に戻せる（今の決定 2026-12-12）。字幕生成と同じ左下の帯に20秒（v53.294・オーナー「長い間消えなくてうざい」）
+      const m = undoMsg.replace(/^📘 /, '');
+      window.wkAiJobs.set('opus', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, undo: true, onGo: undoFn, ttl: 20000 });
+    } else if (undoFn && window.toastUndo) {
       window.toastUndo(undoMsg, undoFn, '元に戻す');
-      try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), 30000); } catch (_) {}
     } else {
       if (added) window.toast?.(`📘 解説ノート（Opus）をメモに入れました（${added}件）`, 6000);
       if (redone) window.toast?.(`📘 前の形で入っていた解説ノート（Opus）を新しい形に直しました（${redone}件）`, 6000);

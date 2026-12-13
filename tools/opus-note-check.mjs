@@ -221,7 +221,7 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
     { const K = window._vpDrillKit; K.loopStop?.(); const c = el().querySelector('a.ts-loop.op-chip[data-sec="97"]');
       c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 101 && !s2.on }; }
     // ⑤ 元に戻す
-    const undoBtn = document.querySelector('#toast .toast-undo-btn'); out.undoLabel = undoBtn && undoBtn.textContent; undoBtn?.click();
+    const undoBtn = document.querySelector('#vp-ai-dock [data-go="opus"]'); out.undoLabel = undoBtn && undoBtn.textContent; undoBtn?.click();
     out.undo = { back: v.memo === orig, el: el().innerHTML === orig };
     // 戻した後に、同じファイルをもう一度入れない（名前が「取込済_」になっている）
     const r1b = await window.vpOpusNoteImport(id); out.again = { r1b, memo: v.memo === orig };
@@ -236,7 +236,7 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
     out.redo = { r3, n: d3.querySelectorAll(':scope > .op-note').length, title: d3.querySelector('.op-note .op-h1')?.textContent, fid: d3.querySelector('.op-note')?.dataset.opus,
       pre: v.memo.startsWith(pre) && pre.startsWith(orig), tail: v.memo.endsWith(after2) };
     // 元に戻す（入れ替えの前に戻る）
-    document.querySelector('#toast .toast-undo-btn')?.click();
+    document.querySelector('#vp-ai-dock [data-go="opus"]')?.click();
     const d4 = document.createElement('div'); d4.innerHTML = v.memo;
     out.redoUndo = { title: d4.querySelector('.op-note .op-h1')?.textContent, tail: v.memo.endsWith(after2) };
     // 手で直したブロックは入れ替えず、新しいものを最後に足す
@@ -245,9 +245,9 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
     const n5 = JSON.parse(resText); n5.items[0].note.title = '三回目の題'; add('R5', JSON.stringify(n5));
     const r5 = await window.vpOpusNoteImport(id);
     const d5 = document.createElement('div'); d5.innerHTML = v.memo;
-    out.hand = { r5, keep: v.memo.startsWith(hand), n: d5.querySelectorAll(':scope > .op-note').length, last: d5.lastElementChild?.querySelector('.op-h1')?.textContent, toast: document.getElementById('toast')?.textContent || '' };
+    out.hand = { r5, keep: v.memo.startsWith(hand), n: d5.querySelectorAll(':scope > .op-note').length, last: d5.lastElementChild?.querySelector('.op-h1')?.textContent, toast: (document.getElementById('vp-ai-dock')?.textContent || '') + (document.getElementById('toast')?.textContent || '') };
     // その後にメモが変わっていたら、元に戻すを押しても戻さない
-    const btn = document.querySelector('#toast .toast-undo-btn'); v.memo = v.memo + '<div>さらに書いた</div>'; const now = v.memo; btn?.click();
+    const btn = document.querySelector('#vp-ai-dock [data-go="opus"]'); v.memo = v.memo + '<div>さらに書いた</div>'; const now = v.memo; btn?.click();
     out.noUndo = v.memo === now;
   } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; }
   return out;
@@ -298,8 +298,8 @@ const ph = await pg.evaluate(async ({ id, orig, resText }) => {
       under: secs.map(s => { const h = s.querySelector(':scope > .op-h2'); const nx = h && h.nextElementSibling; return !!(nx && nx.matches('.op-shot') && nx.querySelector('img.snap-ref')) && s.dataset.opusPh === '1'; }) };
     // 写真が入った後でも「元に戻す」で入れる前に戻る（写真だけの違いはメモの変更に数えない）
     // 写真が入った後でも、元に戻すのトーストは残っている（写真の知らせで上書きしない）・押すと入れる前に戻る
-    out.photo.btn = !!document.querySelector('#toast.show .toast-undo-btn');
-    document.querySelector('#toast .toast-undo-btn')?.click();
+    out.photo.btn = !!document.querySelector('#vp-ai-dock [data-go="opus"]');
+    document.querySelector('#vp-ai-dock [data-go="opus"]')?.click();
     out.photo.undo = v.memo === orig;
     out.photo.sh = await r.shots;
     // 開閉: もう一度入れて（入れた直後＝開いて出る）、パートの ▾ を押すと閉じる・題の ▾ で全部閉じる

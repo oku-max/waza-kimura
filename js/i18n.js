@@ -2657,7 +2657,7 @@
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
     // 解説ノート（Opus）の今の形（2026-12-12）: メモの最後に入れた・入れ替えた
-    [/^📘 (前に入れた解説ノート（Opus）を新しいものに入れ替えました|解説ノート（Opus）をメモの最後に入れました)(?:（手で直してあった前の解説ノート(\d+)件はそのまま残しています）)?$/, (m, w, n) => (w.startsWith('前に') ? '📘 Replaced the earlier Study notes (Opus) with the new one' : '📘 Added the Study notes (Opus) to the end of the memo') + (n ? ` (${n} earlier note(s) you had edited by hand were kept)` : '')],
+    [/^(📘 )?(前に入れた解説ノート（Opus）を新しいものに入れ替えました|解説ノート（Opus）をメモの最後に入れました)(?:（手で直してあった前の解説ノート(\d+)件はそのまま残しています）)?$/, (m, e, w, n) => (e || '') + (w.startsWith('前に') ? 'Replaced the earlier Study notes (Opus) with the new one' : 'Added the Study notes (Opus) to the end of the memo') + (n ? ` (${n} earlier note(s) you had edited by hand were kept)` : '')],
     // 字幕生成で ElevenLabs が失敗した（v53.281・オーナーにだけ出る）。理由は向こうの返事のまま
     [/^ElevenLabs のクレジットが切れています。ElevenLabs の画面（サブスクリプション → 請求）でクレジットを追加してください([\s\S]*)$/, (m, r) => `ElevenLabs is out of credits. Add credits on the ElevenLabs page (Subscription → Billing)${r}`],
     [/^ElevenLabs で書き起こせませんでした：([\s\S]*)$/, (m, r) => `Could not transcribe with ElevenLabs: ${r}`],
