@@ -60,6 +60,12 @@ const FB_STUB = `(function(){ if (window.firebase) return;
   window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
  })();`;
 await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status:200, contentType:'text/javascript', body: FB_STUB }));
+// v53.296 から解説ノートは画面に出さない（js/vp-ainote.js の HIDDEN）。戻したときのために、この検査では出す形に差し替えて中身を踏む
+await ctx.route(/\/js\/vp-ainote\.js/, async r => {
+  const res = await r.fetch(), src = await res.text();
+  if (!src.includes('const HIDDEN = true;')) throw new Error('vp-ainote.js に const HIDDEN = true; が見つからない');
+  r.fulfill({ response: res, body: src.replace('const HIDDEN = true;', 'const HIDDEN = false;') });
+});
 await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done','1'); localStorage.setItem('wk_hint_ts', String(Date.now())); });
 const pg = await ctx.newPage();
 const errs = [];

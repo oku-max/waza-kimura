@@ -488,12 +488,15 @@
     return `<small class="an-stat">${esc(p.model || MODELS[mOfKey(p.key)])}: ${fmt(t.sec)}・出力 ${Number(t.out).toLocaleString()} トークン・約${yen}円（$${Number(t.cost).toFixed(3)}）${steps ? `<br>${steps}` : ''}</small>`;
   };
   const mtab = {};   // 同じ範囲の Flash／Pro のどちらを見ているか（動画id|範囲 → key・画面の中だけ）
+  const HIDDEN = true;   // v53.296: 📖 解説の欄と AI メニューの「解説ノート」を出さない。戻すときは false にする
+  window.wkAiNoteHidden = HIDDEN;
   function render(id) {
     const row = document.getElementById('vp-note-row-' + id), el = document.getElementById('vp-note-' + id);
     if (!row || !el) return;
     const u = user(), st = stOf(id), doc = st ? st.doc : null, parts = partsOf(doc);
     // 作れるのはオーナーだけ。ほかの人には、解説がある動画でだけ出す（無い欄を見せない）
-    const show = !!u && (isOwner() || parts.length > 0);
+    // v53.296: 欄はいったん出さない（オーナー「解説はいったん非表示にして、たぶんもう使わない」2026-12-14）。保存済みの解説は消さない・Opus の写真選び（_wkAiNoteKit）はそのまま使う
+    const show = !HIDDEN && !!u && (isOwner() || parts.length > 0);
     row.style.display = show ? '' : 'none';
     el.dataset.vid = id;
     let h = '';
