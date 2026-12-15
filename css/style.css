@@ -2030,6 +2030,7 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 /* メモの一括の開閉（v53.297・オーナー決定 B「題だけ → 見出しだけ → 全部開く」）。押すたびに回る・文字は今の状態。出す所が無いメモでは空 */
 .vp-memo-foldall{margin-left:auto;display:inline-flex;align-items:center;flex-shrink:0;letter-spacing:0;text-transform:none}
 .vp-memo-foldall:empty{display:none}
+.vp-memo-foldall .vp-mfa-tri{font-size:9px;margin-right:3px;color:var(--text2)}   /* v53.301 開閉のボタンだと分かるよう、見出しの ▾ と同じ記号（オーナー決定 mock-memo-foldall.html の案1） */
 .vp-memo-foldall:not(:empty) ~ .vp-memo-fz{margin-left:6px}
 .vp-memo-foldall button{font-size:11.5px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;font-family:inherit;line-height:1.4;white-space:nowrap}
 .vp-memo-fz button{font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;font-family:inherit;line-height:1.4}

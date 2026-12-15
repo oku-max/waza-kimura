@@ -216,7 +216,7 @@
     const box = cur && document.getElementById('vp-memo-foldall-' + cur.id); if (!box) return;
     const { T, H } = foldHeads(), en = window.WK_LANG?.() === 'en';
     const lab = { title: en ? 'Titles' : '題だけ', head: en ? 'Heads' : '見出し', all: en ? 'All' : '全部' };   // 見出しの1行に収まるよう短く（ほかのボタンを2行目に押し出さない）
-    const html = !(T.length || H.length) ? '' : `<button type="button" data-lv="${foldLv}" title="${en ? 'Open / close all (titles only → headings → all)' : 'まとめて開閉（題だけ → 見出しだけ → 全部開く）'}">${lab[foldLv]}</button>`;
+    const html = !(T.length || H.length) ? '' : `<button type="button" data-lv="${foldLv}" title="${en ? 'Open / close all (titles only → headings → all)' : 'まとめて開閉（題だけ → 見出しだけ → 全部開く）'}"><span class="vp-mfa-tri" aria-hidden="true">▾</span>${lab[foldLv]}</button>`;
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
     box.onclick = ev => { ev.stopPropagation(); if (!ev.target.closest('button')) return; window.wkMemoFoldLevel(FOLD_LV[(FOLD_LV.indexOf(foldLv) + 1) % 3]); };
