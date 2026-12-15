@@ -103,7 +103,7 @@
     css += [...indent].map(([j, px]) => `${sel}(${j + 1}){margin-left:${px}px!important}`).join('');
     cur.style.textContent = css + hide;
     layoutBars(kids, hid, bars, css + hide, sel);
-    cur.hid = hid;
+    cur.hid = hid; renderFoldAll();
   }
 
   // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）の開閉。見出し（題＝.op-h1・パート＝.op-sec > .op-h2）の左の ▾ で畳む。
@@ -194,6 +194,42 @@
   // 保存済みの好み（localStorage wk_memoFollow）は消さない（読まないだけ）。ブックマークの側から呼ばれる窓口は何もしない形で残す。
   window.wkMemoFollowSet = () => {};
   window.wkMemoSumNow = () => {};
+
+  // ── 一括の開閉（v53.297・オーナー決定 B）: Memo の見出しのボタン1つ。押すたびに 見出しだけ → 全部開く → 題だけ → 見出しだけ…
+  // 題だけ＝要約・解説ノートの題を閉じる／見出しだけ＝題と仕切りを開き、見出し（ブックマーク・くわしく・パート）は閉じる（目次のように並ぶ）／全部開く。
+  // 状態は画面の中だけ（メモに何も書かない・保存を呼ばない）。最初は「見出しだけ」（題は開いて見出しは閉じて始まる＝オーナー決定 ③ と同じ形）。
+  const FOLD_LV = ['title', 'head', 'all'];
+  let foldLv = 'head';
+  function foldHeads() {
+    const kids = [...cur.el.children], T = [], H = [];
+    kids.forEach(e => {
+      const k = kind(e);
+      if (k === 'T') T.push(e); else if (k === 'C' || k === 'D') H.push(e);
+      if (e.classList.contains('op-note')) {
+        e.querySelectorAll(':scope > .op-h1').forEach(h => T.push(h));
+        e.querySelectorAll(':scope > .op-sec > .op-h2').forEach(h => H.push(h));
+      }
+    });
+    return { T, H };
+  }
+  function renderFoldAll() {
+    const box = cur && document.getElementById('vp-memo-foldall-' + cur.id); if (!box) return;
+    const { T, H } = foldHeads(), en = window.WK_LANG?.() === 'en';
+    const lab = { title: en ? 'Titles' : '題だけ', head: en ? 'Heads' : '見出し', all: en ? 'All' : '全部' };   // 見出しの1行に収まるよう短く（ほかのボタンを2行目に押し出さない）
+    const html = !(T.length || H.length) ? '' : `<button type="button" data-lv="${foldLv}" title="${en ? 'Open / close all (titles only → headings → all)' : 'まとめて開閉（題だけ → 見出しだけ → 全部開く）'}">${lab[foldLv]}</button>`;
+    if (box.dataset.h === html) return;
+    box.dataset.h = html; box.innerHTML = html;
+    box.onclick = ev => { ev.stopPropagation(); if (!ev.target.closest('button')) return; window.wkMemoFoldLevel(FOLD_LV[(FOLD_LV.indexOf(foldLv) + 1) % 3]); };
+  }
+  window.wkMemoFoldLevel = function (lv) {
+    if (!cur || !FOLD_LV.includes(lv)) return;
+    const { T, H } = foldHeads();
+    T.forEach(e => OPEN.set(e, true)); paint();   // 仕切りの帯は開いた題の中にだけ出るので、いったん題を開いてから帯を決める
+    (cur.bars || []).forEach(b => DV_OPEN.get(b.T)?.set(b.key, lv !== 'title'));
+    H.forEach(e => OPEN.set(e, lv === 'all'));
+    T.forEach(e => OPEN.set(e, lv !== 'title'));
+    foldLv = lv; paint();
+  };
 
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
   function zone(ev) {
@@ -315,6 +351,7 @@
     row?.appendChild(layer);
     layer.addEventListener('click', onBar);
     cur = { id, el, style, layer, ready: false };
+    foldLv = 'head';
 
     el.classList.add('vp-memo-sumui');
     el.addEventListener('mousedown', onDown, true);

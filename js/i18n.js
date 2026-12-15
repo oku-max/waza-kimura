@@ -194,6 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '題だけ':'Titles', 'まとめて開閉（題だけ → 見出しだけ → 全部開く）':'Open / close all (titles only → headings → all)',
     '解説ノート（Opus）へ送る準備中': 'Preparing for Study notes (Opus)',
     '解説ノート（Opus）へ送りました': 'Sent to Study notes (Opus)',
     '解説ノート（Opus）へ送れませんでした': 'Could not send to Study notes (Opus)',

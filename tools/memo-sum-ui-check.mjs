@@ -286,6 +286,40 @@ ck('⑭ メモの中身・v.memo は変わらず、保存も呼ばない', s14.m
 ck('⑭ 前の版で覚えた好み（wk_memoFollow）は消さない', await pg.evaluate(() => !!localStorage.getItem('wk_memoFollow')));
 await pg.evaluate(() => { localStorage.removeItem('wk_memoFollow'); delete window.videos[0].bmDividers; });
 
+console.log('── ⑮ 一括の開閉（v53.297・オーナー決定 B「題だけ → 見出しだけ → 全部開く」）──');
+await pg.evaluate((ID) => {
+  const ts = s => `<a class="ts-link" contenteditable="false" data-sec="${s}">▶ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</a>`;
+  window.closeVPanel?.();
+  window.videos[0].memo = '<div>自分のメモ</div><div class="memo-sum-t">✂️ 要約<span class="memo-sum-rg">2:00–15:00</span></div>'
+    + `<div class="memo-sum-ch"><span class="memo-sum-no" contenteditable="false">1</span>姿勢${ts(120)}</div><div class="memo-sum-it">${ts(130)}&nbsp;背中を丸める</div>`
+    + `<div class="memo-sum-ch"><span class="memo-sum-no" contenteditable="false">2</span>移行${ts(600)}</div><div class="memo-sum-it">${ts(620)}&nbsp;足を戻す</div>`
+    + '<div class="op-note" data-opus="f1" data-opus-vid="x"><div class="op-h1">解説の題</div><div class="op-lead">リードの文</div>'
+    + '<div class="op-sec"><div class="op-h2">パートA</div><div class="op-body">パートAの本文</div></div></div>';
+  window.videos[0].bmDividers = [{ time: 120, label: '前半' }, { time: 600, label: '後半' }];
+  window.openVPanel(ID);
+}, ID);
+await pg.waitForSelector(M); await pg.waitForTimeout(500);
+await pg.evaluate(() => { window.__saves = 0; });
+const memo15 = await pg.evaluate(() => window.videos[0].memo);
+const F15 = () => pg.evaluate(([M, ID]) => {
+  const el = document.querySelector(M), v = t => { const e = [...el.querySelectorAll('.memo-sum-ch,.memo-sum-it,.op-h1,.op-h2,.op-lead,.op-body')].find(x => x.textContent.includes(t)) || [...el.children].find(x => x.textContent.includes(t)); return !!(e && e.offsetParent); };
+  return { btn: document.querySelector(`#vp-memo-foldall-${ID} button`)?.textContent || '', 自分: v('自分のメモ'), 見出し: v('姿勢'), 行: v('背中を丸める'), 後半: v('足を戻す'), 題: v('解説の題'), リード: v('リードの文'), パート: v('パートA'), 本文: v('パートAの本文'),
+    bars: [...document.querySelectorAll('.memo-dv')].map(d => d.textContent.replace(/\s+/g, '').slice(0, 3)) };
+}, [M, ID]);
+const press15 = async () => { await pg.click(`#vp-memo-foldall-${ID} button`); await pg.waitForTimeout(200); return F15(); };
+let f15 = await F15();
+ck('⑮ Memo の見出しに一括の開閉ボタン・最初は「見出しだけ」', f15.btn === '見出し', f15);
+f15 = await press15();
+ck('⑮ 押すと「全部開く」: 仕切り・見出し・行・解説のパートの本文まで全部見える', f15.btn === '全部' && f15.見出し && f15.行 && f15.後半 && f15.題 && f15.リード && f15.パート && f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
+f15 = await press15();
+ck('⑮ もう一度で「題だけ」: 題は見え、中身（見出し・行・リード・パート）は隠れる・自分のメモは見える', f15.btn === '題だけ' && f15.自分 && f15.題 && !f15.見出し && !f15.行 && !f15.リード && !f15.パート, f15);
+f15 = await press15();
+ck('⑮ もう一度で「見出しだけ」: 仕切りを開いて見出し・パート名が並び、行と本文は隠れる', f15.btn === '見出し' && f15.見出し && !f15.行 && f15.題 && f15.リード && f15.パート && !f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
+ck('⑮ メモの中身は変わらず、保存も呼ばない', await pg.evaluate(() => window.videos[0].memo) === memo15 && await pg.evaluate(() => window.__saves) === 0);
+await pg.evaluate((ID) => { window.closeVPanel?.(); window.videos[0].memo = '<div>見出しの無いメモ</div>'; delete window.videos[0].bmDividers; window.openVPanel(ID); }, ID);
+await pg.waitForSelector(M); await pg.waitForTimeout(400);
+ck('⑮ 題も見出しも無いメモにはボタンを出さない', await pg.evaluate((ID) => !document.querySelector(`#vp-memo-foldall-${ID} button`), ID));
+
 ck('ページのエラーが無い', errs.length === 0, errs);
 console.log(fail ? `✗ ${fail} 件` : '✓ すべて通過');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);
