@@ -190,7 +190,7 @@
       rows.push({ k: 'desc', ic: '📝', nm: 'ブックマークの説明', ds: '各ブックマークで語られていることを、説明に入れます。', st, cls, btn,
         dis: !!(dis || mine), busy: !!mine, start: mine ? bj.start : 0 });
     }
-    if (K.isOwner?.() && window.wkAiNoteState) {
+    if (false && K.isOwner?.() && window.wkAiNoteState) {   // 2026-12-15 解説ノート（Opus ではない方）は出さない（オーナー「いらない」）。解説ノート（Opus）は下
       // 解説ノート（v53.200）: 字幕から「咀嚼した解説」を作って、動画パネルの「解説」の欄に出す。メモには書かない。
       // 解説がもうあれば、押すと開いて見せるだけ（作り直すのは欄の中の「作り直す」）。無くて字幕も無ければ押せない
       const ns = window.wkAiNoteState(id);

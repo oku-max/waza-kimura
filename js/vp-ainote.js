@@ -493,7 +493,8 @@
     if (!row || !el) return;
     const u = user(), st = stOf(id), doc = st ? st.doc : null, parts = partsOf(doc);
     // 作れるのはオーナーだけ。ほかの人には、解説がある動画でだけ出す（無い欄を見せない）
-    const show = !!u && (isOwner() || parts.length > 0);
+    // 2026-12-15 オーナー「これいらないって言ったよな」: 解説（Opus ではない方）の欄は出さない。保存済みの解説（ainote_*）は消さない・読まないだけ
+    const show = false && !!u && (isOwner() || parts.length > 0);
     row.style.display = show ? '' : 'none';
     el.dataset.vid = id;
     let h = '';
@@ -1056,4 +1057,37 @@
     if (dl) { del(id, dl.dataset.anDel); return; }
     if (e.target.closest('[data-an-retry]')) { load(id, true); render(id); return; }
   }, true);   // 動画パネルは中のクリックを外へ伝えないので、先に受け取る（capture）
+
+  // ── 古い「解説」の保存データを消す（2026-12-15 オーナー「すでにある解説の中のデータも消していい」）──
+  // 消すのは users/{uid}/data の ainote_*（解説の本文）・ainoteimg_*（その写真）・ainoteIndex（一覧）だけ。
+  // 動画・メモ（v.memo＝解説ノート（Opus）が入る所）・ブックマーク・ほかの文書には触らない。名前を1つずつ確かめてから消す。
+  // オーナーでログインしている端末で1回だけ（終わったらこの端末に印・失敗したら印を付けずに次の起動でもう一度）
+  const WIPE_RE = /^(ainote_[\w-]{1,200}|ainoteimg_[\w-]{1,240}|ainoteIndex)$/;
+  async function wipeOld() {
+    const u = user(); if (!u || !isOwner() || !window.firebase?.firestore) return false;
+    const mark = 'wk_ainoteWiped_' + u.uid;
+    try { if (localStorage.getItem(mark)) return true; } catch (_) {}
+    const col = db().collection('users').doc(u.uid).collection('data'), FP = firebase.firestore.FieldPath.documentId();
+    const ids = new Set();
+    for (const pre of ['ainote_', 'ainoteimg_']) {
+      const qs = await col.where(FP, '>=', pre).where(FP, '<', pre + '').get();
+      qs.forEach(d => ids.add(d.id));
+    }
+    if ((await col.doc(INDEX).get()).exists) ids.add(INDEX);
+    const list = [...ids].filter(x => WIPE_RE.test(x));
+    for (let k = 0; k < list.length; k += 400) {
+      const b = db().batch(); list.slice(k, k + 400).forEach(x => b.delete(col.doc(x))); await b.commit();
+    }
+    try { localStorage.setItem(mark, String(Date.now())); } catch (_) {}
+    console.log('[ainote] 古い解説のデータを消しました:', list.length, '件');
+    return true;
+  }
+  window.wkAiNoteWipeOld = wipeOld;
+  let _wipeTries = 0;
+  const _wipeT = setInterval(() => {
+    if (++_wipeTries > 120) return clearInterval(_wipeT);   // 10分見て、ログインしなければやめる（次の起動でまた見る）
+    if (!user() || !isOwner()) return;
+    clearInterval(_wipeT);
+    wipeOld().catch(e => console.warn('[ainote] 古い解説のデータを消せませんでした（次の起動でもう一度）:', e));
+  }, 5000);
 })();
