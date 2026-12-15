@@ -112,7 +112,7 @@ const op2 = await pg.evaluate(async id => {
   const ow = window.open; window.open = (u) => { opened.push(u); return { close() {}, location: { set href(x) { opened.push(x); } } }; };
   const cw = navigator.clipboard.writeText; navigator.clipboard.writeText = async t => { clip = t; };
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => null;
-  let r; try { r = await window.vpOpusNoteSend(id); } finally { window.open = ow; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
+  let r; try { r = await window.vpOpusNoteSend(id); document.querySelector('#vp-ai-dock [data-go="opus"]')?.click(); } finally { window.open = ow; navigator.clipboard.writeText = cw; window.getDriveTokenIfAvailable = tk; }
   let pack = null; try { pack = JSON.parse(clip); } catch (_) {}
   return { ok: r && r.ok, how: r && r.how, opened, kind: pack && pack.kind, nBm: pack && pack.bookmarks.length, tr: !!(pack && /^\[\d+:\d\d\]/.test(pack.transcript)), lines: pack && pack.transcript, roles: pack && pack.roles,
     same: before === JSON.stringify((window.videos || []).find(v => v.id === id)) };
@@ -149,7 +149,7 @@ const op3v = await pg.evaluate(async () => {
     if (/googleapis\.com\/drive\/v3\/files\?q=.*P1/.test(decodeURIComponent(u))) return new Response(JSON.stringify({ files: [{ id: 'S1', name: 'v.srt' }] }), { status: 200 });
     if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) return new Response(JSON.stringify({ files: [] }), { status: 200 });
     if (/\/api\/drive\?fileId=S1/.test(u)) return new Response(new TextEncoder().encode(SRT), { status: 200 });
-    if (/\/api\/ai-summary/.test(u)) { vr = JSON.parse(o.body); waitTxt = W.document.body.textContent; if (closeIt) W.closed = true; return new Response(JSON.stringify({ step: 'vrole', json: { instructor: '白', partner: '青', segments: [{ t: '0:00', e: '0:30', position: 'bottom', see: '仰向け' }] }, costUsd: 0.01 }), { status: 200 }); }
+    if (/\/api\/ai-summary/.test(u)) { vr = JSON.parse(o.body); if (W) { waitTxt = W.document.body.textContent; if (closeIt) W.closed = true; } return new Response(JSON.stringify({ step: 'vrole', json: { instructor: '白', partner: '青', segments: [{ t: '0:00', e: '0:30', position: 'bottom', see: '仰向け' }] }, costUsd: 0.01 }), { status: 200 }); }
     if (/upload\/drive\/v3\/files/.test(u)) { pack = JSON.parse((o.body instanceof Blob ? await o.body.text() : String(o.body)).match(/\{"kind":"waza-ainote-request"[\s\S]*\}(?=\s*\r?\n--)/)[0]); return new Response(JSON.stringify({ id: 'F2' }), { status: 200 }); }
     return of(u, o); };
   // 開いた窓（偽物）: 待つ間に何をしているかが書かれる・終わったらページへ。2回目は待つ間に閉じられた形
@@ -160,20 +160,19 @@ const op3v = await pg.evaluate(async () => {
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
   let r, r2, href1 = '', wait1 = '', btn = null, btnTxt = '';
   try {
-    r = await window.vpOpusNoteSend('gd-VID1'); href1 = W.href; wait1 = waitTxt;
+    r = await window.vpOpusNoteSend('gd-VID1'); href1 = W ? W.href : ''; wait1 = waitTxt;
     closeIt = true; r2 = await window.vpOpusNoteSend('gd-VID1');
-    btn = document.querySelector('#toast .toast-undo-btn'); btnTxt = btn ? btn.textContent : ''; btn?.click();
+    btn = document.querySelector('#vp-ai-dock [data-go="opus"]'); btnTxt = btn ? btn.textContent : ''; btn?.click();
   } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
   window.videos.splice(window.videos.indexOf(v), 1);
   return { ok: r && r.ok, how: r && r.how, vr: vr && { step: vr.step, src: vr.source, id: vr.gdFileId, tok: vr.accessToken }, lines: pack && pack.transcript, roles: pack && pack.roles, same: before === JSON.stringify(v), err: r && r.error,
-    href1, wait1, ok2: r2 && r2.ok, closedHref: W.href, btnTxt, opened };
+    href1, wait1, ok2: r2 && r2.ok, closedHref: W ? W.href : '', btnTxt, opened };
 });
 ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師の上下を取って roles に入れる（vrole に動画の id とトークン）・字幕は1行ずつ・動画のデータは変えない（v53.275）',
   op3v.ok && op3v.how === 'drive' && op3v.vr && op3v.vr.step === 'vrole' && op3v.vr.src === 'ainote2' && op3v.vr.id === 'VID1' && op3v.vr.tok === 'tok'
   && op3v.lines === '[0:02] 一つ目\n[0:06] 二つ目' && op3v.roles && op3v.roles.src === 'video' && op3v.roles.segments[0].position === 'bottom' && op3v.roles.instructor === '白' && op3v.same, op3v);
-ck('③ 解説ノート（Opus）へ送る: 待つ間の窓に「閉じないでください」を書き（講師の上下を調べている文言は出さない）、終わったらページへ。待つ間に窓が閉じられたら「ページを開く」を出し、押すと開く（v53.276）',
-  !/講師の上下/.test(op3v.wait1) && /閉じないでください/.test(op3v.wait1) && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.href1)
-  && op3v.ok2 && op3v.closedHref === '' && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
+ck('③ 解説ノート（Opus）へ送る: PC でも先に空の窓を開かない（v53.301・一括と同じ。準備の後にプログラムが窓を移すと、そこで止まっていた）・左下の帯の「ページを開く」を押すと開く',
+  !op3v.href1 && !op3v.wait1 && op3v.ok2 && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
 // スマホ（指で触る端末）は先に空の窓を開かない（2026-12-13）。claude.ai の /artifact/* は Claude アプリで開くリンクで、
 // Chrome（Android）は指で押したその瞬間の移動しかアプリに渡さない。準備の後にプログラムが窓を移すと、窓が最初の文のまま残っていた。
 // 準備ができたら「ページを開く」を出し、押した瞬間に開く
