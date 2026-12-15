@@ -357,6 +357,12 @@ const rg = await pg.evaluate(async ({ id, orig, r1, r2 }) => {
     out.two = blocks();
     const n3 = JSON.parse(r1); n3.items[0].note.title = '範囲1の作り直し'; add('G3', JSON.stringify(n3)); await window.vpOpusNoteImport(id);
     out.redo = blocks(); out.keep = v.memo.startsWith(orig);
+    // ⑫b 後から作った、前の範囲（10〜60秒）は範囲の開始の順の位置（70〜の前）に入る・間の自分のメモは動かない（v53.298・オーナー決定 A）
+    { const d0 = document.createElement('div'); d0.innerHTML = v.memo; const b70 = [...d0.children].find(c => c.dataset.opusR === '70_232'); b70.insertAdjacentHTML('beforebegin', '<div>あいだの自分のメモ</div>'); v.memo = d0.innerHTML; el().innerHTML = v.memo; }
+    const n4 = JSON.parse(r2); n4.items[0].a = 10; n4.items[0].b = 60; n4.items[0].note.title = 'あいだの範囲'; add('G4', JSON.stringify(n4)); await window.vpOpusNoteImport(id);
+    { const d = document.createElement('div'); d.innerHTML = v.memo; out.mid = [...d.children].map(c => c.matches('.op-note') ? c.dataset.opusR : c.textContent.trim()).filter(Boolean); }
+    out.midMsg = JSON.stringify(window.wkAiJobs?.get?.('opus') || {});
+    out.keepMid = v.memo.startsWith(orig);
     // ⑬ Drive の動画で、パートの見出しの ⋯ → この場面をサムネにする
     v.pt = 'gdrive'; window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
     out.gd = el().classList.contains('vp-memo-gd');
@@ -390,6 +396,8 @@ const rg = await pg.evaluate(async ({ id, orig, r1, r2 }) => {
 }, { id: ID, orig: ORIG, r1: mr[0] ? JSON.stringify({ kind: 'waza-ainote-result', v: 2, vid: ID, title: 't', dur: 232, items: [Object.assign({}, mr[0])] }) : '{}', r2: mr[1] ? JSON.stringify({ kind: 'waza-ainote-result', v: 2, vid: ID, title: 't', dur: 232, items: [Object.assign({}, mr[1])] }) : '{}' });
 ck('⑫ 範囲ごとに別のブロック・作り直すと同じ範囲のブロックだけ入れ替わる（ほかの範囲・今のメモはそのまま）',
   rg.two && rg.two.length === 2 && rg.two[0][1] === '0_5' && rg.two[1][1] === '70_232' && rg.redo.length === 2 && rg.redo[0][0] === 'G3' && rg.redo[0][1] === '0_5' && /範囲1の作り直し/.test(rg.redo[0][2]) && rg.redo[1][0] === 'G2' && rg.keep, rg);
+ck('⑫b 後から作った前の範囲は、範囲の開始の順の位置＝開始が後のブロックのすぐ前に入る（0〜5 → 自分のメモ → 10〜60 → 70〜）・今のメモはそのまま（v53.298）',
+  rg.mid && JSON.stringify(rg.mid.slice(-4)) === JSON.stringify(['0_5', 'あいだの自分のメモ', '10_60', '70_232']) && rg.keepMid && /範囲の順の位置に入れました/.test(rg.midMsg), rg.mid && { mid: rg.mid, msg: rg.midMsg });
 ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサムネにする」で再生中のコマが見出しのすぐ下に入る（スナップショットに保存・押すと大きく見る絵）',
   rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
 ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);

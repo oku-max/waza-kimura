@@ -10637,6 +10637,7 @@ function _opusNoteV2Html(pack, item, fid, opt) {
 }
 // 範囲の印（同じ動画でも範囲ごとに別のブロック。作り直しは同じ範囲のブロックだけ入れ替える）。印の無い前のブロックは動画全体
 const _opusRKey = it => `${Math.round(Number(it && it.a) || 0)}_${it && it.b != null ? Math.round(Number(it.b)) : 'end'}`;
+const _opusRStart = rk => { const n = parseInt(String(rk || '').split('_')[0], 10); return isFinite(n) ? n : 0; };
 const _opusSameR = (c, vid, rk) => c.matches('.op-note') && c.dataset.opusVid === vid && (c.dataset.opusR || '0_end') === rk;
 async function _opusSha(t) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; }
@@ -10750,9 +10751,17 @@ window.vpOpusNoteImport = async function (id) {
           const rk = (b.match(/data-opus-r="([^"]*)"/) || [])[1] || '0_end';
           const hasOld = [...box.children].some(c => _opusSameR(c, id, rk) && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
           if (hasOld) { const r = _opusPutBlock(box, b, id); how = 'replace'; kept += r ? r.kept : 0; }
-          else { const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb)); addHtml += nb.outerHTML; kept += [...box.children].filter(c => _opusSameR(c, id, rk)).length; }
+          else {
+            const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb));
+            kept += [...box.children].filter(c => _opusSameR(c, id, rk)).length;
+            // 範囲の開始の順に並べる（v53.298・オーナー決定 A）: 同じ動画の解説ブロックのうち、開始がこれより後のいちばん前のものの直前に入れる。
+            // 無ければ今までどおり最後に足す。間にある自分のメモの行は動かさない（ブロックを1つ差し込むだけ）。範囲の印の無い前のブロックは動画全体＝開始 0
+            const st = _opusRStart(rk), later = [...box.children].find(c => c.matches('.op-note') && c.dataset.opusVid === id && _opusRStart(c.dataset.opusR || '0_end') > st);
+            if (later) { later.before(nb); if (how === 'add') how = 'insert'; }
+            else addHtml += nb.outerHTML;
+          }
         }
-        if (how === 'replace') {   // 入れ替えたブロックの外は、元の並びのまま（ほかの行は触らない）
+        if (how === 'replace' || how === 'insert') {   // 入れ替え・差し込んだブロックの外は、元の並びのまま（ほかの行は触らない）
           if (addHtml) box.insertAdjacentHTML('beforeend', addHtml);
           v.memo = box.innerHTML; cur.innerHTML = v.memo;
         } else {                   // 今のメモの文字列はそのまま、最後に足すだけ
@@ -10768,7 +10777,7 @@ window.vpOpusNoteImport = async function (id) {
           if (c2) { c2.innerHTML = _memoToHtml(before); _bindTsLinks(c2); }
           autoSaveVp(id); window.toast?.('解説ノート（Opus）を入れる前のメモに戻しました', 5000);
         };
-        undoMsg = (how === 'replace' ? '📘 前に入れた解説ノート（Opus）を新しいものに入れ替えました' : '📘 解説ノート（Opus）をメモの最後に入れました')
+        undoMsg = (how === 'replace' ? '📘 前に入れた解説ノート（Opus）を新しいものに入れ替えました' : how === 'insert' ? '📘 解説ノート（Opus）を範囲の順の位置に入れました' : '📘 解説ノート（Opus）をメモの最後に入れました')
           + (kept ? `（手で直してあった前の解説ノート${kept}件はそのまま残しています）` : '');
         undoFn = undo;
         fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + job.name }) }).catch(() => {});
