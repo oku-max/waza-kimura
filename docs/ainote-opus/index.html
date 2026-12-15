@@ -32,6 +32,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .list{border:1px solid var(--border);border-radius:9px;overflow:hidden;max-height:min(52vh,460px);overflow-y:auto}
 .r{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:.5px solid var(--border);cursor:pointer;font-size:13px;min-height:40px}
 .r:last-child{border-bottom:none}.r.on{background:var(--sel-bg)}
+.mall{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.mall small{font-size:11.5px;color:var(--text3)}.mall div{display:flex;flex-wrap:wrap;gap:6px}
+.mtab{width:100%;border-collapse:collapse}.mtab td{padding:9px 8px;border-bottom:.5px solid var(--border);vertical-align:top;font-size:13px}.mtab tr:last-child td{border-bottom:none}
+.mtab td.mn{width:1.8em;color:var(--text3);font-family:ui-monospace,monospace;font-size:11px;padding-right:0}.mt-t{font-weight:600}.mt-d{color:var(--text3);font-size:11.5px}
+.mt-seg{margin-top:6px}.mt-seg button{flex:none;white-space:nowrap;padding:5px 10px;min-height:32px;font-size:12px}.mchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.mchips button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;color:var(--text2);cursor:pointer}
+.mchips button.on{border-color:var(--accent);color:var(--text);font-weight:700}
+.mtime{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12.5px}.mtime input{width:5.5em;padding:5px;border:1.5px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;text-align:center}
+.mt-s{font-size:11.5px;color:var(--text2);margin-top:5px}.mt-s.no{color:var(--red)}
 .trk-hd{margin:0;font-size:12.5px;color:var(--text2)}.trk-hd b{color:var(--text)}.r.trk.on{box-shadow:inset 3px 0 0 var(--accent)}.r.trk i{font-style:normal;font-size:11px;white-space:nowrap}.trk-ed{color:var(--accent)!important;font-weight:700}.trk-ch{color:var(--text3)!important;border:1px solid var(--border);border-radius:6px;padding:3px 7px}.trk-busy{opacity:.6;pointer-events:none}
 .r input{accent-color:var(--accent);flex-shrink:0;width:17px;height:17px}
 .r em{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text3);flex-shrink:0;min-width:3.4em}
@@ -180,18 +187,12 @@ function vidDraw(p0) {
     const when = p.at ? new Date(p.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     return `<b>${esc(p.title || '（名前なし）')}</b><small>${esc([p.channel, p.playlist].filter(Boolean).join(' ／ '))}</small><small>${p.dur ? '長さ ' + fmt(p.dur) + '・' : ''}${p.lang}の字幕 ${c.length}行・ブックマーク ${p.bookmarks.length}・仕切り ${p.dividers.length}${when ? '・' + when + ' に送信' : ''}${p.clipped ? '・字幕が長すぎて途中まで' : ''}</small><small>講師の上下: ${p.roles && p.roles.src === 'video' ? `映像から ${(p.roles.segments || []).length}区間` : esc((p.roles && p.roles.why) || '映像からの記録なし')}</small>`; };
   if (T.length < 2) { $('vid').innerHTML = one(T[0]); return; }
-  const save = mode, sv = curI;
-  const MN = { div: '仕切り', bm: 'ブックマーク', time: '時刻', all: '動画全体' };
-  let nt = 0;
-  const rows = T.map((t, i) => { act(i); const rs = okTpl() ? picked() : []; if (rs.length) nt++;
-    const what = !rs.length ? '範囲を選んでいません → 作りません' : mode === 'all' ? '動画全体' : `${MN[mode]}: ${rs.map(r => r.label).join('、')}`;
-    return `<div class="r trk${i === sv ? ' on' : ''}" data-ti="${i}" role="button" tabindex="0"><em>${i + 1}</em><span>${esc(t.P.title || '（名前なし）')}<br><small style="color:${rs.length ? 'var(--text2)' : 'var(--red)'}">${t.P.dur ? fmt(t.P.dur) + '・' : ''}${esc(what)}</small></span>${i === sv ? '<i class="trk-ed">下で変更中</i>' : '<i class="trk-ch">範囲を変える</i>'}</div>`; });
-  act(sv); mode = save;
-  $('vid').innerHTML = `<p class="trk-hd"><b>${T.length}本のうち${nt}本をまとめて作ります。</b>「${esc(goLabel(nt))}」を1回押すだけです。範囲は最初は「動画全体」です（ブックマーク・仕切りがある動画は選んでから）。変えたいトラックだけ押して、下で選び直してください。</p><div class="list${busy ? ' trk-busy' : ''}" id="trks">${rows.join('')}</div>`;
+  // 2本以上: 範囲は下の1枚の表で全部のトラックを並べて選ぶ（オーナー決定 2026-12-15 見本 B）。ここは本数だけ
+  const nt = new Set(pickedAll().map(r => r.ti)).size;
+  $('vid').innerHTML = `<p class="trk-hd"><b>${T.length}本のトラックを読み込みました。</b>下の表で範囲を選び、「${esc(goLabel(nt))}」を1回押すだけです。</p>`;
+  const sc = $('pickSc'); if (sc) sc.classList.toggle('trk-busy', !!busy);
 }
 const goLabel = n => T.length > 1 ? `${n}本まとめて作る` : '解説を作る';
-$('vid').addEventListener('click', e => { const r = e.target.closest('[data-ti]'); if (!r || busy) return; act(Number(r.dataset.ti)); vidDraw(); draw(); const pk = $('pick'); if (pk && pk.scrollIntoView) pk.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
-$('vid').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-ti]')) { e.preventDefault(); e.target.click(); } });
 // Google Drive の連携はファイルの中身を Markdown 向けに記号を「\」でエスケープして返す（[ → \[、_ → \_、JSON の \n → \\n）。
 // まずそのまま読み、読めなければエスケープを外して読む（1文字ずつ左から: \X → X）。HTML の文字参照になっていたらそれも戻す
 const unMd = t => String(t).replace(/\\([\\`*_{}\[\]()#+\-.!|<>~"'=:;,&$%@^\/?])/g, '$1');
@@ -304,13 +305,14 @@ function rangesOf(arr, s, dur) {
 function tmRange() { const d = D(), a = pSec(tm.a), b = pSec(tm.b); if (a == null || b == null) return { err: '時刻は 1:23 の形で入れてください' }; if (b <= a) return { err: '終了は開始より後にしてください' }; if (d.dur && a >= d.dur) return { err: '開始が動画の長さより後ろです' }; const e = d.dur ? Math.min(b, d.dur) : b; return { r: { a, b: e, label: fmt(a) + '〜' + fmt(e) } }; }
 // 全部のトラックの選んだ範囲（範囲に ti＝何本目のトラック を付ける）。1本なら今までの picked() と同じ
 function pickedAll() { const sv = curI, sm = mode; const out = []; T.forEach((_, i) => { act(i); picked().forEach(r => out.push(Object.assign({}, r, { ti: i }))); }); act(sv); mode = sm; return out; }
-function picked() { const d = D(); return mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
+function picked() { const d = D(); return mode === 'none' ? [] : mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
 function draw() {
   if (!okTpl()) {
     $('pick').hidden = false;
     $('pickSc').innerHTML = `<div class="all"><span style="color:var(--red)">頼み方の文がありません。</span><small>WAZA を再読み込みしてから、動画パネルの ⚙ → AI →「解説ノート（Opus）」でもう一度送ってください（前の版の WAZA から送ったファイル・SRT を貼ったものには入っていません）。</small></div>`;
     $('sum').innerHTML = ''; $('go').disabled = true; $('trial').disabled = true; return;
   }
+  if (T.length > 1) { drawMulti(); return sumDraw(); }
   const d = D(), arr = mode === 'div' ? d.divs : d.bms;
   const list = mode === 'time'
     ? `<div class="all time"><label><span>開始</span><input type="text" inputmode="numeric" data-tm="a" value="${esc(tm.a)}" placeholder="0:00"></label><label><span>終了</span><input type="text" inputmode="numeric" data-tm="b" value="${esc(tm.b)}" placeholder="1:00"></label><small class="tmerr">${tmRange().err || ''}</small></div>`
@@ -324,6 +326,37 @@ function draw() {
     <small class="msg">頼み方の文: WAZA の prompts/ainote-opus.txt（${P.prompt.length}文字）をそのまま使います。講師の上下: ${P.roles && P.roles.src === 'video' && (P.roles.segments || []).length ? '映像から' : '不明'}。</small>`;
   sumDraw();
 }
+// 2本以上のとき: 1枚の表（行＝トラック）。行ごとに選び方を押し、仕切り・ブックマークは札を押して選ぶ。上に全部へまとめて入れるボタン
+const MN = { all: '動画全体', div: '仕切り', bm: 'ブックマーク', time: '時刻', none: '作らない' };
+function descOf() {   // 今のトラック（act 済み）で何を作るか
+  if (mode === 'none') return { s: '作りません', no: true };
+  const rs = picked(), d = D();
+  if (mode === 'time') return rs.length ? { s: `時刻 ${rs[0].label}` } : { s: (tmRange().err || '時刻を入れてください') + ' → 作りません', no: true };
+  if (mode === 'all') return { s: `動画全体${d.dur ? '（' + fmt(d.dur) + '）' : ''}` };
+  return rs.length ? { s: `${MN[mode]}: ${rs.map(r => r.label).join('、')}` } : { s: `${MN[mode]}を選んでいません → 作りません`, no: true };
+}
+function drawMulti() {
+  const sv = curI;
+  const rows = T.map((t, i) => { act(i); const d = D(), arr = mode === 'div' ? d.divs : mode === 'bm' ? d.bms : [], ds = descOf();
+    const ms = [['all', '動画全体'], d.divs.length && ['div', '仕切り'], d.bms.length && ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['none', '作らない']].filter(Boolean);
+    return `<tr data-row="${i}"><td class="mn">${i + 1}</td><td><b class="mt-t">${esc(P.title || '（名前なし）')}</b> <span class="mt-d">${d.dur ? fmt(d.dur) : ''}</span>
+      <div class="seg mt-seg">${ms.map(([k, n]) => `<button type="button" data-i="${i}" data-m="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${arr.length ? `<div class="mchips">${arr.map((x, k) => `<button type="button" data-i="${i}" data-c="${k}" class="${sel[mode].has(k) ? 'on' : ''}">${fmt(x.t)} ${esc(x.label || '（名前なし）')}${x.star ? ' ' + '★'.repeat(Math.min(3, x.star)) : ''}</button>`).join('')}</div>` : ''}
+      ${mode === 'time' ? `<div class="mtime">開始 <input type="text" inputmode="numeric" data-i="${i}" data-tm="a" value="${esc(tm.a)}"> 終了 <input type="text" inputmode="numeric" data-i="${i}" data-tm="b" value="${esc(tm.b)}"></div>` : ''}
+      <div class="mt-s${ds.no ? ' no' : ''}" id="mds${i}">${esc(ds.s)}</div></td></tr>`; });
+  act(sv);
+  $('pickSc').innerHTML = `<div class="mall"><small>全部のトラックにまとめて入れる（あとで行ごとに直せます）</small><div><button type="button" class="btn" data-all="all">全部「動画全体」</button><button type="button" class="btn" data-all="div">仕切りがある動画は仕切りを全部</button><button type="button" class="btn" data-all="bm">ブックマークがある動画はブックマークを全部</button><button type="button" class="btn" data-all="none">全部外す</button></div></div>
+    <table class="mtab">${rows.join('')}</table>
+    <small class="msg">頼み方の文: WAZA の prompts/ainote-opus.txt をそのまま使います。範囲ごとに1回ずつ Opus に頼みます。仕切り・ブックマークの隣り合うものは1つの範囲につなぎます。</small>`;
+}
+function multiSet(i, fn) { if (busy) return; act(i); fn(); drawMulti(); sumDraw(); }
+function multiAll(m) {
+  if (busy) return; const sv = curI;
+  T.forEach((_, i) => { act(i); const d = D();
+    if (m === 'all' || m === 'none') mode = m;
+    else { const arr = m === 'div' ? d.divs : d.bms; if (arr.length) { mode = m; sel[m] = new Set(arr.map((_, k) => k)); } } });
+  act(sv); drawMulti(); sumDraw();
+}
 function sumDraw() {
   if (!okTpl()) return;
   const rs = pickedAll(), sv = curI, sm = mode, big = rs.some(r => { act(r.ti); return new TextEncoder().encode(prompt(r)).length > 262144; }); act(sv); mode = sm;
@@ -336,6 +369,12 @@ function sumDraw() {
   const tl = trialList(); $('trial').disabled = busy || tl.length < 2 || big; $('trial').title = tl.length ? `計測用: つないだ範囲 ${tl.filter(r => r.tag === 'つないだ範囲').length}回 → 1つずつ ${tl.filter(r => r.tag === '1つずつ').length}回（できた解説は WAZA へ送ります）` : '仕切りかブックマークを2つ以上選ぶと押せます';
 }
 $('pickSc').addEventListener('click', e => {
+  if (T.length > 1) {
+    const al = e.target.closest('[data-all]'); if (al) return multiAll(al.dataset.all);
+    const m = e.target.closest('[data-m]'); if (m) return multiSet(+m.dataset.i, () => { mode = m.dataset.m; if ((mode === 'div' || mode === 'bm') && !sel[mode].size) { const d = D(); sel[mode] = new Set((mode === 'div' ? d.divs : d.bms).map((_, k) => k)); } });
+    const c = e.target.closest('[data-c]'); if (c) return multiSet(+c.dataset.i, () => { const k = +c.dataset.c; sel[mode].has(k) ? sel[mode].delete(k) : sel[mode].add(k); });
+    return;
+  }
   const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; return draw(); }
   const a = e.target.closest('[data-selall]'); if (a) { const d = D(), arr = mode === 'div' ? d.divs : d.bms; sel[mode] = new Set(a.dataset.selall === '1' ? arr.map((_, i) => i) : []); return draw(); }
 });
@@ -346,6 +385,7 @@ $('pickSc').addEventListener('change', e => {
 });
 $('pickSc').addEventListener('input', e => {   // 打っている間は作り直さない（入力欄からカーソルが外れるため）
   const i = e.target.closest('input[data-tm]'); if (!i) return;
+  if (T.length > 1) { if (busy) return; act(+i.dataset.i); tm[i.dataset.tm] = i.value; const ds = descOf(), el = $('mds' + i.dataset.i); if (el) { el.textContent = ds.s; el.className = 'mt-s' + (ds.no ? ' no' : ''); } return sumDraw(); }
   tm[i.dataset.tm] = i.value; const er = $('pickSc').querySelector('.tmerr'); if (er) er.textContent = tmRange().err || ''; sumDraw();
 });
 // 返事の JSON を読む。崩れていたら、かっこの対応だけ直して読み直す（WAZA のサーバーの _jsonBalance と同じ直し方・中身は足さない）

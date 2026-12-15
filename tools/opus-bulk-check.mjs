@@ -111,33 +111,46 @@ const runPage = async (packText, act) => {
 };
 const go = async p2 => { const ok = await p2.evaluate(() => !document.getElementById('go').disabled); if (ok) { await p2.click('#go'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(200); } return ok; };
 const pr1 = await runPage(s1.clip, async p2 => {
-  const rows = await p2.$$eval('#trks [data-ti]', xs => xs.map(x => x.textContent));
+  const rows = await p2.$$eval('#pickSc tr[data-row]', xs => xs.map(x => x.textContent));
   const sum0 = await p2.textContent('#sum'); const goTxt = await p2.textContent('#go');
   const ok0 = await go(p2);   // 1本目はブックマークの選び方（何も選んでいない）→ 2本目（動画全体）だけ
   const c0 = await p2.evaluate(() => window.__calls.map(c => c.input));
   const m0 = await p2.evaluate(() => window.__made.map(m => m.title));
   return { rows, sum0, goTxt, ok0, c0, m0 };
 });
-ck('③ トラックの一覧が出る（2本・範囲を選んだかが見える）', pr1.rows.length === 2 && /1本目/.test(pr1.rows[0]) && /範囲を選んでいません/.test(pr1.rows[0]) && /2本目/.test(pr1.rows[1]) && /動画全体/.test(pr1.rows[1]) && /1本まとめて作る/.test(pr1.sum0 + pr1.goTxt), pr1.rows);
+ck('③ 1枚の表に全部のトラックが並ぶ（2本・何を作るかが行ごとに見える）', pr1.rows.length === 2 && /1本目/.test(pr1.rows[0]) && /選んでいません → 作りません/.test(pr1.rows[0]) && /2本目/.test(pr1.rows[1]) && /動画全体/.test(pr1.rows[1]) && /1本まとめて作る/.test(pr1.sum0 + pr1.goTxt), pr1.rows);
 ck('③ 範囲を選んだトラックだけ頼む（1本目は選んでいないので頼まない）・結果のファイルはそのトラックの動画の名前',
   pr1.ok0 && pr1.c0.length === 1 && pr1.m0.length === 1 && pr1.m0[0].startsWith(`WAZA_解説ノート結果_${B}_`), { c: pr1.c0.length, m: pr1.m0 });
 const pr2 = await runPage(s1.clip, async p2 => {
-  await p2.click('#trks [data-ti="0"]'); await p2.waitForTimeout(100);
-  const h0 = await p2.textContent('#pickSc');
-  await p2.click('#pickSc input[data-k="1"]'); await p2.waitForTimeout(100);   // 1本目のブックマーク「次」
-  await p2.click('#trks [data-ti="1"]'); await p2.waitForTimeout(100);
-  const h1 = await p2.textContent('#pickSc');
-  await p2.click('#trks [data-ti="0"]'); await p2.waitForTimeout(100);
-  const kept = await p2.evaluate(() => !!document.querySelector('#pickSc input[data-k="1"]:checked') && !document.querySelector('#pickSc input[data-k="0"]:checked'));
+  await p2.click('#pickSc [data-i="0"][data-c="1"]'); await p2.waitForTimeout(100);   // 1本目のブックマーク「次」の札
+  const d0 = await p2.textContent('#mds0'), d1 = await p2.textContent('#mds1');
+  const kept = await p2.evaluate(() => document.querySelector('#pickSc [data-i="0"][data-c="1"]').classList.contains('on') && !document.querySelector('#pickSc [data-i="0"][data-c="0"]').classList.contains('on'));
   const sum = await p2.textContent('#sum'); const goT = await p2.textContent('#go');
   const ok = await go(p2);
   const calls = await p2.evaluate(() => window.__calls);
   const made = await p2.evaluate(() => window.__made.map(m => ({ title: m.title, pack: JSON.parse(m.textContent) })));
   const out = await p2.textContent('#out');
-  return { h0, h1, kept, sum, go: goT, ok, calls, made, out };
+  return { d0, d1, kept, sum, go: goT, ok, calls, made, out };
 });
-ck('③ トラックを押すとそのトラックの範囲を選ぶ（見出しにトラック名）・切り替えて戻っても選んだ範囲は残る',
-  /「1本目」の範囲/.test(pr2.h0) && /「2本目」の範囲/.test(pr2.h1) && pr2.kept && /2本まとめて作る/.test(pr2.go) && /2本のトラック・2個の範囲/.test(pr2.sum), { h0: pr2.h0.slice(0, 30), h1: pr2.h1.slice(0, 30), kept: pr2.kept, sum: pr2.sum });
+ck('③ 行の札を押すとその行だけ選ばれ、行の下に何を作るかが出る（ほかの行は変わらない）',
+  /ブックマーク: 次/.test(pr2.d0) && /動画全体/.test(pr2.d1) && pr2.kept && /2本まとめて作る/.test(pr2.go) && /2本のトラック・2個の範囲/.test(pr2.sum), { d0: pr2.d0, d1: pr2.d1, kept: pr2.kept, sum: pr2.sum });
+const prAll = await runPage(s1.clip, async p2 => {
+  await p2.click('#pickSc [data-all="bm"]'); await p2.waitForTimeout(100);
+  if (process.env.SHOT) { await p2.setViewportSize({ width: 390, height: 800 }); await p2.screenshot({ path: process.env.SHOT + '/opus-table-390.png', fullPage: true }); await p2.setViewportSize({ width: 1200, height: 800 }); await p2.screenshot({ path: process.env.SHOT + '/opus-table-1200.png', fullPage: true }); }
+  const a1 = [await p2.textContent('#mds0'), await p2.textContent('#mds1')];
+  await p2.click('#pickSc [data-all="none"]'); await p2.waitForTimeout(100);
+  const a2 = [await p2.textContent('#mds0'), await p2.textContent('#mds1'), await p2.evaluate(() => document.getElementById('go').disabled)];
+  await p2.click('#pickSc [data-all="all"]'); await p2.waitForTimeout(100);
+  const a3 = [await p2.textContent('#mds0'), await p2.textContent('#mds1'), await p2.textContent('#go')];
+  await p2.click('#pickSc [data-i="1"][data-m="time"]'); await p2.waitForTimeout(100);
+  await p2.fill('#pickSc input[data-i="1"][data-tm="b"]', '0:30'); await p2.waitForTimeout(100);
+  const a4 = await p2.textContent('#mds1');
+  return { a1, a2, a3, a4 };
+});
+ck('③ 「全部」のボタン: ブックマークがある動画だけブックマークを全部／全部外すと押せない／全部「動画全体」',
+  /ブックマーク: /.test(prAll.a1[0]) && /動画全体/.test(prAll.a1[1]) && /作りません/.test(prAll.a2[0]) && /作りません/.test(prAll.a2[1]) && prAll.a2[2] === true
+  && /動画全体/.test(prAll.a3[0]) && /動画全体/.test(prAll.a3[1]) && /2本まとめて作る/.test(prAll.a3[2]), prAll);
+ck('③ 行の中で時刻を入れると、その行の下の文がその場で変わる', /時刻 0:00〜0:30/.test(prAll.a4), prAll.a4);
 const trOf = s => (s.match(/\[\d+:\d\d\][^\n]*/g) || []).join('|');
 ck('④ 各トラックの文はそのトラックの字幕（1本目は選んだ範囲 1:00〜 の行だけ・2本目は全文）・Opus・high',
   pr2.ok && pr2.calls.length === 2 && trOf(pr2.calls[0].input) === '[1:10] {{roles}} は字幕の中の文字' && trOf(pr2.calls[1].input) === trOf(pk.items[1].transcript)
@@ -147,8 +160,7 @@ ck('④ 結果のファイルはトラックごとに、その動画の vid・�
   && pr2.made[1].pack.vid === B && pr2.made[1].title.includes(B) && /1本目：次/.test(pr2.out) && /2本目：動画全体/.test(pr2.out), pr2.made.map(m => ({ t: m.title, vid: m.pack.vid, a: m.pack.items[0].a })));
 const pr5 = await runPage(s1.clip, async p2 => {
   await p2.evaluate(() => { window.__failN = 1; });   // 1つ目の範囲だけ失敗させる
-  await p2.click('#trks [data-ti="0"]'); await p2.waitForTimeout(100);
-  await p2.click('#pickSc input[data-k="1"]'); await p2.waitForTimeout(100);
+  await p2.click('#pickSc [data-i="0"][data-c="1"]'); await p2.waitForTimeout(100);
   await go(p2);
   const msg1 = await p2.textContent('#busy'); const btn = await p2.textContent('#retry').catch(() => '');
   const c1 = await p2.evaluate(() => window.__calls.map(c => c.input)); const m1 = await p2.evaluate(() => window.__made.length);
@@ -162,15 +174,15 @@ ck('⑦ 失敗した範囲があると「作れなかった1個をもう一度�
 ck('⑦ 押すと失敗した範囲だけを頼み直す（できた方は頼まない・送り直さない）・できた方の解説は残る',
   pr5.c2.length === 3 && pr5.c2[2] === pr5.c1[0] && pr5.m2.length === 2 && pr5.m2[0] === B && pr5.m2[1] === A && !pr5.again && !/作れませんでした/.test(pr5.msg2) && /1本目：次/.test(pr5.out) && /2本目：動画全体/.test(pr5.out),
   { c: pr5.c2.length, m: pr5.m2, msg: pr5.msg2, again: pr5.again });
-const pr3 = await runPage(JSON.stringify(pk.items[0] && Object.assign({}, pk.items[0], { prompt: FILE })), async p2 => ({ trks: await p2.$$('#trks'), vid: await p2.textContent('#vid') }));
+const pr3 = await runPage(JSON.stringify(pk.items[0] && Object.assign({}, pk.items[0], { prompt: FILE })), async p2 => ({ trks: await p2.$$('#pickSc .mtab, #pickSc [data-all]'), vid: await p2.textContent('#vid') }));
 const pr4 = await runPage(s1.clip, async p2 => {
   await p2.evaluate(() => { window.__slow = true; });
   await p2.click('#go'); await p2.waitForTimeout(50);
-  const busyList = await p2.evaluate(() => document.getElementById('trks').classList.contains('trk-busy'));
+  const busyList = await p2.evaluate(() => document.getElementById('pickSc').classList.contains('trk-busy'));
   return { busyList };
 });
-ck('③ 作っている間はトラックの一覧を押せない形にする（押しても切り替わらないのに印だけ動く、をしない）', pr4.busyList, pr4);
-ck('③ 1本だけの依頼（前からの形）は今までどおり一覧を出さない', !pr3.trks.length && /1本目/.test(pr3.vid), pr3.vid);
+ck('③ 作っている間は表を押せない形にする', pr4.busyList, pr4);
+ck('③ 1本だけの依頼（前からの形）は今までどおり表を出さない（前の範囲の選び方のまま）', !pr3.trks.length && /1本目/.test(pr3.vid), pr3.vid);
 
 // ── 開いていない動画に取り込む ──
 const results = pr2.made;   // ページが書いた結果のファイル
