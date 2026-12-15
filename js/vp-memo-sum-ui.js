@@ -212,14 +212,50 @@
     });
     return { T, H };
   }
+  // ボタンは「▾ 表示」1つ。押すと小さなメニュー（ブックマークの ⚙ と同じ .memo-fol-pop）で、どこまで開くかを選ぶ（v53.302・オーナー「表示っていうボタンを作って、その先にいれる」）。
+  // 前（v53.297〜301）は押すたびに回るボタンで、文字が今の状態「題だけ／見出し／全部」だったので何のボタンか分からなかった。
+  const FOLD_OPT = [
+    ['title', 'すべて閉じる', '題だけを残して、中を全部閉じる'],
+    ['head', '見出しまで開く', '題と見出しだけを目次のように並べる'],
+    ['all', 'すべて開く', '見出しの中の行・本文まで全部出す'],
+  ];
+  let foldPop = null;
+  function foldPopClose() { if (foldPop) { foldPop.el.remove(); document.removeEventListener('pointerdown', foldPop.off, true); foldPop = null; } }
+  function foldPopDraw() {
+    if (!foldPop) return;
+    foldPop.el.innerHTML = '<div class="mfp-q">表示</div><div class="mfp-list">'
+      + FOLD_OPT.map(([lv, t, d]) => `<button type="button" data-lv="${lv}" class="${foldLv === lv ? 'on' : ''}">${t}<small>${d}</small></button>`).join('') + '</div>';
+  }
+  function foldPopOpen(btn) {
+    if (foldPop) { foldPopClose(); return; }
+    const el = document.createElement('div');
+    el.id = 'vp-memo-foldall-pop'; el.className = 'memo-fol-pop';
+    foldPop = { el };
+    foldPopDraw();
+    document.body.appendChild(el);
+    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 表示の大きさで割り戻す（ブックマークの ⚙ と同じ置き方）
+    const vw = window.innerWidth / k, vh = window.innerHeight / k;
+    el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+    let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+    el.style.top = top + 'px';
+    el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button[data-lv]'); if (!b) return;
+      e.stopPropagation();
+      window.wkMemoFoldLevel(b.dataset.lv); foldPopDraw();
+    });
+    foldPop.off = e => { if (!e.target.closest('#vp-memo-foldall-pop') && !e.target.closest('.vp-memo-foldall')) foldPopClose(); };
+    setTimeout(() => foldPop && document.addEventListener('pointerdown', foldPop.off, true), 0);
+  }
   function renderFoldAll() {
-    const box = cur && document.getElementById('vp-memo-foldall-' + cur.id); if (!box) return;
-    const { T, H } = foldHeads(), en = window.WK_LANG?.() === 'en';
-    const lab = { title: en ? 'Titles' : '題だけ', head: en ? 'Heads' : '見出し', all: en ? 'All' : '全部' };   // 見出しの1行に収まるよう短く（ほかのボタンを2行目に押し出さない）
-    const html = !(T.length || H.length) ? '' : `<button type="button" data-lv="${foldLv}" title="${en ? 'Open / close all (titles only → headings → all)' : 'まとめて開閉（題だけ → 見出しだけ → 全部開く）'}"><span class="vp-mfa-tri" aria-hidden="true">▾</span>${lab[foldLv]}</button>`;
+    const box = cur && document.getElementById('vp-memo-foldall-' + cur.id);
+    if (!box) { foldPopClose(); return; }
+    const { T, H } = foldHeads();
+    const html = !(T.length || H.length) ? '' : `<button type="button" title="まとめて開く・閉じる"><span class="vp-mfa-tri" aria-hidden="true">▾</span>表示</button>`;
+    if (!html) foldPopClose();
     if (box.dataset.h === html) return;
     box.dataset.h = html; box.innerHTML = html;
-    box.onclick = ev => { ev.stopPropagation(); if (!ev.target.closest('button')) return; window.wkMemoFoldLevel(FOLD_LV[(FOLD_LV.indexOf(foldLv) + 1) % 3]); };
+    box.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button'); if (b) foldPopOpen(b); };
   }
   window.wkMemoFoldLevel = function (lv) {
     if (!cur || !FOLD_LV.includes(lv)) return;

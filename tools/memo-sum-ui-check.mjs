@@ -306,15 +306,22 @@ const F15 = () => pg.evaluate(([M, ID]) => {
   return { btn: document.querySelector(`#vp-memo-foldall-${ID} button`)?.textContent.replace('▾', '') || '', tri: !!document.querySelector(`#vp-memo-foldall-${ID} button .vp-mfa-tri`), 自分: v('自分のメモ'), 見出し: v('姿勢'), 行: v('背中を丸める'), 後半: v('足を戻す'), 題: v('解説の題'), リード: v('リードの文'), パート: v('パートA'), 本文: v('パートAの本文'),
     bars: [...document.querySelectorAll('.memo-dv')].map(d => d.textContent.replace(/\s+/g, '').slice(0, 3)) };
 }, [M, ID]);
-const press15 = async () => { await pg.click(`#vp-memo-foldall-${ID} button`); await pg.waitForTimeout(200); return F15(); };
+// v53.302: ボタンは「▾ 表示」1つ。押すとメニュー（すべて閉じる／見出しまで開く／すべて開く）・今の段階に印
+const pick15 = async (t) => { if (!await pg.$('#vp-memo-foldall-pop')) await pg.click(`#vp-memo-foldall-${ID} button`); await pg.waitForSelector('#vp-memo-foldall-pop');
+  const menu = await pg.evaluate(() => [...document.querySelectorAll('#vp-memo-foldall-pop button')].map(b => ({ t: b.childNodes[0].textContent, on: b.classList.contains('on') })));
+  await pg.evaluate(t => [...document.querySelectorAll('#vp-memo-foldall-pop button')].find(b => b.childNodes[0].textContent === t).click(), t);
+  await pg.waitForTimeout(200); await shot('foldall-' + t); const f = await F15(); f.menu = menu; return f; };
 let f15 = await F15();
-ck('⑮ Memo の見出しに一括の開閉ボタン・最初は「見出しだけ」', f15.btn === '見出し' && f15.tri, f15);
-f15 = await press15();
-ck('⑮ 押すと「全部開く」: 仕切り・見出し・行・解説のパートの本文まで全部見える', f15.btn === '全部' && f15.見出し && f15.行 && f15.後半 && f15.題 && f15.リード && f15.パート && f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
-f15 = await press15();
-ck('⑮ もう一度で「題だけ」: 題は見え、中身（見出し・行・リード・パート）は隠れる・自分のメモは見える', f15.btn === '題だけ' && f15.自分 && f15.題 && !f15.見出し && !f15.行 && !f15.リード && !f15.パート, f15);
-f15 = await press15();
-ck('⑮ もう一度で「見出しだけ」: 仕切りを開いて見出し・パート名が並び、行と本文は隠れる', f15.btn === '見出し' && f15.見出し && !f15.行 && f15.題 && f15.リード && f15.パート && !f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
+ck('⑮ Memo の見出しに「▾ 表示」のボタン', f15.btn === '表示' && f15.tri, f15);
+f15 = await pick15('すべて開く');
+ck('⑮ メニューは すべて閉じる／見出しまで開く／すべて開く・最初は「見出しまで開く」に印', JSON.stringify(f15.menu.map(m => m.t)) === JSON.stringify(['すべて閉じる', '見出しまで開く', 'すべて開く']) && f15.menu.find(m => m.on)?.t === '見出しまで開く', f15.menu);
+ck('⑮ 「すべて開く」: 仕切り・見出し・行・解説のパートの本文まで全部見える', f15.見出し && f15.行 && f15.後半 && f15.題 && f15.リード && f15.パート && f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
+f15 = await pick15('すべて閉じる');
+ck('⑮ 「すべて閉じる」: 題は見え、中身（見出し・行・リード・パート）は隠れる・自分のメモは見える', f15.menu.find(m => m.on)?.t === 'すべて開く' && f15.自分 && f15.題 && !f15.見出し && !f15.行 && !f15.リード && !f15.パート, f15);
+f15 = await pick15('見出しまで開く');
+ck('⑮ 「見出しまで開く」: 仕切りを開いて見出し・パート名が並び、行と本文は隠れる', f15.見出し && !f15.行 && f15.題 && f15.リード && f15.パート && !f15.本文 && f15.bars.every(b => b.startsWith('▾')), f15);
+await pg.mouse.click(5, 5); await pg.waitForTimeout(150);
+ck('⑮ メニューの外を押すと閉じる', await pg.evaluate(() => !document.getElementById('vp-memo-foldall-pop')));
 ck('⑮ メモの中身は変わらず、保存も呼ばない', await pg.evaluate(() => window.videos[0].memo) === memo15 && await pg.evaluate(() => window.__saves) === 0);
 await pg.evaluate((ID) => { window.closeVPanel?.(); window.videos[0].memo = '<div>見出しの無いメモ</div>'; delete window.videos[0].bmDividers; window.openVPanel(ID); }, ID);
 await pg.waitForSelector(M); await pg.waitForTimeout(400);

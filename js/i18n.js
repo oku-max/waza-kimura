@@ -417,7 +417,7 @@
     '字幕やチャプターの有無を確かめています':'Checking for subtitles and chapters','字幕を作っています（長い動画は数分かかります）':'Creating subtitles (long videos take a few minutes)',
     'チャプターと仕切りを検出しています':'Detecting chapters and dividers','YouTubeのチャプターを取得しています':'Getting the YouTube chapters','位置を合わせています':'Aligning positions',
     // 要約の再生に合わせて開く・仕切りのすべて開く（v53.030）
-    'すべて開く':'Open all','すべて閉じる':'Close all','再生に合わせる':'Follow playback','再生中の所を開く':'Open the part being played','開き方':'How to open',
+    'すべて開く':'Open all','見出しまで開く':'Open headings','表示':'View','まとめて開く・閉じる':'Open / close all','題だけを残して、中を全部閉じる':'Keep only the titles and close everything inside','題と見出しだけを目次のように並べる':'Show titles and headings like a table of contents','見出しの中の行・本文まで全部出す':'Show everything, including the lines under each heading','すべて閉じる':'Close all','再生に合わせる':'Follow playback','再生中の所を開く':'Open the part being played','開き方':'How to open',
     'どこまで開くか':'What to open','仕切りだけ':'Divider only','再生中のブックマークだけ':'Current bookmark only','ブックマークごと':'All bookmarks',
     '再生中の仕切りを開く。中のブックマークは閉じたまま':'Open the divider. Bookmarks stay closed.','再生中のブックマークを1つだけ開く':'Open just the bookmark being played.',
     '再生中の仕切りと、中のブックマークを全部開く':'Open the divider and every bookmark in it.','再生が次へ移ったら':'When playback moves on',
