@@ -205,6 +205,8 @@ let _videosLoadedAt = '';
 // クラウドの状態を「確実に把握できた」ときだけ true。読み込み失敗時は false のままにして、
 // 空/部分データでクラウドを上書きする事故（cf. v52.541 カスタムビュー消失）を防ぐ。
 let _videosReady = false;   // loadUserData がクラウドの動画状態を確定できた
+// 読むだけの窓口（v53.299）: 開いていない動画のメモに解説ノート（Opus）を入れるのは、クラウドの動画を読み終えた後だけ（読む前の控えに足すと、届いた版で捨てられる）
+window._wkVideosReady = () => _videosReady;
 let _settingsReady = false; // loadUserSettings がクラウドの設定状態を確定できた
 // セッションID: このタブ/ページロードを一意に識別（メモリのみ、再起動で再生成）
 const _sessionId = Math.random().toString(36).slice(2);

@@ -120,6 +120,11 @@ export function buildBulkDrawerHTML() {
                color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
         📑 自動ブックマークを一括作成${_chapCount ? `（${_chapCount}本）` : ''}
       </button>
+      <button onclick="bulkOpusRun()" ${_chapCount ? '' : 'disabled'}
+        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
+               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
+        📘 解説ノート（Opus）へ一括で送る${_chapCount ? `（${_chapCount}本）` : ''}
+      </button>
     </div>` : '';
 
   return markSec + srcSec + tagSec
@@ -1338,3 +1343,115 @@ window._bulkChapStart = async function() {
 };
 
 window.bulkChapRun = bulkChapRun;
+
+// ═══ 解説ノート（Opus）へ一括で送る（v53.299・オーナー「複数トラックを一括で解説できるようにしたい」）═══
+// 選んだ動画の字幕・ブックマーク・仕切り・講師の上下を、解説ノート（Opus）のページへ1回で送る（vpOpusNoteSendBulk）。
+// 範囲はページでトラックごとに選ぶ（オーナー「今と同じようにトラックごとに選べるように」）。
+// 字幕が無い動画は先に字幕を作る（オーナー決定 2B。飛ばすことも選べる）。できた解説は、開いていない動画にもメモの最後に入る（3B）。
+// 【データ】ここで書くのは依頼のファイルと、作った字幕だけ。動画・メモには書かない
+export function bulkOpusRun() {
+  if (_bulkAiBusy()) return;
+  const all = _bulkSelVids(), cands = _bulkChapEligible(all);
+  if (!cands.length) { window.toast?.('YouTube または Google Drive の動画が選択されていません'); return; }
+  if (!window._firebaseCurrentUser?.()) { window.toast?.('ログインが必要です'); return; }
+  if (cands.some(v => v.pt === 'gdrive') && !window.getDriveTokenIfAvailable?.()) {
+    window.toast?.('Google Drive の認証が必要です。動画を一度再生してください。');
+    return;
+  }
+  const sel = 'width:100%;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:12px';
+  const ttl = 'font-size:11.5px;font-weight:700;margin-bottom:5px';
+  const skipped = all.length - cands.length;
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:4px">📘 解説ノート（Opus）へ一括で送る</div>
+    <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">
+      選んだ動画の字幕・ブックマーク・仕切りを、解説ノート（Opus）のページへまとめて送ります。範囲はページでトラックごとに選びます。<br>
+      Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できた解説は、その動画のメモの最後に入ります（今のメモは消しません）。
+    </div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      <div>対象: <b>${cands.length}本</b>${skipped ? `<span style="color:var(--text3)">（対象外 ${skipped}本を除外）</span>` : ''}</div>
+    </div>
+    <div style="margin-top:12px">
+      <div style="${ttl}">字幕が無い動画</div>
+      <select id="bulk-opus-nosub" style="${sel}" onchange="document.getElementById('bulk-opus-langrow').style.display = this.value === 'make' ? '' : 'none'">
+        <option value="make">先に字幕を作ってから送る</option>
+        <option value="skip">飛ばす</option>
+      </select>
+      <div id="bulk-opus-langrow" style="margin-top:8px">
+        <div style="${ttl}">話されている言語</div>
+        <select id="bulk-opus-src" style="${sel}">
+          <option value="ja">日本語（ElevenLabs で書き起こします）</option><option value="en">英語（AssemblyAI で書き起こします）</option>
+        </select>
+        <div style="${ttl};margin-top:8px">作る字幕の言語</div>
+        <select id="bulk-opus-lang" style="${sel}">
+          <option value="ja">日本語</option><option value="orig">原語のまま</option>
+        </select>
+        <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin-top:4px">字幕を作る動画は、1本ごとに字幕生成の時間と料金がかかります。</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+        background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">キャンセル</button>
+      <button id="bulk-opus-go" onclick="_bulkOpusStart()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">送る</button>
+    </div>`);
+}
+window._bulkOpusStart = async function () {
+  const makeSub = document.getElementById('bulk-opus-nosub')?.value !== 'skip';
+  const subLang = document.getElementById('bulk-opus-lang')?.value || 'ja';
+  const srcLang = document.getElementById('bulk-opus-src')?.value || 'ja';
+  const targets = _bulkChapEligible(_bulkSelVids());
+  if (!targets.length) { _bulkAiClose(); return; }
+  _bulkAiAbort = false; _bulkAiRunning = true;
+  window.wkAiBusyBegin?.();
+  _bulkAiMin = false; _bulkAiChipLast = null;
+  const t0 = Date.now();
+  let done = 0;
+  const paint = (cur, what) => {
+    _bulkAiOverlay(`
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">📘 解説ノート（Opus）へ送る準備中</div>
+      <div style="font-size:12px;margin-bottom:6px"><b>${done}</b> / ${targets.length} 本</div>
+      <div style="height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-bottom:10px">
+        <div style="height:100%;width:${Math.round(done / targets.length * 100)}%;background:var(--accent);transition:width .3s"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--text3);line-height:1.6;word-break:break-all;min-height:34px"><span>${what === 'sub' ? '字幕を作っています: ' : what ? '字幕を読んでいます: ' : ''}</span><span data-user-text="1">${_bulkEsc(cur || '')}</span></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        ${_BULK_MIN_BTN}
+        <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
+          background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
+      </div>`);
+    _bulkAiChip({ phase: 'run', head: '解説ノート（Opus）へ送る準備中', label: `${done} / ${targets.length} 本`, title: cur || '', start: t0, go: '開く' });
+  };
+  paint('', '');
+  let r;
+  try {
+    r = await window.vpOpusNoteSendBulk?.(targets.map(v => v.id), { makeSub, subLang, srcLang, aborted: () => _bulkAiAbort,
+      onStep: (i, name, what) => { done = i; paint(name, what); } });
+  } catch (e) { r = { ok: false, error: e?.message || String(e) }; }
+  finally { _bulkAiRunning = false; window.wkAiBusyEnd?.(); }
+  r = r || { ok: false, error: '送れませんでした' };
+  const sk = r.skipped || [];
+  const url = r.url || '';
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">${r.ok ? (r.how === 'drive' ? '✅ 送りました' : '✅ コピーしました') : '⚠️ 送れませんでした'}</div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      ${r.ok ? `<div>送った動画: <b>${r.n}本</b></div>` : `<div>${_bulkEsc(r.error || '')}</div>`}
+      ${r.made ? `<div>字幕を作った動画: ${r.made}本</div>` : ''}
+      ${sk.length ? `<div>送らなかった動画: ${sk.length}本</div>` : ''}
+      ${r.cost ? `<div>実測コスト（字幕）: <b>${_bulkAiFmtUsd(r.cost)}</b></div>` : ''}
+      ${r.ok && r.how === 'clip' ? '<div style="color:var(--text3)">ページの「ほかの読み込み方」に貼ってください。</div>' : ''}
+      ${r.ok ? '<div style="color:var(--text3)">ページで動画ごとに範囲を選んで「解説を作る」を押してください。</div>' : ''}
+    </div>
+    ${sk.length ? `<div style="margin-top:10px">
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">送らなかった動画</div>
+      <div style="font-size:10.5px;color:var(--text3);line-height:1.7;max-height:150px;overflow-y:auto;word-break:break-all" data-user-text="1">
+        ${sk.map(x => '・' + _bulkEsc(x.name + ': ' + x.why)).join('<br>')}
+      </div></div>` : ''}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+        background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じる</button>
+      ${r.ok ? `<button id="bulk-opus-open" onclick="window.open('${url}', '_blank')" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">ページを開く</button>` : ''}
+    </div>`);
+  _bulkAiChip({ phase: r.ok ? 'done' : 'fail', head: r.ok ? '解説ノート（Opus）へ送りました' : '解説ノート（Opus）へ送れませんでした', label: r.ok ? `${r.n}本` : '', title: '', start: 0, go: '結果を見る' });
+};
+window.bulkOpusRun = bulkOpusRun;
