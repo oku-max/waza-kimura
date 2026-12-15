@@ -1095,7 +1095,7 @@
     'この端末では YouTube の画面を撮れません':'This device cannot capture YouTube frames','この端末では YouTube の画面を撮れません（画面共有が無いため）':'This device cannot capture YouTube frames (no screen sharing)',
     'プレイヤーのショートカット':'Player shortcuts',
     'ブックマークの表示（再生に合わせる・説明・仕切り）':'Bookmark display (follow playback, notes, sections)',
-    '再生中のブックマークが見えるように一覧を動かす（メモの「再生に合わせる」とは同時に使えません）':'Scroll the list to keep the playing bookmark in view (cannot be used together with the memo’s “Follow playback”)',
+    '再生中のブックマークが見えるように一覧を動かす':'Scroll the list to keep the playing bookmark in view',
     '全部表示':'Show all','再生中だけ':'Playing only','全部開く':'Open all',
     '説明は閉じておく。題名を押すとその1つだけ開く':'Keep notes closed. Tap a title to open just that one','説明のあるブックマークを全部開く':'Open every bookmark that has a note',
     '再生中のブックマークの説明だけ開き、次へ移ったら閉じる':'Open only the playing bookmark’s note; close it when playback moves on',

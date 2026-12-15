@@ -71,14 +71,13 @@ for (let i = 0; i < 10; i++) await pg.click(minus, { timeout: 300 }).catch(() =>
 const s4 = await fz();
 ck('① 85% で止まり A− は押せない', s4.lbl === '85%' && s4.minus === true, s4);
 await pg.click(plus); await pg.waitForTimeout(100);
-// ③ 並び: ⚙（再生に合わせる）があるメモで、右のボタンの間が詰まっていること
-await pg.evaluate(() => { const f = document.getElementById('vp-memo-follow-AAAAAAAAAAA'); if (f && !f.children.length) f.innerHTML = '<button class="vp-memo-gear">⚙</button>'; });
+// ③ 並び: A−/A＋・✎ 編集 が右に寄って詰まっていること（メモの ⚙＝再生に合わせる は v53.296 で無くした）
 await shot('memo-fz');
 const pos = await pg.evaluate(() => { const lbl = document.querySelector('#vp-memo-row-AAAAAAAAAAA .vp-sec-hd'); const r = lbl.getBoundingClientRect();
   const one = s => { const e = lbl.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right) }; };
-  return { lblR: Math.round(r.right), gear: one('#vp-memo-follow-AAAAAAAAAAA'), fz: one('.vp-memo-fz'), edit: one('.vp-memo-edit-btn'), full: one('.vp-memo-full-btn') }; });
-const gaps = pos.gear && pos.fz && pos.edit ? [pos.fz.l - pos.gear.r, pos.edit.l - pos.fz.r] : null;
-ck('③ ⚙・A−/A＋・✎ 編集 が右に寄って並ぶ（間はどれも 20px 以下・⚙ は右半分）', gaps && gaps.every(g => g >= 0 && g <= 20) && pos.gear.l > (pos.lblR - 400), { pos, gaps });
+  return { lblR: Math.round(r.right), gear: one('.vp-memo-gear'), fz: one('.vp-memo-fz'), edit: one('.vp-memo-edit-btn'), full: one('.vp-memo-full-btn') }; });
+const gaps = pos.fz && pos.edit ? [pos.edit.l - pos.fz.r] : null;
+ck('③ ⚙ は無く、A−/A＋・✎ 編集 が右に寄って並ぶ（間は 20px 以下・右半分）', !pos.gear && gaps && gaps.every(g => g >= 0 && g <= 20) && pos.fz.l > (pos.lblR - 400), { pos, gaps });
 ck('③ 見出しのボタンが見出しの右の端からはみ出さない', pos.full ? pos.full.r <= pos.lblR + 1 : pos.edit.r <= pos.lblR + 1, pos);
 ck('JSエラーなし', !errs.length, errs);
 await b.close(); srv.close();

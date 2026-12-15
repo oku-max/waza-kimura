@@ -19,11 +19,7 @@
 //
 // 【仕切りの開閉】（v53.030・オーナー決定 mock-memo-fold-auto.html）仕切りは最初は閉じている（後から入った要約の仕切りは開いて出る）。
 //   帯の右の「すべて開く」で仕切りと中のブックマークを全部開く。全部開いていれば「すべて閉じる」（中のブックマークを閉じる・仕切りは開いたまま）。
-// 【再生に合わせる】（v53.030）Memo の見出しの「▶ 再生に合わせる」（v53.087 から、メモに時刻のリンクがあるときに出る）。オンの間、再生中の所を開く。
-//   右の ▾ で どこまで開くか（仕切りだけ／再生中のブックマークだけ／ブックマークごと）と、次へ移ったら前の所を閉じるか残すか。
-//   閉じるのはオートで開いた所だけ（手で開いた所は閉じない）。再生中の所を手で閉じたら、次のブックマークへ移るまで開き直さない。
-//   好みはこの端末だけ（localStorage wk_memoFollow）。v53.088 からボタンは印・追いかけも一緒に入り切り（既定オン）。開閉の状態は今までどおり画面の中だけ（メモに書かない・保存しない）。
-// 【再生中】（v53.026）今の再生位置を含む行・見出しに、ブックマークの再生中と同じ色と左の線（nowSync）。閉じていれば見出し・仕切りに。自動で追いかける。
+// 【再生に合わせる】【再生中】（v53.026〜088）は v53.296 で無くした（オーナー「要約で使っていたもの。もはや不要」）。
 (() => {
   const OPEN = new WeakMap();   // 見出しの要素 → 開いているか
   const SEEN = new WeakSet();
@@ -107,7 +103,7 @@
     css += [...indent].map(([j, px]) => `${sel}(${j + 1}){margin-left:${px}px!important}`).join('');
     cur.style.textContent = css + hide;
     layoutBars(kids, hid, bars, css + hide, sel);
-    cur.hid = hid; cur.ranges = null; renderFollow(); nowSync(true);
+    cur.hid = hid;
   }
 
   // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）の開閉。見出し（題＝.op-h1・パート＝.op-sec > .op-h2）の左の ▾ で畳む。
@@ -178,15 +174,13 @@
     ev.preventDefault();
     if (b.dataset.a === 'fold') {
       const st = DV_OPEN.get(bar.T); st.set(bar.key, !bar.open);
-      AUTO_DV = AUTO_DV.filter(x => !(x.T === bar.T && x.key === bar.key));   // 手で触った仕切りは、オートが閉じない
       paint(); return;
     }
     if (b.dataset.a === 'all') {
       // すべて開く＝仕切りと中のブックマークを全部開く／すべて閉じる＝中のブックマークを閉じる（仕切りは開いたまま）
       const st = DV_OPEN.get(bar.T), open = !bar.allOpen;
       if (open) st.set(bar.key, true);
-      AUTO_DV = AUTO_DV.filter(x => !(x.T === bar.T && x.key === bar.key));
-      bar.cs.forEach(e => { OPEN.set(e, open); AUTO.delete(e); });
+      bar.cs.forEach(e => { OPEN.set(e, open); });
       paint(); return;
     }
     const v = videoOf(), dur = durOf(v), a = bar.a, z = bar.b ?? (dur > a + 1 ? dur : a + 60);
@@ -196,185 +190,10 @@
     });
   }
 
-  // ── 再生中の所（v53.026・オーナー「要約でも、今再生中の部分がハイライト表示されるといい。ブックマークみたいに」）──
-  // 決定: 見た目はブックマークの再生中（色と左の線）と同じ／自動で追いかける／閉じた見出し・仕切りは、その見出し・仕切りに色。
-  // 範囲は ⋯ と同じ rangeOf（行＝その行の時刻〜次の行の時刻、見出し＝そのブックマークの区間）。くわしくの見出しは中の行のどれかが今なら。
-  // 同じ区間の要約が2つあれば両方に付く（今の位置を含むものは全部）。
-  // 【データ】印は別の <style>（#vp-memo-now-style）で「#vp-memo-ID > :nth-child(n)」に付けるだけ。メモの要素には何も付けない＝保存されない。
-  let nowKey = '', lastUser = 0;
-  function nextTimed(kids, i, a) {
-    for (let j = i + 1; j < kids.length; j++) { const s = secOf(kids[j]); if (s != null && s > a) return s; }
-    const v = videoOf(), bm = (v?.bookmarks || []).map(b => toS(b.time)).filter(t => isFinite(t) && t > a + 0.5).sort((x, y) => x - y)[0];
-    if (bm != null) return bm;
-    const dur = durOf(v); return dur > a + 1 ? dur : a + 60;
-  }
-  function rangesOf(kids) {
-    // メモの中で時刻のリンクが増えた・減った・行が増えたら数え直す（文字を打つだけでは数え直さない）
-    const sig = cur.el.querySelectorAll('a.ts-link[data-sec]').length + '|' + kids.length;
-    if (sig !== cur.rsig) { cur.rsig = sig; cur.ranges = null; }
-    if (cur.ranges) return cur.ranges;
-    const out = [];
-    kids.forEach((e, i) => {
-      const k = kind(e);
-      if (k === 'C' || k === 'I') { const r = rangeOf({ e, k }); if (r) out.push({ i, a: r.a, b: r.b }); }
-      // 要約でない行（手で書いた ⏱ の行・前の形式の要約など）も、時刻のリンクがあれば同じ見た目で印を付ける（v53.087）。
-      // 範囲はその行の時刻〜時刻のリンクがある次の行の時刻（無ければ次のブックマーク・動画の終わり）
-      // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）は、ブロック全体が1行に見えて丸ごと色が付くので対象にしない
-      else if (k === 'O' && !e.classList.contains('op-note')) { const a = secOf(e); if (a != null) out.push({ i, a, b: nextTimed(kids, i, a) }); }
-    });
-    cur.ranges = out;
-    return out;
-  }
-  function nowSync(force) {
-    if (!cur || !cur.el.isConnected) return;
-    // 「▶ 再生に合わせる」がオフなら、印も追いかけも開閉もしない（v53.088・オーナー: ボタンで印と追いかけも入り切り）
-    if (!pref().on) {
-      if (cur.nowStyle && cur.nowStyle.textContent) cur.nowStyle.textContent = '';
-      cur.layer?.querySelectorAll('.memo-dv-now').forEach(d => d.classList.remove('memo-dv-now'));
-      nowKey = null; return;
-    }
-    const t = window._vpSumKit?.nowSec?.();
-    const kids = [...cur.el.children];
-    const hit = new Set();
-    if (t != null && isFinite(t)) for (const r of rangesOf(kids)) if (t >= r.a - 0.25 && t < r.b - 0.25) hit.add(r.i);
-    // くわしくの見出し（D）は、中の行のどれかが今なら今
-    kids.forEach((e, i) => { if (kind(e) === 'D' && groupOf(kids, i).some(j => hit.has(j))) hit.add(i); });
-    if (autoOpen(kids, hit)) { paint(); return; }   // 開いた所があれば描き直す（描き直しの中でもう一度ここへ来るが、今の所が同じなので何もしない）
-    // 隠れている所は、それを閉じている見出し（見えているいちばん近いもの）に付け替える
-    const hid = cur.hid || new Set(), show = new Set(), bars = new Set();
-    hit.forEach(j => {
-      if (!hid.has(j)) { show.add(j); return; }
-      // 閉じた仕切り（紫の帯）の中なら、その仕切りに（帯は題が開いているときだけ出る）
-      const bi = (cur.bars || []).findIndex(bar => !bar.open && j >= bar.start && j <= bar.end);
-      if (bi >= 0) { bars.add(bi); return; }
-      for (let i = j - 1; i >= 0; i--) {
-        if (!isHead(kind(kids[i])) || hid.has(i)) continue;
-        if (groupOf(kids, i).includes(j)) { show.add(i); return; }
-      }
-    });
-    const key = [...show].sort((x, y) => x - y).join(',') + '|' + [...bars].join(',');
-    if (!force && key === nowKey) return;
-    const moved = key !== nowKey; nowKey = key;
-    const sel = `#${CSS.escape(cur.el.id)} > :nth-child`;
-    cur.nowStyle.textContent = [...show].map(j => `${sel}(${j + 1}){background:rgba(200,131,26,.13)!important;box-shadow:inset 3px 0 0 #c8831a!important;border-radius:4px}`
-      + `${sel}(${j + 1}) a.ts-link{border-color:#c8831a!important;color:#c8831a!important}`).join('');
-    cur.layer?.querySelectorAll('.memo-dv').forEach(d => d.classList.toggle('memo-dv-now', bars.has(+d.dataset.i)));
-    if (moved && show.size) follow(kids, show);
-  }
-  // ── 再生に合わせて開く（v53.030）──
-  // 今の所（再生位置を含むブックマークの見出し・くわしくの見出し）が変わったときだけ動く。
-  // 同じ所にいる間は何もしない＝手で閉じた所は、次へ移るまで開き直さない。
-  const PREF_KEY = 'wk_memoFollow', PREF_DEF = { on: true, scope: 'bm', leave: 'close' };
-  const pref = () => { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { ...PREF_DEF, ...(p && typeof p === 'object' ? p : {}) }; } catch (_) { return { ...PREF_DEF }; } };
-  const setPref = p => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (_) {} };
-  let AUTO = new Set(), AUTO_DV = [], autoCur = null;   // オートで開いた見出し・仕切り／前回の今の所
-  function autoReset() { AUTO = new Set(); AUTO_DV = []; autoCur = null; }
-  function autoOpen(kids, hit) {
-    const P = pref(); if (!P.on || !cur.ready) return false;
-    const now = [...hit].filter(j => { const k = kind(kids[j]); return k === 'C' || k === 'D'; }).map(j => kids[j]);
-    if (autoCur && now.length === autoCur.length && now.every(e => autoCur.includes(e))) return false;
-    autoCur = now;
-    let changed = false;
-    if (P.leave === 'close') {   // 前にオートで開いた所を閉じる（今また開くものは閉じない）
-      AUTO.forEach(e => { if (!now.includes(e)) { OPEN.set(e, false); changed = true; } });
-      AUTO_DV.forEach(({ T, key }) => { DV_OPEN.get(T)?.set(key, false); changed = true; });
-    }
-    const keep = new Set([...AUTO].filter(e => now.includes(e)));
-    AUTO = keep; AUTO_DV = [];
-    const openEl = e => { const k = kind(e); if (!isOpen(e, k)) { OPEN.set(e, true); AUTO.add(e); changed = true; } };
-    now.forEach(e => {
-      const j = kids.indexOf(e), k = kind(e);
-      const bar = (cur.bars || []).find(b => j >= b.start && j <= b.end);
-      if (bar) {
-        if (!bar.open) { const st = DV_OPEN.get(bar.T); if (st && !AUTO_DV.some(x => x.T === bar.T && x.key === bar.key)) { st.set(bar.key, true); AUTO_DV.push({ T: bar.T, key: bar.key }); changed = true; } }
-        else if (P.leave === 'close') { const st = DV_OPEN.get(bar.T); if (st && st.get(bar.key) === false && !AUTO_DV.some(x => x.T === bar.T && x.key === bar.key)) { st.set(bar.key, true); AUTO_DV.push({ T: bar.T, key: bar.key }); changed = true; } }   // 今閉じたばかりの今の仕切りは開き直す
-      }
-      if (P.scope === 'dv') return;
-      if (k === 'C' && P.scope === 'all' && bar) bar.cs.forEach(openEl);
-      else openEl(e);
-    });
-    return changed;
-  }
-  // Memo の見出しの「▶ 再生に合わせる」と ▾（メモに時刻のリンクがあるとき・v53.087）
-  function renderFollow() {
-    const box = cur && document.getElementById('vp-memo-follow-' + cur.id); if (!box) return;
-    // 出す条件は「メモに時刻のリンク（▶ 0:42）があるとき」（v53.087・オーナー「そんなあやふやな条件で決めんな。
-    // ユーザーが途中で消すことなんかいくらでもある。タイムスタンプがあるときとか、もっと確実なものに」。前は ✂️ 要約の題があるときだけ）
-    const has = !!cur.el.querySelector('a.ts-link[data-sec]'), P = pref(), en = window.WK_LANG?.() === 'en';
-    // v53.130 からブックマークの見出しと同じ ⚙ 1つ（オーナー「こっちも歯車ボタンで統一するべき。デザインの統一って大事」）。
-    // 押すと 再生に合わせる（オン／オフ）・どこまで開くか・再生が次へ移ったら のメニュー。オンの間は ⚙ に印（ブックマークの ⚙ と同じ .act）
-    const html = !has ? '' : `<button class="vp-bm-gear vp-memo-gear${P.on ? ' act' : ''}" data-f="opt" title="${en ? 'Memo display (follow playback, how to open)' : 'メモの表示（再生に合わせる・開き方）'}">⚙</button>`;
-    if (box.dataset.h === html) return;
-    box.dataset.h = html; box.innerHTML = html;
-    box.onclick = ev => {
-      const b = ev.target.closest('[data-f]'); if (!b) return;
-      ev.preventDefault(); ev.stopPropagation();
-      followMenu(b);
-    };
-  }
-  function followMenu(btn) {
-    const old = document.getElementById('memo-fol-pop'); if (old) { old.remove(); return; }
-    const en = window.WK_LANG?.() === 'en', pop = document.createElement('div');
-    pop.id = 'memo-fol-pop'; pop.className = 'memo-fol-pop';
-    const draw = () => {
-      const P = pref();
-      const opt = (q, v, t, d) => `<button data-q="${q}" data-v="${v}" class="${P[q] === v ? 'on' : ''}">${t}${d ? `<small>${d}</small>` : ''}</button>`;
-      const onv = P.on ? '1' : '0';
-      pop.innerHTML = `<div class="mfp-q">${en ? 'Follow playback' : '再生に合わせる'}</div><div class="mfp-seg">`
-        + `<button data-q="on" data-v="1" class="${onv === '1' ? 'on' : ''}">${en ? 'On' : 'オン'}</button><button data-q="on" data-v="0" class="${onv === '0' ? 'on' : ''}">${en ? 'Off' : 'オフ'}</button>`
-        + `</div><div class="mfp-n">${en ? 'Highlight, follow and open the part being played (cannot be used together with the bookmarks’ “Follow playback”)' : '再生中の所に印を付け、追いかけて、開く（ブックマークの「再生に合わせる」とは同時に使えません）'}</div>`
-        + `<div class="mfp-q">${en ? 'What to open' : 'どこまで開くか'}</div><div class="mfp-list">`
-        + opt('scope', 'dv', en ? 'Divider only' : '仕切りだけ', en ? 'Open the divider. Bookmarks stay closed.' : '再生中の仕切りを開く。中のブックマークは閉じたまま')
-        + opt('scope', 'bm', en ? 'Current bookmark only' : '再生中のブックマークだけ', en ? 'Open just the bookmark being played.' : '再生中のブックマークを1つだけ開く')
-        + opt('scope', 'all', en ? 'All bookmarks' : 'ブックマークごと', en ? 'Open the divider and every bookmark in it.' : '再生中の仕切りと、中のブックマークを全部開く')
-        + `</div><div class="mfp-q">${en ? 'When playback moves on' : '再生が次へ移ったら'}</div><div class="mfp-seg">`
-        + opt('leave', 'close', en ? 'Close the previous' : '前の所を閉じる') + opt('leave', 'keep', en ? 'Keep it open' : '開いたまま残す')
-        + `</div><div class="mfp-n">${en ? 'Parts you opened yourself are never closed.' : '手で開いた所は、どちらでも閉じません。'}</div>`;
-    };
-    draw();
-    document.body.appendChild(pop);
-    // 置き場所はブックマークの ⚙ と同じ（v53.130・オーナー「スクロールできなくて見切れてる」。前はボタンの真下に高さの上限なしで置いていた）:
-    // 下に入りきらなければ上へずらし、高さの上限は置いた位置から画面の下まで・入りきらない分は中でスクロール
-    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
-    const vw = window.innerWidth / k, vh = window.innerHeight / k;
-    pop.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
-    let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
-    pop.style.top = top + 'px'; pop.style.maxHeight = (vh - top - 8) + 'px'; pop.style.overflowY = 'auto';
-    pop.addEventListener('click', e => {
-      const b = e.target.closest('button[data-q]'); if (!b) return;
-      const p = pref();
-      if (b.dataset.q === 'on') { p.on = b.dataset.v === '1'; setPref(p); if (p.on) window.wkBmFollowSet?.(false); autoReset(); renderFollow(); nowSync(true); draw(); return; }
-      p[b.dataset.q] = b.dataset.v; setPref(p); draw();
-      if (p.on) { autoReset(); nowSync(true); }
-    });
-    const off = e => { if (!e.target.closest('#memo-fol-pop') && !e.target.closest('.vp-memo-gear')) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
-    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
-  }
-
-  // 自動で追いかける: 今の所が見えなければ、メモを入れている欄をスクロールして見せる。
-  // 打っている最中（メモに入力中）と、手でスクロールした直後（4秒）は動かさない。画面全体（window）は動かさない
-  function follow(kids, show) {
-    if (document.activeElement === cur.el || Date.now() - lastUser < 4000) return;
-    const idx = [...show].sort((x, y) => x - y), target = kids[idx.find(j => kind(kids[j]) === 'I' || kind(kids[j]) === 'O') ?? idx[0]];
-    if (!target || !target.offsetParent) return;   // メモを畳んでいる（v53.138）ときは追いかけない
-    let box = cur.el.parentElement;
-    while (box && box !== document.body) { const o = getComputedStyle(box).overflowY; if ((o === 'auto' || o === 'scroll') && box.scrollHeight > box.clientHeight + 4) break; box = box.parentElement; }
-    if (!box || box === document.body) return;
-    // 見える所の上の端は、欄の上端ではなく、上に残る MEMO の見出し（sticky）の下の端（v53.032。
-    // 欄の上端で見ていたので、見出しの裏に隠れた行を「見えている」と判断して動かなかった）
-    const br = box.getBoundingClientRect(), tr = target.getBoundingClientRect();
-    const head = box.querySelector('.vp-memo-stickyhead'), hr = head ? head.getBoundingClientRect() : null;
-    const top = hr && hr.bottom > br.top && hr.top < br.bottom ? Math.max(br.top, hr.bottom) : br.top;
-    if (tr.top >= top + 4 && tr.bottom <= br.bottom - 8) return;   // もう見えている
-    cur.following = true;
-    box.scrollTop += tr.top - top - Math.min(80, (br.bottom - top) / 3);
-    setTimeout(() => { if (cur) cur.following = false; }, 300);
-  }
-  // 手でスクロールしたら、しばらく追いかけない（どこでスクロールしても拾えるよう、捕まえる段階で見る。登録は1回だけ）
-  ['wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => { lastUser = Date.now(); }, { passive: true, capture: true }));
-  // ブックマークの「▶ 再生に合わせる」をオンにしたとき、こちらをオフにする（v53.089・同時にオンにならない）
-  window.wkMemoFollowSet = on => { const p = pref(); if (p.on === !!on) return; p.on = !!on; setPref(p); autoReset(); if (cur) { renderFollow(); nowSync(true); } };
-  window.wkMemoSumNow = () => { if (cur) renderFollow(); nowSync(false); };   // 時刻のリンクを打った・消したらボタンも出し入れ（v53.087）
+  // 「再生に合わせる」（再生中の印・自動で追いかける・再生に合わせて開く・Memo の ⚙）は v53.296 で無くした（オーナー「要約で使っていたもの。もはや不要」）。
+  // 保存済みの好み（localStorage wk_memoFollow）は消さない（読まないだけ）。ブックマークの側から呼ばれる窓口は何もしない形で残す。
+  window.wkMemoFollowSet = () => {};
+  window.wkMemoSumNow = () => {};
 
   // 押した場所: 見出しの左の ▾（28px）／見出し・行の右の ⋯（28px）
   function zone(ev) {
@@ -475,7 +294,7 @@
     if (document.activeElement === cur.el) { try { cur.el.blur(); } catch (_) {} }
     if (z.op && z.act === 'opshot') opShotMenu(z.e);
     else if (z.op) { OPEN.set(z.e, !opOpen(z.e)); paint(); }
-    else if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); AUTO.delete(z.e); paint(); }   // 手で触った所は、オートが閉じない
+    else if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); paint(); }
     else menu(z);
   }
 
@@ -485,7 +304,7 @@
     // Drive の動画でオーナーなら、解説ノート（Opus）のパートの見出しに ⋯（この場面をサムネにする）。クラスはメモ欄そのものに付く（中身ではない＝保存されない）
     { const v = (window.videos || []).find(x => x.id === id); el.classList.toggle('vp-memo-gd', !!(v && v.pt === 'gdrive' && window._vpAiKit?.isOwner?.())); }
     if (cur?.el === el) { paint(); return; }
-    cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove(); cur?.nowStyle?.remove();
+    cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove();
     document.getElementById('memo-act-pop')?.remove();
     const style = document.createElement('style'); style.id = 'vp-memo-fold-style';
     document.head.appendChild(style);
@@ -495,11 +314,7 @@
     if (row && getComputedStyle(row).position === 'static') row.style.position = 'relative';
     row?.appendChild(layer);
     layer.addEventListener('click', onBar);
-    const nowStyle = document.createElement('style'); nowStyle.id = 'vp-memo-now-style';
-    document.head.appendChild(nowStyle);
-    cur = { id, el, style, layer, nowStyle, ready: false };
-    autoReset(); document.getElementById('memo-fol-pop')?.remove();
-    nowKey = '';
+    cur = { id, el, style, layer, ready: false };
 
     el.classList.add('vp-memo-sumui');
     el.addEventListener('mousedown', onDown, true);

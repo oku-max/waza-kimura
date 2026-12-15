@@ -1345,7 +1345,7 @@ function _bmNowSync(force) {
 // ── ブックマークの「▶ 再生に合わせる」（v53.089・オーナー「ブックマークのほうも追従機能」「メモとぶつからないように、どっちかがオンのときは片方はオフに自動的に」）──
 // オンなら、再生中のブックマークの行（閉じた仕切りの中なら仕切りの行）が見えなくなったとき、ブックマークの入っている欄をスクロールして見せる。
 // 再生中の行の色は今までどおりいつも付ける（このボタンは追いかけるかどうかだけ）。
-// メモの「▶ 再生に合わせる」（js/vp-memo-sum-ui.js・wk_memoFollow）とは同時にオンにならない: 片方をオンにすると、もう片方をオフにする。
+// メモの「▶ 再生に合わせる」は v53.296 で無くした（前は同時にオンにならないよう、片方をオンにするともう片方をオフにしていた）。
 // 好みはこの端末だけ（localStorage wk_bmFollow）。動画のデータには書かない・保存を呼ばない。
 const _BMF_KEY = 'wk_bmFollow';
 let _bmFolUser = 0;
@@ -1360,10 +1360,8 @@ document.addEventListener('scroll', e => {
 function _bmFollowOn() { try { return JSON.parse(localStorage.getItem(_BMF_KEY) || '{}')?.on === true; } catch (_) { return false; } }
 function _bmFollowSet(on) {
   try { localStorage.setItem(_BMF_KEY, JSON.stringify({ on: !!on })); } catch (_) {}
-  if (on) window.wkMemoFollowSet?.(false);   // メモの追いかけをオフに
   const id = window.openVPanelId; if (id) { _bmFollowBtnSync(id); _bmToolsSync(id); if (on) { const el = document.getElementById('vp-bm-list-' + id); if (el) _bmFollow(el, true); } }
 }
-window.wkBmFollowSet = on => _bmFollowSet(on);   // メモの側がオンにしたとき、こちらをオフにする
 window.vpBmFollowToggle = () => _bmFollowSet(!_bmFollowOn());
 function _bmFollowBtnSync(id) {
   const b = document.getElementById('vp-bm-follow-' + id); if (!b) return;
@@ -1797,7 +1795,7 @@ function _bmToolsDraw() {
   const mir = window.wkBmMirror;
   let h = `<div class="mfp-q">再生に合わせる</div><div class="mfp-seg">`
     + opt('fol', 'on', fol, 'オン') + opt('fol', 'off', fol, 'オフ')
-    + `</div><div class="mfp-n">再生中のブックマークが見えるように一覧を動かす（メモの「再生に合わせる」とは同時に使えません）</div>`;
+    + `</div><div class="mfp-n">再生中のブックマークが見えるように一覧を動かす</div>`;
   if (hasNote) h += `<div class="mfp-q">説明</div><div class="mfp-list">`
     + opt('note', 'hide', nm, '隠す', '説明は閉じておく。題名を押すとその1つだけ開く')
     + opt('note', 'all', nm, '全部表示', '説明のあるブックマークを全部開く')
@@ -2550,7 +2548,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-follow-${vid}" class="vp-memo-follow"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"

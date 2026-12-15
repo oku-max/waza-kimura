@@ -1930,7 +1930,6 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .vp-bm-now::before{content:'';position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:2px;background:#c8831a;}
 .vp-bm-now .vp-bm-tbtn{border-color:#c8831a!important;color:#c8831a!important;}
 /* 要約の閉じた仕切りの中が再生中（v53.026）。ブックマークの閉じた仕切りと同じく、仕切りの文字に色 */
-.memo-dv.memo-dv-now .memo-dv-n{color:#c8831a!important;}
 .vp-bm-div-now .vp-bm-div-t,.vp-bm-div-now .vp-bm-div-car{color:#c8831a;}
 /* 部分だけの要約の窓（.vsr-*）は v53.199 で無くした。下の .memo-sum-* は前に作った要約がメモに残っているので使い続ける */
 /* メモに入る要約。タイトルは大きく、チャプターの見出しは番号＋太い下線（mock-sum-design.html の B） */
@@ -2025,12 +2024,9 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 }
 /* 要約: 仕切りの「すべて開く」・Memo の見出しの「▶ 再生に合わせる」（v53.030・オーナー決定 mock-memo-fold-auto.html） */
 .memo-dv-all{flex-shrink:0;font-size:11px;font-weight:700;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text2);cursor:pointer;font-family:inherit;opacity:.9;white-space:nowrap}
-.vp-memo-follow{margin-left:auto;display:inline-flex;align-items:center;letter-spacing:0;text-transform:none}
-.vp-memo-follow:empty{display:none}
-.vp-memo-follow:not(:empty) + .vp-memo-full-btn{margin-left:6px}
 /* 見出しの右寄せは並びの最初の1つだけ（2026-12-12・オーナー「なんで歯車ボタンがど真ん中にあるんだよ」。⚙ と ✎ 編集 の両方が margin-left:auto で、間の空きが2つに分かれて ⚙ が真ん中に来ていた） */
 .vp-memo-fz{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex-shrink:0;letter-spacing:0;text-transform:none}
-.vp-memo-follow:not(:empty) ~ .vp-memo-fz,.vp-memo-follow:not(:empty) ~ .vp-memo-edit-btn,.vp-memo-fz + .vp-memo-edit-btn{margin-left:6px}
+.vp-memo-fz + .vp-memo-edit-btn{margin-left:6px}
 .vp-memo-fz button{font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;font-family:inherit;line-height:1.4}
 .vp-memo-fz button:disabled{opacity:.35;cursor:default}
 /* メモの文字の大きさ（--mfz・この端末だけ）。動画パネルの中のメモだけ */
