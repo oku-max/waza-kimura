@@ -101,7 +101,7 @@ const runPage = async (packText, act) => {
       if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
       throw { code: 'x' };
     } };
-    const sample = async (input, opts) => { window.__calls.push({ input, model: opts.model, effort: opts.effort }); return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5' }; };
+    const sample = async (input, opts) => { window.__calls.push({ input, model: opts.model, effort: opts.effort }); if (window.__slow) await new Promise(r => setTimeout(r, 2000)); return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
   }, { packText, resp: RESP });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
@@ -112,13 +112,13 @@ const runPage = async (packText, act) => {
 const go = async p2 => { const ok = await p2.evaluate(() => !document.getElementById('go').disabled); if (ok) { await p2.click('#go'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(200); } return ok; };
 const pr1 = await runPage(s1.clip, async p2 => {
   const rows = await p2.$$eval('#trks [data-ti]', xs => xs.map(x => x.textContent));
-  const sum0 = await p2.textContent('#sum');
+  const sum0 = await p2.textContent('#sum'); const goTxt = await p2.textContent('#go');
   const ok0 = await go(p2);   // 1本目はブックマークの選び方（何も選んでいない）→ 2本目（動画全体）だけ
   const c0 = await p2.evaluate(() => window.__calls.map(c => c.input));
   const m0 = await p2.evaluate(() => window.__made.map(m => m.title));
-  return { rows, sum0, ok0, c0, m0 };
+  return { rows, sum0, goTxt, ok0, c0, m0 };
 });
-ck('③ トラックの一覧が出る（2本・範囲を選んだかが見える）', pr1.rows.length === 2 && /1本目/.test(pr1.rows[0]) && /範囲なし/.test(pr1.rows[0]) && /2本目/.test(pr1.rows[1]) && /範囲 1/.test(pr1.rows[1]), pr1.rows);
+ck('③ トラックの一覧が出る（2本・範囲を選んだかが見える）', pr1.rows.length === 2 && /1本目/.test(pr1.rows[0]) && /範囲を選んでいません/.test(pr1.rows[0]) && /2本目/.test(pr1.rows[1]) && /動画全体/.test(pr1.rows[1]) && /1本まとめて作る/.test(pr1.sum0 + pr1.goTxt), pr1.rows);
 ck('③ 範囲を選んだトラックだけ頼む（1本目は選んでいないので頼まない）・結果のファイルはそのトラックの動画の名前',
   pr1.ok0 && pr1.c0.length === 1 && pr1.m0.length === 1 && pr1.m0[0].startsWith(`WAZA_解説ノート結果_${B}_`), { c: pr1.c0.length, m: pr1.m0 });
 const pr2 = await runPage(s1.clip, async p2 => {
@@ -129,15 +129,15 @@ const pr2 = await runPage(s1.clip, async p2 => {
   const h1 = await p2.textContent('#pickSc');
   await p2.click('#trks [data-ti="0"]'); await p2.waitForTimeout(100);
   const kept = await p2.evaluate(() => !!document.querySelector('#pickSc input[data-k="1"]:checked') && !document.querySelector('#pickSc input[data-k="0"]:checked'));
-  const sum = await p2.textContent('#sum');
+  const sum = await p2.textContent('#sum'); const goT = await p2.textContent('#go');
   const ok = await go(p2);
   const calls = await p2.evaluate(() => window.__calls);
   const made = await p2.evaluate(() => window.__made.map(m => ({ title: m.title, pack: JSON.parse(m.textContent) })));
   const out = await p2.textContent('#out');
-  return { h0, h1, kept, sum, ok, calls, made, out };
+  return { h0, h1, kept, sum, go: goT, ok, calls, made, out };
 });
 ck('③ トラックを押すとそのトラックの範囲を選ぶ（見出しにトラック名）・切り替えて戻っても選んだ範囲は残る',
-  /1本目/.test(pr2.h0) && /2本目/.test(pr2.h1) && pr2.kept && /2本のトラック・2個の範囲/.test(pr2.sum), { h0: pr2.h0.slice(0, 30), h1: pr2.h1.slice(0, 30), kept: pr2.kept, sum: pr2.sum });
+  /「1本目」の範囲/.test(pr2.h0) && /「2本目」の範囲/.test(pr2.h1) && pr2.kept && /2本まとめて作る/.test(pr2.go) && /2本のトラック・2個の範囲/.test(pr2.sum), { h0: pr2.h0.slice(0, 30), h1: pr2.h1.slice(0, 30), kept: pr2.kept, sum: pr2.sum });
 const trOf = s => (s.match(/\[\d+:\d\d\][^\n]*/g) || []).join('|');
 ck('④ 各トラックの文はそのトラックの字幕（1本目は選んだ範囲 1:00〜 の行だけ・2本目は全文）・Opus・high',
   pr2.ok && pr2.calls.length === 2 && trOf(pr2.calls[0].input) === '[1:10] {{roles}} は字幕の中の文字' && trOf(pr2.calls[1].input) === trOf(pk.items[1].transcript)
@@ -146,6 +146,13 @@ ck('④ 結果のファイルはトラックごとに、その動画の vid・�
   pr2.made.length === 2 && pr2.made[0].pack.vid === A && pr2.made[0].pack.items[0].a === 60 && pr2.made[0].pack.items[0].label === '次'
   && pr2.made[1].pack.vid === B && pr2.made[1].title.includes(B) && /1本目：次/.test(pr2.out) && /2本目：動画全体/.test(pr2.out), pr2.made.map(m => ({ t: m.title, vid: m.pack.vid, a: m.pack.items[0].a })));
 const pr3 = await runPage(JSON.stringify(pk.items[0] && Object.assign({}, pk.items[0], { prompt: FILE })), async p2 => ({ trks: await p2.$$('#trks'), vid: await p2.textContent('#vid') }));
+const pr4 = await runPage(s1.clip, async p2 => {
+  await p2.evaluate(() => { window.__slow = true; });
+  await p2.click('#go'); await p2.waitForTimeout(50);
+  const busyList = await p2.evaluate(() => document.getElementById('trks').classList.contains('trk-busy'));
+  return { busyList };
+});
+ck('③ 作っている間はトラックの一覧を押せない形にする（押しても切り替わらないのに印だけ動く、をしない）', pr4.busyList, pr4);
 ck('③ 1本だけの依頼（前からの形）は今までどおり一覧を出さない', !pr3.trks.length && /1本目/.test(pr3.vid), pr3.vid);
 
 // ── 開いていない動画に取り込む ──

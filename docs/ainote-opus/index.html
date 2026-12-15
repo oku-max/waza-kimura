@@ -32,6 +32,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .list{border:1px solid var(--border);border-radius:9px;overflow:hidden;max-height:min(52vh,460px);overflow-y:auto}
 .r{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:.5px solid var(--border);cursor:pointer;font-size:13px;min-height:40px}
 .r:last-child{border-bottom:none}.r.on{background:var(--sel-bg)}
+.trk-hd{margin:0;font-size:12.5px;color:var(--text2)}.trk-hd b{color:var(--text)}.r.trk.on{box-shadow:inset 3px 0 0 var(--accent)}.r.trk i{font-style:normal;font-size:11px;white-space:nowrap}.trk-ed{color:var(--accent)!important;font-weight:700}.trk-ch{color:var(--text3)!important;border:1px solid var(--border);border-radius:6px;padding:3px 7px}.trk-busy{opacity:.6;pointer-events:none}
 .r input{accent-color:var(--accent);flex-shrink:0;width:17px;height:17px}
 .r em{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text3);flex-shrink:0;min-width:3.4em}
 .r span{flex:1}.r i{font-style:normal;color:var(--gold);font-size:10px;flex-shrink:0}
@@ -180,11 +181,17 @@ function vidDraw(p0) {
     return `<b>${esc(p.title || '（名前なし）')}</b><small>${esc([p.channel, p.playlist].filter(Boolean).join(' ／ '))}</small><small>${p.dur ? '長さ ' + fmt(p.dur) + '・' : ''}${p.lang}の字幕 ${c.length}行・ブックマーク ${p.bookmarks.length}・仕切り ${p.dividers.length}${when ? '・' + when + ' に送信' : ''}${p.clipped ? '・字幕が長すぎて途中まで' : ''}</small><small>講師の上下: ${p.roles && p.roles.src === 'video' ? `映像から ${(p.roles.segments || []).length}区間` : esc((p.roles && p.roles.why) || '映像からの記録なし')}</small>`; };
   if (T.length < 2) { $('vid').innerHTML = one(T[0]); return; }
   const save = mode, sv = curI;
-  const rows = T.map((t, i) => { act(i); const n = okTpl() ? picked().length : 0; return `<label class="r trk${i === sv ? ' on' : ''}" data-ti="${i}"><input type="radio" name="trk" ${i === sv ? 'checked' : ''}><em>${i + 1}</em><span>${esc(t.P.title || '（名前なし）')}<br><small style="color:var(--text3)">${t.P.dur ? fmt(t.P.dur) + '・' : ''}${t.P.lang}</small></span><i style="color:${n ? 'var(--green)' : 'var(--text3)'}">${n ? `範囲 ${n}` : '範囲なし'}</i></label>`; });
+  const MN = { div: '仕切り', bm: 'ブックマーク', time: '時刻', all: '動画全体' };
+  let nt = 0;
+  const rows = T.map((t, i) => { act(i); const rs = okTpl() ? picked() : []; if (rs.length) nt++;
+    const what = !rs.length ? '範囲を選んでいません → 作りません' : mode === 'all' ? '動画全体' : `${MN[mode]}: ${rs.map(r => r.label).join('、')}`;
+    return `<div class="r trk${i === sv ? ' on' : ''}" data-ti="${i}" role="button" tabindex="0"><em>${i + 1}</em><span>${esc(t.P.title || '（名前なし）')}<br><small style="color:${rs.length ? 'var(--text2)' : 'var(--red)'}">${t.P.dur ? fmt(t.P.dur) + '・' : ''}${esc(what)}</small></span>${i === sv ? '<i class="trk-ed">下で変更中</i>' : '<i class="trk-ch">範囲を変える</i>'}</div>`; });
   act(sv); mode = save;
-  $('vid').innerHTML = `<small>${T.length}本のトラック。押したトラックの範囲を下で選びます。範囲を選んだトラックだけ作ります。</small><div class="list" id="trks">${rows.join('')}</div>`;
+  $('vid').innerHTML = `<p class="trk-hd"><b>${T.length}本のうち${nt}本をまとめて作ります。</b>「${esc(goLabel(nt))}」を1回押すだけです。範囲は最初は「動画全体」です（ブックマーク・仕切りがある動画は選んでから）。変えたいトラックだけ押して、下で選び直してください。</p><div class="list${busy ? ' trk-busy' : ''}" id="trks">${rows.join('')}</div>`;
 }
-$('vid').addEventListener('click', e => { const r = e.target.closest('[data-ti]'); if (!r || busy) return; act(Number(r.dataset.ti)); vidDraw(); draw(); });
+const goLabel = n => T.length > 1 ? `${n}本まとめて作る` : '解説を作る';
+$('vid').addEventListener('click', e => { const r = e.target.closest('[data-ti]'); if (!r || busy) return; act(Number(r.dataset.ti)); vidDraw(); draw(); const pk = $('pick'); if (pk && pk.scrollIntoView) pk.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+$('vid').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-ti]')) { e.preventDefault(); e.target.click(); } });
 // Google Drive の連携はファイルの中身を Markdown 向けに記号を「\」でエスケープして返す（[ → \[、_ → \_、JSON の \n → \\n）。
 // まずそのまま読み、読めなければエスケープを外して読む（1文字ずつ左から: \X → X）。HTML の文字参照になっていたらそれも戻す
 const unMd = t => String(t).replace(/\\([\\`*_{}\[\]()#+\-.!|<>~"'=:;,&$%@^\/?])/g, '$1');
@@ -311,7 +318,7 @@ function draw() {
     ? `<div class="all"><span>${d.dur ? `動画の最初から最後まで（${fmt(d.dur)}・字幕 ${cues.length}行）を1つの解説にします。` : '動画の最初から最後までを1つの解説にします。'}</span></div>`
     : arr.length ? arr.map((x, k) => `<label class="r${sel[mode].has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${sel[mode].has(k) ? 'checked' : ''}><em>${fmt(x.t)}</em><span>${esc(x.label || '（名前なし）')}</span>${x.star ? `<i>${'★'.repeat(Math.min(3, x.star))}</i>` : ''}</label>`).join('')
     : `<div class="all"><span>${mode === 'div' ? 'この動画には仕切りがありません。' : 'この動画にはブックマークがありません。'}</span></div>`;
-  $('pickSc').innerHTML = (T.length > 1 ? `<div class="lb">${curI + 1}本目: ${esc(P.title || '（名前なし）')}</div>` : '') + `<div class="seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+  $('pickSc').innerHTML = (T.length > 1 ? `<div class="lb">「${esc(P.title || '（名前なし）')}」の範囲（${curI + 1} / ${T.length}本目）</div>` : '') + `<div class="seg">${[['div', '仕切り'], ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['all', '動画全体']].map(([k, n]) => `<button type="button" data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     ${mode !== 'all' && mode !== 'time' && arr.length ? `<div class="tools"><button type="button" class="btn" data-selall="1">全部選ぶ</button><button type="button" class="btn" data-selall="0">全部外す</button><small>隣り合うものは1つの範囲につなぎます</small></div>` : ''}
     <div class="list">${list}</div>
     <small class="msg">頼み方の文: WAZA の prompts/ainote-opus.txt（${P.prompt.length}文字）をそのまま使います。講師の上下: ${P.roles && P.roles.src === 'video' && (P.roles.segments || []).length ? '映像から' : '不明'}。</small>`;
@@ -325,6 +332,7 @@ function sumDraw() {
   $('sum').innerHTML = rs.length ? (rs.length === 1 ? `<span>${esc(T.length > 1 ? (T[rs[0].ti].P.title || '') + '：' : '')}${esc(rs[0].label === '動画全体' || (mode === 'all' && T.length < 2) ? '動画全体' : rs[0].label)}</span>` : `<span>${T.length > 1 ? `${nt}本のトラック・` : ''}${rs.length}個の範囲</span><small>範囲ごとに1回ずつ Opus を使います</small>`)
     + (big ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超える範囲があります。</small>' : '') : '<span>範囲を選んでください</span>';
   $('go').disabled = !rs.length || busy || big;
+  $('go').textContent = goLabel(nt);
   const tl = trialList(); $('trial').disabled = busy || tl.length < 2 || big; $('trial').title = tl.length ? `計測用: つないだ範囲 ${tl.filter(r => r.tag === 'つないだ範囲').length}回 → 1つずつ ${tl.filter(r => r.tag === '1つずつ').length}回（できた解説は WAZA へ送ります）` : '仕切りかブックマークを2つ以上選ぶと押せます';
 }
 $('pickSc').addEventListener('click', e => {
@@ -409,6 +417,7 @@ async function runRanges(rs, opt) {
   const shaOf = {}; for (const r of rs) { const t = T[r.ti || 0]; if (t && !(t.P.prompt in shaOf)) shaOf[t.P.prompt] = await sha(t.P.prompt); }
   const sv0 = curI;
   busy = true; $('go').disabled = true; $('trial').disabled = true; notes = []; $('out').hidden = true;
+  if (T.length > 1) vidDraw();   // 作っている間はトラックを押せない（押しても切り替わらないので、押せる見た目にしない）
   if (opt.trial) { mlog.length = 0; mlogDraw(); }
   ctl = new AbortController();
   let stopMsg = '';
