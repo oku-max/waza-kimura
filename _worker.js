@@ -2475,6 +2475,10 @@ function _asrTitleTerms(title) {
       x = x.replace(/^\d+[.\-][\d.\-]*\s*/, '').replace(/[.\-\s]+$/, '').trim();
       if (!x) continue;
       if (/^[\x20-\x7e]+$/.test(x) && !x.includes(' ') && /\d/.test(x)) continue;   // Quick2・Part1 のような番号
+      // 末尾の番号（K GUARD-1・Reintroduced 01）は外す（v53.299。2026-12-15 の比べで「K GUARD-1」を渡すと、
+      // 講師が「K guard」と言った所が「K guard-1」と書き起こされた・3か所）
+      x = x.replace(/[\s_\-]+\d+$/, '').trim();
+      if (!x) continue;
       out.push(x);
     }
   }

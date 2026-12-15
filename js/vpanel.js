@@ -5352,6 +5352,15 @@ async function _asrGenerateAndSave(ctx) {
     (window.SEARCH_DICT || []).forEach(row => (row || []).forEach(t => { t = String(t || '').trim();
       if (!t || /^[\x20-\x7e]+$/.test(t) || t.length < 3 || t.length > 50 || seen.has(t)) return; seen.add(t); out.push(t); }));
     return out; };
+  // 英語の技の名前（v53.299・オーナー決定 2026-12-15「②でいこう」）: 話されている言語が英語のとき、
+  // 検索辞書の英語の呼び名を AssemblyAI の keyterms に渡す（terms）。広い短い語の除外・上限はサーバーの _asrTerms。
+  // 2026-12-15 の比べ（K GUARD-1 40分・Closed Guard Reintroduced 01 44分・5通り）で collar sleeve・omoplata・
+  // double ankle sweep・armbar が直り、新しい誤りはほぼ出なかった（docs/handoff-asr-eval.md）。
+  const _enKeytermsOf = () => { const out = [], seen = new Set();
+    (window.SEARCH_DICT || []).forEach(row => (row || []).forEach(t => { t = String(t || '').trim();
+      if (!t || !/^[\x20-\x7e]+$/.test(t) || seen.has(t.toLowerCase())) return; seen.add(t.toLowerCase()); out.push(t); }));
+    return out; };
+  const _isEnSrc = srcLang ? srcLang === 'en' : subLang === 'en';
   // 1. 依頼する（すぐIDが返る。ここで待たされないので100秒制限に当たらない）
   //    聞き取りの手がかり（v53.242）: 動画の名前を渡すと、サーバーが題名の語と音声の説明1文を付ける。
   //    手がかりを付けた書き起こしが途中で失敗したら、付けずに1回だけ頼み直す
@@ -5369,7 +5378,7 @@ async function _asrGenerateAndSave(ctx) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         // langCode は話されている言語（v53.281。ja＝ElevenLabs・en＝AssemblyAI）。聞いていない呼び方（前の一括処理）は今までどおり
         body: JSON.stringify({ fileId, token: gdToken, langCode: srcLang || (subLang === 'en' ? 'en' : null), title: base, plain,
-                               elTerms: (srcLang ? srcLang === 'en' : subLang === 'en') ? [] : _elKeytermsOf() }),
+                               elTerms: _isEnSrc ? [] : _elKeytermsOf(), terms: _isEnSrc ? _enKeytermsOf() : [] }),
       });
       startD = await startRes.json().catch(() => ({}));
     } finally { clearInterval(reqTick); }

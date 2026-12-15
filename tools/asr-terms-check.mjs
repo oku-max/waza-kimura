@@ -80,6 +80,9 @@ const TT = [
   ['05-Quick3. ウエイター→ニーロックスイープ、Xガードトランジション', ['ウエイター', 'ニーロックスイープ', 'Xガードトランジション']],
   ['28-Quick2. ウィンドミル式パスガード vs ディープハーフ .mp4', ['ウィンドミル式パスガード', 'ディープハーフ']],
   ['4.09_Recumbent Guard Kuzushi_ Inside Hook Stomp', ['Recumbent Guard Kuzushi', 'Inside Hook Stomp']],
+  // 末尾の番号を外す（v53.299。「K GUARD-1」を渡すと字幕に「K guard-1」が出た）
+  ['K GUARD-1.mp4', ['K GUARD']],
+  ['Adam Wardzinski - Closed Guard Reintroduced 01.mp4', ['Adam Wardzinski - Closed Guard Reintroduced']],
 ];
 for (const [ti, want] of TT) ck('題名 ' + ti, JSON.stringify(W.__terms(W.__title(ti))) === JSON.stringify(want), W.__terms(W.__title(ti)));
 posts = []; plan = [200];

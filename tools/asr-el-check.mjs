@@ -137,7 +137,7 @@ const aaiBody = JSON.parse(calls.find(c => c.url.includes('assemblyai')).o.body)
 ck('AssemblyAI には技の名前の一覧を渡さない（題名の語だけ）', !(aaiBody.keyterms_prompt || []).includes('ラッソーガード'), aaiBody.keyterms_prompt);
 elMode = 'ok';
 const vp = fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8');
-ck('画面は検索辞書の日本語の呼び名を elTerms で渡す・話されている言語が英語なら渡さない', /elTerms: \(srcLang \? srcLang === 'en' : subLang === 'en'\) \? \[\] : _elKeytermsOf\(\)/.test(vp) && /window\.SEARCH_DICT/.test(vp.slice(vp.indexOf('const _elKeytermsOf'), vp.indexOf('const _elKeytermsOf') + 400)));
+ck('画面は検索辞書の日本語の呼び名を elTerms で渡す・話されている言語が英語なら渡さない（英語は英語の呼び名を terms で・v53.299）', /const _isEnSrc = srcLang \? srcLang === 'en' : subLang === 'en'/.test(vp) && /elTerms: _isEnSrc \? \[\] : _elKeytermsOf\(\), terms: _isEnSrc \? _enKeytermsOf\(\) : \[\]/.test(vp) && /window\.SEARCH_DICT/.test(vp.slice(vp.indexOf('const _elKeytermsOf'), vp.indexOf('const _elKeytermsOf') + 400)));
 
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ 全部通りました');
 process.exit(fail ? 1 : 0);
