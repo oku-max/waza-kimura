@@ -171,7 +171,7 @@ const op3v = await pg.evaluate(async () => {
 ck('③ 解説ノート（Opus）へ送る: Drive の動画は映像から講師の上下を取って roles に入れる（vrole に動画の id とトークン）・字幕は1行ずつ・動画のデータは変えない（v53.275）',
   op3v.ok && op3v.how === 'drive' && op3v.vr && op3v.vr.step === 'vrole' && op3v.vr.src === 'ainote2' && op3v.vr.id === 'VID1' && op3v.vr.tok === 'tok'
   && op3v.lines === '[0:02] 一つ目\n[0:06] 二つ目' && op3v.roles && op3v.roles.src === 'video' && op3v.roles.segments[0].position === 'bottom' && op3v.roles.instructor === '白' && op3v.same, op3v);
-ck('③ 解説ノート（Opus）へ送る: PC でも先に空の窓を開かない（v53.301・一括と同じ。準備の後にプログラムが窓を移すと、そこで止まっていた）・左下の帯の「ページを開く」を押すと開く',
+ck('③ 解説ノート（Opus）へ送る: PC でも先に空の窓を開かない（v53.302・一括と同じ。準備の後にプログラムが窓を移すと、そこで止まっていた）・左下の帯の「ページを開く」を押すと開く',
   !op3v.href1 && !op3v.wait1 && op3v.ok2 && op3v.btnTxt === 'ページを開く' && op3v.opened.length === 1 && /6jSFUC6KuyAA9QF8A4bFUg/.test(op3v.opened[0]), op3v);
 // スマホ（指で触る端末）は先に空の窓を開かない（2026-12-13）。claude.ai の /artifact/* は Claude アプリで開くリンクで、
 // Chrome（Android）は指で押したその瞬間の移動しかアプリに渡さない。準備の後にプログラムが窓を移すと、窓が最初の文のまま残っていた。
