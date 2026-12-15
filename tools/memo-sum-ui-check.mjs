@@ -306,7 +306,7 @@ const F15 = () => pg.evaluate(([M, ID]) => {
   return { btn: document.querySelector(`#vp-memo-foldall-${ID} button`)?.textContent.replace('▾', '') || '', tri: !!document.querySelector(`#vp-memo-foldall-${ID} button .vp-mfa-tri`), 自分: v('自分のメモ'), 見出し: v('姿勢'), 行: v('背中を丸める'), 後半: v('足を戻す'), 題: v('解説の題'), リード: v('リードの文'), パート: v('パートA'), 本文: v('パートAの本文'),
     bars: [...document.querySelectorAll('.memo-dv')].map(d => d.textContent.replace(/\s+/g, '').slice(0, 3)) };
 }, [M, ID]);
-// v53.302: ボタンは「▾ 表示」1つ。押すとメニュー（すべて閉じる／見出しまで開く／すべて開く）・今の段階に印
+// v53.303: ボタンは「▾ 表示」1つ。押すとメニュー（すべて閉じる／見出しまで開く／すべて開く）・今の段階に印
 const pick15 = async (t) => { if (!await pg.$('#vp-memo-foldall-pop')) await pg.click(`#vp-memo-foldall-${ID} button`); await pg.waitForSelector('#vp-memo-foldall-pop');
   const menu = await pg.evaluate(() => [...document.querySelectorAll('#vp-memo-foldall-pop button')].map(b => ({ t: b.childNodes[0].textContent, on: b.classList.contains('on') })));
   await pg.evaluate(t => [...document.querySelectorAll('#vp-memo-foldall-pop button')].find(b => b.childNodes[0].textContent === t).click(), t);
