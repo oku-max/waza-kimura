@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: 解説ノート（Opus）一括の範囲の選び方</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#1c1c1e);--surface:light-dark(#fff,#2c2c2e);--surface2:light-dark(#f1f1ef,#38383a);
+--accent:light-dark(#111,#e5c47a);--on-accent:light-dark(#fff,#1a1a1a);--text:light-dark(#111,#e5e5e7);--text2:light-dark(#555,#ababab);--text3:light-dark(#70706c,#9a9aa0);
+--border:light-dark(#e0e0dc,#48484a);--red:light-dark(#c0392b,#ff8080);--green:light-dark(#2d6a4f,#6bc490);--sel:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.06))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,"Noto Sans JP",sans-serif}
+main{max-width:720px;margin:0 auto;padding:12px 12px 110px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:15px;margin:4px 0 0}.note{font-size:12px;color:var(--text2);margin:0}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;border:1.5px solid var(--border);background:var(--surface);color:var(--text2);border-radius:9px;padding:9px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{border-color:var(--accent);color:var(--text)}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;overflow:hidden}
+.hd{padding:11px 14px;border-bottom:.5px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.hd b{font-size:14px}.hd small{font-size:11.5px;color:var(--text3)}
+.all{display:flex;gap:6px;flex-wrap:wrap}.all button,.seg button{border:1.5px solid var(--border);background:transparent;color:var(--text2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;cursor:pointer;min-height:36px}
+.all button:hover{border-color:var(--accent)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{padding:5px 9px;min-height:32px;font-size:12px}.seg button.on{border-color:var(--accent);color:var(--text);font-weight:700;background:var(--sel)}
+.trk{border-bottom:.5px solid var(--border)}.trk:last-child{border-bottom:none}
+.row{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer}
+.row em{font-style:normal;font-family:ui-monospace,monospace;font-size:11px;color:var(--text3);width:1.6em;flex:none}
+.row .t{flex:1}.row .t b{font-weight:500;font-size:13.5px}.row .t small{display:block;font-size:11.5px;color:var(--text2)}
+.row .t small.no{color:var(--red)}
+.row .ar{color:var(--text3);font-size:12px;flex:none}
+.body{padding:2px 14px 12px 38px;display:flex;flex-direction:column;gap:8px;background:var(--sel)}
+.list{border:1px solid var(--border);border-radius:9px;background:var(--surface);max-height:210px;overflow:auto}
+.it{display:flex;gap:8px;align-items:center;padding:7px 10px;border-bottom:.5px solid var(--border);font-size:13px;cursor:pointer}.it:last-child{border-bottom:none}
+.it input{width:16px;height:16px;accent-color:var(--accent)}.it i{font-style:normal;font-family:ui-monospace,monospace;font-size:11px;color:var(--text3);width:3em}
+.time{display:flex;gap:8px;align-items:center;font-size:12.5px}.time input{width:6em;padding:6px;border:1.5px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;text-align:center}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1.5px solid var(--border);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.foot div{max-width:720px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.foot span{flex:1;font-size:12.5px}.foot small{display:block;color:var(--text3);font-size:11px}
+.go{background:var(--accent);color:var(--on-accent);border:none;border-radius:9px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.4}
+/* B: 表 */
+table{width:100%;border-collapse:collapse}td{padding:8px 10px;border-bottom:.5px solid var(--border);vertical-align:top;font-size:13px}
+td.n{width:1.6em;color:var(--text3);font-family:ui-monospace,monospace;font-size:11px;padding-right:0}
+td .sub{font-size:11.5px;color:var(--text2);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.chips button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:3px 9px;font:inherit;font-size:11.5px;color:var(--text2);cursor:pointer}
+.chips button.on{border-color:var(--accent);color:var(--text);font-weight:700}
+.legend{font-size:11.5px;color:var(--text3);margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>見本: 一括の範囲の選び方（2つの案）</h1>
+<p class="note">ボタンは押せます。作る処理は動きません（見本）。動画は前の画面と同じ5本に、ブックマーク・仕切りを足したものです。</p>
+<div class="tabs"><button data-p="A" class="on">A 行の中で開く</button><button data-p="B">B 1枚の表</button></div>
+<div id="out"></div>
+</main>
+<div class="foot"><div><span id="sum"></span><button class="go" id="go">まとめて作る</button></div></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const T = [
+  { title:'01. Intro', dur:60, bm:[], dv:[] },
+  { title:'02. Overview to closed guard', dur:356, bm:[[0,'導入'],[95,'クローズドの目的'],[210,'姿勢を崩す']], dv:[] },
+  { title:'03. Dealing with opponents control from hands on the hips', dur:275, bm:[[0,'腰の手'],[120,'手を外す'],[200,'ドリル']], dv:[[0,'説明'],[150,'実演']] },
+  { title:'04. Dealing with double bicep control', dur:252, bm:[], dv:[] },
+  { title:'05. Shotgun armbar counter for double bicep control', dur:481, bm:[[0,'形'],[140,'足の位置'],[300,'仕上げ']], dv:[] },
+].map(t => ({ ...t, mode:'all', sel:new Set(), a:'0:00', b:'1:00' }));
+const MN = { all:'動画全体', div:'仕切り', bm:'ブックマーク', time:'時刻', none:'作らない' };
+let P = 'A', open = 1;
+const arr = t => t.mode === 'div' ? t.dv : t.bm;
+const desc = t => {
+  if (t.mode === 'none') return { s:'作りません', no:true };
+  if (t.mode === 'all') return { s:`動画全体（${fmt(t.dur)}）` };
+  if (t.mode === 'time') return { s:`時刻 ${t.a}〜${t.b}` };
+  const a = arr(t), n = [...t.sel].filter(i => a[i]);
+  return n.length ? { s:`${MN[t.mode]}: ${n.map(i => a[i][1]).join('、')}` } : { s:`${MN[t.mode]}を選んでいません → 作りません`, no:true };
+};
+const n = () => T.filter(t => !desc(t).no).length;
+const modes = t => ['all', t.dv.length && 'div', t.bm.length && 'bm', 'time', 'none'].filter(Boolean);
+function applyAll(m) {
+  T.forEach(t => { if (m === 'all' || m === 'none') { t.mode = m; return; }
+    const a = m === 'div' ? t.dv : t.bm; if (a.length) { t.mode = m; t.sel = new Set(a.map((_, i) => i)); } });
+  draw();
+}
+const allBar = () => `<div class="all"><button data-all="all">全部「動画全体」</button><button data-all="div">仕切りがある動画は仕切りを全部</button><button data-all="bm">ブックマークがある動画はブックマークを全部</button><button data-all="none">全部外す</button></div>`;
+const picker = (t, i) => {
+  const a = arr(t);
+  return `<div class="seg">${modes(t).map(m => `<button data-i="${i}" data-m="${m}" class="${t.mode === m ? 'on' : ''}">${MN[m]}</button>`).join('')}</div>`
+    + (t.mode === 'div' || t.mode === 'bm' ? `<div class="list">${a.map((x, k) => `<label class="it"><input type="checkbox" data-i="${i}" data-k="${k}" ${t.sel.has(k) ? 'checked' : ''}><i>${fmt(x[0])}</i>${esc(x[1])}</label>`).join('')}</div>` : '')
+    + (t.mode === 'time' ? `<div class="time">開始 <input data-i="${i}" data-t="a" value="${t.a}"> 終了 <input data-i="${i}" data-t="b" value="${t.b}"></div>` : '');
+};
+function drawA() {
+  return `<div class="card"><div class="hd"><b>${T.length}本のトラック</b><small>まず上のボタンで全部に同じ選び方を入れ、違うトラックだけ押して直します。押したトラックはその場で開きます（下へ移動しません）。</small>${allBar()}</div>`
+    + T.map((t, i) => { const d = desc(t); return `<div class="trk"><div class="row" data-open="${i}"><em>${i + 1}</em><span class="t"><b>${esc(t.title)}</b><small class="${d.no ? 'no' : ''}">${esc(d.s)}</small></span><span class="ar">${open === i ? '閉じる ▴' : '変える ▾'}</span></div>${open === i ? `<div class="body">${picker(t, i)}</div>` : ''}</div>`; }).join('') + `</div>`;
+}
+function drawB() {
+  return `<div class="card"><div class="hd"><b>${T.length}本のトラック</b><small>1枚の表で全部見えます。行ごとに選び方を押し、仕切り・ブックマークはその行の札を押して選びます。</small>${allBar()}</div><table>`
+    + T.map((t, i) => { const d = desc(t), a = arr(t); return `<tr><td class="n">${i + 1}</td><td><b style="font-weight:500">${esc(t.title)}</b> <span style="color:var(--text3);font-size:11.5px">${fmt(t.dur)}</span>
+      <div class="seg" style="margin-top:5px">${modes(t).map(m => `<button data-i="${i}" data-m="${m}" class="${t.mode === m ? 'on' : ''}">${MN[m]}</button>`).join('')}</div>
+      ${t.mode === 'div' || t.mode === 'bm' ? `<div class="chips">${a.map((x, k) => `<button data-i="${i}" data-c="${k}" class="${t.sel.has(k) ? 'on' : ''}">${fmt(x[0])} ${esc(x[1])}</button>`).join('')}</div>` : ''}
+      ${t.mode === 'time' ? `<div class="time" style="margin-top:6px">開始 <input data-i="${i}" data-t="a" value="${t.a}"> 終了 <input data-i="${i}" data-t="b" value="${t.b}"></div>` : ''}
+      <div class="sub" style="${d.no ? 'color:var(--red)' : ''}">${esc(d.s)}</div></td></tr>`; }).join('') + `</table></div>`;
+}
+function draw() {
+  $('out').innerHTML = P === 'A' ? drawA() : drawB();
+  const k = n();
+  $('sum').innerHTML = `${T.length}本のうち<b>${k}本</b>を作ります<small>範囲を選んでいないトラックは作りません</small>`;
+  $('go').textContent = `${k}本まとめて作る`; $('go').disabled = !k;
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; P = b.dataset.p; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+$('out').addEventListener('click', e => {
+  const al = e.target.closest('[data-all]'); if (al) return applyAll(al.dataset.all);
+  const o = e.target.closest('[data-open]'); if (o) { const i = +o.dataset.open; open = open === i ? -1 : i; return draw(); }
+  const m = e.target.closest('[data-m]'); if (m) { const t = T[+m.dataset.i]; t.mode = m.dataset.m; if ((t.mode === 'div' || t.mode === 'bm') && !t.sel.size) t.sel = new Set(arr(t).map((_, i) => i)); return draw(); }
+  const c = e.target.closest('[data-c]'); if (c) { const t = T[+c.dataset.i], k = +c.dataset.c; t.sel.has(k) ? t.sel.delete(k) : t.sel.add(k); return draw(); }
+});
+$('out').addEventListener('change', e => { const c = e.target.closest('input[data-k]'); if (!c) return; const t = T[+c.dataset.i], k = +c.dataset.k; c.checked ? t.sel.add(k) : t.sel.delete(k); draw(); });
+$('out').addEventListener('input', e => { const x = e.target.closest('input[data-t]'); if (x) T[+x.dataset.i][x.dataset.t] = x.value; });
+$('go').addEventListener('click', () => { $('sum').innerHTML = '（見本なので作りません）'; });
+draw();
+}
+</script>
+</body>
+</html>
