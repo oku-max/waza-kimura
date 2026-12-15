@@ -101,7 +101,7 @@ const runPage = async (packText, act) => {
       if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
       throw { code: 'x' };
     } };
-    const sample = async (input, opts) => { window.__calls.push({ input, model: opts.model, effort: opts.effort }); if (window.__slow) await new Promise(r => setTimeout(r, 2000)); return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5' }; };
+    const sample = async (input, opts) => { window.__calls.push({ input, model: opts.model, effort: opts.effort }); if (window.__slow) await new Promise(r => setTimeout(r, 2000)); if (window.__failN > 0) { window.__failN--; throw { code: 'network', message: 'the connection was lost' }; } return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
   }, { packText, resp: RESP });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
@@ -145,6 +145,23 @@ ck('④ 各トラックの文はそのトラックの字幕（1本目は選ん�
 ck('④ 結果のファイルはトラックごとに、その動画の vid・名前・範囲で書く',
   pr2.made.length === 2 && pr2.made[0].pack.vid === A && pr2.made[0].pack.items[0].a === 60 && pr2.made[0].pack.items[0].label === '次'
   && pr2.made[1].pack.vid === B && pr2.made[1].title.includes(B) && /1本目：次/.test(pr2.out) && /2本目：動画全体/.test(pr2.out), pr2.made.map(m => ({ t: m.title, vid: m.pack.vid, a: m.pack.items[0].a })));
+const pr5 = await runPage(s1.clip, async p2 => {
+  await p2.evaluate(() => { window.__failN = 1; });   // 1つ目の範囲だけ失敗させる
+  await p2.click('#trks [data-ti="0"]'); await p2.waitForTimeout(100);
+  await p2.click('#pickSc input[data-k="1"]'); await p2.waitForTimeout(100);
+  await go(p2);
+  const msg1 = await p2.textContent('#busy'); const btn = await p2.textContent('#retry').catch(() => '');
+  const c1 = await p2.evaluate(() => window.__calls.map(c => c.input)); const m1 = await p2.evaluate(() => window.__made.length);
+  await p2.click('#retry'); await p2.waitForFunction(() => !document.getElementById('busy').querySelector('.spin'), null, { timeout: 8000 }).catch(() => {}); await p2.waitForTimeout(200);
+  const c2 = await p2.evaluate(() => window.__calls.map(c => c.input)); const m2 = await p2.evaluate(() => window.__made.map(m => JSON.parse(m.textContent).vid));
+  const msg2 = await p2.textContent('#busy'); const out = await p2.textContent('#out'); const again = await p2.$('#retry');
+  return { msg1, btn, c1, m1, c2, m2, msg2, out, again: !!again };
+});
+ck('⑦ 失敗した範囲があると「作れなかった1個をもう一度作る」が出る',
+  /1個の範囲を作れませんでした/.test(pr5.msg1) && /作れなかった1個をもう一度作る/.test(pr5.btn) && pr5.c1.length === 2 && pr5.m1 === 1, { msg: pr5.msg1, btn: pr5.btn, c: pr5.c1.length, m: pr5.m1 });
+ck('⑦ 押すと失敗した範囲だけを頼み直す（できた方は頼まない・送り直さない）・できた方の解説は残る',
+  pr5.c2.length === 3 && pr5.c2[2] === pr5.c1[0] && pr5.m2.length === 2 && pr5.m2[0] === B && pr5.m2[1] === A && !pr5.again && !/作れませんでした/.test(pr5.msg2) && /1本目：次/.test(pr5.out) && /2本目：動画全体/.test(pr5.out),
+  { c: pr5.c2.length, m: pr5.m2, msg: pr5.msg2, again: pr5.again });
 const pr3 = await runPage(JSON.stringify(pk.items[0] && Object.assign({}, pk.items[0], { prompt: FILE })), async p2 => ({ trks: await p2.$$('#trks'), vid: await p2.textContent('#vid') }));
 const pr4 = await runPage(s1.clip, async p2 => {
   await p2.evaluate(() => { window.__slow = true; });

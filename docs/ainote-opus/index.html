@@ -411,19 +411,24 @@ function trialList() {
   return [...rangesOf(arr, sel[mode], d.dur).map(r => Object.assign({}, r, { tag: 'つないだ範囲', ti: curI })), ...ks.map(k => Object.assign(rangesOf(arr, new Set([k]), d.dur)[0], { tag: '1つずつ', ti: curI }))];
 }
 $('trial').addEventListener('click', () => { const rs = trialList(); if (rs.length) runRanges(rs, { trial: true }); });
+let retryRs = [];
 async function runRanges(rs, opt) {
   if (!P || busy || !rs.length) return;
   if (!sample) { busyShow(`<b>このページからは Claude に頼めません（claude.ai で開いてください）。</b>`); return; }
   const shaOf = {}; for (const r of rs) { const t = T[r.ti || 0]; if (t && !(t.P.prompt in shaOf)) shaOf[t.P.prompt] = await sha(t.P.prompt); }
   const sv0 = curI;
-  busy = true; $('go').disabled = true; $('trial').disabled = true; notes = []; $('out').hidden = true;
+  busy = true; $('go').disabled = true; $('trial').disabled = true;
+  // もう一度作る（opt.retry）は、できた解説を残して、作れなかった分の印だけ外す
+  if (opt.retry) notes = notes.filter(x => !x.err); else { notes = []; $('out').hidden = true; }
+  retryRs = [];
   if (T.length > 1) vidDraw();   // 作っている間はトラックを押せない（押しても切り替わらないので、押せる見た目にしない）
   if (opt.trial) { mlog.length = 0; mlogDraw(); }
   ctl = new AbortController();
   let stopMsg = '';
   // 範囲ごとに1回（範囲の中は区切らない・段を分けない）。失敗しても自動で頼み直さない
+  let doneN = 0;
   for (let i = 0; i < rs.length && !stopMsg; i++) {
-    const r = rs[i]; act(r.ti || 0); const tplSha = shaOf[P.prompt] || '', tk = T.length > 1 ? (P.title || '') + '：' : '';
+    const r = rs[i]; doneN = i + 1; act(r.ti || 0); const tplSha = shaOf[P.prompt] || '', tk = T.length > 1 ? (P.title || '') + '：' : '';
     const lab = (opt.trial ? '試し ' : '') + (rs.length > 1 ? `（${i + 1}/${rs.length}）${tk}${r.tag ? r.tag + '：' : ''}${r.label}` : tk + r.label), text = prompt(r), t0 = Date.now();
     // 失敗したときに何が起きたかを出すための記録（表示だけ・動き方は変えない）: 届いた文字数・書き始めた時刻
     let got = 0, first = 0;
@@ -461,7 +466,11 @@ async function runRanges(rs, opt) {
   if (T[sv0]) act(sv0);
   busy = false; sumDraw();
   const failed = notes.filter(x => x.err).length;
-  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>` : opt.trial ? `<b>試しが終わりました（${rs.length}回）。上の「計測の記録」にまとめています。</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>` : '');
+  // 作れなかった範囲（失敗した分・やめた／上限で止まって頼んでいない分）を覚えて「もう一度作る」に渡す。試しは除く
+  if (!opt.trial) retryRs = [...notes.filter(x => x.err).map(x => x.r), ...(stopMsg ? rs.slice(Math.max(0, doneN - 1)) : [])];
+  const again = retryRs.length ? `<button class="btn go" id="retry" style="margin-left:10px" type="button">作れなかった${retryRs.length}個をもう一度作る</button>` : '';
+  busyShow(stopMsg ? `<b style="color:var(--red)">${esc(stopMsg)}</b>${again}` : opt.trial ? `<b>試しが終わりました（${rs.length}回）。上の「計測の記録」にまとめています。</b>` : failed ? `<b style="color:var(--red)">${failed}個の範囲を作れませんでした（下に出しています）。</b>${again}` : '');
+  if ($('retry')) $('retry').onclick = () => { const r2 = retryRs.slice(); if (r2.length) runRanges(r2, { retry: true }); };
   render(); if (opt.trial) { const el = $('mlog'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
 }
 // 作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
