@@ -10202,6 +10202,40 @@ async function _opusNoteFileId(token) {
   if (!res.ok) throw new Error(`Drive を読めませんでした (${res.status})`);
   return ((await res.json()).files || [])[0]?.id || '';
 }
+// 1本ぶんの依頼（字幕・講師の上下・ブックマーク・仕切り）。1本のとき（vpOpusNoteSend）と一括（vpOpusNoteSendBulk）が同じものを使う（v53.299）。
+// 読むだけ（動画のデータには書かない）。字幕が無ければ e.noSub で投げる
+async function _opusPackOf(v, gdToken, promptTpl) {
+  const id = v.id;
+  const tr = await _subTranscriptOf(v, gdToken);
+  const num = x => Math.max(0, Math.round(Number(x) || 0));
+  // 字幕は1行ごとの時刻つきで全文（v53.275・オーナーの依頼文「まとめた塊の時刻にしない」）。
+  // _subTranscriptOf の text は近い行を10秒・140字までまとめた塊なので、ここでは元の行（cues）から作り直す
+  let lines = (tr.cues || []).map(c => { const t = String(c.text || '').replace(/<[^>]*>/g, '').replace(/\s*\n\s*/g, ' ').trim(); return t ? `[${_chapFmt(c.start)}] ${t}` : ''; }).filter(Boolean).join('\n');
+  if (!lines) lines = tr.text;
+  const clipped = !!tr.clipped;
+  // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
+  let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
+  if (v.pt === 'gdrive' && gdToken) {
+    try {
+      const u = window._firebaseCurrentUser?.();
+      const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote2', step: 'vrole', gdFileId: (v.id || '').replace(/^gd-/, ''), accessToken: gdToken }) });
+      const d = await res.json().catch(() => ({}));
+      const segs = Array.isArray(d && d.json && d.json.segments) ? d.json.segments : [];
+      if (segs.length) { roles = { src: 'video', instructor: String(d.json.instructor || ''), partner: String(d.json.partner || ''), segments: segs.slice(0, 400).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), position: String(x.position || ''), see: String(x.see || '').slice(0, 80) })) }; console.log('[opusnote] 講師の上下:', segs.length, '区間 / $', d.costUsd); }
+      else roles.why = '映像から取れませんでした' + (d && d.error ? `（${String(d.error).slice(0, 80)}）` : '');
+    } catch (e) { roles.why = '映像から取れませんでした（' + String(e?.message || e).slice(0, 80) + '）'; }
+  }
+  const pack = {
+    kind: 'waza-ainote-request', v: 2, at: new Date().toISOString(), prompt: promptTpl,
+    vid: v.id, title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '',
+    dur: num(v.duration || v.dur || 0),
+    bookmarks: _getBookmarks(id).map(b => ({ t: num(b.time), label: String(b.label || ''), note: String(b.note || ''), star: b.star === true ? 1 : (Number(b.star) || 0) })).sort((a, b) => a.t - b.t),
+    dividers: _divList(v).filter(d => d && isFinite(Number(d.time))).map(d => ({ t: num(d.time), label: String(d.label || '') })).sort((a, b) => a.t - b.t),
+    transcript: lines, clipped, roles,
+  };
+  return pack;
+}
 window.vpOpusNoteSend = async function (id) {
   const v = (window.videos || []).find(x => x.id === id);
   let say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
@@ -10228,42 +10262,12 @@ window.vpOpusNoteSend = async function (id) {
   // v53.275 で講師の上下を映像から調べる待ち（数十秒）がこの窓を開いた後に入り、真っ白の時間が長くなった）。何をしているかを書いておく
   const winSay = (m) => { try { if (win && !win.closed) { win.document.title = '解説ノート（Opus）へ送っています'; win.document.body.style.cssText = 'font:16px/1.7 system-ui,sans-serif;padding:24px;color:#222;background:#fff;white-space:pre-wrap'; win.document.body.textContent = m; } } catch (_) {} };
   winSay('WAZA から字幕を読んでいます…\nこのタブは閉じないでください。準備ができたら自動で解説ノート（Opus）のページに切り替わります。');
-  let tr;
-  try { tr = await _subTranscriptOf(v, gdToken); }
-  catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
-  const num = x => Math.max(0, Math.round(Number(x) || 0));
-  // 字幕は1行ごとの時刻つきで全文（v53.275・オーナーの依頼文「まとめた塊の時刻にしない」）。
-  // _subTranscriptOf の text は近い行を10秒・140字までまとめた塊なので、ここでは元の行（cues）から作り直す
-  let lines = (tr.cues || []).map(c => { const t = String(c.text || '').replace(/<[^>]*>/g, '').replace(/\s*\n\s*/g, ' ').trim(); return t ? `[${_chapFmt(c.start)}] ${t}` : ''; }).filter(Boolean).join('\n');
-  if (!lines) lines = tr.text;
-  // 全文を渡す（今の決定 2026-12-12「字幕は1行ごとの時刻つきで全文」）。前は CHAP_TR_MAX で切っていた
-  const clipped = !!tr.clipped;
-  // 頼み方の文は prompts/ainote-opus.txt をそのまま使う（今の決定 2026-12-12）。ページはこの文の {{roles}} と {{transcript}} だけを差し替えて Opus に渡す。
-  // 文はここで1回だけ読んで依頼のファイルに入れる（ページは claude.ai の中で動くので、WAZA のファイルを自分では読めない）
   let promptTpl = '';
   try { const pr = await fetch('/prompts/ainote-opus.txt', { cache: 'no-store' }); if (pr.ok) promptTpl = await pr.text(); } catch (_) {}
   if (!promptTpl || !promptTpl.includes('{{roles}}') || !promptTpl.includes('{{transcript}}')) { try { win?.close(); } catch (_) {} return say('頼み方の文（prompts/ainote-opus.txt）を読めませんでした。再読み込みしてからもう一度押してください'); }
-  // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
-  let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
-  if (v.pt === 'gdrive' && gdToken) {
-    try {
-      const u = window._firebaseCurrentUser?.();
-      const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: await u.getIdToken(), mode: 'chapters', source: 'ainote2', step: 'vrole', gdFileId: (v.id || '').replace(/^gd-/, ''), accessToken: gdToken }) });
-      const d = await res.json().catch(() => ({}));
-      const segs = Array.isArray(d && d.json && d.json.segments) ? d.json.segments : [];
-      if (segs.length) { roles = { src: 'video', instructor: String(d.json.instructor || ''), partner: String(d.json.partner || ''), segments: segs.slice(0, 400).map(x => ({ t: String(x.t || ''), e: String(x.e || ''), position: String(x.position || ''), see: String(x.see || '').slice(0, 80) })) }; console.log('[opusnote] 講師の上下:', segs.length, '区間 / $', d.costUsd); }
-      else roles.why = '映像から取れませんでした' + (d && d.error ? `（${String(d.error).slice(0, 80)}）` : '');
-    } catch (e) { roles.why = '映像から取れませんでした（' + String(e?.message || e).slice(0, 80) + '）'; }
-  }
-  const pack = {
-    kind: 'waza-ainote-request', v: 2, at: new Date().toISOString(), prompt: promptTpl,
-    vid: v.id, title: v.title || '', channel: v.ch || v.channel || '', playlist: v.pl || '',
-    dur: num(v.duration || v.dur || 0),
-    bookmarks: _getBookmarks(id).map(b => ({ t: num(b.time), label: String(b.label || ''), note: String(b.note || ''), star: b.star === true ? 1 : (Number(b.star) || 0) })).sort((a, b) => a.t - b.t),
-    dividers: _divList(v).filter(d => d && isFinite(Number(d.time))).map(d => ({ t: num(d.time), label: String(d.label || '') })).sort((a, b) => a.t - b.t),
-    transcript: lines, clipped, roles,
-  };
+  let pack;
+  try { pack = await _opusPackOf(v, gdToken, promptTpl); }
+  catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
   const text = JSON.stringify(pack);
   let how = '';
   if (gdToken) {
@@ -10286,6 +10290,56 @@ window.vpOpusNoteSend = async function (id) {
     try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), touch ? 120000 : 30000); } catch (_) {}
   } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
   return { ok: true, how, pack };
+};
+// ── 一括で送る（v53.299・オーナー「複数トラックを一括で解説できるように」「今と同じようにトラックごとに選べるように」・決定 2B「字幕の無い動画は先に字幕を作る」）──
+// まとめて編集の「📘 解説ノート（Opus）へ一括で送る」から。1本ずつ _opusPackOf（1本のときと同じ中身）を作り、
+// 同じ依頼のファイル（OPUS_NOTE_FILE）に { kind, v:3, prompt, items:[…] } として1回だけ書く。範囲はページでトラックごとに選ぶ。
+// 字幕が無い動画は makeSub のとき、字幕の一括生成と同じ呼び方（vpGenSubtitle・対話なし・既存の字幕には触らない）で作ってから読む。
+// 【データ】書くのは依頼のファイル（と字幕を作ったときの字幕ファイル）だけ。動画・メモ・ブックマークには書かない。
+window.vpOpusNoteSendBulk = async function (ids, o) {
+  o = o || {};
+  const step = o.onStep || (() => {});
+  if (!window._vpAiKit?.isOwner?.()) return { ok: false, error: 'この機能はオーナーだけです' };
+  const gdToken = window.getDriveTokenIfAvailable?.() || null;
+  let promptTpl = '';
+  try { const pr = await fetch('/prompts/ainote-opus.txt', { cache: 'no-store' }); if (pr.ok) promptTpl = await pr.text(); } catch (_) {}
+  if (!promptTpl || !promptTpl.includes('{{roles}}') || !promptTpl.includes('{{transcript}}')) return { ok: false, error: '頼み方の文（prompts/ainote-opus.txt）を読めませんでした。再読み込みしてからもう一度押してください' };
+  const items = [], skipped = []; let cost = 0, made = 0;
+  for (let i = 0; i < ids.length; i++) {
+    if (o.aborted && o.aborted()) break;
+    const v = (window.videos || []).find(x => x.id === ids[i]); if (!v) continue;
+    const name = v.title || v.id;
+    if (!_vYtId(v) && v.pt !== 'gdrive') { skipped.push({ name, why: 'YouTube・Google Drive の動画ではありません' }); continue; }
+    if (v.pt === 'gdrive' && !gdToken) { skipped.push({ name, why: 'Google Drive の認証がありません' }); continue; }
+    step(i, name, 'pack');
+    let pack = null, err = null;
+    try { pack = await _opusPackOf(v, gdToken, promptTpl); } catch (e) { err = e; }
+    if (!pack && err && err.noSub && o.makeSub) {
+      step(i, name, 'sub');
+      const r = await window.vpGenSubtitle?.(v.id, { subLang: o.subLang || 'ja', srcLang: o.srcLang || 'ja', silent: true, existing: 'skip' });
+      cost += Number(r?.cost) || 0;
+      if (r?.ok) {
+        made++; step(i, name, 'pack');
+        for (let k = 0; k < 2 && !pack; k++) {   // Drive は作った直後の検索に出てこないことがあるので、一度だけ待って読み直す
+          if (k) await new Promise(res => setTimeout(res, 1500));
+          try { pack = await _opusPackOf(v, gdToken, promptTpl); err = null; } catch (e) { err = e; }
+        }
+      } else err = { message: '字幕を作れませんでした' + (r?.error ? `（${r.error}）` : '') };
+    }
+    if (!pack) { skipped.push({ name, why: err && err.noSub ? '字幕がありません' : String((err && err.message) || err || '不明') }); continue; }
+    delete pack.prompt;   // 頼み方の文は全体に1つだけ入れる
+    items.push(pack);
+  }
+  if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
+  const text = JSON.stringify({ kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, items });
+  let how = '';
+  if (gdToken) {
+    try { const existingId = await _opusNoteFileId(gdToken); await _driveUploadText(gdToken, { name: OPUS_NOTE_FILE, parentId: 'root', text, existingId }); how = 'drive'; }
+    catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
+  }
+  if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
+  if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };
+  return { ok: true, how, n: items.length, skipped, cost, made, url: OPUS_NOTE_URL };
 };
 // ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──
 // 解説ノート（Opus）のページは、作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
@@ -10709,6 +10763,37 @@ async function _opusSetShot(id, h2) {
 }
 window.vpOpusSetShot = _opusSetShot;
 window._vpOpusKit = { html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld, v2: _opusNoteV2Html, put: _opusPutBlock, fp: _opusFp };   // 検査で使う
+// 結果のファイル1つぶんを、メモ（v.memo）にどう入れるかを決める（v53.299 で切り出し。開いている動画も、開いていない動画の取り込みも同じ決まり）。
+// 書かない（返すだけ）: { how: 'add'|'insert'|'replace', kept, memo: 入れた後のメモ, tail: 'add' のとき最後に足した HTML }。入れるものが無ければ null。
+// 決まり: 今のメモは消さない・書き換えない。最後に足す／範囲の開始の順の位置に差し込む（v53.298）／同じ範囲で入れたときのままのブロックだけ入れ替える
+function _opusMerge(v, id, pack, fid, tplSha) {
+  const blocks = pack.items.filter(it => it && it.note).map(it => _opusNoteV2Html(pack, it, fid, { tplMatch: tplSha && it.tplSha ? it.tplSha === tplSha : null }));
+  if (!blocks.length) return null;
+  const base = _memoToHtml(v.memo || '');
+  const box = document.createElement('div'); box.innerHTML = base;
+  let how = 'add', kept = 0, addHtml = '';
+  for (const b of blocks) {
+    const rk = (b.match(/data-opus-r="([^"]*)"/) || [])[1] || '0_end';
+    const hasOld = [...box.children].some(c => _opusSameR(c, id, rk) && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
+    if (hasOld) { const r = _opusPutBlock(box, b, id); how = 'replace'; kept += r ? r.kept : 0; }
+    else {
+      const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb));
+      kept += [...box.children].filter(c => _opusSameR(c, id, rk)).length;
+      // 範囲の開始の順に並べる（v53.298・オーナー決定 A）: 同じ動画の解説ブロックのうち、開始がこれより後のいちばん前のものの直前に入れる。
+      // 無ければ今までどおり最後に足す。間にある自分のメモの行は動かさない（ブロックを1つ差し込むだけ）。範囲の印の無い前のブロックは動画全体＝開始 0
+      const st = _opusRStart(rk), later = [...box.children].find(c => c.matches('.op-note') && c.dataset.opusVid === id && _opusRStart(c.dataset.opusR || '0_end') > st);
+      if (later) { later.before(nb); if (how === 'add') how = 'insert'; }
+      else addHtml += nb.outerHTML;
+    }
+  }
+  if (how === 'replace' || how === 'insert') {   // 入れ替え・差し込んだブロックの外は、元の並びのまま（ほかの行は触らない）
+    if (addHtml) box.insertAdjacentHTML('beforeend', addHtml);
+    return { how, kept, memo: box.innerHTML, tail: '' };
+  }
+  // 今のメモの文字列はそのまま、最後に足すだけ
+  const sp = base.trim() && !(box.lastElementChild && box.lastElementChild.matches('.op-note')) ? '<div><br></div>' : '';
+  return { how, kept, memo: base + sp + addHtml, tail: sp + addHtml };
+}
 window.vpOpusNoteImport = async function (id) {
   if (!id || _opusBusy.has(id) || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
   const v = (window.videos || []).find(x => x.id === id); if (!v) return { ok: false, skipped: true };
@@ -10751,32 +10836,12 @@ window.vpOpusNoteImport = async function (id) {
       // 今の形（今の決定 2026-12-12）: ひとまとまりのブロックとして最後に足す。作り直しは前に AI が足したブロック（入れたときのまま）だけ入れ替える
       if (!job.old && (pack.v === 2 || pack.items.some(it => it && it.fmt === 2))) {
         if (tplSha === undefined) { tplSha = ''; try { const pr = await fetch('/prompts/ainote-opus.txt', { cache: 'no-store' }); if (pr.ok) tplSha = await _opusSha(await pr.text()); } catch (_) {} }
-        const blocks = pack.items.filter(it => it && it.note).map(it => _opusNoteV2Html(pack, it, job.fid, { tplMatch: tplSha && it.tplSha ? it.tplSha === tplSha : null }));
-        if (!blocks.length) { failed++; continue; }
-        const before = v.memo || '', base = _memoToHtml(before);
-        const box = document.createElement('div'); box.innerHTML = base;
-        let how = 'add', kept = 0, addHtml = '';
-        for (const b of blocks) {
-          const rk = (b.match(/data-opus-r="([^"]*)"/) || [])[1] || '0_end';
-          const hasOld = [...box.children].some(c => _opusSameR(c, id, rk) && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
-          if (hasOld) { const r = _opusPutBlock(box, b, id); how = 'replace'; kept += r ? r.kept : 0; }
-          else {
-            const t = document.createElement('div'); t.innerHTML = b; const nb = t.firstElementChild; nb.setAttribute('data-opus-fp', _opusFp(nb));
-            kept += [...box.children].filter(c => _opusSameR(c, id, rk)).length;
-            // 範囲の開始の順に並べる（v53.298・オーナー決定 A）: 同じ動画の解説ブロックのうち、開始がこれより後のいちばん前のものの直前に入れる。
-            // 無ければ今までどおり最後に足す。間にある自分のメモの行は動かさない（ブロックを1つ差し込むだけ）。範囲の印の無い前のブロックは動画全体＝開始 0
-            const st = _opusRStart(rk), later = [...box.children].find(c => c.matches('.op-note') && c.dataset.opusVid === id && _opusRStart(c.dataset.opusR || '0_end') > st);
-            if (later) { later.before(nb); if (how === 'add') how = 'insert'; }
-            else addHtml += nb.outerHTML;
-          }
-        }
-        if (how === 'replace' || how === 'insert') {   // 入れ替え・差し込んだブロックの外は、元の並びのまま（ほかの行は触らない）
-          if (addHtml) box.insertAdjacentHTML('beforeend', addHtml);
-          v.memo = box.innerHTML; cur.innerHTML = v.memo;
-        } else {                   // 今のメモの文字列はそのまま、最後に足すだけ
-          const sp = base.trim() && !(box.lastElementChild && box.lastElementChild.matches('.op-note')) ? '<div><br></div>' : '';
-          v.memo = base + sp + addHtml; cur.insertAdjacentHTML('beforeend', sp + addHtml);
-        }
+        const before = v.memo || '';
+        const mg = _opusMerge(v, id, pack, job.fid, tplSha);
+        if (!mg) { failed++; continue; }
+        const how = mg.how, kept = mg.kept;
+        v.memo = mg.memo;
+        if (how === 'add') cur.insertAdjacentHTML('beforeend', mg.tail); else cur.innerHTML = v.memo;
         _bindTsLinks(cur); autoSaveVp(id);
         if (how === 'replace') redone++; else added++;
         const after = v.memo;
@@ -10825,8 +10890,74 @@ window.vpOpusNoteImport = async function (id) {
   } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusBusy.delete(id); }
 };
-// ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId); });
+// ── 開いていない動画の分も取り込む（v53.299・オーナー決定 3B「開いていない動画にも、結果が届いた時点でメモに入れる」）──
+// 一括で送ると、解説は何本もの動画に届く。動画パネルで開いている動画は今までどおり vpOpusNoteImport。それ以外の動画は、ここで
+// v.memo に入れる（決まりは開いている動画と同じ _opusMerge＝今のメモは消さない・書き換えない・最後に足す／範囲の順の位置／同じ範囲で入れたときのままのブロックだけ入れ替え）。
+// 【データ】書くのは各動画の v.memo だけ。クラウドの動画を読み終えた後だけ動く（読む前の控えに足すと、届いた版で捨てられてファイルの名前だけ「取込済_」になる）。
+//   前の形（v53.266〜283）の解説の置き換え・写真は、その動画を開いたとき（vpOpusNoteImport）に今までどおり。
+//   直後の帯の「元に戻す」は、その後にメモが変わっていない動画だけ戻す。
+let _opusAllBusy = false;
+window.vpOpusNoteImportAll = async function () {
+  if (_opusAllBusy || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
+  if (window._wkVideosReady && !window._wkVideosReady()) return { ok: false, skipped: true, reason: 'videos' };
+  const token = window.getDriveTokenIfAvailable?.(); if (!token) return { ok: false, skipped: true, reason: 'token' };
+  _opusAllBusy = true;
+  try {
+    const H = { Authorization: `Bearer ${token}` };
+    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=200&orderBy=modifiedTime`, { headers: H });
+    if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
+    const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
+    const files = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
+    let tplSha;
+    const done = [], failed = [];
+    for (const f of files) {
+      const key = String(f.name).slice(OPUS_RESULT_PREFIX.length).replace(/_\d+\.json$/, '');
+      const v = byKey.get(key);
+      if (!v || v.id === window.openVPanelId || _opusBusy.has(v.id)) continue;   // 開いている動画は vpOpusNoteImport の受け持ち
+      if (String(v.memo || '').includes(`data-opus="${f.id}"`)) continue;          // 入れた印がある＝入れてある
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`, { headers: H });
+      if (!r.ok) { failed.push(v.title || v.id); console.warn('[opusnote] 結果のファイルを読めませんでした', f.id, r.status); continue; }
+      let pack = null; try { pack = JSON.parse(await r.text()); } catch (_) {}
+      if (!pack || pack.kind !== 'waza-ainote-result' || pack.vid !== v.id || !Array.isArray(pack.items) || !(pack.v === 2 || pack.items.some(it => it && it.fmt === 2))) { failed.push(v.title || v.id); continue; }
+      if (tplSha === undefined) { tplSha = ''; try { const pr = await fetch('/prompts/ainote-opus.txt', { cache: 'no-store' }); if (pr.ok) tplSha = await _opusSha(await pr.text()); } catch (_) {} }
+      if (v.id === window.openVPanelId) continue;   // 読んでいる間に開いた
+      const before = v.memo || '';
+      const mg = _opusMerge(v, v.id, pack, f.id, tplSha);
+      if (!mg) { failed.push(v.title || v.id); continue; }
+      v.memo = mg.memo;
+      done.push({ v, before, after: v.memo });
+      fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + f.name }) }).catch(() => {});
+    }
+    if (done.length) {
+      window.debounceSave?.(); window.AF?.();
+      const n = new Set(done.map(x => x.v.id)).size;
+      const undo = () => {
+        let back = 0, stay = 0;
+        // 後に入れたものから戻す（同じ動画に2つ入っていても、入れる前のメモに戻る）
+        [...done].reverse().forEach(x => { if (x.v.memo === x.after) { x.v.memo = x.before; back++; } else stay++; });
+        if (back) { window.debounceSave?.(); window.AF?.(); }
+        window.toast?.(stay ? `${back}件を戻しました（その後にメモが変わった${stay}件はそのままです）` : '解説ノート（Opus）を入れる前のメモに戻しました', 6000);
+      };
+      const m = `解説ノート（Opus）を${n}本の動画のメモに入れました`;
+      if (window.wkAiJobs) window.wkAiJobs.set('opus', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, undo: true, onGo: undo, ttl: 20000 });
+      else window.toast?.('📘 ' + m, 6000);
+    }
+    if (failed.length) window.toast?.(`📘 解説ノート（Opus）の結果のファイルを${failed.length}件読めませんでした`, 8000);
+    return { ok: true, added: done.length, failed: failed.length };
+  } catch (e) { console.warn('[opusnote] まとめて取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  finally { _opusAllBusy = false; }
+};
+// ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む（開いていない動画の分も v53.299）
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId);
+  setTimeout(() => window.vpOpusNoteImportAll?.(), 1500);
+});
+// 起動したときにも1回（クラウドの動画を読み終えるまで待つ・2分まで）
+{ let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); return; }
+    if (!window._vpAiKit?.isOwner?.() || (window._wkVideosReady && !window._wkVideosReady()) || !window.getDriveTokenIfAvailable?.()) return;
+    clearInterval(t); window.vpOpusNoteImportAll?.(); }, 5000); }
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),
   fmtSec: (s) => _fmtSec(s),

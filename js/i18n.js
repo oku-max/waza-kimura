@@ -194,6 +194,12 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '📘 解説ノート（Opus）へ一括で送る':'📘 Send to Study notes (Opus) in bulk', '先に字幕を作ってから送る':'Create subtitles first, then send', '送る':'Send', '送れませんでした':'Could not send',
+    '選んだ動画の字幕・ブックマーク・仕切りを、解説ノート（Opus）のページへまとめて送ります。範囲はページでトラックごとに選びます。':'Sends the subtitles, bookmarks and dividers of the selected videos to the Study notes (Opus) page at once. Choose the ranges per track on the page.',
+    'Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できた解説は、その動画のメモの最後に入ります（今のメモは消しません）。':'For Drive videos, the instructor\'s top/bottom position is read from the video (small cost). The finished notes are added to the end of each video\'s memo (the current memo is kept).',
+    '解説ノート（Opus）へ送れませんでした':'Could not send to Study notes (Opus)', '送らなかった動画':'Videos not sent', '字幕を作っています: ':'Creating subtitles: ', '字幕を読んでいます: ':'Reading subtitles: ',
+    'ページの「ほかの読み込み方」に貼ってください。':'Paste it into "Other ways to load" on the page.', 'ページで動画ごとに範囲を選んで「解説を作る」を押してください。':'On the page, choose ranges for each video and press "Make notes".',
+    '✅ 送りました':'✅ Sent', '✅ コピーしました':'✅ Copied', '⚠️ 送れませんでした':'⚠️ Could not send',
     '題だけ':'Titles', 'まとめて開閉（題だけ → 見出しだけ → 全部開く）':'Open / close all (titles only → headings → all)',
     '解説ノート（Opus）へ送る準備中': 'Preparing for Study notes (Opus)',
     '解説ノート（Opus）へ送りました': 'Sent to Study notes (Opus)',
@@ -2301,6 +2307,8 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '解説ノート（Opus）を#本の動画のメモに入れました':'Added Study notes (Opus) to the memo of # video(s)', '#件を戻しました（その後にメモが変わった#件はそのままです）':'Undid # (left # whose memo changed afterwards)',
+    '送った動画: #本':'Videos sent: #', '字幕を作った動画: #本':'Videos with new subtitles: #', '送らなかった動画: #本':'Videos not sent: #',
     '解説ノート（Opus）の写真を#枚入れました':'Added # photo(s) to the Study notes (Opus)','#か所はコマを撮れませんでした':'Could not capture a frame at # place(s)','#か所・動画を読み込んでいます':'# place(s) · loading the video',
     '📘 解説ノート（Opus）をメモに入れました（#件）':'📘 Added Study notes (Opus) to the memo (#)',
   '📘 解説ノート（Opus）の写真を選んでいます（#/#）':'📘 Choosing photos for Study notes (Opus) (#/#)',
