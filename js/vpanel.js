@@ -5747,7 +5747,7 @@ function _chapDescClean(raw, key) {
 // keys … 出す選択肢（あとから入れる画面は「なし」を出さない）
 function _chapDescPickHTML(cur, keys) {
   keys = keys || CHAP_DESC_KEYS;
-  // 「つけない」と「つける（短く・ふつう・くわしく）」を線で分け、選んだときの色も変える（v53.305・オーナー「なし、とそれ以外で違いがわかるように」）
+  // 「つけない」と「つける（短く・ふつう・くわしく）」を線で分け、選んだときの色も変える（v53.307・オーナー「なし、とそれ以外で違いがわかるように」）
   const st = (on, k) => `flex:${k === 'none' ? '0 0 auto' : '1'};min-width:0;padding:6px ${k === 'none' ? '8px' : '2px'};border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;`
     + (k === 'none'
       ? `border:1.5px ${on ? 'solid var(--text2,#bbb)' : 'dashed var(--border,#444)'};background:${on ? 'var(--surface2,#333)' : 'transparent'};color:${on ? 'var(--text,#eee)' : 'var(--text3,#999)'}`
@@ -6256,7 +6256,7 @@ function _chapGrainDialog(via, duration) {
     // 間隔を選ぶと 長さ÷間隔 の件数に直して、今までと同じ件数として返す（AI への頼み方は件数のまま）。
     // どちらで決めるかはこの端末だけに覚える（localStorage wk_chapBy・表示の好み）
     let by = 'count';
-    let descK = _chapDescKey();   // 説明は前回作ったときの設定から。覚えるのは作り始めたときだけ（v53.305）
+    let descK = _chapDescKey();   // 説明は前回作ったときの設定から。覚えるのは作り始めたときだけ（v53.307）
     try { if (localStorage.getItem('wk_chapBy') === 'time' && dur > 0) by = 'time'; } catch (e) {}
     const byStyle = on => `flex:1;padding:7px 8px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
     const evN = s => Math.round(dur / s);
@@ -10836,6 +10836,7 @@ window.vpOpusNoteImport = async function (id) {
     // ② v53.266 の形で入っている解説（読みにくい形）。作ったときのままなら新しい形に置き換える
     olds.forEach(fid => jobs.push({ fid, old: true }));
     let added = 0, redone = 0, kept = 0, failed = 0, tplSha, undoMsg = '', undoFn = null;
+    const renames = [];
     for (const job of jobs) {
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?alt=media`, { headers: H });
       if (!r.ok) { failed++; console.warn('[opusnote] 結果のファイルを読めませんでした', job.fid, r.status); continue; }
@@ -10865,7 +10866,7 @@ window.vpOpusNoteImport = async function (id) {
         undoMsg = (how === 'replace' ? '📘 前に入れた解説ノート（Opus）を新しいものに入れ替えました' : how === 'insert' ? '📘 解説ノート（Opus）を範囲の順の位置に入れました' : '📘 解説ノート（Opus）をメモの最後に入れました')
           + (kept ? `（手で直してあった前の解説ノート${kept}件はそのまま残しています）` : '');
         undoFn = undo;
-        fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + job.name }) }).catch(() => {});
+        renames.push(job);
         continue;
       }
       // メモの正は v.memo（画面のメモは同じものを表示しているだけ）。v.memo の上で足す・置き換える
@@ -10882,8 +10883,9 @@ window.vpOpusNoteImport = async function (id) {
       _bindTsLinks(cur);
       autoSaveVp(id);
       // 入れたファイルは名前の頭に「取込済_」（名前だけ・消さない。印があるので名前を変えられなくても二度は入らない）
-      if (!job.old) fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + job.name }) }).catch(() => {});
+      if (!job.old) renames.push(job);
     }
+    _opusRenameAfterSave(renames, H);   // 「取込済_」はクラウドに保存できてから（v53.306）
     if (undoFn && window.wkAiJobs) {   // 書いた直後は元に戻せる（今の決定 2026-12-12）。字幕生成と同じ左下の帯に20秒（v53.294・オーナー「長い間消えなくてうざい」）
       const m = undoMsg.replace(/^📘 /, '');
       window.wkAiJobs.set('opus', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, undo: true, onGo: undoFn, ttl: 20000 });
@@ -10901,6 +10903,19 @@ window.vpOpusNoteImport = async function (id) {
   } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusBusy.delete(id); }
 };
+// 取り込んだ結果のファイルに「取込済_」を付けるのは、動画（メモ）をクラウドに保存できたと分かってから（v53.306）。
+// 2026-12-16、一括で作った11本のうち8本が、名前だけ「取込済_」になってメモに残らなかった（メモに入れた直後に名前を変え、
+// その後の保存が届かなかった＝ほかの端末の更新で止まった・読み直しで捨てられた 等。どれだったかは未確認）。
+// 保存できなければ名前は変えない＝次に開いたとき・戻ってきたときにもう一度入れる（メモに入った印 data-opus があれば二度は入らない）。
+async function _opusRenameAfterSave(list, H) {
+  if (!list.length) return;
+  let ok = false;
+  try { ok = window.wkSaveNow ? await window.wkSaveNow() : false; } catch (_) {}
+  if (!ok) { console.warn('[opusnote] 保存できなかったので、結果のファイルの名前は変えません（次にまた入れます）', list.map(j => j.name)); return; }
+  for (const j of list) {
+    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(j.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + j.name }) }).catch(() => {});
+  }
+}
 // ── 開いていない動画の分も取り込む（v53.299・オーナー決定 3B「開いていない動画にも、結果が届いた時点でメモに入れる」）──
 // 一括で送ると、解説は何本もの動画に届く。動画パネルで開いている動画は今までどおり vpOpusNoteImport。それ以外の動画は、ここで
 // v.memo に入れる（決まりは開いている動画と同じ _opusMerge＝今のメモは消さない・書き換えない・最後に足す／範囲の順の位置／同じ範囲で入れたときのままのブロックだけ入れ替え）。
@@ -10921,7 +10936,7 @@ window.vpOpusNoteImportAll = async function () {
     const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
     const files = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
     let tplSha;
-    const done = [], failed = [];
+    const done = [], failed = [], renames = [];
     for (const f of files) {
       const key = String(f.name).slice(OPUS_RESULT_PREFIX.length).replace(/_\d+\.json$/, '');
       const v = byKey.get(key);
@@ -10938,10 +10953,11 @@ window.vpOpusNoteImportAll = async function () {
       if (!mg) { failed.push(v.title || v.id); continue; }
       v.memo = mg.memo;
       done.push({ v, before, after: v.memo });
-      fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + f.name }) }).catch(() => {});
+      renames.push({ fid: f.id, name: f.name });
     }
     if (done.length) {
-      window.debounceSave?.(); window.AF?.();
+      window.AF?.();
+      _opusRenameAfterSave(renames, H);   // 「取込済_」はクラウドに保存できてから（v53.306）
       const n = new Set(done.map(x => x.v.id)).size;
       const undo = () => {
         let back = 0, stay = 0;
