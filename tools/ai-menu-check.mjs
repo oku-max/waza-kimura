@@ -403,6 +403,27 @@ ck('⑥ 要約は無い（窓・入口・AI がメモに書き足す口）', gon
 const diff = await pg.evaluate(() => { const a = JSON.parse(window.__snap)[0], b = window.videos[0]; return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])); });
 console.log('    変わった欄:', JSON.stringify(diff));
 ck('⑦ メニュー・帯を使っても動画のデータ（ブックマーク・メモ・タグ等）を書かない（パネルを開いた記録は別）', diff.every(k => /^(lastPlayed|lastViewed|playCount|views|lastOpened|watched|lastWatched)/.test(k)), diff);
+// ⑨ 帯が動画パネルのボタン（スキップの列など）に重ならない（2026-12-16 オーナー「ここがじゃまでボタンがおせない」）。PC の幅で、帯の下のボタンを本物の指の位置で押せるか
+await pg.evaluate(() => ['sub', 'chap', 'desc', 'note', 'bulk', 'opus', 'opusph'].forEach(k => window.wkAiJobs.clear(k)));
+for (const [w, h] of [[1300, 900], [1000, 700], [1920, 950], [1600, 820], [1920, 760], [1700, 640], [1400, 560]]) {
+  await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(250);
+  const ov = await pg.evaluate(() => {
+    window.wkAiJobs.set('opusph', { phase: 'run', head: '解説ノート（Opus）の写真を選んでいます', label: '7/7', start: Date.now() });
+    const wrap = document.getElementById('vpanel-video-wrap');   // 本物と同じく、動画の枠に iframe を置く（帯は動画の上にも出さない）
+    if (wrap && !wrap.querySelector('iframe.__t')) { const f = document.createElement('iframe'); f.className = '__t'; f.style.cssText = 'width:100%;aspect-ratio:16/9;display:block;border:0'; wrap.appendChild(f); }
+    document.getElementById('vpanel-ctrl-row2')?.scrollIntoView({ block: 'end' });   // オーナーの画面と同じく、スキップの列を画面の下の端に
+    window._wkAiDockPlace?.();
+    const d = document.getElementById('vp-ai-dock').getBoundingClientRect(), vp = document.getElementById('vpanel');
+    const hit = [...vp.querySelectorAll('button,a[href],input,select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom; }).map(e => (e.textContent || e.id || e.tagName).trim().slice(0, 20));
+    const skip = document.getElementById('vpanel-ctrl-row2')?.getBoundingClientRect();
+    return { hit, d: [Math.round(d.left), Math.round(d.top), Math.round(d.right), Math.round(d.bottom)], skip: skip && [Math.round(skip.left), Math.round(skip.top), Math.round(skip.right), Math.round(skip.bottom)] };
+  });
+  console.log("   ", w, h, JSON.stringify(ov));
+
+  ck(`⑨ ${w}×${h}: 作成中の帯が動画パネルのボタン（スキップの列など）に重ならない`, !ov.hit.length, ov);
+  await pg.evaluate(() => window.wkAiJobs.clear('opusph'));
+}
+await pg.setViewportSize({ width: 1300, height: 900 });
 ck('JSエラーなし', errs.length === 0, errs);
 console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ AI ボタン: 問題なし');
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);
