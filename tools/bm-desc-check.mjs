@@ -88,7 +88,7 @@ const k = await pg.evaluate(() => { const K = window._vpChapKit; const d = docum
   K.descPickWire(d, x => K.descSet(x));
   for (const b of d.querySelectorAll('.vp-chap-desc-opt')) { b.click(); out.samples[b.dataset.d] = d.querySelector('.vp-chap-desc-sample').textContent; }
   out.ls = localStorage.getItem('wk_chapDesc'); out.cur = K.descKey(); d.remove(); K.descSet('short'); return out; });
-ck('① なし・短く・ふつう・くわしく の4つ', JSON.stringify(k.labels) === '["なし","短く","ふつう","くわしく"]' && JSON.stringify(k.keys) === '["none","short","mid","long"]', k);
+ck('① つけない・短く・ふつう・くわしく の4つ', JSON.stringify(k.labels) === '["つけない","短く","ふつう","くわしく"]' && JSON.stringify(k.keys) === '["none","short","mid","long"]', k);
 ck('① 何も選んでいなければ「短く」（今までと同じ）', k.def === 'short', k.def);
 ck('① 短く・ふつう・くわしく に見本が出て、長さがその順', k.samples.short.length > 10 && k.samples.mid.length > k.samples.short.length && k.samples.long.length > k.samples.mid.length, k.samples);
 ck('① 選んだものはこの端末に覚える', k.ls === 'long' && k.cur === 'long', k);

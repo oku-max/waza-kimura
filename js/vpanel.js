@@ -5722,7 +5722,7 @@ const CHAP_COUNT_MIN = 1, CHAP_COUNT_MAX = 100;
 // サーバー（_worker.js の _descRule）と同じ4つの名前。short は今までと同じ頼み方。
 // max は受け取った文を切る長さ（暴走した返しへの歯止め）。sample は画面に出す見本（実際の長さの目安）。
 const CHAP_DESCS = {
-  none:  { label: 'なし',     hint: '名前だけ',           max: 0,   sample: '' },
+  none:  { label: 'つけない',     hint: '名前だけ',           max: 0,   sample: '' },
   short: { label: '短く',     hint: '1〜2文',             max: 200,
            sample: '遠い側の襟を取り、相手を自分の方へ引き寄せてサイドに入る。' },
   mid:   { label: 'ふつう',   hint: '2〜3文',             max: 360,
@@ -5747,10 +5747,16 @@ function _chapDescClean(raw, key) {
 // keys … 出す選択肢（あとから入れる画面は「なし」を出さない）
 function _chapDescPickHTML(cur, keys) {
   keys = keys || CHAP_DESC_KEYS;
-  const st = on => `flex:1;min-width:0;padding:6px 4px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
+  // 「つけない」と「つける（短く・ふつう・くわしく）」を線で分け、選んだときの色も変える（v53.305・オーナー「なし、とそれ以外で違いがわかるように」）
+  const st = (on, k) => `flex:${k === 'none' ? '0 0 auto' : '1'};min-width:0;padding:6px ${k === 'none' ? '8px' : '2px'};border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;`
+    + (k === 'none'
+      ? `border:1.5px ${on ? 'solid var(--text2,#bbb)' : 'dashed var(--border,#444)'};background:${on ? 'var(--surface2,#333)' : 'transparent'};color:${on ? 'var(--text,#eee)' : 'var(--text3,#999)'}`
+      : `border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`);
+  const btn = k => `<button type="button" class="vp-chap-desc-opt" data-d="${k}" data-st-on="${_escAttr(st(true, k))}" data-st-off="${_escAttr(st(false, k))}" style="${st(k === cur, k)}">${CHAP_DESCS[k].label}</button>`;
+  const on = keys.filter(k => k !== 'none'), hasNone = keys.includes('none');
   return `<div class="vp-chap-desc" data-cur="${cur}" style="border:1.5px solid var(--border,#444);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:7px">
-    <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">説明の分量 <span style="font-weight:400;font-size:10.5px;color:var(--text3,#999)">ブックマークごとに入る説明の長さ</span></div>
-    <div style="display:flex;gap:5px">${keys.map(k => `<button type="button" class="vp-chap-desc-opt" data-d="${k}" data-st-on="${_escAttr(st(true))}" data-st-off="${_escAttr(st(false))}" style="${st(k === cur)}">${CHAP_DESCS[k].label}</button>`).join('')}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">${hasNone ? 'ブックマークの説明' : '説明の分量'} <span style="font-weight:400;font-size:10.5px;color:var(--text3,#999)">${hasNone ? 'つけるときは長さを選びます' : 'ブックマークごとに入る説明の長さ'}</span></div>
+    <div style="display:flex;gap:5px;align-items:stretch">${hasNone ? `${btn('none')}<span style="width:1px;background:var(--border,#444);margin:2px 2px"></span><span style="align-self:center;font-size:10px;color:var(--text3,#999);white-space:nowrap">つける</span>` : ''}${on.map(btn).join('')}</div>
     <div class="vp-chap-desc-hint" style="font-size:10.5px;color:var(--text3,#999)"></div>
     <div class="vp-chap-desc-sample vp-bm-note" style="margin:0"></div>
   </div>`;
@@ -5761,7 +5767,7 @@ function _chapDescPickWire(root, onPick) {
     box.dataset.cur = k;
     box.querySelectorAll('.vp-chap-desc-opt').forEach(b => { b.style.cssText = b.dataset.d === k ? b.dataset.stOn : b.dataset.stOff; });
     const d = CHAP_DESCS[k], sm = box.querySelector('.vp-chap-desc-sample');
-    box.querySelector('.vp-chap-desc-hint').textContent = d.max ? `見本（${d.hint}・約${d.sample.replace(/\n/g, '').length}文字）` : '説明は入れません（ブックマークの名前だけ）';
+    box.querySelector('.vp-chap-desc-hint').textContent = d.max ? `見本（${d.hint}・約${d.sample.replace(/\n/g, '').length}文字）` : '説明はつけません（ブックマークの名前だけ）';
     sm.textContent = d.sample; sm.style.display = d.max ? '' : 'none';
   };
   box.querySelectorAll('.vp-chap-desc-opt').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(b.dataset.d); onPick?.(b.dataset.d); }));
@@ -6250,6 +6256,7 @@ function _chapGrainDialog(via, duration) {
     // 間隔を選ぶと 長さ÷間隔 の件数に直して、今までと同じ件数として返す（AI への頼み方は件数のまま）。
     // どちらで決めるかはこの端末だけに覚える（localStorage wk_chapBy・表示の好み）
     let by = 'count';
+    let descK = _chapDescKey();   // 説明は前回作ったときの設定から。覚えるのは作り始めたときだけ（v53.305）
     try { if (localStorage.getItem('wk_chapBy') === 'time' && dur > 0) by = 'time'; } catch (e) {}
     const byStyle = on => `flex:1;padding:7px 8px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
     const evN = s => Math.round(dur / s);
@@ -6258,16 +6265,17 @@ function _chapGrainDialog(via, duration) {
       <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
-          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">ブックマークの数</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">自動ブックマークの設定</div>
           <div id="vp-chap-grain-sub" style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">${
             via === 'sub' ? `この動画の字幕から検出します${durLabel ? `（${durLabel}）` : ""}` : `AIが動画を視聴して検出します${durLabel ? `（${durLabel}）` : ""}`}</div>
         </div>
-        <div id="vp-chap-grain-by" style="padding:10px 14px 0;display:flex;gap:6px">
-          <button class="vp-chap-by" data-by="count" style="${byStyle(by === 'count')}">件数で決める</button>
-          <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
-        </div>
         <div id="vp-chap-grain-list" style="padding:10px 14px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
-          ${_chapDescPickHTML(_chapDescKey())}
+          ${_chapDescPickHTML(descK)}
+          <div style="font-size:12px;font-weight:700;color:var(--text,#eee);margin-top:6px">ブックマークの数</div>
+          <div id="vp-chap-grain-by" style="display:flex;gap:6px">
+            <button class="vp-chap-by" data-by="count" style="${byStyle(by === 'count')}">件数で決める</button>
+            <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
+          </div>
           <div id="vp-chap-pane-time" style="display:${by === 'time' ? 'flex' : 'none'};flex-direction:column;gap:7px">
           ${!dur ? `<div style="font-size:11.5px;color:var(--text3,#999);padding:8px 2px">この動画の長さが分からないので、時間では決められません。件数で決めてください。</div>` : `
           ${evOpts.map(o => `
@@ -6319,9 +6327,9 @@ function _chapGrainDialog(via, duration) {
     const fm = _flowEmbed(bg, () => onX());
     bg = fm.root;
 
-    const done = v => { fm.close(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const done = v => { if (v != null) _chapDescSet(descK); fm.close(); document.removeEventListener('keydown', onKey, true); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
-    _chapDescPickWire(bg, _chapDescSet);   // 選んだ分量はその場で覚える（件数を押すとそのまま作るため）
+    _chapDescPickWire(bg, k => { descK = k; });   // 件数を押したとき（作り始めるとき）に覚える
     bg.querySelectorAll('.vp-chap-grain-opt').forEach(b =>
       b.addEventListener('click', () => done(b.dataset.g)));
     // 自分で決める: 1〜100 の数字が入ったときだけ押せる。Enter でも作る

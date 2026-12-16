@@ -87,6 +87,7 @@ const st = () => pg.evaluate(() => ({ dis: document.getElementById('vp-chap-grai
 
 console.log('── ⓪ スマホで欄まで指でスクロールできる（v52.982。v52.977/979 で中身が窓より高くなり、はみ出した分が切れてスクロールできなかった）──');
 await open();
+if (process.argv[2]) await pg.screenshot({ path: process.argv[2] + '/count-open.png' }).catch(() => {});
 const vis = () => pg.evaluate(() => { const l = document.getElementById('vp-chap-grain-list').getBoundingClientRect(), n = document.getElementById('vp-chap-grain-num').getBoundingClientRect();
   return { inside: n.top >= l.top - 1 && n.bottom <= l.bottom + 1, top: Math.round(n.top) }; });
 const sc = await pg.evaluate(() => { const l = document.getElementById('vp-chap-grain-list'); return { ov: getComputedStyle(l).overflowY, ch: l.clientHeight, sh: l.scrollHeight }; });

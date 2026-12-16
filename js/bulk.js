@@ -1219,7 +1219,7 @@ export function bulkChapRun() {
         background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${targets.length ? '' : 'opacity:.4;cursor:default'}">開始する</button>
     </div>`);
   _bulkChapPaint();
-  { const box = document.getElementById('bulk-chap-desc'); if (box) K.descPickWire?.(box, k => { st.desc = k; K.descSet?.(k); }); }
+  { const box = document.getElementById('bulk-chap-desc'); if (box) K.descPickWire?.(box, k => { st.desc = k; }); }
   // YouTube のチャプターの有無を調べて、ある動画の行を書き換える（読むだけ。調べられなければ今の行のまま）
   targets.filter(v => v.pt === 'youtube').forEach(v => {
     Promise.resolve(K.ytChaps?.(v.id)).then(r => { if (_bulkChapSt !== st) return; st.yt[v.id] = r; _bulkChapPaint(); }).catch(() => {});
@@ -1233,6 +1233,7 @@ window._bulkChapStart = async function() {
   const srcLang = document.getElementById('bulk-chap-src')?.value || 'ja';
   const wantDiv = document.getElementById('bulk-chap-div')?.checked !== false;
   const desc    = _bulkChapSt?.desc || 'short';   // 説明の分量
+  window._vpChapKit?.descSet?.(desc);   // 覚えるのは開始したときだけ（次の既定＝直前に作った設定）
   const cands   = _bulkChapEligible(_bulkSelVids());
   const targets = cands.filter(v => !_bulkChapHas(v));
   if (!targets.length) { _bulkAiClose(); window.toast?.('処理対象がありませんでした（すべて完了済み）'); return; }
