@@ -59,6 +59,7 @@ await pg.evaluate(({ A, B, C, orig }) => {
   window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
   window._firebaseCurrentUser = () => window.__me;
   window.__saves = 0; window.debounceSave = () => { window.__saves++; };
+  window.wkSaveNow = async () => { window.__saves++; return window.__saveOk !== false; };
   window.__nosub = new Set([B]);
 }, { A, B, C, orig: ORIG });
 const snap0 = await pg.evaluate(() => JSON.stringify(window.videos));
@@ -204,18 +205,27 @@ const imp = await pg.evaluate(async ({ results, A, B, C }) => {
   const same0 = window.videos.every(v => v.memo === before[v.id]);
   window._wkVideosReady = () => true;
   window.openVPanelId = B;   // 2本目は開いている＝ここでは触らない
+  // 保存できなかったら名前は変えない（v53.306）。読み直しでメモが消えた形にして、次はもう一度入ることを見る
+  window.__saveOk = false;
+  const rf = await window.vpOpusNoteImportAll();
+  await new Promise(r => setTimeout(r, 50));
+  const failPatch = window.__patch.length, failIn = /class="op-note"/.test(window.videos.find(v => v.id === A).memo);
+  window.videos.find(v => v.id === A).memo = before[A];
+  window.__saveOk = true;
   const r1 = await window.vpOpusNoteImportAll();
+  await new Promise(r => setTimeout(r, 50));
   const memA = window.videos.find(v => v.id === A).memo, memB = window.videos.find(v => v.id === B).memo, memC = window.videos.find(v => v.id === C).memo;
   const saves = window.__saves;
   const r2 = await window.vpOpusNoteImportAll();   // 二度目は入れない（入れた印がある）
   const memA2 = window.videos.find(v => v.id === A).memo;
   const job = window.wkAiJobs && window.wkAiJobs.get('opus');
-  return { r0, same0, r1, r2, memA, memB, memC, memA2, saves, patch: window.__patch.length, before, job: job && { head: job.head, go: job.go, goOnly: job.goOnly } };
+  return { rf, failPatch, failIn, r0, same0, r1, r2, memA, memB, memC, memA2, saves, patch: window.__patch.length, before, job: job && { head: job.head, go: job.go, goOnly: job.goOnly } };
 }, { results, A, B, C });
 ck('⑥ クラウドの動画を読み終える前は、どの動画のメモにも入れない', imp.r0.skipped && imp.same0, imp.r0);
 ck('⑤ 開いていない動画のメモに、今のメモの文字列はそのまま最後にブロックを足す',
   imp.r1.ok && imp.r1.added === 1 && imp.memA.startsWith(imp.before[A]) && /class="op-note"/.test(imp.memA) && /data-opus-vid="AAAAAAAAAAA"/.test(imp.memA) && imp.saves >= 1, { r1: imp.r1, head: imp.memA.slice(0, 120) });
 ck('⑤ 開いている動画・結果の無い動画は触らない', imp.memB === imp.before[B] && imp.memC === imp.before[C]);
+ck('⑤b 保存できなかったときは名前に「取込済_」を付けない（読み直してメモが無ければ、もう一度入る）', imp.rf.added === 1 && imp.failIn && imp.failPatch === 0 && imp.r1.added === 1, { rf: imp.rf, failPatch: imp.failPatch, r1: imp.r1 });
 ck('⑤ 入れたファイルは名前に「取込済_」・二度目は入れない', imp.patch >= 1 && imp.r2.added === 0 && imp.memA2 === imp.memA, { patch: imp.patch, r2: imp.r2 });
 ck('⑥ 帯に「元に戻す」（押したときだけ）', imp.job && /1本の動画のメモに入れました/.test(imp.job.head) && imp.job.go === '元に戻す' && imp.job.goOnly === true, imp.job);
 const und = await pg.evaluate(({ A, before }) => { window.wkAiJobs.get('opus').onGo(); return window.videos.find(v => v.id === A).memo === before; }, { A, before: imp.before[A] });

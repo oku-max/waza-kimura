@@ -63,6 +63,7 @@ await pg.evaluate(() => {
   window.__me = { uid:'u1', email:'okujournal@gmail.com', getIdToken: async () => 'tok' };
   window._firebaseCurrentUser = () => window.__me;
   window.debounceSave = () => {};
+  window.wkSaveNow = async () => true;
   const orig = window.fetch.bind(window);
   // AI・字幕のサーバーは返さずに止めておく（作成中の帯を見るため）。YouTube のチャプターの下見は通す
   window.fetch = (u, o) => (String(u).startsWith('/api/') && !String(u).startsWith('/api/yt-videos')) ? new Promise(() => {}) : orig(u, o);

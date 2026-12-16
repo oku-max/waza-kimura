@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.305</title>
+<title>WAZA KIMURA v53.306</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -153,7 +153,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
   } from './js/youtube.js';
   window.parseYtTimestamps = parseYtTimestamps;
   window.fetchMissingVimeoDurations = fetchMissingVimeoDurations;
-  import { debounceSave, qWatch, archOne, setPrio } from './js/data.js';
+  import { debounceSave, saveNow, qWatch, archOne, setPrio } from './js/data.js';
   import { toast, toastUndo, scr, switchTab } from './js/ui.js';
   import { renderNotes } from './js/notes.js';
   window.renderNotes = renderNotes;
@@ -294,6 +294,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
   window.fetchMissingGdThumbnails = fetchMissingGdThumbnails;
   // data
   window.debounceSave            = debounceSave;
+  window.wkSaveNow               = saveNow;
   window.qWatch                  = qWatch;
   window.archOne                 = archOne;
   window.setPrio                 = setPrio;

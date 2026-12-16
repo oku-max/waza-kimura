@@ -59,6 +59,7 @@ await pg.evaluate(({ id, orig }) => {
   window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
   window._firebaseCurrentUser = () => window.__me;
   window.debounceSave = () => {};
+  window.wkSaveNow = async () => true;
 }, { id: ID, orig: ORIG });
 await pg.evaluate(id => window.openVPanel(id), ID);
 await pg.waitForSelector('#vp-memo-' + ID, { timeout: 8000 });
