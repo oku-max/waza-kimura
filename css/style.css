@@ -2127,7 +2127,7 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vpd-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;padding:5px 2px 4px;border:1.5px solid transparent;border-radius:9px;background:transparent;color:var(--text);font-family:inherit;font-size:10.5px;line-height:1.25;text-align:center;cursor:pointer;min-width:0}
 .vpd-tile:hover{background:var(--surface3,#444)}
 .vpd-tile .vpd-ic{color:var(--text2);height:20px;display:flex;align-items:center;justify-content:center}
-.vpd-tile .vpd-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpd-tile .vpd-nm{max-width:100%;overflow:hidden;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}   /* 名前は2行まで折り返す・… で切らない（v53.308・オーナー「説明が切れてる」） */
 .vpd-tile .vpd-st{font-size:9px;color:var(--text3);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vpd-tile.on{background:var(--sel-bg);border-color:var(--accent)}   /* 入っているものも金（ライトは黒）の枠だけ・色で塗らない（v53.137） */
 .vpd-tile.on .vpd-ic{color:var(--text)}
