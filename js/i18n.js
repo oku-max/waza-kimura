@@ -194,6 +194,13 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '🧩 テーマで解説ノート（複数トラック）':'🧩 Theme study note (multiple tracks)',
+    '選んだ動画の字幕・ブックマーク・仕切りを、テーマで解説ノートのページへまとめて送ります。ページでテーマを書き、トラックごとに範囲を選ぶと、全部をまたいだ1つのノートができます。':'Sends the subtitles, bookmarks and dividers of the selected videos to the Theme study note page. Write a theme there and choose ranges per track to make one note across all of them.',
+    'Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できたノートは Notes に新しいノートとして入ります（今あるノート・メモには触りません）。':'For Drive videos, the instructor\'s top/bottom position is read from the video (small cost). The finished note is added to Notes as a new note (existing notes and memos are not touched).',
+    'ページでテーマを書き、動画ごとに範囲を選んで「ノートを作る」を押してください。':'On the page, write a theme, choose ranges per video and press "Create note".',
+    '🧩 テーマで解説ノートへ送る準備中':'🧩 Preparing to send to Theme study note', 'テーマで解説ノートへ送る準備中':'Preparing to send to Theme study note',
+    'テーマで解説ノートへ送りました':'Sent to Theme study note', 'テーマで解説ノートへ送れませんでした':'Could not send to Theme study note',
+    '元の動画がライブラリにありません':'The original video is not in your library',
     '📘 解説ノート（Opus）へ一括で送る':'📘 Send to Study notes (Opus) in bulk', '先に字幕を作ってから送る':'Create subtitles first, then send', '送る':'Send', '送れませんでした':'Could not send',
     '選んだ動画の字幕・ブックマーク・仕切りを、解説ノート（Opus）のページへまとめて送ります。範囲はページでトラックごとに選びます。':'Sends the subtitles, bookmarks and dividers of the selected videos to the Study notes (Opus) page at once. Choose the ranges per track on the page.',
     'Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できた解説は、その動画のメモの最後に入ります（今のメモは消しません）。':'For Drive videos, the instructor\'s top/bottom position is read from the video (small cost). The finished notes are added to the end of each video\'s memo (the current memo is kept).',
@@ -2307,6 +2314,9 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '🧩 テーマで解説ノート（複数トラック）（#本）':'🧩 Theme study note (multiple tracks) (#)',
+    'テーマの解説ノートを#つ Notes に入れました':'Added # theme study notes to Notes',
+    '🧩 テーマの解説ノートの結果のファイルを#件読めませんでした':'🧩 Could not read # theme study note result files',
     '解説ノート（Opus）を#本の動画のメモに入れました':'Added Study notes (Opus) to the memo of # video(s)', '#件を戻しました（その後にメモが変わった#件はそのままです）':'Undid # (left # whose memo changed afterwards)',
     '送った動画: #本':'Videos sent: #', '字幕を作った動画: #本':'Videos with new subtitles: #', '送らなかった動画: #本':'Videos not sent: #',
     '解説ノート（Opus）の写真を#枚入れました':'Added # photo(s) to the Study notes (Opus)','#か所はコマを撮れませんでした':'Could not capture a frame at # place(s)','#か所・動画を読み込んでいます':'# place(s) · loading the video',
@@ -2668,6 +2678,8 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    // テーマで解説ノート（v53.307）: Notes に入れた（名前はユーザーのデータなので訳さない）
+    [/^(🧩 )?テーマの解説ノート「([\s\S]+)」を Notes に入れました$/, (m, a, n) => `${a || ''}Added the theme study note "${n}" to Notes`],
     // 解説ノート（Opus）の今の形（2026-12-12）: メモの最後に入れた・入れ替えた
     [/^(📘 )?(前に入れた解説ノート（Opus）を新しいものに入れ替えました|解説ノート（Opus）を範囲の順の位置に入れました|解説ノート（Opus）をメモの最後に入れました)(?:（手で直してあった前の解説ノート(\d+)件はそのまま残しています）)?$/, (m, e, w, n) => (e || '') + (w.startsWith('前に') ? 'Replaced the earlier Study notes (Opus) with the new one' : w.includes('範囲の順') ? 'Inserted the Study notes (Opus) in range order' : 'Added the Study notes (Opus) to the end of the memo') + (n ? ` (${n} earlier note(s) you had edited by hand were kept)` : '')],
     // 字幕生成で ElevenLabs が失敗した（v53.281・オーナーにだけ出る）。理由は向こうの返事のまま

@@ -215,8 +215,8 @@ const _sessionId = Math.random().toString(36).slice(2);
 // それまでは保存しない。以前は読み込みの前にノートを作る・直すと、その中身だけでクラウドのノート全部を上書きしていた。
 let _notesReady = false;
 window._firebaseSaveNotes = async function(payload) {
-  if (!currentUser) { console.warn('[notes] save skipped: not logged in'); return; }
-  if (!_notesReady) { console.warn('[notes] save held: cloud notes not loaded yet'); window._notesMarkUnsent?.(); return; }
+  if (!currentUser) { console.warn('[notes] save skipped: not logged in'); return false; }
+  if (!_notesReady) { console.warn('[notes] save held: cloud notes not loaded yet'); window._notesMarkUnsent?.(); return false; }
   try {
     const uid = currentUser.uid;
     const updatedAt = new Date().toISOString();
@@ -228,8 +228,11 @@ window._firebaseSaveNotes = async function(payload) {
       data: safe, root: safeRoot, updatedAt, savedBy: _sessionId
     });
     console.log('[notes] saved', folders.length, 'folders,', root.length, 'root notes');
-  } catch(e) { console.error('[notes] save error:', e); showToast('⚠️ ノート保存失敗: ' + e.message, 5000); }
+    return true;
+  } catch(e) { console.error('[notes] save error:', e); showToast('⚠️ ノート保存失敗: ' + e.message, 5000); return false; }
 };
+// クラウドのノートを読み終えたか（v53.307・読み終える前に足したノートを保存しない守りは _firebaseSaveNotes が持つ）
+window._wkNotesReady = () => !!currentUser && _notesReady;
 
 async function loadNotes(uid) {
   if (_notesUnsubscribe) { _notesUnsubscribe(); _notesUnsubscribe = null; }

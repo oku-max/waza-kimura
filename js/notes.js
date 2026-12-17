@@ -84,6 +84,12 @@ window._notesGetData = () => _data;
 // フォルダに入っていないノート。バックアップで取りこぼさないように公開する
 window._notesGetRoot = () => _root;
 window._notesHasPendingSave = () => !!_saveFsTimer;
+// 今すぐ保存して、クラウドに書けたか（true/false）を返す（v53.307・テーマで解説ノートの取り込みが「取込済_」を付ける前に使う）
+window._notesSaveNow = async function() {
+  clearTimeout(_saveFsTimer); _saveFsTimer = null;
+  if (typeof window._firebaseSaveNotes !== 'function') return false;
+  try { return (await window._firebaseSaveNotes({ folders: _data, root: _root })) === true; } catch (e) { return false; }
+};
 
 // ── テンプレートからノートを作る（js/note-templates.js から呼ばれる）──
 // 既存のノートには一切触らない。新しいノートを1つ足すだけ。
@@ -1303,6 +1309,8 @@ function _blockHTML(block, idx, noteId, total) {
         <button class="n-b-link-edit" onclick="event.stopPropagation();window._notesEditLinkBlock('${noteId}',${idx})" title="編集">✎</button>
       ${ctrlBar}</div>`;
     }
+    // テーマで解説ノート（v53.307）: 読むだけのブロック。中身は js/vpanel.js の _opusThemeHtml が描く（AI が作った文・編集はしない）
+    case 'opus': return `<div class="n-block-wrap" ${wrapAttrs}>${ctrlBar}${window._opusThemeHtml ? window._opusThemeHtml(block) : ''}</div>`;
     default: return '';
   }
 }
