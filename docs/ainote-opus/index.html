@@ -92,7 +92,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 .an-clips{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:6px 0}.an-clips small{font-size:11.5px;color:var(--text2);margin:0 8px 0 4px}
 .an-tb{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:12.5px}.an-tb th,.an-tb td{border-bottom:1px solid var(--border);padding:5px 6px;text-align:left;vertical-align:top}.an-tb th{font-size:11px;color:var(--text3);font-weight:500}
 .an-ft{font-size:10.5px;color:var(--text3);margin-top:8px}
-.mlog{width:100%;border-collapse:collapse;font-size:12px}.mlog th,.mlog td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}.mlog td.n{text-align:right;white-space:nowrap}.mlog .ng{color:var(--red)}
+.mlog{width:100%;border-collapse:collapse;font-size:12px}.mlog th,.mlog td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}.mlog td.n{text-align:right;white-space:nowrap}.mlog .ng{color:var(--red)}.mlog td.tt{min-width:9em;overflow-wrap:anywhere;font-weight:600}
 .bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:.5px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
 .bar .msg{flex-basis:100%}
 .an{zoom:var(--anz,1)}.fz{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.fz .btn{min-width:42px;padding:7px 8px}.fz b{font-size:12px;min-width:3.2em;text-align:center;color:var(--text2)}
@@ -426,7 +426,7 @@ function viewerOf() {
 }
 function mlogAdd(r, t0, first, o) {
   const end = r.b != null ? r.b : (Number(P && P.dur) || null);
-  mlog.push({ label: (r.tag ? r.tag + '：' : '') + r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
+  mlog.push({ title: (P && P.title) || '', label: (r.tag ? r.tag + '：' : '') + r.label, a: r.a, b: r.b, min: end != null ? Math.round((end - r.a) / 6) / 10 : null,
     first: first ? Math.round((first - t0) / 1000) : null, sec: Math.round((Date.now() - t0) / 1000), view: viewerOf(), ...o });
   mlogDraw();
 }
@@ -434,8 +434,8 @@ function mlogDraw() {
   const el = $('mlog'); if (!el) return;
   if (!mlog.length) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<h4 class="st">計測の記録（押した順）</h4><table class="mlog"><thead><tr><th>#</th><th>範囲</th><th>長さ</th><th>書き始めるまで</th><th>全体</th><th>開き方</th><th>結果</th><th>料金</th></tr></thead><tbody>`
-    + mlog.map((x, i) => `<tr><td class="n">${i + 1}</td><td>${esc(x.label)}<br><small>${fmt(x.a)}–${x.b != null ? fmt(x.b) : '最後'}</small></td><td class="n">${x.min != null ? x.min + '分' : '不明'}</td><td class="n">${x.first != null ? x.first + '秒' : '書き始める前'}</td><td class="n">${x.sec}秒</td><td>${esc(x.view.label)}${x.view.os ? '<br><small>' + esc(x.view.os) + '</small>' : ''}<details><summary><small>UA</small></summary><small style="overflow-wrap:anywhere">${esc(x.view.ua)}</small></details></td>`
+  el.innerHTML = `<h4 class="st">計測の記録（押した順）</h4><table class="mlog"><thead><tr><th>#</th><th>動画</th><th>範囲</th><th>長さ</th><th>書き始めるまで</th><th>全体</th><th>開き方</th><th>結果</th><th>料金</th></tr></thead><tbody>`
+    + mlog.map((x, i) => `<tr><td class="n">${i + 1}</td><td class="tt">${esc(x.title || '（名前なし）')}</td><td>${esc(x.label)}<br><small>${fmt(x.a)}–${x.b != null ? fmt(x.b) : '最後'}</small></td><td class="n">${x.min != null ? x.min + '分' : '不明'}</td><td class="n">${x.first != null ? x.first + '秒' : '書き始める前'}</td><td class="n">${x.sec}秒</td><td>${esc(x.view.label)}${x.view.os ? '<br><small>' + esc(x.view.os) + '</small>' : ''}<details><summary><small>UA</small></summary><small style="overflow-wrap:anywhere">${esc(x.view.ua)}</small></details></td>`
       + `<td${x.ok ? '' : ' class="ng"'}>${x.ok ? `できた・返事 ${x.chars}文字${x.trunc ? '・途中で切れた印あり' : ''}` : `切れた／失敗・届いた文字 ${x.chars}文字・${esc(x.kind || '')}${x.msg ? '（' + esc(x.msg) + '）' : ''}`}</td><td>ページから分からない（プランの使用量）</td></tr>`).join('')
     + `</tbody></table>`;
 }

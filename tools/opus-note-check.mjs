@@ -169,8 +169,8 @@ ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブ
 const fl = await runPage({ packText: req.clip, resp: '{"title":"途中', fail: 'upstream_error' });
 ck('⑭ 失敗したら「経過 N秒・届いていた文字 N文字・書き始め・渡した文・エラーの種類」を画面に出す・ドライブに書かない・頼み直さない',
   fl.calls.length === 1 && fl.made.length === 0 && /経過 \d+秒・届いていた文字 12文字・書き始め 0秒後・渡した文 \d+文字・エラーの種類 upstream_error（the connection was lost — try again）/.test(fl.out), fl.out.slice(60, 400));
-ck('⑭ 計測の記録（表示だけ）: 範囲・長さ・書き始めるまで・全体・結果・料金の表に1行（失敗も）',
-  /計測の記録/.test(fl.mlog) && /動画全体0:00–最後/.test(fl.mlog) && /3\.9分/.test(fl.mlog) && /0秒/.test(fl.mlog) && /届いた文字 12文字・upstream_error/.test(fl.mlog) && /ページから分からない/.test(fl.mlog) && /開き方/.test(fl.mlog) && /ブラウザ（Chrome）/.test(fl.mlog) && /UA/.test(fl.mlog), fl.mlog);
+ck('⑭ 計測の記録（表示だけ）: 動画の名前・範囲・長さ・書き始めるまで・全体・結果・料金の表に1行（失敗も）',
+  /計測の記録/.test(fl.mlog) && /動画範囲/.test(fl.mlog) && /2\.ラッソーXガードからのリアスイープ動画全体0:00–最後/.test(fl.mlog) && /3\.9分/.test(fl.mlog) && /0秒/.test(fl.mlog) && /届いた文字 12文字・upstream_error/.test(fl.mlog) && /ページから分からない/.test(fl.mlog) && /開き方/.test(fl.mlog) && /ブラウザ（Chrome）/.test(fl.mlog) && /UA/.test(fl.mlog), fl.mlog);
 ck('⑭ できたときも計測の記録に1行・解説の下に「書き始め N秒後・全体 N秒」', /できた・返事 \d+文字/.test(a.mlog) && /書き始め \d+秒後・全体 \d+秒/.test(a.out), a.mlog);
 // 試し: 選んだものをつないだ範囲で1回 → 1つずつ。途中で切れても次へ・WAZA へは送らない・計測の表にまとめる
 const tr = await runPage({ packText: JSON.stringify(packR), resp: RESP_BROKEN, btn: 'trial', failAt: 2, act: async p => {
