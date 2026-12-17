@@ -102,7 +102,7 @@ const ALL = ['gd-FILE1', 'gd-FILE2', 'AAAAAAAAAAA', 'x-1'];
 console.log('── ① ② 入口と最初の画面 ──');
 await openDlg(ALL);
 const btn = await pg.evaluate(() => { const b = document.querySelector('#bulk-vpanel-body button[onclick="bulkChapRun()"]'); return { t: b.textContent.trim(), dis: b.disabled }; });
-ck('① パネルの AI のタイル「自動ブックマーク 3本」（X は数えない）・押せる（v53.309 からタイル）', btn.t.replace(/\s+/g, '') === '自動ブックマーク3本' && !btn.dis, btn);
+ck('① パネルの AI のタイル「自動ブックマーク 3本」（X は数えない）・押せる（v53.311 からタイル）', btn.t.replace(/\s+/g, '') === '自動ブックマーク3本' && !btn.dis, btn);
 await pg.click('#bulk-vpanel-body button[onclick="bulkChapRun()"]');
 await pg.waitForSelector('#bulk-chap-go');
 const d0 = await pg.evaluate(() => ({ txt: document.getElementById('bulk-ai-ov').textContent.replace(/\s+/g, ' '), count: document.getElementById('bulk-chap-count').value, nosub: document.getElementById('bulk-chap-nosub').value,

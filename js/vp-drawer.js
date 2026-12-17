@@ -214,7 +214,7 @@
     }, 0);
   };
   window.wkVpDrawerRefresh = function () { if (D) drawGroups(); };
-  // まとめて編集の AI のタイル（js/bulk.js）が同じアイコン・名前の折り方を使う（v53.309）
+  // まとめて編集の AI のタイル（js/bulk.js）が同じアイコン・名前の折り方を使う（v53.311）
   window.wkVpdIcon = k => IC[k] || '';
   window.wkVpdName = t => nmWrap(t);
 

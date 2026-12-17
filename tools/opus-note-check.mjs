@@ -169,8 +169,8 @@ ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブ
 const fl = await runPage({ packText: req.clip, resp: '{"title":"途中', fail: 'upstream_error' });
 ck('⑭ 失敗したら「経過 N秒・届いていた文字 N文字・書き始め・渡した文・エラーの種類」を画面に出す・ドライブに書かない・頼み直さない',
   fl.calls.length === 1 && fl.made.length === 0 && /経過 \d+秒・届いていた文字 12文字・書き始め 0秒後・渡した文 \d+文字・エラーの種類 upstream_error（the connection was lost — try again）/.test(fl.out), fl.out.slice(60, 400));
-ck('⑭ 計測の記録（表示だけ）: 範囲・長さ・書き始めるまで・全体・結果・料金の表に1行（失敗も）',
-  /計測の記録/.test(fl.mlog) && /動画全体0:00–最後/.test(fl.mlog) && /3\.9分/.test(fl.mlog) && /0秒/.test(fl.mlog) && /届いた文字 12文字・upstream_error/.test(fl.mlog) && /ページから分からない/.test(fl.mlog) && /開き方/.test(fl.mlog) && /ブラウザ（Chrome）/.test(fl.mlog) && /UA/.test(fl.mlog), fl.mlog);
+ck('⑭ 計測の記録（表示だけ）: 動画の名前・範囲・長さ・書き始めるまで・全体・結果・料金の表に1行（失敗も）',
+  /計測の記録/.test(fl.mlog) && /動画範囲/.test(fl.mlog) && /2\.ラッソーXガードからのリアスイープ動画全体0:00–最後/.test(fl.mlog) && /3\.9分/.test(fl.mlog) && /0秒/.test(fl.mlog) && /届いた文字 12文字・upstream_error/.test(fl.mlog) && /ページから分からない/.test(fl.mlog) && /開き方/.test(fl.mlog) && /ブラウザ（Chrome）/.test(fl.mlog) && /UA/.test(fl.mlog), fl.mlog);
 ck('⑭ できたときも計測の記録に1行・解説の下に「書き始め N秒後・全体 N秒」', /できた・返事 \d+文字/.test(a.mlog) && /書き始め \d+秒後・全体 \d+秒/.test(a.out), a.mlog);
 // 試し: 選んだものをつないだ範囲で1回 → 1つずつ。途中で切れても次へ・WAZA へは送らない・計測の表にまとめる
 const tr = await runPage({ packText: JSON.stringify(packR), resp: RESP_BROKEN, btn: 'trial', failAt: 2, act: async p => {
@@ -403,6 +403,80 @@ ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサ�
   rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
 ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);
 ck('⑬ YouTube の動画には ⋯ を出さず、差し替えもしない', rg.yt, rg);
+// ⑮ 結果のファイルがたまっても読む（v53.309・2026-12-17 ドライブに約129本・未取込の分が古い順で約120番目にあり、1ページ（100本）の外で取り込まれなかった）
+//   偽のドライブは本物と同じく 1ページ100本まで・続きは nextPageToken・古い順・「not name contains '取込済_'」があれば取込済_を外す
+const many = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id);
+  const all = [];
+  for (let i = 0; i < 128; i++) all.push({ id: 'Z' + i, name: '取込済_WAZA_解説ノート結果_gd-other' + i + '_' + i + '.json', body: '{}' });
+  all.splice(120, 0, { id: 'NEW', name: 'WAZA_解説ノート結果_' + id + '_999.json', body: resText });   // 古い順で121番目
+  const qs = [];
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) {
+      const url = new URL(u); const q = url.searchParams.get('q') || ''; qs.push(q);
+      const size = Math.min(100, Number(url.searchParams.get('pageSize')) || 100);
+      const list = /not name contains '取込済_'/.test(q) ? all.filter(f => !f.name.includes('取込済_')) : all;
+      const st = Number(url.searchParams.get('pageToken') || 0);
+      const page = list.slice(st, st + size);
+      return new Response(JSON.stringify(Object.assign({ files: page.map(f => ({ id: f.id, name: f.name })) }, st + size < list.length ? { nextPageToken: String(st + size) } : {})), { status: 200 });
+    }
+    const m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = all.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    if (/files\/[^?/]+\?fields/.test(u) && o.method === 'PATCH') return new Response('{}', { status: 200 });
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  try {
+    v.memo = orig; document.getElementById('vp-memo-' + id).innerHTML = orig;
+    const r = await window.vpOpusNoteImport(id);
+    return { r, got: String(v.memo).includes('data-opus="NEW"'), keep: String(v.memo).startsWith(orig), qs };
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; v.memo = orig; }
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+ck('⑮ 結果のファイルが100本を超えても、開いた動画の未取込の結果をメモに入れる（取込済_ を検索で外す・続きのページも読む）', many.got && many.keep, { got: many.got, q: many.qs[0] });
+// ⑯ 取り込めなかったとき・取り込み待ちを左下の帯に出す（v53.310・前はコンソールにしか出さなかった）
+const vis = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id); const J = window.wkAiJobs;
+  const el = () => document.getElementById('vp-memo-' + id);
+  const files = [{ id: 'W1', name: 'WAZA_解説ノート結果_' + id + '_1.json', body: resText }];
+  let listStatus = 200;
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) return listStatus === 200 ? new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, name: f.name })) }), { status: 200 }) : new Response('{}', { status: listStatus });
+    const m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = files.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    if (/files\/[^?/]+\?fields/.test(u) && o.method === 'PATCH') return new Response('{}', { status: 200 });
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const out = {};
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    ['opus', 'opusph', 'opuserr', 'opuswait'].forEach(k => J.clear(k));
+    v.memo = orig; el().innerHTML = orig;
+    // a) ドライブを読めない → 理由が帯に出る
+    listStatus = 403; await window.vpOpusNoteImport(id); await wait(50);
+    const e1 = J.get('opuserr'); const tg = document.querySelector('#vp-ai-dock [data-toggle]'); if (tg) tg.click();
+    out.a = { head: e1 && e1.head, label: e1 && e1.label, dock: (document.getElementById('vp-ai-dock')?.textContent || '') };
+    J.clear('opuserr'); listStatus = 200;
+    // b) メモに入力中で取り込めない → 取り込み待ち 1件・「取り込む」で入る・入ったら消える
+    window.vpMemoEdit?.(id, true); el().focus();
+    await window.vpOpusNoteImport(id); out.typingSkip = !String(v.memo).includes('data-opus="W1"');
+    await window._opusPendingCheck(); await wait(50);
+    const w = J.get('opuswait'); out.b = { head: w && w.head, go: w && w.go, label: w && w.label };
+    el().blur(); window.vpMemoEdit?.(id, false);
+    const btn = document.querySelector('#vp-ai-dock [data-go="opuswait"]') || [...document.querySelectorAll('#vp-ai-dock [data-go]')].find(x => x.dataset.go === 'opuswait');
+    if (btn) btn.click(); else { document.querySelector('#vp-ai-dock [data-toggle]')?.click(); document.querySelector('#vp-ai-dock [data-go="opuswait"]')?.click(); }
+    await wait(300);
+    out.imported = String(v.memo).includes('data-opus="W1"');
+    J.clear('opus'); await window._opusPendingCheck(); out.cleared = !J.get('opuswait');
+    // c) 認証が無い: この端末で最近送っていれば理由を出す・送っていなければ出さない
+    window.getDriveTokenIfAvailable = () => null; J.clear('opuserr');
+    localStorage.removeItem('wk_opusSentAt');
+    document.dispatchEvent(new Event('visibilitychange')); await wait(50); out.noSent = !J.get('opuserr');
+    localStorage.setItem('wk_opusSentAt', String(Date.now()));
+    document.dispatchEvent(new Event('visibilitychange')); await wait(50);
+    const e3 = J.get('opuserr'); out.c = e3 && e3.head;
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; localStorage.removeItem('wk_opusSentAt'); ['opus', 'opuserr', 'opuswait'].forEach(k => J.clear(k)); v.memo = orig; el().innerHTML = orig; }
+  return out;
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+ck('⑯ ドライブを読めないときは、理由（ドライブの返事）を左下の帯に出す', vis.a && /結果を読めませんでした/.test(vis.a.head || '') && /403/.test(vis.a.label || '') && /結果を読めませんでした/.test(vis.a.dock), vis.a);
+ck('⑯ メモに入力中で取り込めなかった結果は「取り込み待ち 1件・取り込む」と出し、押すと入って帯が消える', vis.typingSkip && vis.b && /取り込み待ち 1件/.test(vis.b.head || '') && vis.b.go === '取り込む' && vis.imported && vis.cleared, vis);
+ck('⑯ 認証が無いとき、この端末で最近送っていれば理由を出す（送っていなければ出さない）', vis.noSent && /認証が切れている/.test(vis.c || ''), { noSent: vis.noSent, c: vis.c });
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

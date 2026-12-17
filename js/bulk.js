@@ -110,7 +110,7 @@ export function buildBulkDrawerHTML() {
   const _chapCount = _bulkChapEligible(selVids).length;
   const _descCount = _bulkDescEligible(selVids).length;   // ブックマークの説明（ブックマークがある動画だけ）
   // 一括で走らせるのは字幕生成と自動ブックマーク。AI要約は廃止した（2026-09-20）。
-  // まとめて編集の AI（v53.309・オーナー決定 mock-bulk-ai.html の右「⚙ の引き出しの AI と同じ形」）:
+  // まとめて編集の AI（v53.311・オーナー決定 mock-bulk-ai.html の右「⚙ の引き出しの AI と同じ形」）:
   // 同じタイル（.vpd-tile）・同じアイコン・同じ名前の折り方。名前の下に対象の本数、対象外がある理由は下に一言。
   // 押すと今までの設定の窓が開く（onclick も中身も今までのボタンと同じ）。
   const _aiTile = (k, fn, n, nm) => `<button onclick="${fn}()" ${n ? '' : 'disabled'} class="vpd-tile${n ? '' : ' off'}" data-k="${k}">
@@ -1348,7 +1348,7 @@ window._bulkChapStart = async function() {
 
 window.bulkChapRun = bulkChapRun;
 
-// ── ブックマークの説明を一括で入れる（v53.309・オーナー「ブックマーク解説を一括編集でもできるように」）──
+// ── ブックマークの説明を一括で入れる（v53.311・オーナー「ブックマーク解説を一括編集でもできるように」）──
 // 1本のとき（⚙ の AI の「ブックマークの説明」＝ vpBmDescAuto）と同じ窓の中身・同じ処理を、選んだ動画に1本ずつ使う。
 // 書くのは各ブックマークの説明（bm.note）だけ。既定は説明が空のものだけ・空では上書きしない・待っている間に手で直したものは触らない
 // （どれも vpBmDescAuto の決まりのまま）。字幕の無い動画は飛ばす（字幕は作らない）。
