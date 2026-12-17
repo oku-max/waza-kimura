@@ -7081,7 +7081,8 @@ async function _subTranscriptOf(v, gdToken) {
 window.vpBmDescAuto = async function(id, preset) {
   const v = (window.videos || []).find(x => x.id === id);
   const isYt = !!_vYtId(v), isGd = !!(v && v.pt === 'gdrive');
-  const say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
+  const silent = !!(preset && preset.silent);   // 一括（js/bulk.js）: お知らせ・帯を出さず、結果だけ返す（v53.309）
+  const say = m => { if (!silent) window.toast?.(m, 7000); return { ok: false, error: m }; };
   if (!v || (!isGd && !isYt)) return say('YouTube または Google Drive の動画のみ対応しています');
   if (_bmDescBusy) return say('ほかの動画の説明を作成中です。終わってから始めてください');
   if (!_getBookmarks(id).length) return say('ブックマークがありません。先に「自動ブックマーク」で作ってください');
@@ -7100,7 +7101,7 @@ window.vpBmDescAuto = async function(id, preset) {
   const want = snap.map(s => sel.all || !s.note.trim());
   if (!want.some(Boolean)) return say('説明を入れるブックマークがありません');
 
-  const J = window.wkAiJobs, start = Date.now();
+  const J = silent ? null : window.wkAiJobs, start = Date.now();
   _bmDescBusy = { id, start };
   J?.set('desc', { phase: 'run', head: '説明を作成中', label: CHAP_DESCS[desc].label, title: v.title || '', vid: id, start, go: '', onGo: null });
   try {
@@ -7146,23 +7147,24 @@ window.vpBmDescAuto = async function(id, preset) {
     }
     window.debounceSave?.();
     _refreshBmList(id);
-    const undo = () => {
+    const undo = quiet => {   // quiet＝一括の「元に戻す」がまとめて知らせる（戻した件数を返す）
       let n = 0;
       for (const x of done) if (String(x.bm.note || '') === x.text) { x.bm.note = x.prev; n++; }   // その後に手で直したものは戻さない
       if (n) { window.debounceSave?.(); _refreshBmList(id); }
-      window.toast?.(n ? `↩ ${n}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+      if (quiet !== true) window.toast?.(n ? `↩ ${n}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+      return n;
     };
     const miss = want.filter(Boolean).length - done.length;
     J?.set('desc', { phase: 'done', head: `説明を${done.length}件入れました`, title: v.title || '',
       label: (miss ? `${miss}件は字幕から読み取れず、変えていません` : '') + (d.clipped || tr.clipped ? ' 字幕が長いため後半は読み取れていません' : ''),
-      go: '元に戻す', goOnly: true, onGo: undo, ttl: 90000 });
-    window.toast?.(`📝 ${done.length}件のブックマークに説明を入れました`);
-    return { ok: true, n: done.length, cost, undo };
+      go: '元に戻す', goOnly: true, onGo: () => undo(), ttl: 90000 });
+    if (!silent) window.toast?.(`📝 ${done.length}件のブックマークに説明を入れました`);
+    return { ok: true, n: done.length, miss, cost, undo };
   } catch (e) {
     _bmDescBusy = null;
     console.warn('[bmdesc] 失敗:', e);
     J?.set('desc', { phase: 'fail', head: '説明を作れませんでした', label: e?.message || String(e), title: v.title || '', go: '' });
-    return { ok: false, error: e?.message || String(e) };
+    return { ok: false, error: e?.message || String(e), noSub: !!e?.noSub };
   }
 };
 

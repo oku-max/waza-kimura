@@ -108,6 +108,7 @@ export function buildBulkDrawerHTML() {
   const _owner = window._firebaseCurrentUser?.()?.email === 'okujournal@gmail.com';
   const _gdCount = selVids.filter(v => v.pt === 'gdrive').length;
   const _chapCount = _bulkChapEligible(selVids).length;
+  const _descCount = _bulkDescEligible(selVids).length;   // ブックマークの説明（ブックマークがある動画だけ）
   // 一括で走らせるのは字幕生成と自動ブックマーク。AI要約は廃止した（2026-09-20）。
   const _aiBulkSec = _owner ? `<div style="padding:8px 0 4px">
       <button onclick="bulkAiRun()" ${_gdCount ? '' : 'disabled'}
@@ -119,6 +120,11 @@ export function buildBulkDrawerHTML() {
         style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
                color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
         📑 自動ブックマークを一括作成${_chapCount ? `（${_chapCount}本）` : ''}
+      </button>
+      <button onclick="bulkDescRun()" ${_descCount ? '' : 'disabled'}
+        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
+               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_descCount ? '' : 'opacity:.4;cursor:default'}">
+        📝 ブックマークの説明を一括で入れる${_descCount ? `（${_descCount}本）` : ''}
       </button>
       <button onclick="bulkOpusRun()" ${_chapCount ? '' : 'disabled'}
         style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
@@ -1344,6 +1350,146 @@ window._bulkChapStart = async function() {
 };
 
 window.bulkChapRun = bulkChapRun;
+
+// ── ブックマークの説明を一括で入れる（v53.309・オーナー「ブックマーク解説を一括編集でもできるように」）──
+// 1本のとき（⚙ の AI の「ブックマークの説明」＝ vpBmDescAuto）と同じ窓の中身・同じ処理を、選んだ動画に1本ずつ使う。
+// 書くのは各ブックマークの説明（bm.note）だけ。既定は説明が空のものだけ・空では上書きしない・待っている間に手で直したものは触らない
+// （どれも vpBmDescAuto の決まりのまま）。字幕の無い動画は飛ばす（字幕は作らない）。
+// 終わった画面の「元に戻す」は、入れた説明のうち今も入れたときのままのものだけを前の文に戻す。
+function _bulkDescEligible(vids) {
+  return _bulkChapEligible(vids).filter(v => (v.bookmarks || []).length);
+}
+let _bulkDescSt = null;
+export function bulkDescRun() {
+  if (_bulkAiBusy()) return;
+  const all = _bulkSelVids(), targets = _bulkDescEligible(all);
+  if (!targets.length) { window.toast?.('ブックマークがある YouTube・Google Drive の動画が選択されていません'); return; }
+  if (!window._firebaseCurrentUser?.()) { window.toast?.('ログインが必要です'); return; }
+  if (targets.some(v => v.pt === 'gdrive') && !window.getDriveTokenIfAvailable?.()) {
+    window.toast?.('Google Drive の認証が必要です。動画を一度再生してください。');
+    return;
+  }
+  const K = window._vpChapKit || {};
+  let key = K.descKey ? K.descKey() : 'short'; if (key === 'none') key = 'short';
+  let empty = 0, filled = 0;
+  for (const v of targets) { const c = window.vpBmDescCount?.(v.id) || { empty: 0, filled: 0 }; empty += c.empty; filled += c.filled; }
+  const st = _bulkDescSt = { key, empty, filled };
+  const skipped = all.length - targets.length;
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:4px">📝 ブックマークの説明を一括で入れる</div>
+    <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">字幕から、各ブックマークで語られていることを説明に入れます。字幕の無い動画は飛ばします。</div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      <div>対象: <b>${targets.length}本</b>${skipped ? `<span style="color:var(--text3)">（ブックマークの無い動画など ${skipped}本を除外）</span>` : ''}</div>
+      <div id="bulk-desc-target"></div>
+    </div>
+    ${filled ? `<label style="display:flex;align-items:flex-start;gap:7px;font-size:11.5px;color:var(--text2);cursor:pointer;margin-top:10px">
+      <input type="checkbox" id="bulk-desc-all" style="accent-color:var(--accent);margin-top:2px;flex-shrink:0">
+      <span>すでに説明がある${filled}件も作り直す<div style="font-size:10px;color:var(--text3)">今の説明は入れ替わります。自分で書いた説明も入れ替わるので注意してください</div></span>
+    </label>` : ''}
+    <div id="bulk-desc-pick" style="margin-top:10px">${K.descPickHTML ? K.descPickHTML(key, ['short', 'mid', 'long']) : ''}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+        background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">キャンセル</button>
+      <button id="bulk-desc-go" onclick="_bulkDescStart()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">説明を入れる</button>
+    </div>`);
+  const all1 = document.getElementById('bulk-desc-all'), go = document.getElementById('bulk-desc-go'), tg = document.getElementById('bulk-desc-target');
+  const sync = () => {
+    const n = empty + (all1?.checked ? filled : 0);
+    tg.textContent = all1?.checked ? `${n}件のブックマーク全部に入れます`
+      : empty ? `説明が空の${empty}件に入れます` + (filled ? `（説明がある${filled}件は変えません）` : '')
+      : 'どのブックマークにも説明があります。作り直すときは下にチェックを入れてください';
+    go.disabled = !n; go.style.opacity = n ? '1' : '.4'; go.style.cursor = n ? 'pointer' : 'default';
+  };
+  all1?.addEventListener('change', sync); sync();
+  const box = document.getElementById('bulk-desc-pick'); if (box) K.descPickWire?.(box, k => { st.key = k; });
+}
+window.bulkDescRun = bulkDescRun;
+window._bulkDescStart = async function () {
+  const st = _bulkDescSt || {}, desc = st.key || 'short', all = !!document.getElementById('bulk-desc-all')?.checked;
+  window._vpChapKit?.descSet?.(desc);   // 覚えるのは始めたときだけ（1本のときと同じ好み）
+  const targets = _bulkDescEligible(_bulkSelVids());
+  if (!targets.length) { _bulkAiClose(); return; }
+  _bulkAiAbort = false; _bulkAiRunning = true;
+  window.wkAiBusyBegin?.();
+  let done = 0, ok = 0, n = 0, none = 0, noSubN = 0, ng = 0, cost = 0;
+  const errors = [], undos = [];
+  const t0 = Date.now();
+  const paint = (cur) => {
+    _bulkAiOverlay(`
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">📝 ブックマークの説明を作成中</div>
+      <div style="font-size:12px;margin-bottom:6px"><b>${done}</b> / ${targets.length} 本</div>
+      <div style="height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-bottom:10px">
+        <div style="height:100%;width:${Math.round(done / targets.length * 100)}%;background:var(--accent);transition:width .3s"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--text3);line-height:1.6;word-break:break-all;min-height:34px" data-user-text="1">${_bulkEsc(cur || '')}</div>
+      <div style="font-size:11.5px;line-height:1.8;margin-top:8px">
+        <span>完了 ${ok} ／ スキップ ${noSubN + none} ／ 失敗 ${ng}</span><br>
+        実測コスト: <b>${_bulkAiFmtUsd(cost)}</b>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        ${_BULK_MIN_BTN}
+        <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
+          background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
+      </div>`);
+    _bulkAiChip({ phase: 'run', head: 'ブックマークの説明を一括作成中', label: `${done} / ${targets.length} 本`, title: cur || '', start: t0, go: '開く' });
+  };
+  _bulkAiMin = false; _bulkAiChipLast = null;
+  paint('');
+  try {
+    for (const v of targets) {
+      if (_bulkAiAbort) break;
+      const name = v.title || v.id;
+      paint(name);
+      const c = window.vpBmDescCount?.(v.id) || { empty: 0, filled: 0 };
+      let r;
+      if (!all && !c.empty) r = { skipped: true };   // 頼むブックマークが無い動画は AI を呼ばない
+      else {
+        try { r = await window.vpBmDescAuto?.(v.id, { desc, all, silent: true }); }
+        catch (e) { r = { ok: false, error: e?.message || String(e) }; }
+      }
+      done++;
+      if (r?.ok) { cost += Number(r.cost) || 0; if (r.n) { ok++; n += r.n; if (r.undo) undos.push(r.undo); } else { ng++; errors.push(`${name}: AI が説明を返しませんでした（ブックマークは変えていません）`); } }
+      else if (r?.skipped) none++;
+      else if (r?.noSub) noSubN++;
+      else { ng++; errors.push(`${name}: ${r?.error || '不明なエラー'}`); }
+      paint(name);
+    }
+  } finally {
+    _bulkAiRunning = false;
+    window.wkAiBusyEnd?.();
+  }
+  const stopped = _bulkAiAbort;
+  window._bulkDescUndo = () => {
+    let k = 0; for (const u of undos) k += Number(u(true)) || 0;
+    window.toast?.(k ? `↩ ${k}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+    undos.length = 0;
+    const b = document.getElementById('bulk-desc-undo'); if (b) { b.disabled = true; b.style.opacity = '.4'; }
+  };
+  _bulkAiOverlay(`
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">${stopped ? '⏹ 中止しました' : '✅ 完了しました'}</div>
+    <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
+      <div>説明を入れた動画: <b>${ok}本</b>（説明 ${n}件）</div>
+      ${none ? `<div>説明が空のブックマークが無いので飛ばした: ${none}本</div>` : ''}
+      <div>字幕が無いので飛ばした: ${noSubN}本</div>
+      <div>失敗: ${ng}本</div>
+      ${stopped ? `<div>未処理: ${targets.length - done}本</div>` : ''}
+      <div>実測コスト: <b>${_bulkAiFmtUsd(cost)}</b></div>
+    </div>
+    ${errors.length ? `<div style="margin-top:10px">
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">失敗した動画</div>
+      <div style="font-size:10.5px;color:var(--text3);line-height:1.7;max-height:150px;overflow-y:auto;word-break:break-all" data-user-text="1">
+        ${errors.map(e => '・' + _bulkEsc(e)).join('<br>')}
+      </div></div>` : ''}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+      ${undos.length ? `<button id="bulk-desc-undo" onclick="_bulkDescUndo()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+        background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">元に戻す</button>` : ''}
+      <button onclick="_bulkAiCloseBtn()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+        background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じる</button>
+    </div>`);
+  _bulkAiChip({ phase: ng ? 'fail' : 'done', head: stopped ? 'ブックマークの説明の一括作成を中止しました' : 'ブックマークの説明の一括作成が終わりました', label: `完了 ${ok} ／ 失敗 ${ng}`, title: '', start: 0, go: '結果を見る' });
+  window.AF?.();
+};
 
 // ═══ 解説ノート（Opus）へ一括で送る（v53.299・オーナー「複数トラックを一括で解説できるようにしたい」）═══
 // 選んだ動画の字幕・ブックマーク・仕切り・講師の上下を、解説ノート（Opus）のページへ1回で送る（vpOpusNoteSendBulk）。
