@@ -10300,6 +10300,7 @@ window.vpOpusNoteSend = async function (id) {
     window.toastUndo(msgDone.replace(/。.*$/, '。'), () => window.open(OPUS_NOTE_URL, '_blank'), 'ページを開く');
     try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), touch ? 120000 : 30000); } catch (_) {}
   } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
+  _opusMarkSent();
   return { ok: true, how, pack };
 };
 // ── 一括で送る（v53.299・オーナー「複数トラックを一括で解説できるように」「今と同じようにトラックごとに選べるように」・決定 2B「字幕の無い動画は先に字幕を作る」）──
@@ -10350,6 +10351,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };
+  _opusMarkSent();
   return { ok: true, how, n: items.length, skipped, cost, made, url: OPUS_NOTE_URL };
 };
 // ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──
@@ -10829,7 +10831,7 @@ window.vpOpusNoteImport = async function (id) {
     const jobs = [];
     // ① まだ入れていない結果のファイル
     const ls = await _opusListResults(H);
-    if (!ls.ok) { console.warn('[opusnote] Drive を読めませんでした', ls.status); return { ok: false, error: 'Drive ' + ls.status }; }
+    if (!ls.ok) { console.warn('[opusnote] Drive を読めませんでした', ls.status); _opusErr('解説ノート（Opus）の結果を読めませんでした', `Google ドライブの返事 ${ls.status}`); return { ok: false, error: 'Drive ' + ls.status }; }
     ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
       .forEach(f => { if (!String(v.memo || '').includes(`data-opus="${f.id}"`)) jobs.push({ fid: f.id, name: f.name, old: false }); });
     // ② v53.266 の形で入っている解説（読みにくい形）。作ったときのままなら新しい形に置き換える
@@ -10895,11 +10897,12 @@ window.vpOpusNoteImport = async function (id) {
       if (redone) window.toast?.(`📘 前の形で入っていた解説ノート（Opus）を新しい形に直しました（${redone}件）`, 6000);
     }
     if (kept) window.toast?.(`📘 手で直してある解説ノート（Opus）${kept}件は、前の形のまま残しました`, 8000);
-    if (failed) window.toast?.(`📘 解説ノート（Opus）の結果のファイルを${failed}件読めませんでした`, 8000);
+    if (failed) _opusErr(`解説ノート（Opus）の結果のファイルを${failed}件読めませんでした`, '');
+    _opusPendingSoon();
     // 写真は文字を入れた後で（終わるまで待たない）
     const shots = _opusShots(id, token).catch(e => console.warn('[opusnote] 写真:', e));
     return { ok: true, added, redone, kept, failed, shots };
-  } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); _opusErr('解説ノート（Opus）を取り込めませんでした', e?.message || String(e)); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusBusy.delete(id); }
 };
 // 取り込んだ結果のファイルに「取込済_」を付けるのは、動画（メモ）をクラウドに保存できたと分かってから（v53.306）。
@@ -10937,6 +10940,44 @@ async function _opusListResults(H) {
   }
   return { ok: true, files };
 }
+// ── 取り込めなかったとき・取り込み待ちを画面に出す（v53.310・2026-12-17 オーナー「二度と起こらないために」→ 決定「両方入れて」）──
+// 前は理由をコンソールにしか出さず、入らなかったことも分からなかった。どちらも左下の帯（wkAiJobs）に出す。読むだけ・ドライブにもメモにも書かない。
+//   opuserr  … 入らなかった理由（ドライブを読めない・ファイルを読めない・認証が無い）。✕ で消すまで出す
+//   opuswait … まだ取り込んでいない結果の件数（その動画がライブラリにあり、メモに入れた印が無いもの）。「取り込む」でもう一度試す。0件になれば消す
+// 「元に戻す」の帯が出ている間は出さない（帯が2つになると「元に戻す」が一覧の中に隠れるため）。消えてから出す（40秒まで待つ）
+async function _opusAfterUndo(fn) { for (let w = 0; w < 40 && _opusUndoUp(); w++) await _opusWait(1000); fn(); }
+function _opusErr(head, label) {
+  console.warn('[opusnote]', head, label || '');
+  _opusAfterUndo(() => window.wkAiJobs?.set('opuserr', { phase: 'fail', head, label: label || '', title: '', go: '' }));
+}
+// この端末で送った時刻（localStorage・この端末だけ・送ったときに書くだけ）。認証が無くて取り込めないとき、最近送っていれば理由を出す（送っていない端末では出さない）
+function _opusMarkSent() { try { localStorage.setItem('wk_opusSentAt', String(Date.now())); } catch (_) {} }
+function _opusNoTokenSay() {
+  if (!window._vpAiKit?.isOwner?.() || window.getDriveTokenIfAvailable?.()) return;
+  let at = 0; try { at = Number(localStorage.getItem('wk_opusSentAt')) || 0; } catch (_) {}
+  if (!at || Date.now() - at > 24 * 3600 * 1000) return;
+  _opusErr('Google ドライブの認証が切れているので、解説ノート（Opus）の結果を取り込めません', '動画を再生して「Googleで認証」を押すと取り込みます');
+}
+let _opusPendT = null;
+function _opusPendingSoon() { clearTimeout(_opusPendT); _opusPendT = setTimeout(() => { _opusPendingCheck().catch(e => console.warn('[opusnote] 取り込み待ちを数えられませんでした', e)); }, 2500); }
+async function _opusPendingCheck() {
+  if (!window._vpAiKit?.isOwner?.() || _opusAllBusy || _opusBusy.size) return;
+  const token = window.getDriveTokenIfAvailable?.(); if (!token) return;
+  const ls = await _opusListResults({ Authorization: `Bearer ${token}` }); if (!ls.ok) return;
+  const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
+  const wait = [];
+  ls.files.forEach(f => {
+    const name = String(f.name || ''); if (!name.startsWith(OPUS_RESULT_PREFIX)) return;
+    const v = byKey.get(name.slice(OPUS_RESULT_PREFIX.length).replace(/_\d+\.json$/, ''));
+    if (v && !String(v.memo || '').includes(`data-opus="${f.id}"`)) wait.push(v);
+  });
+  const J = window.wkAiJobs; if (!J) return;
+  if (!wait.length) { J.clear('opuswait'); return; }
+  const titles = [...new Set(wait.map(v => v.title || v.id))];
+  const retry = async () => { if (window.openVPanelId) await window.vpOpusNoteImport?.(window.openVPanelId); await window.vpOpusNoteImportAll?.(); };
+  _opusAfterUndo(() => J.set('opuswait', { phase: 'fail', head: `解説ノート（Opus）の取り込み待ち ${wait.length}件`, label: titles.slice(0, 2).join(' / ') + (titles.length > 2 ? ' ほか' : ''), title: '', go: '取り込む', goOnly: true, onGo: retry }));
+}
+window._opusPendingCheck = _opusPendingCheck;
 let _opusAllBusy = false;
 window.vpOpusNoteImportAll = async function () {
   if (_opusAllBusy || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
@@ -10946,7 +10987,7 @@ window.vpOpusNoteImportAll = async function () {
   try {
     const H = { Authorization: `Bearer ${token}` };
     const ls = await _opusListResults(H);
-    if (!ls.ok) return { ok: false, error: 'Drive ' + ls.status };
+    if (!ls.ok) { _opusErr('解説ノート（Opus）の結果を読めませんでした', `Google ドライブの返事 ${ls.status}`); return { ok: false, error: 'Drive ' + ls.status }; }
     const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
     const files = ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
     let tplSha;
@@ -10984,19 +11025,21 @@ window.vpOpusNoteImportAll = async function () {
       if (window.wkAiJobs) window.wkAiJobs.set('opus', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, undo: true, onGo: undo, ttl: 20000 });
       else window.toast?.('📘 ' + m, 6000);
     }
-    if (failed.length) window.toast?.(`📘 解説ノート（Opus）の結果のファイルを${failed.length}件読めませんでした`, 8000);
+    if (failed.length) _opusErr(`解説ノート（Opus）の結果のファイルを${failed.length}件読めませんでした`, failed.slice(0, 3).join(' / '));
+    _opusPendingSoon();
     return { ok: true, added: done.length, failed: failed.length };
-  } catch (e) { console.warn('[opusnote] まとめて取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  } catch (e) { console.warn('[opusnote] まとめて取り込めませんでした', e); _opusErr('解説ノート（Opus）を取り込めませんでした', e?.message || String(e)); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusAllBusy = false; }
 };
 // ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む（開いていない動画の分も v53.299）
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
+  _opusNoTokenSay();
   if (window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId);
   setTimeout(() => window.vpOpusNoteImportAll?.(), 1500);
 });
 // 起動したときにも1回（クラウドの動画を読み終えるまで待つ・2分まで）
-{ let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); return; }
+{ let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); _opusNoTokenSay(); return; }
     if (!window._vpAiKit?.isOwner?.() || (window._wkVideosReady && !window._wkVideosReady()) || !window.getDriveTokenIfAvailable?.()) return;
     clearInterval(t); window.vpOpusNoteImportAll?.(); }, 5000); }
 window._vpSumKit = {

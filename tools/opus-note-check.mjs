@@ -431,6 +431,52 @@ const many = await pg.evaluate(async ({ id, orig, resText }) => {
   } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; v.memo = orig; }
 }, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
 ck('⑮ 結果のファイルが100本を超えても、開いた動画の未取込の結果をメモに入れる（取込済_ を検索で外す・続きのページも読む）', many.got && many.keep, { got: many.got, q: many.qs[0] });
+// ⑯ 取り込めなかったとき・取り込み待ちを左下の帯に出す（v53.310・前はコンソールにしか出さなかった）
+const vis = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id); const J = window.wkAiJobs;
+  const el = () => document.getElementById('vp-memo-' + id);
+  const files = [{ id: 'W1', name: 'WAZA_解説ノート結果_' + id + '_1.json', body: resText }];
+  let listStatus = 200;
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) return listStatus === 200 ? new Response(JSON.stringify({ files: files.map(f => ({ id: f.id, name: f.name })) }), { status: 200 }) : new Response('{}', { status: listStatus });
+    const m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = files.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    if (/files\/[^?/]+\?fields/.test(u) && o.method === 'PATCH') return new Response('{}', { status: 200 });
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  const out = {};
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    ['opus', 'opusph', 'opuserr', 'opuswait'].forEach(k => J.clear(k));
+    v.memo = orig; el().innerHTML = orig;
+    // a) ドライブを読めない → 理由が帯に出る
+    listStatus = 403; await window.vpOpusNoteImport(id); await wait(50);
+    const e1 = J.get('opuserr'); const tg = document.querySelector('#vp-ai-dock [data-toggle]'); if (tg) tg.click();
+    out.a = { head: e1 && e1.head, label: e1 && e1.label, dock: (document.getElementById('vp-ai-dock')?.textContent || '') };
+    J.clear('opuserr'); listStatus = 200;
+    // b) メモに入力中で取り込めない → 取り込み待ち 1件・「取り込む」で入る・入ったら消える
+    window.vpMemoEdit?.(id, true); el().focus();
+    await window.vpOpusNoteImport(id); out.typingSkip = !String(v.memo).includes('data-opus="W1"');
+    await window._opusPendingCheck(); await wait(50);
+    const w = J.get('opuswait'); out.b = { head: w && w.head, go: w && w.go, label: w && w.label };
+    el().blur(); window.vpMemoEdit?.(id, false);
+    const btn = document.querySelector('#vp-ai-dock [data-go="opuswait"]') || [...document.querySelectorAll('#vp-ai-dock [data-go]')].find(x => x.dataset.go === 'opuswait');
+    if (btn) btn.click(); else { document.querySelector('#vp-ai-dock [data-toggle]')?.click(); document.querySelector('#vp-ai-dock [data-go="opuswait"]')?.click(); }
+    await wait(300);
+    out.imported = String(v.memo).includes('data-opus="W1"');
+    J.clear('opus'); await window._opusPendingCheck(); out.cleared = !J.get('opuswait');
+    // c) 認証が無い: この端末で最近送っていれば理由を出す・送っていなければ出さない
+    window.getDriveTokenIfAvailable = () => null; J.clear('opuserr');
+    localStorage.removeItem('wk_opusSentAt');
+    document.dispatchEvent(new Event('visibilitychange')); await wait(50); out.noSent = !J.get('opuserr');
+    localStorage.setItem('wk_opusSentAt', String(Date.now()));
+    document.dispatchEvent(new Event('visibilitychange')); await wait(50);
+    const e3 = J.get('opuserr'); out.c = e3 && e3.head;
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; localStorage.removeItem('wk_opusSentAt'); ['opus', 'opuserr', 'opuswait'].forEach(k => J.clear(k)); v.memo = orig; el().innerHTML = orig; }
+  return out;
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+ck('⑯ ドライブを読めないときは、理由（ドライブの返事）を左下の帯に出す', vis.a && /結果を読めませんでした/.test(vis.a.head || '') && /403/.test(vis.a.label || '') && /結果を読めませんでした/.test(vis.a.dock), vis.a);
+ck('⑯ メモに入力中で取り込めなかった結果は「取り込み待ち 1件・取り込む」と出し、押すと入って帯が消える', vis.typingSkip && vis.b && /取り込み待ち 1件/.test(vis.b.head || '') && vis.b.go === '取り込む' && vis.imported && vis.cleared, vis);
+ck('⑯ 認証が無いとき、この端末で最近送っていれば理由を出す（送っていなければ出さない）', vis.noSent && /認証が切れている/.test(vis.c || ''), { noSent: vis.noSent, c: vis.c });
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');
