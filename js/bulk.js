@@ -110,27 +110,24 @@ export function buildBulkDrawerHTML() {
   const _chapCount = _bulkChapEligible(selVids).length;
   const _descCount = _bulkDescEligible(selVids).length;   // ブックマークの説明（ブックマークがある動画だけ）
   // 一括で走らせるのは字幕生成と自動ブックマーク。AI要約は廃止した（2026-09-20）。
-  const _aiBulkSec = _owner ? `<div style="padding:8px 0 4px">
-      <button onclick="bulkAiRun()" ${_gdCount ? '' : 'disabled'}
-        style="width:100%;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
-               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_gdCount ? '' : 'opacity:.4;cursor:default'}">
-        💬 字幕を一括生成${_gdCount ? `（${_gdCount}本）` : ''}
-      </button>
-      <button onclick="bulkChapRun()" ${_chapCount ? '' : 'disabled'}
-        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
-               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
-        📑 自動ブックマークを一括作成${_chapCount ? `（${_chapCount}本）` : ''}
-      </button>
-      <button onclick="bulkDescRun()" ${_descCount ? '' : 'disabled'}
-        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
-               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_descCount ? '' : 'opacity:.4;cursor:default'}">
-        📝 ブックマークの説明を一括で入れる${_descCount ? `（${_descCount}本）` : ''}
-      </button>
-      <button onclick="bulkOpusRun()" ${_chapCount ? '' : 'disabled'}
-        style="width:100%;margin-top:6px;padding:9px;border-radius:9px;border:1px dashed var(--border);background:var(--surface2);
-               color:var(--text2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;${_chapCount ? '' : 'opacity:.4;cursor:default'}">
-        📘 解説ノート（Opus）へ一括で送る${_chapCount ? `（${_chapCount}本）` : ''}
-      </button>
+  // まとめて編集の AI（v53.309・オーナー決定 mock-bulk-ai.html の右「⚙ の引き出しの AI と同じ形」）:
+  // 同じタイル（.vpd-tile）・同じアイコン・同じ名前の折り方。名前の下に対象の本数、対象外がある理由は下に一言。
+  // 押すと今までの設定の窓が開く（onclick も中身も今までのボタンと同じ）。
+  const _aiTile = (k, fn, n, nm) => `<button onclick="${fn}()" ${n ? '' : 'disabled'} class="vpd-tile${n ? '' : ' off'}" data-k="${k}">
+      <span class="vpd-ic">${window.wkVpdIcon?.(k) || ''}</span><span class="vpd-nm">${window.wkVpdName ? window.wkVpdName(nm) : nm}</span><span class="vpd-st">${n}本</span></button>`;
+  const _aiOut = [];
+  if (_gdCount < selVids.length) _aiOut.push(`<b>字幕生成</b>: Google Drive の動画だけ（${selVids.length - _gdCount}本は対象外）`);
+  if (_chapCount < selVids.length) _aiOut.push(`<b>自動ブックマーク・解説ノート（Opus）</b>: YouTube・Google Drive の動画だけ（${selVids.length - _chapCount}本は対象外）`);
+  if (_descCount < _chapCount) _aiOut.push(`<b>ブックマークの説明</b>: ブックマークの無い動画は対象外（${_chapCount - _descCount}本）`);
+  const _aiBulkSec = _owner ? `<div class="fsec vpd-g vpd-g-ai" style="padding-top:6px">
+      <div class="vpd-gh">AI（選んだ${selVids.length}本）</div>
+      <div class="vpd-tiles">
+        ${_aiTile('sub', 'bulkAiRun', _gdCount, '字幕生成')}
+        ${_aiTile('chap', 'bulkChapRun', _chapCount, '自動ブックマーク')}
+        ${_aiTile('desc', 'bulkDescRun', _descCount, 'ブックマークの説明')}
+        ${_aiTile('opus', 'bulkOpusRun', _chapCount, '解説ノート（Opus）')}
+      </div>
+      ${_aiOut.length ? `<div class="vpd-bulk-notes" style="font-size:11px;line-height:1.6;color:var(--text3);margin-top:6px">${_aiOut.join('<br>')}</div>` : ''}
     </div>` : '';
 
   return markSec + srcSec + tagSec
