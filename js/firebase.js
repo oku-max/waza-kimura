@@ -231,7 +231,7 @@ window._firebaseSaveNotes = async function(payload) {
     return true;
   } catch(e) { console.error('[notes] save error:', e); showToast('⚠️ ノート保存失敗: ' + e.message, 5000); return false; }
 };
-// クラウドのノートを読み終えたか（v53.307・読み終える前に足したノートを保存しない守りは _firebaseSaveNotes が持つ）
+// クラウドのノートを読み終えたか（v53.312・読み終える前に足したノートを保存しない守りは _firebaseSaveNotes が持つ）
 window._wkNotesReady = () => !!currentUser && _notesReady;
 
 async function loadNotes(uid) {

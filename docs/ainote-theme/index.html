@@ -105,7 +105,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 <body>
 <main>
 <section class="card">
-  <div class="hd"><b>🧩 テーマで解説ノート（Opus）</b><small>WAZA のまとめて編集の「🧩 テーマで解説ノート（複数トラック）」で送った動画を読み込みます。テーマを書いて、選んだトラックの範囲から1つの解説ノートを Claude のプラン（サブスク）の Opus で作ります。API は使いません。できたノートはドライブ経由で WAZA に送られ、Notes に新しいノートとして入ります（今あるノート・メモには触りません）。</small></div>
+  <div class="hd"><b>🧩 テーマで解説ノート（Opus）</b><small>WAZA のまとめて編集の AI の「テーマで解説ノート」で送った動画を読み込みます。テーマを書いて、選んだトラックの範囲から1つの解説ノートを Claude のプラン（サブスク）の Opus で作ります。API は使いません。できたノートはドライブ経由で WAZA に送られ、Notes に新しいノートとして入ります（今あるノート・メモには触りません）。</small></div>
   <div class="sc">
     <div class="lb">動画</div>
     <div id="vid" class="vid"><small>まだ読み込んでいません。</small></div>
@@ -204,7 +204,7 @@ async function readDrive() {
   msg('srcMsg', '読み込んでいます…'); $('reload').disabled = true;
   try {
     let x = await readOnce(), n = 1;
-    if (x.none) { msg('srcMsg', 'まだ何も送られていません。WAZA のまとめて編集の「🧩 テーマで解説ノート（複数トラック）」を押してください。'); return; }
+    if (x.none) { msg('srcMsg', 'まだ何も送られていません。WAZA のまとめて編集の AI の「テーマで解説ノート」を押してください。'); return; }
     if (x.stale) { msg('srcMsg', '古い中身を読んでいます。もう一度読み直します…', 'err'); x = await readOnce(); n = 2; }
     $('srcInfo').textContent = `ドライブでの更新 ${whenOf(x.mod)}・中身の送信 ${whenOf(x.at)}（読んだ回数 ${n}）`;
     if (!usePack(x.pack, 'drive')) { msg('srcMsg', '送られたファイルを読めませんでした。WAZA からもう一度送ってください。', 'err'); return; }

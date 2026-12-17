@@ -1,4 +1,4 @@
-// ═══ テーマで解説ノート（v53.307・オーナー「トラック横断で1つの解説ノートを作る」「ユーザーが解説のテーマを作るから、それに沿った内容を」）═══
+// ═══ テーマで解説ノート（v53.312・オーナー「トラック横断で1つの解説ノートを作る」「ユーザーが解説のテーマを作るから、それに沿った内容を」）═══
 // 使い方: node tools/opus-theme-check.mjs
 // 本物の index.html と本物の docs/ainote-theme/index.html で、Claude と Google ドライブを偽物にして踏む:
 //   ① WAZA: 依頼のファイルは別の名前・{ kind:'waza-ainote-theme-request', prompt（prompts/ainote-theme.txt のまま）, items }・動画のデータを書かない

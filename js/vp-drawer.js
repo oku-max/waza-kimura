@@ -15,6 +15,8 @@
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // タイルの名前の折り返し位置（v53.308）: 漢字→カタカナの境・「の」の後・「（」の前でだけ折る（「自動ブックマー／ク」と語の途中で折らない）
+  function nmWrap(t) { return esc(t).replace(/([\u4e00-\u9fff])(?=[\u30a1-\u30ff])/g, '$1<wbr>').replace(/の/g, 'の<wbr>').replace(/（/g, '<wbr>（'); }
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const svg = b => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
   const IC = {
@@ -212,6 +214,9 @@
     }, 0);
   };
   window.wkVpDrawerRefresh = function () { if (D) drawGroups(); };
+  // まとめて編集の AI のタイル（js/bulk.js）が同じアイコン・名前の折り方を使う（v53.311）
+  window.wkVpdIcon = k => IC[k] || '';
+  window.wkVpdName = t => nmWrap(t);
 
   function drawGroups() {
     if (!D) return;
@@ -237,7 +242,7 @@
           : s.st ? `<span class="vpd-st">${esc(s.st)}</span>` : '';
         const ic = s.busy ? '<span class="vp-flow-spin"></span>' : IC[k];
         html += `<button type="button" class="vpd-tile${s.on ? ' on' : ''}${s.off ? ' off' : ''}${pinned ? ' pinned' : ''}" data-k="${k}"`
-          + ` title="${esc(s.off && s.why ? s.why : NAME[k])}"><span class="vpd-pn">📌</span><span class="vpd-ic">${ic}</span><span class="vpd-nm">${NAME[k]}</span>${sub}</button>`;
+          + ` title="${esc(s.off && s.why ? s.why : NAME[k])}"><span class="vpd-pn">📌</span><span class="vpd-ic">${ic}</span><span class="vpd-nm">${nmWrap(NAME[k])}</span>${sub}</button>`;
       }
       html += '</div>';
       if (g === 'play') {

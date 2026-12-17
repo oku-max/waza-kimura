@@ -5722,7 +5722,7 @@ const CHAP_COUNT_MIN = 1, CHAP_COUNT_MAX = 100;
 // サーバー（_worker.js の _descRule）と同じ4つの名前。short は今までと同じ頼み方。
 // max は受け取った文を切る長さ（暴走した返しへの歯止め）。sample は画面に出す見本（実際の長さの目安）。
 const CHAP_DESCS = {
-  none:  { label: 'なし',     hint: '名前だけ',           max: 0,   sample: '' },
+  none:  { label: 'つけない',     hint: '名前だけ',           max: 0,   sample: '' },
   short: { label: '短く',     hint: '1〜2文',             max: 200,
            sample: '遠い側の襟を取り、相手を自分の方へ引き寄せてサイドに入る。' },
   mid:   { label: 'ふつう',   hint: '2〜3文',             max: 360,
@@ -5747,10 +5747,16 @@ function _chapDescClean(raw, key) {
 // keys … 出す選択肢（あとから入れる画面は「なし」を出さない）
 function _chapDescPickHTML(cur, keys) {
   keys = keys || CHAP_DESC_KEYS;
-  const st = on => `flex:1;min-width:0;padding:6px 4px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
+  // 「つけない」と「つける（短く・ふつう・くわしく）」を線で分け、選んだときの色も変える（v53.307・オーナー「なし、とそれ以外で違いがわかるように」）
+  const st = (on, k) => `flex:${k === 'none' ? '0 0 auto' : '1'};min-width:0;padding:6px ${k === 'none' ? '8px' : '2px'};border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;`
+    + (k === 'none'
+      ? `border:1.5px ${on ? 'solid var(--text2,#bbb)' : 'dashed var(--border,#444)'};background:${on ? 'var(--surface2,#333)' : 'transparent'};color:${on ? 'var(--text,#eee)' : 'var(--text3,#999)'}`
+      : `border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`);
+  const btn = k => `<button type="button" class="vp-chap-desc-opt" data-d="${k}" data-st-on="${_escAttr(st(true, k))}" data-st-off="${_escAttr(st(false, k))}" style="${st(k === cur, k)}">${CHAP_DESCS[k].label}</button>`;
+  const on = keys.filter(k => k !== 'none'), hasNone = keys.includes('none');
   return `<div class="vp-chap-desc" data-cur="${cur}" style="border:1.5px solid var(--border,#444);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:7px">
-    <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">説明の分量 <span style="font-weight:400;font-size:10.5px;color:var(--text3,#999)">ブックマークごとに入る説明の長さ</span></div>
-    <div style="display:flex;gap:5px">${keys.map(k => `<button type="button" class="vp-chap-desc-opt" data-d="${k}" data-st-on="${_escAttr(st(true))}" data-st-off="${_escAttr(st(false))}" style="${st(k === cur)}">${CHAP_DESCS[k].label}</button>`).join('')}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--text,#eee)">${hasNone ? 'ブックマークの説明' : '説明の分量'} <span style="font-weight:400;font-size:10.5px;color:var(--text3,#999)">${hasNone ? 'つけるときは長さを選びます' : 'ブックマークごとに入る説明の長さ'}</span></div>
+    <div style="display:flex;gap:5px;align-items:stretch">${hasNone ? `${btn('none')}<span style="width:1px;background:var(--border,#444);margin:2px 2px"></span><span style="align-self:center;font-size:10px;color:var(--text3,#999);white-space:nowrap">つける</span>` : ''}${on.map(btn).join('')}</div>
     <div class="vp-chap-desc-hint" style="font-size:10.5px;color:var(--text3,#999)"></div>
     <div class="vp-chap-desc-sample vp-bm-note" style="margin:0"></div>
   </div>`;
@@ -5761,7 +5767,7 @@ function _chapDescPickWire(root, onPick) {
     box.dataset.cur = k;
     box.querySelectorAll('.vp-chap-desc-opt').forEach(b => { b.style.cssText = b.dataset.d === k ? b.dataset.stOn : b.dataset.stOff; });
     const d = CHAP_DESCS[k], sm = box.querySelector('.vp-chap-desc-sample');
-    box.querySelector('.vp-chap-desc-hint').textContent = d.max ? `見本（${d.hint}・約${d.sample.replace(/\n/g, '').length}文字）` : '説明は入れません（ブックマークの名前だけ）';
+    box.querySelector('.vp-chap-desc-hint').textContent = d.max ? `見本（${d.hint}・約${d.sample.replace(/\n/g, '').length}文字）` : '説明はつけません（ブックマークの名前だけ）';
     sm.textContent = d.sample; sm.style.display = d.max ? '' : 'none';
   };
   box.querySelectorAll('.vp-chap-desc-opt').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(b.dataset.d); onPick?.(b.dataset.d); }));
@@ -6250,6 +6256,7 @@ function _chapGrainDialog(via, duration) {
     // 間隔を選ぶと 長さ÷間隔 の件数に直して、今までと同じ件数として返す（AI への頼み方は件数のまま）。
     // どちらで決めるかはこの端末だけに覚える（localStorage wk_chapBy・表示の好み）
     let by = 'count';
+    let descK = _chapDescKey();   // 説明は前回作ったときの設定から。覚えるのは作り始めたときだけ（v53.307）
     try { if (localStorage.getItem('wk_chapBy') === 'time' && dur > 0) by = 'time'; } catch (e) {}
     const byStyle = on => `flex:1;padding:7px 8px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid ${on ? 'var(--accent)' : 'var(--border,#444)'};background:${on ? 'var(--gold-soft)' : 'transparent'};color:var(--text,#eee)`;
     const evN = s => Math.round(dur / s);
@@ -6258,16 +6265,17 @@ function _chapGrainDialog(via, duration) {
       <div style="background:var(--surface,#222);border:1.5px solid var(--border,#444);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);
                   width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden">
         <div style="padding:12px 14px 8px;border-bottom:0.5px solid var(--border,#444)">
-          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">ブックマークの数</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text,#eee)">自動ブックマークの設定</div>
           <div id="vp-chap-grain-sub" style="font-size:10.5px;color:var(--text3,#999);margin-top:3px">${
             via === 'sub' ? `この動画の字幕から検出します${durLabel ? `（${durLabel}）` : ""}` : `AIが動画を視聴して検出します${durLabel ? `（${durLabel}）` : ""}`}</div>
         </div>
-        <div id="vp-chap-grain-by" style="padding:10px 14px 0;display:flex;gap:6px">
-          <button class="vp-chap-by" data-by="count" style="${byStyle(by === 'count')}">件数で決める</button>
-          <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
-        </div>
         <div id="vp-chap-grain-list" style="padding:10px 14px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
-          ${_chapDescPickHTML(_chapDescKey())}
+          ${_chapDescPickHTML(descK)}
+          <div style="font-size:12px;font-weight:700;color:var(--text,#eee);margin-top:6px">ブックマークの数</div>
+          <div id="vp-chap-grain-by" style="display:flex;gap:6px">
+            <button class="vp-chap-by" data-by="count" style="${byStyle(by === 'count')}">件数で決める</button>
+            <button class="vp-chap-by" data-by="time" style="${byStyle(by === 'time')}">時間で決める</button>
+          </div>
           <div id="vp-chap-pane-time" style="display:${by === 'time' ? 'flex' : 'none'};flex-direction:column;gap:7px">
           ${!dur ? `<div style="font-size:11.5px;color:var(--text3,#999);padding:8px 2px">この動画の長さが分からないので、時間では決められません。件数で決めてください。</div>` : `
           ${evOpts.map(o => `
@@ -6319,9 +6327,9 @@ function _chapGrainDialog(via, duration) {
     const fm = _flowEmbed(bg, () => onX());
     bg = fm.root;
 
-    const done = v => { fm.close(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const done = v => { if (v != null) _chapDescSet(descK); fm.close(); document.removeEventListener('keydown', onKey, true); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
-    _chapDescPickWire(bg, _chapDescSet);   // 選んだ分量はその場で覚える（件数を押すとそのまま作るため）
+    _chapDescPickWire(bg, k => { descK = k; });   // 件数を押したとき（作り始めるとき）に覚える
     bg.querySelectorAll('.vp-chap-grain-opt').forEach(b =>
       b.addEventListener('click', () => done(b.dataset.g)));
     // 自分で決める: 1〜100 の数字が入ったときだけ押せる。Enter でも作る
@@ -7073,7 +7081,8 @@ async function _subTranscriptOf(v, gdToken) {
 window.vpBmDescAuto = async function(id, preset) {
   const v = (window.videos || []).find(x => x.id === id);
   const isYt = !!_vYtId(v), isGd = !!(v && v.pt === 'gdrive');
-  const say = m => { window.toast?.(m, 7000); return { ok: false, error: m }; };
+  const silent = !!(preset && preset.silent);   // 一括（js/bulk.js）: お知らせ・帯を出さず、結果だけ返す（v53.311）
+  const say = m => { if (!silent) window.toast?.(m, 7000); return { ok: false, error: m }; };
   if (!v || (!isGd && !isYt)) return say('YouTube または Google Drive の動画のみ対応しています');
   if (_bmDescBusy) return say('ほかの動画の説明を作成中です。終わってから始めてください');
   if (!_getBookmarks(id).length) return say('ブックマークがありません。先に「自動ブックマーク」で作ってください');
@@ -7092,7 +7101,7 @@ window.vpBmDescAuto = async function(id, preset) {
   const want = snap.map(s => sel.all || !s.note.trim());
   if (!want.some(Boolean)) return say('説明を入れるブックマークがありません');
 
-  const J = window.wkAiJobs, start = Date.now();
+  const J = silent ? null : window.wkAiJobs, start = Date.now();
   _bmDescBusy = { id, start };
   J?.set('desc', { phase: 'run', head: '説明を作成中', label: CHAP_DESCS[desc].label, title: v.title || '', vid: id, start, go: '', onGo: null });
   try {
@@ -7138,23 +7147,24 @@ window.vpBmDescAuto = async function(id, preset) {
     }
     window.debounceSave?.();
     _refreshBmList(id);
-    const undo = () => {
+    const undo = quiet => {   // quiet＝一括の「元に戻す」がまとめて知らせる（戻した件数を返す）
       let n = 0;
       for (const x of done) if (String(x.bm.note || '') === x.text) { x.bm.note = x.prev; n++; }   // その後に手で直したものは戻さない
       if (n) { window.debounceSave?.(); _refreshBmList(id); }
-      window.toast?.(n ? `↩ ${n}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+      if (quiet !== true) window.toast?.(n ? `↩ ${n}件の説明を元に戻しました` : '元に戻せる説明はありませんでした');
+      return n;
     };
     const miss = want.filter(Boolean).length - done.length;
     J?.set('desc', { phase: 'done', head: `説明を${done.length}件入れました`, title: v.title || '',
       label: (miss ? `${miss}件は字幕から読み取れず、変えていません` : '') + (d.clipped || tr.clipped ? ' 字幕が長いため後半は読み取れていません' : ''),
-      go: '元に戻す', goOnly: true, onGo: undo, ttl: 90000 });
-    window.toast?.(`📝 ${done.length}件のブックマークに説明を入れました`);
-    return { ok: true, n: done.length, cost, undo };
+      go: '元に戻す', goOnly: true, onGo: () => undo(), ttl: 90000 });
+    if (!silent) window.toast?.(`📝 ${done.length}件のブックマークに説明を入れました`);
+    return { ok: true, n: done.length, miss, cost, undo };
   } catch (e) {
     _bmDescBusy = null;
     console.warn('[bmdesc] 失敗:', e);
     J?.set('desc', { phase: 'fail', head: '説明を作れませんでした', label: e?.message || String(e), title: v.title || '', go: '' });
-    return { ok: false, error: e?.message || String(e) };
+    return { ok: false, error: e?.message || String(e), noSub: !!e?.noSub };
   }
 };
 
@@ -10292,6 +10302,7 @@ window.vpOpusNoteSend = async function (id) {
     window.toastUndo(msgDone.replace(/。.*$/, '。'), () => window.open(OPUS_NOTE_URL, '_blank'), 'ページを開く');
     try { const t = document.getElementById('toast'); clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), touch ? 120000 : 30000); } catch (_) {}
   } else { window.open(OPUS_NOTE_URL, '_blank'); window.toast?.(msgDone, 7000); }
+  _opusMarkSent();
   return { ok: true, how, pack };
 };
 // ── 一括で送る（v53.299・オーナー「複数トラックを一括で解説できるように」「今と同じようにトラックごとに選べるように」・決定 2B「字幕の無い動画は先に字幕を作る」）──
@@ -10299,7 +10310,7 @@ window.vpOpusNoteSend = async function (id) {
 // 同じ依頼のファイル（OPUS_NOTE_FILE）に { kind, v:3, prompt, items:[…] } として1回だけ書く。範囲はページでトラックごとに選ぶ。
 // 字幕が無い動画は makeSub のとき、字幕の一括生成と同じ呼び方（vpGenSubtitle・対話なし・既存の字幕には触らない）で作ってから読む。
 // 【データ】書くのは依頼のファイル（と字幕を作ったときの字幕ファイル）だけ。動画・メモ・ブックマークには書かない。
-// テーマで解説ノート（v53.307・オーナー「トラック横断で1つの解説ノートを作る機能」「ユーザーが解説のテーマを作るから、それに沿った内容を」）:
+// テーマで解説ノート（v53.312・オーナー「トラック横断で1つの解説ノートを作る機能」「ユーザーが解説のテーマを作るから、それに沿った内容を」）:
 // o.theme のときは同じ1本ずつの中身（_opusPackOf）を、別の依頼のファイル（OPUS_THEME_FILE）に { kind:'waza-ainote-theme-request', v:1, prompt, items } で書く。
 // 頼み方の文は prompts/ainote-theme.txt（{{theme}} と {{videos}} を差し込む）。テーマはページで書く。ページは別のアーティファクト（OPUS_THEME_URL）
 const OPUS_THEME_FILE = 'WAZA_解説ノートテーマ依頼.json';
@@ -10350,6 +10361,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };
+  _opusMarkSent();
   return { ok: true, how, n: items.length, skipped, cost, made, url: TH ? OPUS_THEME_URL : OPUS_NOTE_URL };
 };
 // ── 解説ノート（Opus）の結果をメモに入れる（v53.266・オーナー決定 2026-12-12「WAZA に自動で入れるようにして」「解説、ではなくメモ」）──
@@ -10828,10 +10840,9 @@ window.vpOpusNoteImport = async function (id) {
     const H = { Authorization: `Bearer ${token}` };
     const jobs = [];
     // ① まだ入れていない結果のファイル
-    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime`, { headers: H });
-    if (!res.ok) { console.warn('[opusnote] Drive を読めませんでした', res.status); return { ok: false, error: 'Drive ' + res.status }; }
-    ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
+    const ls = await _opusListResults(H);
+    if (!ls.ok) { console.warn('[opusnote] Drive を読めませんでした', ls.status); _opusErr('解説ノート（Opus）の結果を読めませんでした', `Google ドライブの返事 ${ls.status}`); return { ok: false, error: 'Drive ' + ls.status }; }
+    ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
       .forEach(f => { if (!String(v.memo || '').includes(`data-opus="${f.id}"`)) jobs.push({ fid: f.id, name: f.name, old: false }); });
     // ② v53.266 の形で入っている解説（読みにくい形）。作ったときのままなら新しい形に置き換える
     olds.forEach(fid => jobs.push({ fid, old: true }));
@@ -10896,11 +10907,12 @@ window.vpOpusNoteImport = async function (id) {
       if (redone) window.toast?.(`📘 前の形で入っていた解説ノート（Opus）を新しい形に直しました（${redone}件）`, 6000);
     }
     if (kept) window.toast?.(`📘 手で直してある解説ノート（Opus）${kept}件は、前の形のまま残しました`, 8000);
-    if (failed) window.toast?.(`📘 解説ノート（Opus）の結果のファイルを${failed}件読めませんでした`, 8000);
+    if (failed) _opusErr(`解説ノート（Opus）の結果のファイルを${failed}件読めませんでした`, '');
+    _opusPendingSoon();
     // 写真は文字を入れた後で（終わるまで待たない）
     const shots = _opusShots(id, token).catch(e => console.warn('[opusnote] 写真:', e));
     return { ok: true, added, redone, kept, failed, shots };
-  } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  } catch (e) { console.warn('[opusnote] 取り込めませんでした', e); _opusErr('解説ノート（Opus）を取り込めませんでした', e?.message || String(e)); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusBusy.delete(id); }
 };
 // 取り込んだ結果のファイルに「取込済_」を付けるのは、動画（メモ）をクラウドに保存できたと分かってから（v53.306）。
@@ -10922,6 +10934,60 @@ async function _opusRenameAfterSave(list, H) {
 // 【データ】書くのは各動画の v.memo だけ。クラウドの動画を読み終えた後だけ動く（読む前の控えに足すと、届いた版で捨てられてファイルの名前だけ「取込済_」になる）。
 //   前の形（v53.266〜283）の解説の置き換え・写真は、その動画を開いたとき（vpOpusNoteImport）に今までどおり。
 //   直後の帯の「元に戻す」は、その後にメモが変わっていない動画だけ戻す。
+// 結果のファイルの一覧（v53.311）。前は「名前に WAZA_解説ノート結果_ を含む」を古い順に1ページ（100本／200本）だけ読んでいたので、
+// 取込済_ のファイルも数に入り、たまって100本を超えると新しく作った結果が一覧に入らず、取り込まれなかった
+// （2026-12-17・オーナー「また作った解説ノートが読まれてない」。ドライブに約129本・未取込の 1h-uE3… は古い順で約120番目）。
+// いまは取込済_ のファイルを検索で外し（取り込みの対象外なのは前と同じ）、続きのページも全部読む。読むだけ・ドライブに書かない。
+async function _opusListResults(H) {
+  const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and not name contains '取込済_' and trashed=false`);
+  const files = []; let tok = '';
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime` + (tok ? `&pageToken=${encodeURIComponent(tok)}` : ''), { headers: H });
+    if (!res.ok) return { ok: false, status: res.status, files };
+    const j = await res.json();
+    (j.files || []).forEach(f => files.push(f));
+    tok = j.nextPageToken || ''; if (!tok) break;
+  }
+  return { ok: true, files };
+}
+// ── 取り込めなかったとき・取り込み待ちを画面に出す（v53.310・2026-12-17 オーナー「二度と起こらないために」→ 決定「両方入れて」）──
+// 前は理由をコンソールにしか出さず、入らなかったことも分からなかった。どちらも左下の帯（wkAiJobs）に出す。読むだけ・ドライブにもメモにも書かない。
+//   opuserr  … 入らなかった理由（ドライブを読めない・ファイルを読めない・認証が無い）。✕ で消すまで出す
+//   opuswait … まだ取り込んでいない結果の件数（その動画がライブラリにあり、メモに入れた印が無いもの）。「取り込む」でもう一度試す。0件になれば消す
+// 「元に戻す」の帯が出ている間は出さない（帯が2つになると「元に戻す」が一覧の中に隠れるため）。消えてから出す（40秒まで待つ）
+async function _opusAfterUndo(fn) { for (let w = 0; w < 40 && _opusUndoUp(); w++) await _opusWait(1000); fn(); }
+function _opusErr(head, label) {
+  console.warn('[opusnote]', head, label || '');
+  _opusAfterUndo(() => window.wkAiJobs?.set('opuserr', { phase: 'fail', head, label: label || '', title: '', go: '' }));
+}
+// この端末で送った時刻（localStorage・この端末だけ・送ったときに書くだけ）。認証が無くて取り込めないとき、最近送っていれば理由を出す（送っていない端末では出さない）
+function _opusMarkSent() { try { localStorage.setItem('wk_opusSentAt', String(Date.now())); } catch (_) {} }
+function _opusNoTokenSay() {
+  if (!window._vpAiKit?.isOwner?.() || window.getDriveTokenIfAvailable?.()) return;
+  let at = 0; try { at = Number(localStorage.getItem('wk_opusSentAt')) || 0; } catch (_) {}
+  if (!at || Date.now() - at > 24 * 3600 * 1000) return;
+  _opusErr('Google ドライブの認証が切れているので、解説ノート（Opus）の結果を取り込めません', '動画を再生して「Googleで認証」を押すと取り込みます');
+}
+let _opusPendT = null;
+function _opusPendingSoon() { clearTimeout(_opusPendT); _opusPendT = setTimeout(() => { _opusPendingCheck().catch(e => console.warn('[opusnote] 取り込み待ちを数えられませんでした', e)); }, 2500); }
+async function _opusPendingCheck() {
+  if (!window._vpAiKit?.isOwner?.() || _opusAllBusy || _opusBusy.size) return;
+  const token = window.getDriveTokenIfAvailable?.(); if (!token) return;
+  const ls = await _opusListResults({ Authorization: `Bearer ${token}` }); if (!ls.ok) return;
+  const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
+  const wait = [];
+  ls.files.forEach(f => {
+    const name = String(f.name || ''); if (!name.startsWith(OPUS_RESULT_PREFIX)) return;
+    const v = byKey.get(name.slice(OPUS_RESULT_PREFIX.length).replace(/_\d+\.json$/, ''));
+    if (v && !String(v.memo || '').includes(`data-opus="${f.id}"`)) wait.push(v);
+  });
+  const J = window.wkAiJobs; if (!J) return;
+  if (!wait.length) { J.clear('opuswait'); return; }
+  const titles = [...new Set(wait.map(v => v.title || v.id))];
+  const retry = async () => { if (window.openVPanelId) await window.vpOpusNoteImport?.(window.openVPanelId); await window.vpOpusNoteImportAll?.(); };
+  _opusAfterUndo(() => J.set('opuswait', { phase: 'fail', head: `解説ノート（Opus）の取り込み待ち ${wait.length}件`, label: titles.slice(0, 2).join(' / ') + (titles.length > 2 ? ' ほか' : ''), title: '', go: '取り込む', goOnly: true, onGo: retry }));
+}
+window._opusPendingCheck = _opusPendingCheck;
 let _opusAllBusy = false;
 window.vpOpusNoteImportAll = async function () {
   if (_opusAllBusy || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
@@ -10930,11 +10996,10 @@ window.vpOpusNoteImportAll = async function () {
   _opusAllBusy = true;
   try {
     const H = { Authorization: `Bearer ${token}` };
-    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=200&orderBy=modifiedTime`, { headers: H });
-    if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
+    const ls = await _opusListResults(H);
+    if (!ls.ok) { _opusErr('解説ノート（Opus）の結果を読めませんでした', `Google ドライブの返事 ${ls.status}`); return { ok: false, error: 'Drive ' + ls.status }; }
     const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
-    const files = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
+    const files = ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
     let tplSha;
     const done = [], failed = [], renames = [];
     for (const f of files) {
@@ -10970,27 +11035,29 @@ window.vpOpusNoteImportAll = async function () {
       if (window.wkAiJobs) window.wkAiJobs.set('opus', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, undo: true, onGo: undo, ttl: 20000 });
       else window.toast?.('📘 ' + m, 6000);
     }
-    if (failed.length) window.toast?.(`📘 解説ノート（Opus）の結果のファイルを${failed.length}件読めませんでした`, 8000);
+    if (failed.length) _opusErr(`解説ノート（Opus）の結果のファイルを${failed.length}件読めませんでした`, failed.slice(0, 3).join(' / '));
+    _opusPendingSoon();
     return { ok: true, added: done.length, failed: failed.length };
-  } catch (e) { console.warn('[opusnote] まとめて取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
+  } catch (e) { console.warn('[opusnote] まとめて取り込めませんでした', e); _opusErr('解説ノート（Opus）を取り込めませんでした', e?.message || String(e)); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusAllBusy = false; }
 };
 // ページから WAZA に戻ってきたとき（別のタブ・アプリから）に、開いている動画の分を取り込む（開いていない動画の分も v53.299）
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
+  _opusNoTokenSay();
   if (window.openVPanelId) window.vpOpusNoteImport?.(window.openVPanelId);
   setTimeout(() => window.vpOpusNoteImportAll?.(), 1500);
   setTimeout(() => window.vpOpusThemeImportAll?.(), 2500);
 });
 // 起動したときにも1回（クラウドの動画を読み終えるまで待つ・2分まで）
-{ let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); return; }
+{ let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); _opusNoTokenSay(); return; }
     if (!window._vpAiKit?.isOwner?.() || (window._wkVideosReady && !window._wkVideosReady()) || !window.getDriveTokenIfAvailable?.()) return;
     clearInterval(t); window.vpOpusNoteImportAll?.(); }, 5000); }
 { let n = 0; const t = setInterval(() => { n++; if (n > 24) { clearInterval(t); return; }
     if (!window._vpAiKit?.isOwner?.() || !window._wkNotesReady?.() || !window.getDriveTokenIfAvailable?.()) return;
     clearInterval(t); window.vpOpusThemeImportAll?.(); }, 5000); }
 
-// ── テーマで解説ノート（v53.307）の結果を Notes に新しいノートとして入れる ──
+// ── テーマで解説ノート（v53.312）の結果を Notes に新しいノートとして入れる ──
 // ページ（OPUS_THEME_URL）は作ったノートを「WAZA_解説ノートテーマ結果_<時刻>.json」としてマイドライブ直下に書く。
 // WAZA は起動したとき・画面に戻ったときに探し、1ファイルにつき Notes に新しいノートを1つ足す（フォルダなし・ブロック type:'opus' が1つ）。
 // 【データ】書くのは Notes に足す新しいノート1つだけ（今あるノート・動画・メモには触らない）。
@@ -11010,10 +11077,15 @@ window.vpOpusThemeImportAll = async function () {
   _opusThemeBusy = true;
   try {
     const H = { Authorization: `Bearer ${token}` };
-    const q = encodeURIComponent(`name contains '${OPUS_THEME_PREFIX}' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime`, { headers: H });
-    if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
-    const files = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_THEME_PREFIX));
+    // 「取込済_」は検索で外し、100件を超えたら続きのページも読む（v53.309 の解説ノート（Opus）の取り込みと同じ）
+    const q = encodeURIComponent(`name contains '${OPUS_THEME_PREFIX}' and not name contains '取込済_' and trashed=false`);
+    let all = [], tok = '';
+    for (let pg = 0; pg < 20; pg++) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime` + (tok ? `&pageToken=${encodeURIComponent(tok)}` : ''), { headers: H });
+      if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
+      const d = await res.json(); all = all.concat(d.files || []); tok = d.nextPageToken || ''; if (!tok) break;
+    }
+    const files = all.filter(f => String(f.name || '').startsWith(OPUS_THEME_PREFIX));
     const added = [], renames = []; let failed = 0;
     for (const f of files) {
       if (_opusThemeHas(f.id)) continue;   // 入れてある（保存の後で名前を変えられなかった分）

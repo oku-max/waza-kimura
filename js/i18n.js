@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    '🧩 テーマで解説ノート（複数トラック）':'🧩 Theme study note (multiple tracks)',
+    '🧩 テーマで解説ノート（複数トラック）':'🧩 Theme study note (multiple tracks)', 'テーマで解説ノート':'Theme study note', '自動ブックマーク・解説ノート（Opus）・テーマで解説ノート':'Auto bookmarks / Study notes (Opus) / Theme study note',
     '選んだ動画の字幕・ブックマーク・仕切りを、テーマで解説ノートのページへまとめて送ります。ページでテーマを書き、トラックごとに範囲を選ぶと、全部をまたいだ1つのノートができます。':'Sends the subtitles, bookmarks and dividers of the selected videos to the Theme study note page. Write a theme there and choose ranges per track to make one note across all of them.',
     'Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できたノートは Notes に新しいノートとして入ります（今あるノート・メモには触りません）。':'For Drive videos, the instructor\'s top/bottom position is read from the video (small cost). The finished note is added to Notes as a new note (existing notes and memos are not touched).',
     'ページでテーマを書き、動画ごとに範囲を選んで「ノートを作る」を押してください。':'On the page, write a theme, choose ranges per video and press "Create note".',
@@ -229,7 +229,7 @@
     'この範囲に字幕がありません': 'No subtitles in this range',
     '字幕を音で聞き直す':'Re-check subtitles by audio','動画の音を聞いて、字幕の聞き間違いを探します。':'Listens to the video and finds misheard words in the subtitles.','試し: 見つけた直しを別のファイルに残すだけで、字幕は変えません。':'Trial: the fixes are saved to a separate file. The subtitles are not changed.','字幕を音で聞き直しています':'Re-checking subtitles by audio','数分かかります':'Takes a few minutes','字幕は変えていません':'The subtitles were not changed','聞き直せませんでした':'Could not re-check','字幕の聞き直し':'Subtitle re-check','いま別の動画の字幕を聞き直しています':'Another video is being re-checked','Google Drive の動画で使えます':'Works for Google Drive videos','ログインと Drive の認証が必要です':'Sign-in and Drive authorization are needed','字幕が見つかりませんでした':'No subtitles found','字幕の形を読めませんでした':'Could not read the subtitle format','保存先のフォルダを取得できませんでした':'Could not get the save folder',   // 字幕を音で聞き直す（試し・2026-12-10）
     // ブックマークの説明・説明の分量（v53.199）
-    '説明の分量':'Description length','ブックマークごとに入る説明の長さ':'How long the description on each bookmark is','短く':'Short','ふつう':'Medium','くわしく':'Detailed','説明は入れません（ブックマークの名前だけ）':'No description (bookmark names only)',
+    '説明の分量':'Description length','ブックマークごとに入る説明の長さ':'How long the description on each bookmark is','短く':'Short','ふつう':'Medium','くわしく':'Detailed','説明は入れません（ブックマークの名前だけ）':'No description (bookmark names only)','📝 ブックマークの説明を一括で入れる':'📝 Add bookmark descriptions in bulk','📝 ブックマークの説明を作成中':'📝 Writing bookmark descriptions','ブックマークがある YouTube・Google Drive の動画が選択されていません':'No YouTube or Google Drive videos with bookmarks are selected','ブックマークの説明の一括作成が終わりました':'Bulk bookmark descriptions finished','ブックマークの説明の一括作成を中止しました':'Bulk bookmark descriptions stopped','ブックマークの説明を一括作成中':'Writing bookmark descriptions in bulk','字幕から、各ブックマークで語られていることを説明に入れます。字幕の無い動画は飛ばします。':'Writes what is said in each bookmark into its description, from the subtitles. Videos without subtitles are skipped.','説明を入れた動画:':'Videos described:','つけない':'None','つける':'Add','つけるときは長さを選びます':'Choose the length if you add them','説明はつけません（ブックマークの名前だけ）':'No description (bookmark names only)','自動ブックマークの設定':'Auto bookmark settings',
     '遠い側の襟を取り、相手を自分の方へ引き寄せてサイドに入る。':'Take the far collar, pull the opponent toward you and move to side control.',
     '遠い側の襟を取ると相手の体の片側を固定でき、亀になって逃げられなくなる。肘を固定して頭を相手の腰の向こうへ入れ、自分が回り込むのではなく相手を引き寄せてサイドに入る。':'Taking the far collar pins one side of the opponent\'s body so they cannot turtle away. Lock your elbow, put your head past their hip, and pull them in to reach side control instead of circling around.',
     '遠い側の襟で相手の片側を固定し、引き寄せてサイドに入る。\n・先にパンツかベルトで腰を押さえる\n・襟を取ったら肘を固定し、頭を相手の腰の向こう側へ入れる\n・自分が回り込まず、相手を自分の方へ引き寄せる\n・襟を取っただけで肩を回すと、下の脚が戻ってきて正対される':'Pin one side with the far collar and pull them in to reach side control.\n・Hold the hip first with the pants or belt\n・After taking the collar, lock your elbow and put your head past their hip\n・Do not circle around; pull the opponent toward you\n・If you turn the shoulder with only the collar, the bottom leg comes back and they square up',
@@ -247,6 +247,7 @@
     '字幕を作れませんでした（書き起こしサービスが使えません）':'Could not create subtitles (the transcription service is unavailable)','この機能はオーナーだけです':'This feature is for the owner only','解説ノート（Opus）のページへ送りました。ページで「WAZA から読み込む」を押してください':'Sent to the Study notes (Opus) page. Press “Load from WAZA” on that page','字幕をコピーしました。解説ノート（Opus）のページの「貼り付ける」に貼ってください':'Subtitles copied. Paste them into the Study notes (Opus) page','送れませんでした（Drive にもクリップボードにも書けませんでした）':'Could not send (could not write to Drive or the clipboard)','字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください':'No subtitles. Create them with “Subtitles” under AI first',   // 解説ノート（Opus）へ送る（v53.265）
     'メモに入力中なので入れませんでした':'Not added because you are typing in the memo','メモに入力中なので戻せませんでした':'Not undone because you are typing in the memo','📷 この場面をサムネにする':'📷 Use this frame as the photo',    'その後にメモが変わったので、元に戻せません（今のメモのままです）':'The memo has changed since then, so it cannot be undone (the memo is unchanged)','解説ノート（Opus）を入れる前のメモに戻しました':'Restored the memo to before the Study notes (Opus) were added','頼み方の文（prompts/ainote-opus.txt）を読めませんでした。再読み込みしてからもう一度押してください':'Could not read the prompt (prompts/ainote-opus.txt). Reload and press again',   // 解説ノート（Opus）の今の形（2026-12-12）
     '📘 解説ノート（Opus）を新しい形に直すには、Google ドライブの認証が要ります（動画を一度再生すると出る「Googleで認証」から）':'📘 Google Drive sign-in is needed to update Study notes (Opus) (use "Sign in with Google" shown when playing a video)',
+  '解説ノート（Opus）の結果を読めませんでした':'Could not read the Study notes (Opus) results','解説ノート（Opus）を取り込めませんでした':'Could not import the Study notes (Opus)','Google ドライブの認証が切れているので、解説ノート（Opus）の結果を取り込めません':'Google Drive sign-in has expired, so the Study notes (Opus) results cannot be imported','動画を再生して「Googleで認証」を押すと取り込みます':'Play a video and press "Sign in with Google" to import them','解説ノート（Opus）の取り込み待ち':'Study notes (Opus) waiting to import',
   '解説ノート（Opus）の写真を選んでいます':'Picking photos for the Study notes (Opus)','解説ノート（Opus）の写真を入れられませんでした':'Could not add photos to the Study notes (Opus)','解説ノート（Opus）の写真':'Study notes (Opus) photos',
   '写真を選ぶ部品が読み込めていません（再読み込みしてください）':'The photo tool did not load (please reload)','動画を読み込めなかったので、写真を入れられませんでした（次に開いたときにもう一度試します）':'Could not load the video, so no photos were added (will retry next time)','スナップショットの保存先が使えないので、写真を入れられませんでした':'Snapshot storage is unavailable, so no photos were added','メモの入力が終わったら（メモの外を押したら）入れます':'Will add them once you finish typing in the memo',
   '📘 解説ノート（Opus）の写真: 写真を選ぶ部品が読み込めていません（再読み込みしてください）':'📘 Study notes (Opus) photos: the photo tool did not load (please reload)',
@@ -2314,6 +2315,8 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    ': Google Drive の動画だけ（#本は対象外）':': Google Drive videos only (# excluded)', ': YouTube・Google Drive の動画だけ（#本は対象外）':': YouTube / Google Drive videos only (# excluded)', ': ブックマークの無い動画は対象外（#本）':': videos without bookmarks are excluded (#)', 'AI（選んだ#本）':'AI (# selected)', '（ブックマークの無い動画など #本を除外）':'(# excluded, e.g. no bookmarks)', '説明が空のブックマークが無いので飛ばした: #本':'Skipped, no empty descriptions: #', '（説明 #件）':'(# descriptions)',
+    'Google ドライブの返事 #':'Google Drive replied #','解説ノート（Opus）の結果のファイルを#件読めませんでした':'Could not read # Study notes (Opus) result file(s)','解説ノート（Opus）の取り込み待ち #件':'# Study notes (Opus) waiting to import',
     '🧩 テーマで解説ノート（複数トラック）（#本）':'🧩 Theme study note (multiple tracks) (#)',
     'テーマの解説ノートを#つ Notes に入れました':'Added # theme study notes to Notes',
     '🧩 テーマの解説ノートの結果のファイルを#件読めませんでした':'🧩 Could not read # theme study note result files',
@@ -2678,7 +2681,7 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
-    // テーマで解説ノート（v53.307）: Notes に入れた（名前はユーザーのデータなので訳さない）
+    // テーマで解説ノート（v53.312）: Notes に入れた（名前はユーザーのデータなので訳さない）
     [/^(🧩 )?テーマの解説ノート「([\s\S]+)」を Notes に入れました$/, (m, a, n) => `${a || ''}Added the theme study note "${n}" to Notes`],
     // 解説ノート（Opus）の今の形（2026-12-12）: メモの最後に入れた・入れ替えた
     [/^(📘 )?(前に入れた解説ノート（Opus）を新しいものに入れ替えました|解説ノート（Opus）を範囲の順の位置に入れました|解説ノート（Opus）をメモの最後に入れました)(?:（手で直してあった前の解説ノート(\d+)件はそのまま残しています）)?$/, (m, e, w, n) => (e || '') + (w.startsWith('前に') ? 'Replaced the earlier Study notes (Opus) with the new one' : w.includes('範囲の順') ? 'Inserted the Study notes (Opus) in range order' : 'Added the Study notes (Opus) to the end of the memo') + (n ? ` (${n} earlier note(s) you had edited by hand were kept)` : '')],

@@ -14,7 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const ORDER = ['sub', 'chap', 'desc', 'note', 'bulk', 'opus', 'opusph'];   // opusph＝解説ノート（Opus）の写真（v53.295）   // opus＝解説ノート（Opus）へ送る（スマホ・2026-12-13）   // note＝解説ノート（v53.200・js/vp-ainote.js）   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
+  const ORDER = ['sub', 'chap', 'desc', 'note', 'bulk', 'opus', 'opusph', 'opuserr', 'opuswait'];   // opuserr・opuswait＝解説ノート（Opus）の取り込めなかった理由・取り込み待ち（v53.310）   // opusph＝解説ノート（Opus）の写真（v53.295）   // opus＝解説ノート（Opus）へ送る（スマホ・2026-12-13）   // note＝解説ノート（v53.200・js/vp-ainote.js）   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
 
   // ── 作成中の帯（1本） ──
   // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock }
@@ -96,7 +96,7 @@
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
   }
-  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', bulk: '一括作成', opus: '解説ノート（Opus）', opusph: '解説ノート（Opus）の写真' };
+  const NAME = { sub: '字幕生成', chap: '自動ブックマーク', desc: 'ブックマークの説明', note: '解説ノート', bulk: '一括作成', opus: '解説ノート（Opus）', opusph: '解説ノート（Opus）の写真', opuserr: '解説ノート（Opus）', opuswait: '解説ノート（Opus）の取り込み待ち' };
   function set(kind, o) {
     jobs[kind] = Object.assign({ name: NAME[kind], dock: true }, jobs[kind] && jobs[kind].phase === o.phase ? jobs[kind] : {}, o);
     clearTimeout(jobs[kind]._t);
