@@ -83,8 +83,8 @@ if (process.env.SHOT) { await pg.locator('#bulk-vpanel-body .vpd-g-ai').scrollIn
 const p1 = await pg.evaluate(() => { const g = document.querySelector('#bulk-vpanel-body .vpd-g-ai');
   return { head: g.querySelector('.vpd-gh').textContent, tiles: [...g.querySelectorAll('.vpd-tile')].map(b => ({ k: b.dataset.k, nm: b.querySelector('.vpd-nm').textContent, st: b.querySelector('.vpd-st').textContent, dis: b.disabled, ic: !!b.querySelector('.vpd-ic svg') })),
     notes: g.querySelector('.vpd-bulk-notes')?.textContent || '', oldBtns: [...document.querySelectorAll('#bulk-vpanel-body button')].filter(b => /一括/.test(b.textContent)).length }; });
-ck('① 見出し「AI（選んだ5本）」・タイルは 字幕生成／自動ブックマーク／ブックマークの説明／解説ノート（Opus）の順・アイコンつき', p1.head === 'AI（選んだ5本）' && p1.tiles.map(t => t.nm).join('|') === '字幕生成|自動ブックマーク|ブックマークの説明|解説ノート（Opus）' && p1.tiles.every(t => t.ic), p1);
-ck('① 名前の下に対象の本数（Drive 0・YouTube/Drive 4・ブックマークあり 3）・0本は押せない', p1.tiles.map(t => t.st).join('|') === '0本|4本|3本|4本' && p1.tiles[0].dis && !p1.tiles[2].dis, p1.tiles);
+ck('① 見出し「AI（選んだ5本）」・タイルは 字幕生成／自動ブックマーク／ブックマークの説明／解説ノート（Opus）／テーマで解説ノート（v53.312）の順・アイコンつき', p1.head === 'AI（選んだ5本）' && p1.tiles.map(t => t.nm).join('|') === '字幕生成|自動ブックマーク|ブックマークの説明|解説ノート（Opus）|テーマで解説ノート' && p1.tiles.every(t => t.ic), p1);
+ck('① 名前の下に対象の本数（Drive 0・YouTube/Drive 4・ブックマークあり 3）・0本は押せない', p1.tiles.map(t => t.st).join('|') === '0本|4本|3本|4本|4本' && p1.tiles[0].dis && !p1.tiles[2].dis, p1.tiles);
 ck('① 対象外の理由を下に一言', /字幕生成: Google Drive の動画だけ（5本は対象外）/.test(p1.notes) && /ブックマークの無い動画は対象外（1本）/.test(p1.notes), p1.notes);
 ck('① 前の縦のボタン（「〜を一括…」）は無い', p1.oldBtns === 0, p1.oldBtns);
 await pg.evaluate(() => { window.__me = { uid: 'u2', email: 'other@example.com', getIdToken: async () => 't' }; });

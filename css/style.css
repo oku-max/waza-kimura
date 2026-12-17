@@ -1975,6 +1975,15 @@ body.bulk-mode #org-table-wrap { margin-top: 0; }
 .op-note .op-tblw{margin:8px 0;overflow-x:auto}
 .op-note .op-unk td:first-child{white-space:nowrap}
 .op-note .op-ft{font-size:.75em;color:var(--text3);margin-top:12px;line-height:1.6}
+/* テーマで解説ノート（v53.312・Notes の type:'opus' のブロック）。札は動画パネルのメモの札と同じ見た目＋動画の番号 */
+.op-note.op-theme a.op-chip{display:inline-flex;align-items:center;gap:5px;white-space:normal;text-align:left;min-height:32px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);font-size:.88em;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;text-decoration:none}
+.op-note.op-theme a.op-chip::before{content:"";flex:none;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+.op-note.op-theme a.op-chip>b:first-child{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;border-radius:50%;background:var(--blue);color:var(--surface);font-size:.85em}
+.op-note.op-theme a.op-chip span{font-weight:400;color:var(--text)}
+.op-note.op-theme a.op-chip:hover{background:var(--blue-soft)}
+.op-note.op-theme .op-ngl a.op-chip{min-height:26px;padding:1px 10px}
+.op-note.op-theme .op-who b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border-radius:50%;background:var(--blue);color:var(--surface);font-size:.8em;margin-right:4px}
+.op-note.op-theme a.op-trk{color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* 開閉の ▾（js/vp-memo-sum-ui.js の opFold。要約の見出しの ▾ と同じ見た目） */
 .vp-memo-sumui .op-note>.op-h1,.vp-memo-sumui .op-note>.op-sec>.op-h2{position:relative;padding-left:28px}
 .vp-memo-sumui .op-note>.op-h1::before,.vp-memo-sumui .op-note>.op-sec>.op-h2::before{content:'▾';position:absolute;left:0;top:.15em;width:20px;height:20px;box-sizing:border-box;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text2);font-size:11px;font-weight:400;line-height:18px;text-align:center;cursor:pointer;user-select:none}

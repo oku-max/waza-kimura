@@ -113,11 +113,11 @@ export function buildBulkDrawerHTML() {
   // まとめて編集の AI（v53.311・オーナー決定 mock-bulk-ai.html の右「⚙ の引き出しの AI と同じ形」）:
   // 同じタイル（.vpd-tile）・同じアイコン・同じ名前の折り方。名前の下に対象の本数、対象外がある理由は下に一言。
   // 押すと今までの設定の窓が開く（onclick も中身も今までのボタンと同じ）。
-  const _aiTile = (k, fn, n, nm) => `<button onclick="${fn}()" ${n ? '' : 'disabled'} class="vpd-tile${n ? '' : ' off'}" data-k="${k}">
-      <span class="vpd-ic">${window.wkVpdIcon?.(k) || ''}</span><span class="vpd-nm">${window.wkVpdName ? window.wkVpdName(nm) : nm}</span><span class="vpd-st">${n}本</span></button>`;
+  const _aiTile = (k, fn, n, nm, ic) => `<button onclick="${fn}()" ${n ? '' : 'disabled'} class="vpd-tile${n ? '' : ' off'}" data-k="${k}">
+      <span class="vpd-ic">${window.wkVpdIcon?.(ic || k) || ''}</span><span class="vpd-nm">${window.wkVpdName ? window.wkVpdName(nm) : nm}</span><span class="vpd-st">${n}本</span></button>`;
   const _aiOut = [];
   if (_gdCount < selVids.length) _aiOut.push(`<b>字幕生成</b>: Google Drive の動画だけ（${selVids.length - _gdCount}本は対象外）`);
-  if (_chapCount < selVids.length) _aiOut.push(`<b>自動ブックマーク・解説ノート（Opus）</b>: YouTube・Google Drive の動画だけ（${selVids.length - _chapCount}本は対象外）`);
+  if (_chapCount < selVids.length) _aiOut.push(`<b>自動ブックマーク・解説ノート（Opus）・テーマで解説ノート</b>: YouTube・Google Drive の動画だけ（${selVids.length - _chapCount}本は対象外）`);
   if (_descCount < _chapCount) _aiOut.push(`<b>ブックマークの説明</b>: ブックマークの無い動画は対象外（${_chapCount - _descCount}本）`);
   const _aiBulkSec = _owner ? `<div class="fsec vpd-g vpd-g-ai" style="padding-top:6px">
       <div class="vpd-gh">AI（選んだ${selVids.length}本）</div>
@@ -126,6 +126,7 @@ export function buildBulkDrawerHTML() {
         ${_aiTile('chap', 'bulkChapRun', _chapCount, '自動ブックマーク')}
         ${_aiTile('desc', 'bulkDescRun', _descCount, 'ブックマークの説明')}
         ${_aiTile('opus', 'bulkOpusRun', _chapCount, '解説ノート（Opus）')}
+        ${_aiTile('theme', 'bulkOpusThemeRun', _chapCount, 'テーマで解説ノート', 'opus')}
       </div>
       ${_aiOut.length ? `<div class="vpd-bulk-notes" style="font-size:11px;line-height:1.6;color:var(--text3);margin-top:6px">${_aiOut.join('<br>')}</div>` : ''}
     </div>` : '';
@@ -1493,8 +1494,12 @@ window._bulkDescStart = async function () {
 // 範囲はページでトラックごとに選ぶ（オーナー「今と同じようにトラックごとに選べるように」）。
 // 字幕が無い動画は先に字幕を作る（オーナー決定 2B。飛ばすことも選べる）。できた解説は、開いていない動画にもメモの最後に入る（3B）。
 // 【データ】ここで書くのは依頼のファイルと、作った字幕だけ。動画・メモには書かない
-export function bulkOpusRun() {
+// テーマで解説ノート（v53.312・オーナー「トラック横断で1つの解説ノートを作る」）: theme=true のとき。送り方は同じで、
+// 依頼のファイルとページが別（テーマはページで書く）。できたノートは Notes に新しいノートとして入る
+let _bulkOpusTheme = false;
+export function bulkOpusRun(theme) {
   if (_bulkAiBusy()) return;
+  _bulkOpusTheme = theme === true;
   const all = _bulkSelVids(), cands = _bulkChapEligible(all);
   if (!cands.length) { window.toast?.('YouTube または Google Drive の動画が選択されていません'); return; }
   if (!window._firebaseCurrentUser?.()) { window.toast?.('ログインが必要です'); return; }
@@ -1506,11 +1511,15 @@ export function bulkOpusRun() {
   const ttl = 'font-size:11.5px;font-weight:700;margin-bottom:5px';
   const skipped = all.length - cands.length;
   _bulkAiOverlay(`
-    <div style="font-size:14px;font-weight:800;margin-bottom:4px">📘 解説ノート（Opus）へ一括で送る</div>
+    ${_bulkOpusTheme ? `<div style="font-size:14px;font-weight:800;margin-bottom:4px">🧩 テーマで解説ノート（複数トラック）</div>
+    <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">
+      選んだ動画の字幕・ブックマーク・仕切りを、テーマで解説ノートのページへまとめて送ります。ページでテーマを書き、トラックごとに範囲を選ぶと、全部をまたいだ1つのノートができます。<br>
+      Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できたノートは Notes に新しいノートとして入ります（今あるノート・メモには触りません）。
+    </div>` : `<div style="font-size:14px;font-weight:800;margin-bottom:4px">📘 解説ノート（Opus）へ一括で送る</div>
     <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-bottom:10px">
       選んだ動画の字幕・ブックマーク・仕切りを、解説ノート（Opus）のページへまとめて送ります。範囲はページでトラックごとに選びます。<br>
       Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できた解説は、その動画のメモの最後に入ります（今のメモは消しません）。
-    </div>
+    </div>`}
     <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
       <div>対象: <b>${cands.length}本</b>${skipped ? `<span style="color:var(--text3)">（対象外 ${skipped}本を除外）</span>` : ''}</div>
     </div>
@@ -1552,7 +1561,7 @@ window._bulkOpusStart = async function () {
   let done = 0;
   const paint = (cur, what) => {
     _bulkAiOverlay(`
-      <div style="font-size:14px;font-weight:800;margin-bottom:8px">📘 解説ノート（Opus）へ送る準備中</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">${_bulkOpusTheme ? '🧩 テーマで解説ノート' : '📘 解説ノート（Opus）'}へ送る準備中</div>
       <div style="font-size:12px;margin-bottom:6px"><b>${done}</b> / ${targets.length} 本</div>
       <div style="height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-bottom:10px">
         <div style="height:100%;width:${Math.round(done / targets.length * 100)}%;background:var(--accent);transition:width .3s"></div>
@@ -1563,12 +1572,12 @@ window._bulkOpusStart = async function () {
         <button onclick="_bulkAiCancel()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
           background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
       </div>`);
-    _bulkAiChip({ phase: 'run', head: '解説ノート（Opus）へ送る準備中', label: `${done} / ${targets.length} 本`, title: cur || '', start: t0, go: '開く' });
+    _bulkAiChip({ phase: 'run', head: (_bulkOpusTheme ? 'テーマで解説ノート' : '解説ノート（Opus）') + 'へ送る準備中', label: `${done} / ${targets.length} 本`, title: cur || '', start: t0, go: '開く' });
   };
   paint('', '');
   let r;
   try {
-    r = await window.vpOpusNoteSendBulk?.(targets.map(v => v.id), { makeSub, subLang, srcLang, aborted: () => _bulkAiAbort,
+    r = await window.vpOpusNoteSendBulk?.(targets.map(v => v.id), { theme: _bulkOpusTheme, makeSub, subLang, srcLang, aborted: () => _bulkAiAbort,
       onStep: (i, name, what) => { done = i; paint(name, what); } });
   } catch (e) { r = { ok: false, error: e?.message || String(e) }; }
   finally { _bulkAiRunning = false; window.wkAiBusyEnd?.(); }
@@ -1583,7 +1592,7 @@ window._bulkOpusStart = async function () {
       ${sk.length ? `<div>送らなかった動画: ${sk.length}本</div>` : ''}
       ${r.cost ? `<div>実測コスト（字幕）: <b>${_bulkAiFmtUsd(r.cost)}</b></div>` : ''}
       ${r.ok && r.how === 'clip' ? '<div style="color:var(--text3)">ページの「ほかの読み込み方」に貼ってください。</div>' : ''}
-      ${r.ok ? '<div style="color:var(--text3)">ページで動画ごとに範囲を選んで「解説を作る」を押してください。</div>' : ''}
+      ${r.ok ? (_bulkOpusTheme ? '<div style="color:var(--text3)">ページでテーマを書き、動画ごとに範囲を選んで「ノートを作る」を押してください。</div>' : '<div style="color:var(--text3)">ページで動画ごとに範囲を選んで「解説を作る」を押してください。</div>') : ''}
     </div>
     ${sk.length ? `<div style="margin-top:10px">
       <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">送らなかった動画</div>
@@ -1596,6 +1605,8 @@ window._bulkOpusStart = async function () {
       ${r.ok ? `<button id="bulk-opus-open" onclick="window.open('${url}', '_blank')" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
         background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">ページを開く</button>` : ''}
     </div>`);
-  _bulkAiChip({ phase: r.ok ? 'done' : 'fail', head: r.ok ? '解説ノート（Opus）へ送りました' : '解説ノート（Opus）へ送れませんでした', label: r.ok ? `${r.n}本` : '', title: '', start: 0, go: '結果を見る' });
+  _bulkAiChip({ phase: r.ok ? 'done' : 'fail', head: (_bulkOpusTheme ? 'テーマで解説ノート' : '解説ノート（Opus）') + (r.ok ? 'へ送りました' : 'へ送れませんでした'), label: r.ok ? `${r.n}本` : '', title: '', start: 0, go: '結果を見る' });
 };
 window.bulkOpusRun = bulkOpusRun;
+// テーマで解説ノート（v53.312）のタイル。送り方は一括の解説ノート（Opus）と同じで、依頼のファイルとページが別
+window.bulkOpusThemeRun = () => bulkOpusRun(true);

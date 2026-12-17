@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>テーマで解説ノート（Opus）</title>
+<meta name="claude:search" content="WAZA KIMURA のまとめて編集から送った複数の柔術の教則動画を、自分で決めたテーマに沿って Claude Opus で1つの解説ノートにする自分用のページ。できたノートは WAZA の Notes に新しいノートとして入る。">
+<style>
+:root{color-scheme:light dark;
+--red:light-dark(#c0392b,#ff8080);--red-soft:light-dark(#fdecea,#3a2020);--bg:light-dark(#f6f6f4,#1c1c1e);--surface:light-dark(#fff,#2c2c2e);--surface2:light-dark(#f1f1ef,#38383a);
+--accent:light-dark(#111,#e5c47a);--on-accent:light-dark(#fff,#1a1a1a);--gold:light-dark(#7a6200,#e5c47a);--gold-soft:light-dark(#fdf8e8,#2e2a1e);
+--text:light-dark(#111,#e5e5e7);--text2:light-dark(#555,#ababab);--text3:light-dark(#70706c,#9a9aa0);--border:light-dark(#e0e0dc,#48484a);
+--green:light-dark(#2d6a4f,#6bc490);--blue:light-dark(#1a3a5c,#7ab8e0);--blue-soft:light-dark(#edf2f8,#1e2530);--sel-bg:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.05))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 'DM Sans',"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:14px 12px 80px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;overflow:hidden}
+.hd{padding:12px 14px 8px;border-bottom:.5px solid var(--border);display:flex;flex-direction:column;gap:2px}
+.hd b{font-size:15px}.hd small{font-size:11px;color:var(--text3)}
+.sc{padding:10px 14px;display:flex;flex-direction:column;gap:7px}
+.lb{font-size:11px;font-weight:800;color:var(--text3);letter-spacing:.04em;margin-top:2px}
+.vid{display:flex;flex-direction:column;gap:2px}
+.vid b{font-size:14px;line-height:1.4}.vid small{font-size:11px;color:var(--text3)}
+.msg{font-size:12px;color:var(--text2);margin:0}.msg.err{color:var(--red)}.msg.good{color:var(--green)}
+.seg{display:flex;gap:5px;flex-wrap:wrap}
+.seg button{flex:1;border:1.5px solid var(--border);background:transparent;color:var(--text2);border-radius:8px;padding:8px 4px;font-size:12.5px;min-height:38px}
+.seg button.on{border-color:var(--accent);background:var(--sel-bg);color:var(--text);font-weight:700}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.tools small{font-size:10.5px;color:var(--text3)}
+.list{border:1px solid var(--border);border-radius:9px;overflow:hidden;max-height:min(52vh,460px);overflow-y:auto}
+.r{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:.5px solid var(--border);cursor:pointer;font-size:13px;min-height:40px}
+.r:last-child{border-bottom:none}.r.on{background:var(--sel-bg)}
+.mall{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.mall small{font-size:11.5px;color:var(--text3)}.mall div{display:flex;flex-wrap:wrap;gap:6px}
+.mtab{width:100%;border-collapse:collapse}.mtab td{padding:9px 8px;border-bottom:.5px solid var(--border);vertical-align:top;font-size:13px}.mtab tr:last-child td{border-bottom:none}
+.mtab td.mn{width:1.8em;color:var(--text3);font-family:ui-monospace,monospace;font-size:11px;padding-right:0}.mt-t{font-weight:600}.mt-d{color:var(--text3);font-size:11.5px}
+.mt-seg{margin-top:6px}.mt-seg button{flex:none;white-space:nowrap;padding:5px 10px;min-height:32px;font-size:12px}.mchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.mchips button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;color:var(--text2);cursor:pointer}
+.mchips button.on{border-color:var(--accent);color:var(--text);font-weight:700}
+.mtime{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12.5px}.mtime input{width:5.5em;padding:5px;border:1.5px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;text-align:center}
+.mt-s{font-size:11.5px;color:var(--text2);margin-top:5px}.mt-s.no{color:var(--red)}
+.trk-hd{margin:0;font-size:12.5px;color:var(--text2)}.trk-hd b{color:var(--text)}.r.trk.on{box-shadow:inset 3px 0 0 var(--accent)}.r.trk i{font-style:normal;font-size:11px;white-space:nowrap}.trk-ed{color:var(--accent)!important;font-weight:700}.trk-ch{color:var(--text3)!important;border:1px solid var(--border);border-radius:6px;padding:3px 7px}.trk-busy{opacity:.6;pointer-events:none}
+.r input{accent-color:var(--accent);flex-shrink:0;width:17px;height:17px}
+.r em{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text3);flex-shrink:0;min-width:3.4em}
+.r span{flex:1}.r i{font-style:normal;color:var(--gold);font-size:10px;flex-shrink:0}
+.all{padding:10px 11px;display:flex;flex-direction:column;gap:4px;color:var(--text2)}.all small{font-size:10.5px;color:var(--text3)}
+.time label{display:flex;align-items:center;gap:8px}.time label span{width:2.6em;font-weight:700;font-size:12px}
+.time input{width:6.5em;padding:7px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;text-align:center}
+.tmerr{color:var(--red)!important;min-height:1.2em}
+.ft{padding:9px 14px 12px;border-top:.5px solid var(--border);display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.sum{flex:1;min-width:140px;display:flex;flex-direction:column;font-size:12px}.sum small{font-size:10.5px;color:var(--text3)}
+.btn{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:7px 12px;font-size:12px;white-space:nowrap;min-height:36px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700;padding:8px 16px;font-size:13px;min-height:40px}
+details.more{font-size:12px;color:var(--text2)}details.more summary{cursor:pointer;min-height:32px;padding:4px 0}
+textarea{width:100%;min-height:90px;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--text);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px}
+.busy{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--surface2);border-radius:8px;padding:8px 11px;font-weight:700;font-size:13px}
+.busy small{flex-basis:100%;font-weight:400;color:var(--text3);font-size:11px;white-space:pre-wrap;max-height:110px;overflow:auto}
+.spin{width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* 解説（WAZA の「解説」の欄と同じ見た目） */
+.an{font-size:13.5px;line-height:1.7;color:var(--text);overflow-wrap:anywhere;padding:12px 14px}
+.an-part{margin:0 0 14px;padding:0 0 10px;border-bottom:2px solid var(--border)}.an-part:last-child{border-bottom:none}
+.an-part-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--text2);margin:2px 0 6px}
+.an-part-h b{font-size:12px;color:var(--text)}.an-part-h em{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--text3)}
+.an h3{font-size:17px;line-height:1.4;margin:4px 0 8px;font-weight:800}
+.an-ld{background:var(--gold-soft);border-radius:8px;padding:8px 11px;margin:0 0 10px}
+.an h4.lbx{font-size:11px;color:var(--text3);font-weight:800;margin:12px 0 5px;letter-spacing:.04em}
+ol.an-map{list-style:none;padding:0;margin:4px 0 10px;counter-reset:m}
+ol.an-map li{display:grid;grid-template-columns:1.9em minmax(0,1fr);gap:0 8px;padding:6px 0;margin:0;border-bottom:1px solid var(--border)}
+ol.an-map li::before{counter-increment:m;content:counter(m);grid-row:span 2;width:1.7em;height:1.7em;border-radius:50%;background:var(--blue);color:var(--surface);display:grid;place-items:center;font-weight:700;font-size:11.5px}
+ol.an-map .if{font-size:11px;color:var(--text3)}
+.an-sec{padding:14px 0 12px;border-top:1px solid var(--border)}
+.an h4.st{font-size:15px;line-height:1.4;margin:0 0 6px;font-weight:800}
+.tp{display:inline-block;font-size:10.5px;font-weight:700;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:2px}
+.an-when{display:flex;flex-wrap:wrap;gap:0 7px;font-size:12px;background:var(--gold-soft);border-radius:7px;padding:3px 9px;margin:0 0 8px}.an-when b{color:var(--gold)}
+.an-why{background:var(--blue-soft);border-radius:8px;padding:7px 11px;margin:0 0 8px;line-height:1.8}.an-why>b{color:var(--blue);margin-right:4px}
+.an ol,.an ul{margin:4px 0 6px;padding-left:1.5em}.an li{margin:6px 0}
+/* 区間の札・見出し・失敗の箱（見本: ラッソーXの解説ノートのページ） */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--blue);color:var(--blue);font-weight:700;font-size:12.5px;font-variant-numeric:tabular-nums}
+.chip small{font-weight:400;color:var(--text)}
+.chip::before{content:"";flex:none;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+.an-ngbox{background:var(--red-soft);border-radius:10px;padding:12px 14px!important;border-top:none!important;margin-top:12px}.an-ngbox h4.st{color:var(--red)}
+.an-why-fail{margin-top:6px;font-size:12px;color:var(--text2);font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.an-ngl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0}.an-ngl .chip{min-height:26px;padding:1px 10px}
+.an-ld{background:var(--blue-soft)!important}.an-ld .an-p{margin:0 0 .4em}.an-ld .an-p:last-child{margin:0}
+.an-ng{background:var(--red-soft);border-radius:8px;padding:6px 10px;margin-top:7px;font-size:12.5px}.an-ng b{color:var(--red);margin-right:6px}
+details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:5px 0}details.an-q summary{cursor:pointer;font-weight:700;font-size:12.5px}details.an-q p{margin:6px 0 2px;color:var(--text2)}
+.an-add{text-decoration:underline dotted;text-underline-offset:4px}.an-body .an-p{margin:0 0 .7em}.an-who{font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;margin:0 0 8px}.an-note{font-size:11px;color:var(--text3);margin:4px 0 8px}
+.an-clips{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:6px 0}.an-clips small{font-size:11.5px;color:var(--text2);margin:0 8px 0 4px}
+.an-tb{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:12.5px}.an-tb th,.an-tb td{border-bottom:1px solid var(--border);padding:5px 6px;text-align:left;vertical-align:top}.an-tb th{font-size:11px;color:var(--text3);font-weight:500}
+.an-ft{font-size:10.5px;color:var(--text3);margin-top:8px}
+.mlog{width:100%;border-collapse:collapse;font-size:12px}.mlog th,.mlog td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}.mlog td.n{text-align:right;white-space:nowrap}.mlog .ng{color:var(--red)}
+.bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:.5px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
+.bar .msg{flex-basis:100%}
+.an{zoom:var(--anz,1)}.fz{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.fz .btn{min-width:42px;padding:7px 8px}.fz b{font-size:12px;min-width:3.2em;text-align:center;color:var(--text2)}
+.an-why .an-p{margin:0 0 .7em}.an-why .an-p:last-child{margin-bottom:0}
+.theme{width:100%;min-height:76px;font:14px/1.6 inherit;font-family:inherit;color:var(--text);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px 10px;font-size:16px}
+.chip b.vn{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;border-radius:50%;background:var(--blue);color:var(--surface);font-size:11px}
+.an-vids{margin:0 0 10px;padding-left:1.4em;font-size:12.5px}.an-vids li{margin:2px 0}
+</style>
+</head>
+<body>
+<main>
+<section class="card">
+  <div class="hd"><b>🧩 テーマで解説ノート（Opus）</b><small>WAZA のまとめて編集の AI の「テーマで解説ノート」で送った動画を読み込みます。テーマを書いて、選んだトラックの範囲から1つの解説ノートを Claude のプラン（サブスク）の Opus で作ります。API は使いません。できたノートはドライブ経由で WAZA に送られ、Notes に新しいノートとして入ります（今あるノート・メモには触りません）。</small></div>
+  <div class="sc">
+    <div class="lb">動画</div>
+    <div id="vid" class="vid"><small>まだ読み込んでいません。</small></div>
+    <div class="tools"><button id="reload" class="btn" type="button">WAZA から読み込む</button><p id="srcMsg" class="msg"></p></div>
+    <p id="srcInfo" class="msg"></p>
+    <details class="more"><summary>ほかの読み込み方（Drive の認証が無かったとき）</summary>
+      <p class="msg">WAZA がクリップボードにコピーしたものを貼ります。</p>
+      <textarea id="paste" placeholder="ここに貼る"></textarea>
+      <div class="tools"><button id="usePaste" class="btn" type="button">これを使う</button></div>
+    </details>
+  </div>
+</section>
+
+<section id="pick" class="card" hidden>
+  <div class="hd"><b>テーマと範囲</b><small>テーマと、選んだ範囲の字幕（1行ごとの時刻つき）・講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-theme.txt）に入れて、Opus に1回だけ頼みます。全部のトラックをまたいで1つのノートになります。</small></div>
+  <div class="sc">
+    <div class="lb">テーマ</div>
+    <textarea id="theme" class="theme" placeholder="例: デラヒーバガードで相手の後ろの足を崩す方法"></textarea>
+    <div class="lb">範囲</div>
+    <div id="pickSc"></div>
+  </div>
+  <div class="ft"><span id="sum" class="sum"></span><button id="go" class="btn go" type="button" disabled>ノートを作る</button></div>
+</section>
+
+<section id="busy" hidden></section>
+<section id="out" class="card" hidden></section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const pSec = x => { const t = String(x || '').trim().replace(/[０-９：]/g, c => c === '：' ? ':' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null; return t.split(':').reduce((n, q) => n * 60 + Number(q), 0); };
+const msg = (id, t, c) => { const el = $(id); el.textContent = t; el.className = 'msg' + (c ? ' ' + c : ''); };
+const FILE = 'WAZA_解説ノートテーマ依頼.json';
+
+// ── 送られた動画（WAZA の vpOpusThemeSend が書いた1ファイル: { kind:'waza-ainote-theme-request', v:1, prompt, items:[1本ずつ] }）──
+// 1本ずつの中身は「解説ノート（Opus）」の一括と同じ（字幕は1行ずつ・講師の上下・ブックマーク・仕切り）
+let TPL = '', T = [], curI = 0, P = null, cues = [];
+let mode = 'all', sel = { div: new Set(), bm: new Set() }, tm = { a: '0:00', b: '1:00' };
+function act(i) { if (T[curI]) { T[curI].mode = mode; } curI = i; const t = T[i]; P = t.P; cues = t.cues; mode = t.mode; sel = t.sel; tm = t.tm; }
+function cuesOfTranscript(text) {
+  return String(text || '').split('\n').map(l => { const m = l.match(/^\[([^\]]+)\]\s*(.*)$/); if (!m) return null; const t = pSec(m[1]); return t == null || !m[2].trim() ? null : { t, text: m[2].trim() }; }).filter(Boolean);
+}
+function trackOf(p) {
+  const c = cuesOfTranscript(p.transcript); if (!c.length) return null;
+  p.bookmarks = p.bookmarks || []; p.dividers = p.dividers || [];
+  return { P: p, cues: c, mode: 'all', sel: { div: new Set(), bm: new Set() }, tm: { a: '0:00', b: fmt(Math.min(Number(p.dur) || 60, 60)) } };
+}
+const okTpl = () => !!(TPL && TPL.includes('{{theme}}') && TPL.includes('{{videos}}'));
+function usePack(p, from) {
+  if (!p || p.kind !== 'waza-ainote-theme-request' || !Array.isArray(p.items)) return false;
+  if (!busy) { $('out').hidden = true; }
+  TPL = String(p.prompt || '');
+  const ts = p.items.map(trackOf).filter(Boolean);
+  if (!ts.length) { msg('srcMsg', '字幕が入っていませんでした。', 'err'); return true; }
+  T = ts; curI = -1; act(0);
+  const skip = p.items.length - ts.length;
+  $('vid').innerHTML = `<p class="trk-hd"><b>${T.length}本のトラックを読み込みました。</b>テーマを書き、下の表で範囲を選んで「ノートを作る」を押します。</p>`;
+  msg('srcMsg', (from === 'drive' ? 'WAZA から読み込みました' : '貼ったものを読み込みました') + `（${T.length}本）。` + (skip ? `字幕の無い${skip}本は外しました。` : ''), 'good');
+  $('pick').hidden = false; draw(); return true;
+}
+// Google Drive の連携は中身を Markdown 向けにエスケープして返すことがある（「解説ノート（Opus）」のページと同じ読み方）
+const unMd = t => String(t).replace(/\\([\\`*_{}\[\]()#+\-.!|<>~"'=:;,&$%@^\/?])/g, '$1');
+const unEnt = t => String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+function parsePack(t) { for (const f of [x => x, unMd, x => unMd(unEnt(x))]) { try { const o = JSON.parse(f(String(t || '').trim())); if (o && typeof o === 'object') return o; } catch (_) {} } return null; }
+let mcp = null;
+const textOf = r => { if (!r) return ''; const p = r.payload; if (typeof p === 'string') return p; if (p && typeof p === 'object') { for (const k of ['content', 'text', 'fileContent', 'body']) if (typeof p[k] === 'string') return p[k]; } return (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n'); };
+const mcpWhy = e => ({ needs_reauth: 'Google Drive のつなぎ直しが必要です（claude.ai の設定 → コネクタ）。', server_not_connected: 'Google Drive がつながっていません（claude.ai の設定 → コネクタ）。', not_in_manifest: 'このページで Google Drive が許可されていません。', approval_required: 'Google Drive を使う許可が必要です。もう一度押すと聞かれます。', blocked_by_policy: 'Google Drive のこの操作は使えません。', response_too_large: '大きすぎて受け取れませんでした。WAZA で送る本数を減らすか、「ほかの読み込み方」で貼ってください。' }[e && e.code] || ('Drive を読めませんでした（' + ((e && (e.code || e.message)) || '不明') + '）。'));
+const b64Text = b => { const s = atob(String(b).replace(/\s+/g, '')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder('utf-8').decode(u); };
+function dlText(r) {
+  const tries = []; const p = r && r.payload;
+  if (typeof p === 'string') tries.push(p);
+  if (p && typeof p === 'object') for (const k of ['content', 'data', 'blob', 'base64', 'text']) if (typeof p[k] === 'string') tries.push(p[k]);
+  for (const c of (r && r.content) || []) {
+    if (c && c.type === 'resource' && c.resource) { if (typeof c.resource.blob === 'string') tries.push(c.resource.blob); if (typeof c.resource.text === 'string') tries.push(c.resource.text); }
+    if (c && c.type === 'text' && typeof c.text === 'string') { tries.push(c.text); try { const o = JSON.parse(c.text); for (const k of ['content', 'data', 'blob', 'base64']) if (o && typeof o[k] === 'string') tries.push(o[k]); } catch (_) {} }
+  }
+  for (const t of tries) { if (parsePack(t)) return t; try { const d = b64Text(t); if (parsePack(d)) return d; } catch (_) {} }
+  return '';
+}
+const tsOf = x => { const n = Date.parse(x || ''); return isFinite(n) ? n : NaN; };
+const whenOf = n => isFinite(n) ? new Date(n).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '分からない';
+async function readOnce() {
+  const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = '${FILE}' and trashed = false`, excludeContentSnippets: true, pageSize: 5, orderBy: 'modifiedTime desc' });
+  const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+  const f = (p.files || [])[0]; if (!f) return { none: true };
+  const d = await mcp.callTool('Google Drive', 'download_file_content', { fileId: f.id });
+  const pack = parsePack(dlText(d));
+  const mod = tsOf(f.modifiedTime), at = tsOf(pack && pack.at);
+  return { f, pack, mod, at, stale: isFinite(mod) && isFinite(at) && at < mod - 10000 };
+}
+async function readDrive() {
+  if (!mcp) { msg('srcMsg', 'このページからは Drive を読めません。「ほかの読み込み方」で貼ってください。', 'err'); return; }
+  msg('srcMsg', '読み込んでいます…'); $('reload').disabled = true;
+  try {
+    let x = await readOnce(), n = 1;
+    if (x.none) { msg('srcMsg', 'まだ何も送られていません。WAZA のまとめて編集の AI の「テーマで解説ノート」を押してください。'); return; }
+    if (x.stale) { msg('srcMsg', '古い中身を読んでいます。もう一度読み直します…', 'err'); x = await readOnce(); n = 2; }
+    $('srcInfo').textContent = `ドライブでの更新 ${whenOf(x.mod)}・中身の送信 ${whenOf(x.at)}（読んだ回数 ${n}）`;
+    if (!usePack(x.pack, 'drive')) { msg('srcMsg', '送られたファイルを読めませんでした。WAZA からもう一度送ってください。', 'err'); return; }
+    if (x.stale) msg('srcMsg', '読み直しても古い中身でした（ドライブでの更新より前に送られたもの）。', 'err');
+  } catch (e) { msg('srcMsg', mcpWhy(e), 'err'); }
+  finally { $('reload').disabled = false; }
+}
+$('reload').addEventListener('click', readDrive);
+$('usePaste').addEventListener('click', () => { if (!usePack(parsePack($('paste').value.trim()), 'paste')) msg('srcMsg', '読めませんでした。WAZA がコピーしたものを貼ってください。', 'err'); });
+claude.use('mcp').then(m => { mcp = m; if (m) readDrive(); else msg('srcMsg', 'このページからは Drive を読めません。「ほかの読み込み方」で貼ってください。'); });
+
+// ── 範囲（「解説ノート（Opus）」の一括の表と同じ: 行＝トラック。動画全体／仕切り／ブックマーク／時刻を指定／使わない）──
+const D = () => ({ dur: Number(P.dur) || 0, divs: (P.dividers || []).filter(d => String(d.label || '').trim()), bms: P.bookmarks || [] });
+function rangesOf(arr, s, dur) {
+  const out = [];
+  [...s].filter(k => arr[k]).sort((a, b) => a - b).forEach(k => {
+    const r = { a: arr[k].t, b: k + 1 < arr.length ? arr[k + 1].t : (dur || null), labels: [arr[k].label].filter(Boolean) }, last = out[out.length - 1];
+    if (last && last.b != null && r.a <= last.b) { last.b = r.b; last.labels.push(...r.labels); } else out.push(r);
+  });
+  return out.map(r => ({ a: r.a, b: r.b, label: r.labels.join(' ／ ').slice(0, 120) }));
+}
+function tmRange() { const d = D(), a = pSec(tm.a), b = pSec(tm.b); if (a == null || b == null) return { err: '時刻は 1:23 の形で入れてください' }; if (b <= a) return { err: '終了は開始より後にしてください' }; if (d.dur && a >= d.dur) return { err: '開始が動画の長さより後ろです' }; const e = d.dur ? Math.min(b, d.dur) : b; return { r: { a, b: e, label: fmt(a) + '〜' + fmt(e) } }; }
+function picked() { const d = D(); return mode === 'none' ? [] : mode === 'all' ? [{ a: 0, b: null, label: '動画全体' }] : mode === 'time' ? (tmRange().r ? [tmRange().r] : []) : rangesOf(mode === 'div' ? d.divs : d.bms, sel[mode], d.dur); }
+// 使うトラック（範囲を選んだものだけ・番号は 1 から）
+function usedTracks() { const sv = curI, sm = mode; const out = []; T.forEach((_, i) => { act(i); const rs = picked(); if (rs.length) out.push({ ti: i, P, cues, rs }); }); act(sv); mode = sm; return out.map((x, k) => Object.assign(x, { n: k + 1 })); }
+const MN = { all: '動画全体', div: '仕切り', bm: 'ブックマーク', time: '時刻', none: '使わない' };
+function descOf() {
+  if (mode === 'none') return { s: '使いません', no: true };
+  const rs = picked(), d = D();
+  if (mode === 'time') return rs.length ? { s: `時刻 ${rs[0].label}` } : { s: (tmRange().err || '時刻を入れてください') + ' → 使いません', no: true };
+  if (mode === 'all') return { s: `動画全体${d.dur ? '（' + fmt(d.dur) + '）' : ''}` };
+  return rs.length ? { s: `${MN[mode]}: ${rs.map(r => r.label).join('、')}` } : { s: `${MN[mode]}を選んでいません → 使いません`, no: true };
+}
+function draw() {
+  if (!okTpl()) {
+    $('pickSc').innerHTML = `<div class="all"><span style="color:var(--red)">頼み方の文がありません。</span><small>WAZA を再読み込みしてから、もう一度送ってください。</small></div>`;
+    $('sum').innerHTML = ''; $('go').disabled = true; return;
+  }
+  const sv = curI;
+  const rows = T.map((t, i) => { act(i); const d = D(), arr = mode === 'div' ? d.divs : mode === 'bm' ? d.bms : [], ds = descOf();
+    const ms = [['all', '動画全体'], d.divs.length && ['div', '仕切り'], d.bms.length && ['bm', 'ブックマーク'], ['time', '時刻を指定'], ['none', '使わない']].filter(Boolean);
+    return `<tr data-row="${i}"><td class="mn">${i + 1}</td><td><b class="mt-t">${esc(P.title || '（名前なし）')}</b> <span class="mt-d">${d.dur ? fmt(d.dur) : ''}</span>
+      <div class="seg mt-seg">${ms.map(([k, n]) => `<button type="button" data-i="${i}" data-m="${k}" class="${mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${arr.length ? `<div class="mchips">${arr.map((x, k) => `<button type="button" data-i="${i}" data-c="${k}" class="${sel[mode].has(k) ? 'on' : ''}">${fmt(x.t)} ${esc(x.label || '（名前なし）')}${x.star ? ' ' + '★'.repeat(Math.min(3, x.star)) : ''}</button>`).join('')}</div>` : ''}
+      ${mode === 'time' ? `<div class="mtime">開始 <input type="text" inputmode="numeric" data-i="${i}" data-tm="a" value="${esc(tm.a)}"> 終了 <input type="text" inputmode="numeric" data-i="${i}" data-tm="b" value="${esc(tm.b)}"></div>` : ''}
+      <div class="mt-s${ds.no ? ' no' : ''}" id="mds${i}">${esc(ds.s)}</div></td></tr>`; });
+  act(sv);
+  $('pickSc').innerHTML = `<div class="mall"><small>全部のトラックにまとめて入れる（あとで行ごとに直せます）</small><div><button type="button" class="btn" data-all="all">全部「動画全体」</button><button type="button" class="btn" data-all="div">仕切りがある動画は仕切りを全部</button><button type="button" class="btn" data-all="bm">ブックマークがある動画はブックマークを全部</button><button type="button" class="btn" data-all="none">全部外す</button></div></div>
+    <div class="list"><table class="mtab">${rows.join('')}</table></div>
+    <small class="msg">頼み方の文: WAZA の prompts/ainote-theme.txt（${TPL.length}文字）をそのまま使います。仕切り・ブックマークの隣り合うものは1つの範囲につなぎます。</small>`;
+  $('pickSc').classList.toggle('trk-busy', !!busy);
+  sumDraw();
+}
+function setRow(i, fn) { if (busy) return; act(i); fn(); draw(); }
+function setAll(m) {
+  if (busy) return; const sv = curI;
+  T.forEach((_, i) => { act(i); const d = D();
+    if (m === 'all' || m === 'none') mode = m;
+    else { const arr = m === 'div' ? d.divs : d.bms; if (arr.length) { mode = m; sel[m] = new Set(arr.map((_, k) => k)); } } });
+  act(sv); draw();
+}
+function sumDraw() {
+  if (!okTpl()) return;
+  const u = usedTracks(), th = $('theme').value.trim(), big = u.length && new TextEncoder().encode(prompt()).length > 262144;
+  $('sum').innerHTML = (u.length ? `<span>${u.length}本のトラック・${u.reduce((n, x) => n + x.rs.length, 0)}個の範囲から1つのノート</span><small>Opus に1回だけ頼みます</small>` : '<span>範囲を選んでください</span>')
+    + (!th ? '<small style="color:var(--red)">テーマを書いてください</small>' : '')
+    + (big ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超えています。範囲を狭めてください。</small>' : '');
+  $('go').disabled = !u.length || !th || busy || !!big;
+}
+$('theme').addEventListener('input', sumDraw);
+$('pickSc').addEventListener('click', e => {
+  const al = e.target.closest('[data-all]'); if (al) return setAll(al.dataset.all);
+  const m = e.target.closest('[data-m]'); if (m) return setRow(+m.dataset.i, () => { mode = m.dataset.m; if ((mode === 'div' || mode === 'bm') && !sel[mode].size) { const d = D(); sel[mode] = new Set((mode === 'div' ? d.divs : d.bms).map((_, k) => k)); } });
+  const c = e.target.closest('[data-c]'); if (c) return setRow(+c.dataset.i, () => { const k = +c.dataset.c; sel[mode].has(k) ? sel[mode].delete(k) : sel[mode].add(k); });
+});
+$('pickSc').addEventListener('input', e => {   // 打っている間は作り直さない
+  const i = e.target.closest('input[data-tm]'); if (!i || busy) return;
+  act(+i.dataset.i); tm[i.dataset.tm] = i.value; const ds = descOf(), el = $('mds' + i.dataset.i); if (el) { el.textContent = ds.s; el.className = 'mt-s' + (ds.no ? ' no' : ''); } sumDraw();
+});
+
+// ── 頼み方の文（WAZA の prompts/ainote-theme.txt）。差し替えるのは {{theme}} と {{videos}} の2か所だけ（1回で・差し込んだ中身の中の {{…}} は差し替えない）──
+const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
+const inR = (t, r) => t >= r.a && (r.b == null || t < r.b);
+function rolesText(R, rs) {
+  if (!R || R.src !== 'video' || !Array.isArray(R.segments) || !R.segments.length) return '不明';
+  const segs = R.segments.filter(x => { const t = pSec(x.t), e = pSec(x.e); return t != null && e != null && rs.some(r => e > r.a && (r.b == null || t < r.b)); });
+  if (!segs.length) return '不明';
+  return [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `相手: ${R.partner}` : '', ...segs.map(x => `${x.t}〜${x.e} 講師＝${POS[x.position] || x.position}${x.see ? `（${x.see}）` : ''}`)].filter(Boolean).join('\n');
+}
+function videosText(u) {
+  return u.map(x => {
+    const whole = x.rs.length === 1 && x.rs[0].a === 0 && x.rs[0].b == null;
+    const tr = whole ? String(x.P.transcript || '') : x.rs.map(r => `（範囲 ${fmt(r.a)}〜${r.b != null ? fmt(r.b) : '最後'}${r.label ? '・' + r.label : ''}）\n` + x.cues.filter(c => inR(c.t, r)).map(c => `[${fmt(c.t)}] ${c.text}`).join('\n')).join('\n');
+    return `【動画${x.n}】${x.P.title || '（名前なし）'}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\n字幕：\n${tr}`;
+  }).join('\n\n');
+}
+function fill(tpl, theme, videos) { return String(tpl).replace(/\{\{(theme|videos)\}\}/g, (_, k) => k === 'theme' ? theme : videos); }
+function prompt() { return fill(TPL, $('theme').value.trim(), videosText(usedTracks())); }
+window.__themeKit = { fill, prompt: () => prompt(), parseJson: t => parseJson(t) };   // 検査で使う
+async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
+// 返事の JSON を読む（「解説ノート（Opus）」のページと同じ: 崩れていたら、かっこの対応だけ直して読み直す）
+function jsonBalance(t) {
+  const st = []; let out = '', inS = false, es = false;
+  for (const ch of t) {
+    if (inS) { out += ch; if (es) es = false; else if (ch === '\\') es = true; else if (ch === '"') inS = false; continue; }
+    if (ch === '"') { inS = true; out += ch; continue; }
+    if (ch === '{' || ch === '[') { st.push(ch); out += ch; continue; }
+    if (ch === '}' || ch === ']') { const want = ch === '}' ? '{' : '['; if (!st.includes(want)) continue; while (st.length && st[st.length - 1] !== want) out += st.pop() === '{' ? '}' : ']'; st.pop(); out += ch; continue; }
+    out += ch;
+  }
+  while (st.length) out += st.pop() === '{' ? '}' : ']';
+  return out;
+}
+function parseJson(s) {
+  const t = String(s || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(t); } catch (_) {}
+  const m = t.match(/[\[{][\s\S]*[\]}]/); if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
+  try { return JSON.parse(jsonBalance(m ? m[0] : t)); } catch (_) {}
+  return null;
+}
+
+// ── 作る（1回だけ・Opus・考える量 high）──
+let sample = null, busy = false, ctl = null, made = null;
+claude.use('sample').then(s => { sample = s; });
+function busyShow(h) { const b = $('busy'); b.hidden = !h; b.className = h ? 'busy' : ''; b.innerHTML = h; }
+$('go').addEventListener('click', run);
+async function run() {
+  const u = usedTracks(), theme = $('theme').value.trim();
+  if (busy || !u.length || !theme) return;
+  if (!sample) { busyShow('<b>このページからは Claude に頼めません（claude.ai で開いてください）。</b>'); return; }
+  const text = prompt(), tplSha = await sha(TPL), t0 = Date.now();
+  busy = true; made = null; $('out').hidden = true; draw();
+  ctl = new AbortController();
+  let got = 0, first = 0;
+  const why = x => `経過 ${Math.round((Date.now() - t0) / 1000)}秒・届いていた文字 ${x && x.chars != null ? x.chars : got}文字・書き始め ${first ? Math.round((first - t0) / 1000) + '秒後' : '書き始める前'}・渡した文 ${text.length}文字${x && x.kind ? '・エラーの種類 ' + x.kind : ''}${x && x.msg ? '（' + x.msg + '）' : ''}`;
+  busyShow(`<span class="spin"></span>Opus が書いています（${u.length}本のトラック）<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
+  $('stop').onclick = () => ctl.abort();
+  try {
+    const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
+      onText: ({ text }) => { got = text.length; if (!first) first = Date.now(); const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
+    const note = parseJson(res.text);
+    if (!note || !Array.isArray(note.sections)) {   // 読めなければ WAZA に送らない
+      made = { err: (res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。' : '返事を JSON として読めませんでした。') + 'WAZA には送っていません。', info: why({ chars: res.text.length }), raw: res.text };
+    } else {
+      const tracks = u.map(x => ({ n: x.n, vid: x.P.vid, title: x.P.title || '', dur: Number(x.P.dur) || 0, ranges: x.rs.map(r => ({ a: r.a, b: r.b, label: r.label })) }));
+      made = { theme, tracks, note, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
+        sec: Math.round((Date.now() - t0) / 1000), first: first ? Math.round((first - t0) / 1000) : null, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha };
+      render();
+      made.sent = await sendToWaza(made);
+    }
+  } catch (e) {
+    const c = e && e.code;
+    made = { err: ctl.signal.aborted ? 'やめました。' : c === 'not_granted' ? 'Claude に頼む許可がありません。' : c === 'rate_limited' ? 'いまは Claude の利用の上限に当たっています。しばらくしてからもう一度押してください。' : c === 'prompt_too_large' ? '字幕が長すぎて、1回で Claude に渡せませんでした。範囲を狭めてください。' : '作れませんでした（' + ((e && (e.message || c)) || '不明') + '）。もう一度押してください。',
+      info: why({ chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: c || '不明', msg: e && e.message ? String(e.message).slice(0, 200) : '' }), raw: e && typeof e.text === 'string' ? e.text : '' };
+    console.warn('[opustheme] 失敗:', made.info, e);
+  }
+  busy = false; busyShow(''); draw(); render();
+}
+// できたノートを Google ドライブのマイドライブ直下に「WAZA_解説ノートテーマ結果_<時刻>.json」として書く。
+// WAZA は起動したとき・画面に戻ったときにこれを探し、Notes に新しいノートとして入れる（今あるノートには触らない）
+async function sendToWaza(it) {
+  if (!mcp) return { ok: false, why: 'Drive に書けません' };
+  const pack = { kind: 'waza-ainote-theme-result', v: 1, at: it.at, theme: it.theme, tracks: it.tracks,
+    item: { note: it.note, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha } };
+  try {
+    await mcp.callTool('Google Drive', 'create_file', { title: `WAZA_解説ノートテーマ結果_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true });
+    return { ok: true };
+  } catch (e) { return { ok: false, why: mcpWhy(e) }; }
+}
+
+// ── 表示（WAZA の Notes に入るノートと同じ並び）。区間の札には動画の番号を付ける ──
+function rng(n, a, b) {
+  const tr = made && made.tracks && made.tracks.find(x => String(x.n) === String(n).replace(/[^\d]/g, ''));
+  if (!tr) return null;
+  const x = pSec(a); if (x == null) return null;
+  const y = b == null || b === '' ? null : pSec(b), d = tr.dur;
+  if (d && x > d) return null; if (y != null && (y < x || (d && y > d))) return null;
+  return { n: tr.n, a: x, b: y };
+}
+const chip = (n, a, b, label) => { const r = rng(n, a, b); return r ? `<span class="chip"><b class="vn">${r.n}</b>${fmt(r.a)}${r.b != null && r.b > r.a ? '–' + fmt(r.b) : ''}${label ? `<small>${esc(label)}</small>` : ''}</span>` : ''; };
+const chips = arr => { const h = (Array.isArray(arr) ? arr : []).filter(Array.isArray).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="chips">${h}</div>` : ''; };
+const rich = t => esc(t).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="an-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
+const bodyHTML = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(p => `<p class="an-p">${rich(p)}</p>`).join('');
+const plainText = t => String(t || '').replace(/\{\{([\s\S]+?)\}\}/g, '$1').replace(/\*\*([\s\S]+?)\*\*/g, '$1');
+const cellsOf = r => Array.isArray(r) ? r : r && Array.isArray(r.c) ? r.c : [];
+const tableHTML = t => t && Array.isArray(t.rows) && t.rows.length ? `<table class="an-tb">${Array.isArray(t.cols) && t.cols.some(c => String(c || '').trim()) ? `<thead><tr>${t.cols.map(c => `<th>${rich(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${t.rows.map(r => `<tr>${cellsOf(r).map(c => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+const pitsOf = n => (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
+const cksOf = n => (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
+const unkOf = n => (Array.isArray(n.unclear) ? n.unclear : []).filter(Array.isArray);
+function noteHTML(n) {
+  return `<h3>${esc(n.title || '')}</h3><p class="an-note">テーマ：${esc(made.theme)}</p><ol class="an-vids">${made.tracks.map(t => `<li>${esc(t.title)}</li>`).join('')}</ol>`
+    + (n.lead ? `<div class="an-ld">${bodyHTML(n.lead)}</div>` : '') + (n.who ? `<div class="an-who">立ち位置：${rich(n.who)}</div>` : '')
+    + (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n)) ? '<p class="an-note"><span class="an-add">点線の下線</span>は、講師が言っていない AI の補足です。</p>' : '')
+    + (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object').map(s => `<div class="an-sec"><h4 class="st">${esc(s.name || '')}</h4><div class="an-body">${bodyHTML(s.body)}</div>${tableHTML(s.table)}${chips(s.clips)}</div>`).join('')
+    + (pitsOf(n).length ? `<div class="an-sec an-ngbox"><h4 class="st">講師が挙げた失敗</h4>${pitsOf(n).map(x => `<div class="an-ngl"><span>${rich(x[0])}</span>${chip(x[1], x[2], x[3])}</div>`).join('')}</div>` : '')
+    + (cksOf(n).length ? `<div class="an-sec"><h4 class="st">理解チェック</h4>${cksOf(n).map(q => `<details class="an-q"><summary>${rich(q[0])}</summary><p>${rich(q[1] || '')}</p></details>`).join('')}</div>` : '')
+    + (unkOf(n).length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><table class="an-tb"><thead><tr><th>動画・時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unkOf(n).map(u => `<tr><td>${esc((u[0] || '') + ' ' + (u[1] || ''))}</td><td>${esc(u[2] || '')}</td><td>${rich(u[3] || '')}</td></tr>`).join('')}</tbody></table></div>` : '');
+}
+function render() {
+  if (!made) { $('out').hidden = true; return; }
+  $('out').hidden = false;
+  if (made.err) { $('out').innerHTML = `<div class="an"><div class="an-ng"><b>作れませんでした</b>${esc(made.err)}<div class="an-why-fail">${esc(made.info || '')}</div></div>${made.raw ? `<details class="more"><summary>AI の返事そのまま</summary><textarea readonly>${esc(made.raw)}</textarea></details>` : ''}</div>`; return; }
+  $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><p id="cpMsg" class="msg"></p></div><div class="an">${noteHTML(made.note)}`
+    + `<div class="an-ft">モデル ${esc(made.model)}・考える量 high・${made.first != null ? '書き始め ' + made.first + '秒後・' : ''}全体 ${made.sec}秒・渡した文 ${made.inChars}文字・返事 ${made.outChars}文字・料金は Claude のプランの使用量に含まれます（トークン数・料金はページから分かりません）${made.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${made.sent ? (made.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（WAZA を開く・WAZA に戻ると Notes に新しいノートとして入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(made.sent.why)}）</b>`) : ''}</div></div>`;
+  $('cp').onclick = async () => { try { await navigator.clipboard.writeText(plain(made.note)); msg('cpMsg', 'コピーしました。', 'good'); } catch (_) { msg('cpMsg', 'コピーできませんでした。', 'err'); } };
+}
+function plain(n) {
+  const sp = (k, a, b) => { const r = rng(k, a, b); return r ? `動画${r.n} ` + fmt(r.a) + (r.b != null && r.b > r.a ? '–' + fmt(r.b) : '') : ''; };
+  const L = [`■ ${n.title || ''}`, `テーマ：${made.theme}`, ...made.tracks.map(t => `動画${t.n}：${t.title}`), '', plainText(n.lead || '')];
+  if (n.who) L.push('立ち位置：' + plainText(n.who));
+  (n.sections || []).forEach(s => { if (!s) return; L.push('', `【${s.name || ''}】`, plainText(s.body || ''));
+    if (s.table && Array.isArray(s.table.rows)) [s.table.cols || [], ...s.table.rows].forEach(r => { const c = cellsOf(r); if (c.some(x => String(x || '').trim())) L.push(c.map(plainText).join('｜')); });
+    (s.clips || []).forEach(x => Array.isArray(x) && sp(x[0], x[1], x[2]) && L.push(`▶ ${sp(x[0], x[1], x[2])} ${x[3] || ''}`)); });
+  const pits = pitsOf(n); if (pits.length) { L.push('', '【講師が挙げた失敗】'); pits.forEach(x => L.push('✕ ' + plainText(x[0]) + (sp(x[1], x[2], x[3]) ? `（${sp(x[1], x[2], x[3])}）` : ''))); }
+  const cks = cksOf(n); if (cks.length) { L.push('', '【理解チェック】'); cks.forEach(q => L.push(`Q. ${plainText(q[0])}`, `A. ${plainText(q[1] || '')}`)); }
+  return L.join('\n');
+}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#theme').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
