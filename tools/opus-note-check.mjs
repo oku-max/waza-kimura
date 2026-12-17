@@ -403,6 +403,34 @@ ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサ�
   rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
 ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);
 ck('⑬ YouTube の動画には ⋯ を出さず、差し替えもしない', rg.yt, rg);
+// ⑮ 結果のファイルがたまっても読む（v53.309・2026-12-17 ドライブに約129本・未取込の分が古い順で約120番目にあり、1ページ（100本）の外で取り込まれなかった）
+//   偽のドライブは本物と同じく 1ページ100本まで・続きは nextPageToken・古い順・「not name contains '取込済_'」があれば取込済_を外す
+const many = await pg.evaluate(async ({ id, orig, resText }) => {
+  const v = window.videos.find(x => x.id === id);
+  const all = [];
+  for (let i = 0; i < 128; i++) all.push({ id: 'Z' + i, name: '取込済_WAZA_解説ノート結果_gd-other' + i + '_' + i + '.json', body: '{}' });
+  all.splice(120, 0, { id: 'NEW', name: 'WAZA_解説ノート結果_' + id + '_999.json', body: resText });   // 古い順で121番目
+  const qs = [];
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
+    if (/drive\/v3\/files\?q=/.test(u)) {
+      const url = new URL(u); const q = url.searchParams.get('q') || ''; qs.push(q);
+      const size = Math.min(100, Number(url.searchParams.get('pageSize')) || 100);
+      const list = /not name contains '取込済_'/.test(q) ? all.filter(f => !f.name.includes('取込済_')) : all;
+      const st = Number(url.searchParams.get('pageToken') || 0);
+      const page = list.slice(st, st + size);
+      return new Response(JSON.stringify(Object.assign({ files: page.map(f => ({ id: f.id, name: f.name })) }, st + size < list.length ? { nextPageToken: String(st + size) } : {})), { status: 200 });
+    }
+    const m = u.match(/files\/([^?/]+)\?alt=media/); if (m) { const f = all.find(x => x.id === m[1]); return new Response(f ? f.body : '', { status: f ? 200 : 404 }); }
+    if (/files\/[^?/]+\?fields/.test(u) && o.method === 'PATCH') return new Response('{}', { status: 200 });
+    return of(u, o); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  try {
+    v.memo = orig; document.getElementById('vp-memo-' + id).innerHTML = orig;
+    const r = await window.vpOpusNoteImport(id);
+    return { r, got: String(v.memo).includes('data-opus="NEW"'), keep: String(v.memo).startsWith(orig), qs };
+  } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; v.memo = orig; }
+}, { id: ID, orig: ORIG, resText: made ? made.textContent : '{}' });
+ck('⑮ 結果のファイルが100本を超えても、開いた動画の未取込の結果をメモに入れる（取込済_ を検索で外す・続きのページも読む）', many.got && many.keep, { got: many.got, q: many.qs[0] });
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

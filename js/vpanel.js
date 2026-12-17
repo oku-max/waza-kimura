@@ -10828,10 +10828,9 @@ window.vpOpusNoteImport = async function (id) {
     const H = { Authorization: `Bearer ${token}` };
     const jobs = [];
     // ① まだ入れていない結果のファイル
-    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime`, { headers: H });
-    if (!res.ok) { console.warn('[opusnote] Drive を読めませんでした', res.status); return { ok: false, error: 'Drive ' + res.status }; }
-    ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
+    const ls = await _opusListResults(H);
+    if (!ls.ok) { console.warn('[opusnote] Drive を読めませんでした', ls.status); return { ok: false, error: 'Drive ' + ls.status }; }
+    ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX + _opusKey(id) + '_'))
       .forEach(f => { if (!String(v.memo || '').includes(`data-opus="${f.id}"`)) jobs.push({ fid: f.id, name: f.name, old: false }); });
     // ② v53.266 の形で入っている解説（読みにくい形）。作ったときのままなら新しい形に置き換える
     olds.forEach(fid => jobs.push({ fid, old: true }));
@@ -10922,6 +10921,22 @@ async function _opusRenameAfterSave(list, H) {
 // 【データ】書くのは各動画の v.memo だけ。クラウドの動画を読み終えた後だけ動く（読む前の控えに足すと、届いた版で捨てられてファイルの名前だけ「取込済_」になる）。
 //   前の形（v53.266〜283）の解説の置き換え・写真は、その動画を開いたとき（vpOpusNoteImport）に今までどおり。
 //   直後の帯の「元に戻す」は、その後にメモが変わっていない動画だけ戻す。
+// 結果のファイルの一覧（v53.309）。前は「名前に WAZA_解説ノート結果_ を含む」を古い順に1ページ（100本／200本）だけ読んでいたので、
+// 取込済_ のファイルも数に入り、たまって100本を超えると新しく作った結果が一覧に入らず、取り込まれなかった
+// （2026-12-17・オーナー「また作った解説ノートが読まれてない」。ドライブに約129本・未取込の 1h-uE3… は古い順で約120番目）。
+// いまは取込済_ のファイルを検索で外し（取り込みの対象外なのは前と同じ）、続きのページも全部読む。読むだけ・ドライブに書かない。
+async function _opusListResults(H) {
+  const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and not name contains '取込済_' and trashed=false`);
+  const files = []; let tok = '';
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime` + (tok ? `&pageToken=${encodeURIComponent(tok)}` : ''), { headers: H });
+    if (!res.ok) return { ok: false, status: res.status, files };
+    const j = await res.json();
+    (j.files || []).forEach(f => files.push(f));
+    tok = j.nextPageToken || ''; if (!tok) break;
+  }
+  return { ok: true, files };
+}
 let _opusAllBusy = false;
 window.vpOpusNoteImportAll = async function () {
   if (_opusAllBusy || !window._vpAiKit?.isOwner?.()) return { ok: false, skipped: true };
@@ -10930,11 +10945,10 @@ window.vpOpusNoteImportAll = async function () {
   _opusAllBusy = true;
   try {
     const H = { Authorization: `Bearer ${token}` };
-    const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=200&orderBy=modifiedTime`, { headers: H });
-    if (!res.ok) return { ok: false, error: 'Drive ' + res.status };
+    const ls = await _opusListResults(H);
+    if (!ls.ok) return { ok: false, error: 'Drive ' + ls.status };
     const byKey = new Map((window.videos || []).map(v => [_opusKey(v.id), v]));
-    const files = ((await res.json()).files || []).filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
+    const files = ls.files.filter(f => String(f.name || '').startsWith(OPUS_RESULT_PREFIX));
     let tplSha;
     const done = [], failed = [], renames = [];
     for (const f of files) {
