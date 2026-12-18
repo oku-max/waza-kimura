@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.318</title>
+<title>WAZA KIMURA v53.319</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -91,6 +91,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 <link rel="stylesheet" href="css/murmurs.css">
 <link rel="stylesheet" href="css/drills.css">
 <link rel="stylesheet" href="css/random-pick.css">
+<link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/note-templates.css">
 
 <!-- Firebase SDK (compat) -->
@@ -122,6 +123,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 <script src="js/vp-memo-sum-ui.js" defer></script>
 <script src="js/vp-bm-mirror.js" defer></script>
 <script src="js/drills.js" defer></script>
+<script src="js/dashboard.js" defer></script>
 <script src="js/counter.js" defer></script>
 <script src="js/tutorial.js" defer></script>
 <script src="js/share-target.js" defer></script>
@@ -1428,6 +1430,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
   <div class="tb-row-logo">
     <div class="tb-logo">WAZA <span>KIMURA</span></div>
     <nav class="topbar-nav" style="margin-left:8px">
+      <div class="tn-i" id="tnav-dashboard" onclick="switchTab('dashboard')" style="display:none">◉ Dashboard</div>
       <div class="tn-i active" id="tnav-home" onclick="switchTab('home')">□ Library</div>
       <div class="tn-i" id="tnav-search" onclick="switchTab('search')">○ Search</div>
       <div class="tn-i" id="tnav-notes" onclick="switchTab('notes')">≡ Notes</div>
@@ -1493,6 +1496,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
     <div style="font-family:'DM Mono',monospace;font-size:13px;font-weight:500;margin-bottom:10px">WAZA <span style="color:var(--text3)">KIMURA</span></div>
   </div>
   <nav class="fs-nav">
+    <div class="fs-nav-i" id="fnav-dashboard" onclick="switchTab('dashboard')" style="display:none"><span>◉</span> Dashboard</div>
     <div class="fs-nav-i active" id="fnav-home" onclick="switchTab('home')"><span>□</span> Library</div>
     <div class="fs-nav-i" id="fnav-search" onclick="switchTab('search')"><span>○</span> Search</div>
     <div class="fs-nav-i" id="fnav-notes" onclick="switchTab('notes')"><span>≡</span> Notes</div>
@@ -2236,6 +2240,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
 <!-- Notes tab -->
 <div class="tab-panel" id="drillsTab"></div>
 <div class="tab-panel" id="murmursTab"></div>
+<div class="tab-panel" id="dashboardTab"></div><!-- Dashboard（v53.319・試験版・オーナーだけ・js/dashboard.js） -->
 
 <div class="tab-panel" id="notesTab">
   <div class="notes-app">
@@ -2350,6 +2355,7 @@ th .cv-col-ic { width:16px;height:16px;font-size:9px;margin-right:4px }
 
 <div class="toast" id="toast"></div>
 <nav class="mobile-nav">
+  <div class="mn-i" id="mnav-dashboard" onclick="switchTab('dashboard')" style="display:none"><span>◉</span>Dash</div>
   <div class="mn-i active" id="mnav-home" onclick="switchTab('home')"><span>□</span>Library</div>
   <div class="mn-i" id="mnav-search" onclick="switchTab('search')"><span>○</span>Search</div>
   <div class="mn-i" id="mnav-notes" onclick="switchTab('notes')"><span>≡</span>Notes</div>

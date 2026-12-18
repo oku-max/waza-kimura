@@ -138,6 +138,7 @@ auth.onAuthStateChanged(async (user) => {
     _mkStart(user.uid);               // つぶやきの種類の一覧（data/murmurKinds・小さい文書）。待たない
     _vpPrefStart(user.uid);           // 動画パネルのショートカット（data/vpPrefs・小さい文書）。待たない
     _grpStart(user.uid);              // グルーピング（data/groupings・小さい文書）。待たない
+    _dashStart(user.uid);             // Dashboard（試験版・data/dashboard・小さい文書）。待たない
     loadNotes(user.uid);              // ノート（v53.092）。待たない＝動画（10MB 超）の読み込みを待たずに届く。届くまでノートは保存しない（_notesReady）
     await loadUserData(user.uid);
     await loadCvStartup(user.uid);   // 起動設定(list/scope/共有直近ビュー)を settings より先に読む
@@ -160,6 +161,8 @@ auth.onAuthStateChanged(async (user) => {
     _drillReady = false; _drillUid = null;
     if (_vpPrefUnsub) { _vpPrefUnsub(); _vpPrefUnsub = null; }
     _vpPrefReady = false; _vpPrefUid = null;
+    if (_dashUnsub) { _dashUnsub(); _dashUnsub = null; }
+    _dashReady = false; _dashUid = null;
     if (_mkUnsub) { _mkUnsub(); _mkUnsub = null; }
     _mkReady = false; _mkUid = null;
     if (_grpUnsub) { _grpUnsub(); _grpUnsub = null; }
@@ -1023,6 +1026,83 @@ async function _vpPrefStart(uid) {
     } catch (e) { console.warn('[vpPrefs] 受け取りに失敗（現状維持）', e); }
   }, e => console.warn('[vpPrefs] onSnapshot:', e));
 }
+
+// ── Dashboard（v53.319・試験版・オーナーだけ・js/dashboard.js）──
+// 文書 users/{uid}/data/dashboard = { layout: {list, at}, conf: {freq, at}, sums: { <id>: {…, at} }, savedBy, updatedAt }。
+// 動画・つぶやき・設定の文書とは別。中身の判断（新しい方を採る・形が正しいか）は js/dashboard.js（wkDash.applyRemote）。
+// 【安全側の決まり】vpPrefs と同じ
+//   ・クラウドを読み終えるまで書かない（_dashReady）。読めなかったら書かない
+//   ・書くのは変えた1つの欄だけ（update の欄の道）。文書のほかの欄には触らない。消す書き方はしない
+//   ・自分が書いた変更の知らせは受け取らない（savedBy）
+let _dashReady = false, _dashUid = null, _dashUnsub = null;
+const _dashRef = uid => _dataDoc(uid, 'dashboard');
+async function _dashWrite(uid, path, val) {
+  if (!Array.isArray(path) || !path.length || val == null) return;
+  const meta = { savedBy: _sessionId, updatedAt: new Date().toISOString() };
+  try {
+    await _dashRef(uid).update(new firebase.firestore.FieldPath(...path), val, 'savedBy', meta.savedBy, 'updatedAt', meta.updatedAt);
+  } catch (e) {
+    if (e && (e.code === 'not-found' || /No document to update/i.test(String(e.message)))) {
+      const o = {}; let c = o;
+      path.forEach((k, i) => { c[k] = i === path.length - 1 ? val : {}; c = c[k]; });
+      try { await _dashRef(uid).set({ ...o, ...meta }, { merge: true }); }
+      catch (e2) { console.warn('[dashboard] 保存に失敗', e2); }
+    } else console.warn('[dashboard] 保存に失敗', e);
+  }
+}
+window._dashPush = function(path, val) {
+  if (!_dashReady || !currentUser || currentUser.uid !== _dashUid) return false;   // 読み終えるまでは書かない（読んだ後に送る）
+  _dashWrite(currentUser.uid, path, val);
+  return true;
+};
+window._dashCloudReady = () => !!(_dashReady && currentUser && currentUser.uid === _dashUid);
+async function _dashStart(uid) {
+  _dashReady = false; _dashUid = uid;
+  if (_dashUnsub) { _dashUnsub(); _dashUnsub = null; }
+  let d = null;
+  try {
+    const snap = await _dashRef(uid).get();
+    if (currentUser?.uid !== uid) return;
+    d = snap.exists ? (snap.data() || {}) : {};
+  } catch (e) { console.warn('[dashboard] 読み込みに失敗（この端末の分だけ使う・クラウドへは書かない）', e); return; }
+  // 手元と比べて新しい方を採る。手元の方が新しい欄（同じアカウントの分だけ）は送る
+  const push = window.wkDash?.applyRemote(d, uid, true) || [];
+  _dashReady = true;
+  for (const [path, val] of push) _dashWrite(uid, path, val);
+  _dashUnsub = _dashRef(uid).onSnapshot(s => {
+    try {
+      if (currentUser?.uid !== uid || !s.exists) return;
+      if (s.metadata?.hasPendingWrites) return;
+      const x = s.data() || {};
+      if (x.savedBy === _sessionId) return;
+      window.wkDash?.applyRemote(x, uid, false);
+    } catch (e) { console.warn('[dashboard] 受け取りに失敗（現状維持）', e); }
+  }, e => console.warn('[dashboard] onSnapshot:', e));
+}
+
+// ── 見た日の記録（v53.319・試験版・オーナーだけ）──
+// 文書 users/{uid}/data/playLog = { days: { 'YYYY-MM-DD': { <動画id>: 開いた回数 } } }。
+// 動画を開くたびに、その日のその動画の数を1つ足すだけ（increment＝端末どうしで上書きしない・消さない）。
+// 前は日ごとの記録が無かった（動画ごとの累計 playCount と最後に開いた日時 lastPlayed だけ）。過去の分は作れない。
+const _playLogRef = uid => _dataDoc(uid, 'playLog');
+const _dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+window._playLogAdd = async function(vid) {
+  if (!currentUser || !vid || !window.wkIsOwner?.()) return;
+  const uid = currentUser.uid, day = _dayKey(), inc = firebase.firestore.FieldValue.increment(1);
+  window.wkDash?.playLocal?.(day, vid);
+  try { await _playLogRef(uid).update(new firebase.firestore.FieldPath('days', day, String(vid)), inc); }
+  catch (e) {
+    if (e && (e.code === 'not-found' || /No document to update/i.test(String(e.message)))) {
+      try { await _playLogRef(uid).set({ days: { [day]: { [String(vid)]: inc } } }, { merge: true }); }
+      catch (e2) { console.warn('[playLog] 記録に失敗', e2); }
+    } else console.warn('[playLog] 記録に失敗', e);
+  }
+};
+window._playLogLoad = async function() {
+  if (!currentUser) return null;
+  try { const s = await _playLogRef(currentUser.uid).get(); return s.exists ? ((s.data() || {}).days || {}) : {}; }
+  catch (e) { console.warn('[playLog] 読み込みに失敗', e); return null; }
+};
 
 // ── つぶやきの種類の一覧（v53.196・オーナー決定「課題・よかったこと・コツ・発見・やること」・足せる・複数選べる）──
 // 文書 users/{uid}/data/murmurKinds = { kinds: { list: [{id, name, del?}], at }, savedBy, updatedAt }。

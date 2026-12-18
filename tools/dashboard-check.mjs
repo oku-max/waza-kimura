@@ -1,0 +1,188 @@
+// ═══ Dashboard（v53.319・試験版・オーナーだけ・js/dashboard.js）═══
+// 使い方: node tools/dashboard-check.mjs   （SHOT=ディレクトリ で PC とスマホの画面を撮る）
+// 本物の index.html で（AI のサーバーは偽物）: ① オーナーだけタブが出る ② 並べ替え・大きさ・隠す・足す（変えた欄だけ送る）
+// ③ 自由なパーツ ④ つぶやきのまとめ（頻度4つ・保存・作り直しは増えたときだけ・根拠の番号）⑤ 見た日の記録 ⑥ 新しい方を採る ⑦ スマホ
+import http from 'http'; import fs from 'fs'; import path from 'path';
+import { fileURLToPath } from 'url';
+setTimeout(() => { console.log('⏱ 120秒で打ち切り'); process.exit(3); }, 120000).unref?.();
+const { execSync } = await import('child_process');
+let chromium;
+for (const c of ['playwright', path.join(execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright','index.mjs')]) {
+  try { chromium = (await import(c)).chromium; break; } catch {} }
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8361;
+const MIME = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
+const DESC = { AAAAAAAAAAA: '0:00 Intro\n1:30 Grip\n3:05 Sweep\n', BBBBBBBBBBB: 'no chapters here' };
+let apiCalls = [];
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+  if (p === '/api/yt-videos') {
+    const ids = new URL(q.url, 'http://x').searchParams.get('ids') || ''; apiCalls.push(ids);
+    if (ids === 'CCCCCCCCCCC') { r.writeHead(500); return r.end('{}'); }
+    const items = ids.split(',').filter(id => DESC[id] != null).map(id => ({ id, title: id, channel: '', thumb: '', duration: '', desc: DESC[id] }));
+    r.writeHead(200, {'Content-Type':'application/json'}); return r.end(JSON.stringify({ items })); }
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(''); }
+  r.writeHead(200, {'Content-Type': MIME[path.extname(f)] || 'application/octet-stream'}); r.end(fs.readFileSync(f)); });
+await new Promise(r => srv.listen(PORT, r));
+const exe = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const b = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+const ctx = await b.newContext({ viewport: { width: 1300, height: 900 }, locale: 'ja-JP' });
+let googleCalls = 0;
+await ctx.route(new RegExp(`^https?://(?!localhost:${PORT})`), r => { if (/googleapis\.com\/youtube/.test(r.request().url())) googleCalls++; r.abort(); });
+const FB_STUB = `(function(){ if (window.firebase) return;
+  const noop=()=>{}; const p=(v)=>Promise.resolve(v);
+  const SRT='1\\n00:00:01,000 --> 00:00:04,000\\nこんにちは\\n\\n2\\n00:00:05,000 --> 00:00:09,000\\nグリップの話\\n';
+  const doc=(id)=>({ get:()=>p(String(id||'').startsWith('ytsub_') && (window.__subIds||[]).some(x=>String(id).includes(x)) ? {exists:true,data:()=>({tracks:{ja:{srt:SRT}}})} : {exists:false,data:()=>({})}), set:()=>p(), update:()=>p(), delete:()=>p(), collection, onSnapshot:()=>noop });
+  function collection(){ return { doc, get:()=>p({empty:true,docs:[],forEach:noop}), where(){return this}, orderBy(){return this}, limit(){return this}, onSnapshot:()=>noop }; }
+  const auth=()=>({ onAuthStateChanged:(cb)=>{ setTimeout(()=>cb(null),0); return noop; }, signInWithPopup:()=>p({user:null}), signOut:()=>p(), currentUser:null });
+  auth.GoogleAuthProvider=function(){ this.addScope=noop; this.setCustomParameters=noop; };
+  const firestore=()=>({ collection, doc, settings:noop, batch:()=>({set:noop,update:noop,delete:noop,commit:()=>p()}), enablePersistence:()=>p(), runTransaction:()=>p() });
+  firestore.FieldValue={ arrayUnion:(...a)=>a, arrayRemove:(...a)=>a, serverTimestamp:()=>new Date(), delete:()=>null };
+  window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
+ })();`;
+await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status:200, contentType:'text/javascript', body: FB_STUB }));
+await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done','1'); localStorage.setItem('wk_hint_ts', String(Date.now())); });
+const pg = await ctx.newPage();
+const errs = [];
+pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|YT is not|google is not/i.test(s)) errs.push(s.split('\n')[0]); });
+pg.on('dialog', d => d.dismiss().catch(() => {}));
+await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (d !== undefined && !ok ? '  → ' + JSON.stringify(d).slice(0, 400) : '')); if (!ok) fail++; };
+const wait = ms => pg.waitForTimeout(ms);
+const LASTMONTH = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() - 1, 10, 12).toISOString(); })();
+const days = n => new Date(Date.now() - n * 86400000).toISOString();
+await pg.evaluate(({ LASTMONTH }) => {
+  window.videos.length = 0;
+  const yt = (id, title, x) => ({ id, ytId: id, pt: 'youtube', title, duration: 600, tb: ['トップ'], cat: [], pos: ['ハーフガード'], tags: [], bookmarks: [], addedAt: '2025-01-01T00:00:00Z', ...x });
+  window.videos.push(yt('AAAAAAAAAAA', '教則A', { playCount: 9, lastPlayed: Date.now() - 3600e3 }), yt('BBBBBBBBBBB', '教則B', { playCount: 3, lastPlayed: Date.now() - 86400e3 * 2 }),
+    yt('CCCCCCCCCCC', '教則C（まだ見ていない）', {}), yt('DDDDDDDDDDD', 'アーカイブ', { archived: true, playCount: 99 }));
+  window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
+  window._firebaseCurrentUser = () => window.__me;
+  window.__push = []; window._dashPush = (p, v) => { window.__push.push([p.join('.'), JSON.parse(JSON.stringify(v))]); return true; };
+  window._dashCloudReady = () => true; window._murmursIsReady = () => true;
+  window.__toasts = []; window.toast = m => window.__toasts.push(String(m));
+  window.__calls = []; window.__reply = null;
+  const orig = window.fetch.bind(window);
+  window.fetch = async (u, o) => { if (String(u) !== '/api/ai-summary') return orig(u, o);
+    const body = JSON.parse(o.body); window.__calls.push(body);
+    const rep = typeof window.__reply === 'function' ? window.__reply(body) : window.__reply;
+    return { ok: !rep?.error, status: rep?.error ? 502 : 200, json: async () => rep || { error: 'x' } }; };
+  const M = window._murmursGetData(); M.length = 0;
+  M.push({ id: 'm1', ts: LASTMONTH, body: 'ハーフの下でアンダーフックを取られて潰される', tags: ['ハーフガード'], kinds: ['k_problem'] },
+         { id: 'm2', ts: LASTMONTH, body: 'ショルダードライブでパスできた', tags: [], kinds: ['k_good'] },
+         { id: 'm3', ts: LASTMONTH, body: 'やっぱりハーフで潰される', tags: ['ハーフガード'] });
+}, { LASTMONTH });
+const before = await pg.evaluate(() => JSON.stringify(window.videos));
+
+console.log('── ① オーナーだけタブが出る ──');
+await pg.evaluate(() => { window.__me = { uid: 'u2', email: 'other@example.com', getIdToken: async () => 't' }; window.renderDashboard(); }); await wait(100);
+ck('① オーナーでなければ Dashboard のタブは出ない', await pg.evaluate(() => getComputedStyle(document.getElementById('tnav-dashboard')).display === 'none' && getComputedStyle(document.getElementById('mnav-dashboard')).display === 'none'));
+await pg.evaluate(() => { window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' }; window.wkDash.applyRemote({ conf: { freq: 'manual', at: 1 } }, 'u1', false); });
+await pg.evaluate(() => window.switchTab('dashboard')); await wait(300);
+const d1 = await pg.evaluate(() => ({ tab: getComputedStyle(document.getElementById('tnav-dashboard')).display !== 'none', act: document.getElementById('dashboardTab').classList.contains('active'),
+  parts: [...document.querySelectorAll('#dbg .db-w h2')].map(h => h.textContent), lib: getComputedStyle(document.getElementById('homeTab')).display }));
+ck('① オーナーはタブが出て、押すと Dashboard（ほかのタブは隠れる）', d1.tab && d1.act && d1.lib === 'none', d1);
+ck('① 最初のパーツ: 今日の動画・つぶやきのまとめ・途中で止めた・よく見てる・つぶやき・ジャンル・最近見た', d1.parts.join('|') === '今日の動画|つぶやきのまとめ（AI）|途中で止めた動画|よく見てる動画|最近のつぶやき|よく見てるジャンル|最近見た動画', d1.parts);
+const top = await pg.evaluate(() => [...document.querySelectorAll('.db-w[data-k="top"] .db-t')].map(x => x.textContent));
+ck('① よく見てる（これまで）は回数順・アーカイブは出さない', top.join('|') === '教則A|教則B', top);
+const tv = await pg.evaluate(() => document.querySelector('.db-w[data-k="today"] .db-big')?.textContent);
+await pg.evaluate(() => window.renderDashboard()); await wait(100);
+ck('① 今日の動画は開き直しても同じ・アーカイブは選ばない', tv && tv !== 'アーカイブ' && tv === await pg.evaluate(() => document.querySelector('.db-w[data-k="today"] .db-big')?.textContent), tv);
+
+console.log('── ② 並べ替え・大きさ・隠す・足す ──');
+await pg.evaluate(() => { window.__push.length = 0; }); await pg.click('#db-ed');
+await pg.click('.db-w[data-k="recent"] [data-act="size"][data-v="L"]');
+ck('② 大きさを変えると layout の欄だけを送る', await pg.evaluate(() => window.__push.length === 1 && window.__push[0][0] === 'layout' && window.__push[0][1].list.find(x => x[0] === 'recent')[1] === 'L'));
+await pg.click('.db-w[data-k="genre"] [data-act="hide"]');
+ck('② ✕ で隠れる', await pg.evaluate(() => !document.querySelector('.db-w[data-k="genre"]')));
+await pg.click('#db-add'); await pg.click('[data-add="stats"]'); await pg.click('#db-dwx');
+ck('② 「＋ パーツ」から足すと最後に出る', await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].pop().dataset.k === 'stats'));
+const g1 = await pg.locator('.db-w[data-k="murmur"] .db-grip').boundingBox(), g2 = await pg.locator('.db-w[data-k="today"]').boundingBox();
+await pg.mouse.move(g1.x + 5, g1.y + 5); await pg.mouse.down(); await pg.mouse.move(g2.x + 30, g2.y + 20, { steps: 12 }); await pg.mouse.up(); await wait(100);
+const ord = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
+ck('② ⠿ をドラッグで並べ替えられる', ord[0] === 'murmur', ord);
+ck('② 並びは送ったものと同じ', await pg.evaluate(() => JSON.stringify(window.__push.at(-1)[1].list.map(x => x[0])) === JSON.stringify([...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k))));
+
+console.log('── ③ 自由なパーツ ──');
+await pg.click('#db-add'); await pg.click('[data-new="issue"]'); await wait(100);
+const fk = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].pop().dataset.k);
+ck('③ 「直近の課題」を作ると題名とチェックの項目つきで最後に出る', fk.startsWith('free:') && await pg.evaluate(k => document.querySelector(`.db-w[data-k="${k}"] .db-title`).value === '直近の課題' && !!document.querySelector(`.db-w[data-k="${k}"] [data-act="icheck"]`), fk));
+const W = s => `.db-w[data-k="${fk}"] ${s}`;
+await pg.fill(W('[data-act="itext"]'), 'ハーフの下で肘を床に'); await pg.click(W('[data-act="icheck"]'));
+await pg.click(W('[data-act="iadd"][data-t="counter"]')); await pg.click(W('[data-act="icnt"][data-d="1"]')); await pg.click(W('[data-act="icnt"][data-d="1"]')); await pg.click(W('[data-act="icnt"][data-d="-1"]'));
+await pg.click(W('[data-act="iadd"][data-t="star"]')); await pg.click(W('[data-act="istar"][data-v="3"]'));
+await pg.click(W('[data-act="iadd"][data-t="text"]')); await pg.fill(W('textarea[data-act="itext"]'), '自分への一言');
+await wait(900);
+const c3 = await pg.evaluate(k => window.wkDash.raw().cards[k.slice(5)], fk);
+ck('③ 文・チェック・カウンター・星が中身に入る', c3.items.map(i => i.type).join('|') === 'check|counter|star|text' && c3.items[0].text === 'ハーフの下で肘を床に' && c3.items[0].done === true && c3.items[1].n === 1 && c3.items[2].n === 3 && c3.items[3].text === '自分への一言', c3);
+ck('③ 送るのはそのパーツの欄（cards.<id>）だけ', await pg.evaluate(k => window.__push.filter(x => x[0].startsWith('cards.')).every(x => x[0] === 'cards.' + k.slice(5)), fk));
+await pg.click(`.db-w[data-k="${fk}"] [data-act="hide"]`); await pg.click('#db-add');
+ck('③ 隠した自由なパーツは「作った自由なパーツ」から出し直せる（中身は残る）', await pg.evaluate(k => !!document.querySelector(`[data-add="${k}"]`), fk));
+await pg.evaluate(() => { window.confirm = () => true; }); await pg.click(`[data-cdel="${fk.slice(5)}"]`);
+ck('③ 削除は欄を消さず {del:true} の印を送る', await pg.evaluate(k => { const x = window.__push.at(-1); return x[0] === 'cards.' + k.slice(5) && x[1].del === true; }, fk));
+await pg.click('#db-dwx'); await pg.click('#db-ed');
+
+console.log('── ④ つぶやきのまとめ ──');
+await pg.evaluate(() => { window.__calls.length = 0; window.__reply = b => ({ summary: JSON.stringify({ lead: 'ハーフの下が課題', problems: [{ text: 'ハーフの下で潰される', refs: [1, 3, 99] }, { text: '根拠なし', refs: [] }], wins: [{ text: 'ショルダードライブ', refs: [2] }], changes: [] }), costUsd: 0.006 }); });
+await pg.evaluate(() => window.renderDashboard()); await wait(200);
+ck('④ 「押したときだけ」の間は開いても作らない', await pg.evaluate(() => window.__calls.length === 0));
+await pg.selectOption('[data-act="freq"]', 'month'); await wait(400);
+const a1 = await pg.evaluate(() => ({ calls: window.__calls.length, body: window.__calls[0], s: window.wkDash.raw().sums }));
+const sk = Object.keys(a1.s)[0], sm = a1.s[sk];
+ck('④ 頻度「月に1回」: 先月分を1回だけ作る', a1.calls === 1 && /^m_/.test(sk) && a1.body.source === 'murmursum' && a1.body.items.length === 3, a1);
+ck('④ 根拠の番号はつぶやきの id に直し、無い番号・根拠の無い課題は捨てる', JSON.stringify(sm.problems) === JSON.stringify([{ text: 'ハーフの下で潰される', refs: ['m1', 'm3'] }]) && sm.wins[0].refs[0] === 'm2', sm);
+ck('④ まとめは sums.<id> の欄で送る', await pg.evaluate(k => window.__push.some(x => x[0] === 'sums.' + k), sk));
+await pg.evaluate(() => window.renderDashboard()); await wait(300);
+ck('④ もう一度開いても AI は呼ばない（保存したものを出す）', await pg.evaluate(() => window.__calls.length === 1));
+ck('④ 画面に課題・手応えが出る・「もと」で根拠のつぶやきが開く', await pg.evaluate(async () => { const b = document.querySelector('.db-w[data-k="aisum"] [data-act="ref"]'); b.click(); await new Promise(r => setTimeout(r, 50));
+  return /ハーフの下で潰される/.test(document.querySelector('.db-w[data-k="aisum"]').textContent) && /やっぱりハーフで潰される/.test(document.querySelector('.db-ai-refs')?.textContent || ''); }));
+ck('④ 前のまとめの後に新しいつぶやきが無いと「まとめ直す」は押せない', await pg.evaluate(() => document.querySelector('[data-act="make"]').disabled));
+await pg.evaluate(() => window._murmursGetData().unshift({ id: 'm4', ts: new Date().toISOString(), body: '今日はラッソーが効いた', tags: [] })); await pg.evaluate(() => window.renderDashboard()); await wait(100);
+ck('④ 新しいつぶやきが増えると押せる', await pg.evaluate(() => !document.querySelector('[data-act="make"]').disabled));
+await pg.click('[data-act="make"]'); await wait(300);
+const a2 = await pg.evaluate(() => ({ n: window.__calls.length, b: window.__calls.at(-1), k: Object.keys(window.wkDash.raw().sums) }));
+ck('④ 押すと最近30日で作る・前のまとめを渡す', a2.n === 2 && a2.b.prev && a2.b.prev.problems[0] === 'ハーフの下で潰される' && a2.k.some(k => /^x_/.test(k)), a2);
+await pg.selectOption('[data-act="freq"]', 'count'); await wait(100);
+ck('④ 頻度を変えると conf の欄を送る', await pg.evaluate(() => window.__push.at(-1)[0] === 'conf' && window.__push.at(-1)[1].freq === 'count'));
+await wait(60); await pg.evaluate(() => { const M = window._murmursGetData(); for (let i = 0; i < 19; i++) M.unshift({ id: 'n' + i, ts: new Date(Date.now() - 30 + i).toISOString(), body: 'メモ' + i, tags: [] }); window.renderDashboard(); }); await wait(300);
+ck('④ 「20件たまったら」: 19件では作らない', await pg.evaluate(() => window.__calls.length === 2));
+await pg.evaluate(() => { window._murmursGetData().unshift({ id: 'n19', ts: new Date(Date.now() - 1).toISOString(), body: 'メモ19', tags: [] }); window.renderDashboard(); }); await wait(300);
+ck('④ 20件で1回作る', await pg.evaluate(() => window.__calls.length === 3 && window.__calls[2].items.length === 20), await pg.evaluate(() => ({ n: window.__calls.length, items: window.__calls.at(-1).items.length, sums: Object.values(window.wkDash.raw().sums).map(x => [x.id, x.upTo]) })));
+await pg.selectOption('[data-act="freq"]', 'manual');
+await pg.evaluate(() => { for (let i = 0; i < 30; i++) window._murmursGetData().unshift({ id: 'z' + i, ts: new Date(Date.now() - 1).toISOString(), body: 'z', tags: [] }); window.renderDashboard(); }); await wait(300);
+ck('④ 「押したときだけ」は自動で作らない', await pg.evaluate(() => window.__calls.length === 3));
+const nsum = await pg.evaluate(() => Object.keys(window.wkDash.raw().sums).length);
+await pg.evaluate(() => { window.__reply = { error: 'Gemini の枠切れ' }; }); await pg.click('[data-act="make"]'); await wait(300);
+ck('④ 失敗したら理由を出し、何も保存しない', await pg.evaluate(n => /Gemini の枠切れ/.test(document.querySelector('.db-err')?.textContent || '') && Object.keys(window.wkDash.raw().sums).length === n, nsum));
+
+console.log('── ⑤ 見た日の記録 ──');
+await pg.evaluate(() => { const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  window._playLogLoad = async () => ({ [k]: { BBBBBBBBBBB: 4, AAAAAAAAAAA: 1 }, '2020-01-01': { AAAAAAAAAAA: 50 } }); });
+await pg.click('.db-w[data-k="top"] [data-act="per"][data-v="30"]'); await wait(300);
+const t30 = await pg.evaluate(() => [...document.querySelectorAll('.db-w[data-k="top"] .db-row')].map(r => r.querySelector('.db-t').textContent + ':' + r.querySelector('.db-n').textContent));
+ck('⑤ 「30日」は見た日の記録から数える（30日より前は入れない）', t30.join('|') === '教則B:4回|教則A:1回', t30);
+ck('⑤ 動画を開くと見た日の記録に足す（vpanel.js の openVPanel から _playLogAdd）', fs.readFileSync(path.join(ROOT, 'js/vpanel.js'), 'utf8').includes("v.playCount = (v.playCount || 0) + 1;\n  window._playLogAdd?.(id);"));
+ck('⑤ 記録は increment で足すだけ・オーナーだけ', /_playLogAdd = async function[\s\S]{0,200}wkIsOwner[\s\S]{0,300}FieldValue\.increment\(1\)/.test(fs.readFileSync(path.join(ROOT, 'js/firebase.js'), 'utf8')));
+
+console.log('── ⑥ クラウドとの受け渡し ──');
+const r6 = await pg.evaluate(() => { const L0 = window.wkDash.raw().layout;
+  const pushA = window.wkDash.applyRemote({ layout: { list: [['today', 'S']], at: L0.at + 1000 }, sums: {}, cards: {} }, 'u1', true);
+  const L1 = window.wkDash.raw().layout;
+  const pushB = window.wkDash.applyRemote({ layout: { list: [['recent', 'S']], at: 1 } }, 'u1', true);
+  const pushC = window.wkDash.applyRemote({ layout: { list: [['notes', 'M']], at: 5 } }, 'u9', true);
+  return { L1: L1.list, a: pushA.map(x => x[0].join('.')), b: pushB.map(x => x[0].join('.')), c: pushC.length, Lc: window.wkDash.raw().layout.list }; });
+ck('⑥ クラウドの方が新しければ採る', JSON.stringify(r6.L1) === '[["today","S"]]', r6);
+ck('⑥ 手元の方が新しい欄だけ送り返す', r6.b.includes('layout') && !r6.a.includes('layout'), r6);
+ck('⑥ ほかのアカウントの控えは使わない・送らない', r6.c === 0 && JSON.stringify(r6.Lc) === '[["notes","M"]]', r6);
+ck('⑥ 動画のデータは1文字も変えない', before === await pg.evaluate(() => JSON.stringify(window.videos)));
+
+console.log('── ⑦ スマホ ──');
+await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['today', 'L'], ['aisum', 'L'], ['top', 'M'], ['murmur', 'M'], ['cal', 'S'], ['counter', 'S']], at: Date.now() + 9e6 } }, 'u1', false));
+await pg.setViewportSize({ width: 390, height: 844 }); await pg.evaluate(() => window.renderDashboard()); await wait(300);
+const sp = await pg.evaluate(() => ({ sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#dbg .db-w')].filter(w => w.getBoundingClientRect().right > 391).map(w => w.dataset.k), nav: getComputedStyle(document.getElementById('mnav-dashboard')).display }));
+ck('⑦ 390px で横にはみ出さない・下のタブに出る', sp.sw <= 391 && !sp.over.length && sp.nav !== 'none', sp);
+if (process.env.SHOT) { await pg.screenshot({ path: process.env.SHOT + '/dash-sp.png', fullPage: true }); await pg.setViewportSize({ width: 1400, height: 1000 }); await wait(200); await pg.evaluate(() => scrollTo(0, 0)); await wait(100); await pg.screenshot({ path: process.env.SHOT + '/dash-pc.png' }); }
+
+ck('JSエラーなし', errs.length === 0, errs);
+await b.close(); srv.close();
+console.log(fail ? `✗ ${fail}件` : '✓ Dashboard: 問題なし');
+process.exit(fail ? 1 : 0);

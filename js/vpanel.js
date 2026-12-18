@@ -2359,6 +2359,7 @@ export function openVPanel(id) {
               resumeAt > 0 ? resumeAt + '秒から再開' : '最初から');
   v.lastPlayed = Date.now();
   v.playCount = (v.playCount || 0) + 1;
+  window._playLogAdd?.(id);   // 見た日の記録（v53.319・Dashboard の試験版・オーナーだけ・別の文書に足すだけ）
   window.debounceSave?.();
   const panel    = document.getElementById('vpanel');
   const editArea = document.getElementById('vpanel-edit-area');

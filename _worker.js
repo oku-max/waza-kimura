@@ -390,6 +390,8 @@ async function handleAiSummary(request, env) {
   // 解説ノート（v53.200・js/vp-ainote.js）: 字幕から「咀嚼した解説」を JSON で返す。サーバーは何も保存しない。メモには書かない。
   if (source === 'ainote') return _streamJson(() => _aiNote(env, body, title, channel, playlist));
   if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
+  // つぶやきのまとめ（v53.319・Dashboard の試験版・js/dashboard.js）: つぶやきだけを読み、課題・手応え・前からの変化を番号つきで返す。サーバーは何も保存しない。
+  if (source === 'murmursum') return _streamJson(() => _aiMurmurSum(env, body));
   // 解説ノートの新しい作り方（v53.249）: 段ごとに1回ずつ頼む（画面が段をつなぐ）
   if (source === 'ainote2') return _streamJson(() => _aiNote2Step(env, body));
 
@@ -876,6 +878,47 @@ ${_descRule(desc, 'text')}
   const result = await _geminiGenerate(env, [{ text: prompt }], { ..._genOptsFor('chapters'), maxOutputTokens: 65536, what: '説明' });
   if (result.error) return jsonRes(result, 502);
   return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'bmdesc', clipped });
+}
+
+// ── つぶやきのまとめ（v53.319・Dashboard の試験版）──
+// 受け取るのは、その期間のつぶやき（番号・日付・種類・タグ・本文）と、前のまとめ（あれば）。
+// 返すのは番号で根拠を示した JSON。根拠の番号は画面の側でつぶやきの id に直し、実在しない番号は捨てる。
+const MURMUR_SUM_MAX = 60000;
+async function _aiMurmurSum(env, body) {
+  const items = (Array.isArray(body.items) ? body.items : []).slice(0, 600);
+  if (!items.length) return jsonRes({ error: 'つぶやきがありません' }, 400);
+  let lines = items.map((m, i) => `${i + 1}. [${String(m?.d || '').slice(0, 10)}]${m?.k ? `［${String(m.k).slice(0, 40)}］` : ''}${m?.tags ? ` #${String(m.tags).slice(0, 80)}` : ''} ${String(m?.b || '').replace(/\s+/g, ' ').trim().slice(0, 600)}`).join('\n');
+  const clipped = lines.length > MURMUR_SUM_MAX; if (clipped) lines = lines.slice(0, MURMUR_SUM_MAX);
+  const prev = body.prev && typeof body.prev === 'object' ? body.prev : null;
+  const prevTxt = prev ? [
+    `期間: ${String(prev.period || '').slice(0, 40)}`,
+    ...(Array.isArray(prev.problems) ? prev.problems.slice(0, 8).map(t => `課題: ${String(t).slice(0, 200)}`) : []),
+    ...(Array.isArray(prev.wins) ? prev.wins.slice(0, 8).map(t => `手応え: ${String(t).slice(0, 200)}`) : []),
+  ].join('\n') : '';
+  const prompt = `あなたはブラジリアン柔術(BJJ)を練習している人の、練習日誌を読む相棒です。
+以下は、その人が ${String(body.period || 'この期間').slice(0, 40)} に書いたつぶやき（短い練習メモ）です。番号. [日付]［種類］ #タグ 本文 の形です。
+これを読んで、本人が「いま何を課題に思っているか」「どこに手応えを感じているか」を、本人に向けて短くまとめてください。
+
+【つぶやき（全${items.length}件）】
+${lines}
+${prevTxt ? `\n【前のまとめ】\n${prevTxt}\n` : ''}
+【決まり】
+- つぶやきに書かれていることだけを根拠にする。書かれていない技・理由・アドバイスを足さない。励ましや指導は書かない
+- problems は、くり返し出てくる・強く書かれている課題。wins は、うまくいった・分かった・手応えがあったこと。それぞれ多くて5つ、少なければ0でよい
+- 同じ話題の複数のつぶやきは1つにまとめ、refs にその番号を全部入れる。refs が無い項目は書かない
+- text は1〜2文・60文字程度まで。「〜について悩んでいる」より、何がどうなっているかを具体的に書く
+- lead は全体を1文で（40文字程度まで）
+${prevTxt ? '- changes は、前のまとめと比べて変わったこと（前の課題が手応えに変わった・新しく出てきた課題 等）。0〜3つ。refs は今回のつぶやきの番号（無ければ空）\n' : '- changes は空の配列にする\n'}- 柔術用語はカタカナ。です・ます調にしない（「〜している」「〜できた」の言い切り）
+- 出力は次のJSONのみ
+
+{"lead":"…","problems":[{"text":"…","refs":[番号]}],"wins":[{"text":"…","refs":[番号]}],"changes":[{"text":"…","refs":[番号]}]}`;
+  const item = { type: 'OBJECT', properties: { text: { type: 'STRING' }, refs: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['text', 'refs'] };
+  const schema = { type: 'OBJECT', properties: { lead: { type: 'STRING' }, problems: { type: 'ARRAY', items: item }, wins: { type: 'ARRAY', items: item }, changes: { type: 'ARRAY', items: item } }, required: ['lead', 'problems', 'wins', 'changes'] };
+  let result = await _geminiGenerate(env, [{ text: prompt }], { json: true, schema, maxOutputTokens: 16384, what: 'つぶやきのまとめ' });
+  // 形の指定を受け付けなかった（4xx・何も書かれていない）ときだけ、指定なしで1回呼び直す（解説ノートの1段目と同じ）
+  if (result.error && !result.quota && result.status >= 400 && result.status < 500) result = await _geminiGenerate(env, [{ text: prompt }], { json: true, maxOutputTokens: 16384, what: 'つぶやきのまとめ' });
+  if (result.error) return jsonRes(result, 502);
+  return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'murmursum', clipped });
 }
 
 // ── 解説ノート（v53.208・引き継ぎ書の仕様に戻した）──
