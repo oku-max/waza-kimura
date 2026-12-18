@@ -174,6 +174,8 @@ body.dark .dr-save{color:#111}
 .drl-dk-rates{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .drl-dk-rates .vp-rate-chip{flex:1 1 auto}
 /* 段はいつも暗い地なので、ボタンも見出しの「動画パネルで開く」と同じ暗い色にそろえる（明るいテーマでも白く浮かない） */
+/* 明るいテーマの --accent は #111（黒）で、暗い段の上では「字幕 日本語」等のオンの色が読めなかった（v53.327・オーナー「色が薄くて読めん」）。段の中は暗いテーマと同じ金 */
+#drl-dock{--accent:#e5c47a}
 #drl-dock .drl-dk-trow .vp-sc-btn{background:#2a2a2a;border-color:#3a3a3a;color:#ddd}
 #drl-dock .drl-dk-trow .vp-sc-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(229,196,122,.12)}
 #drl-dock .drl-dk-rates .vp-rate-chip{border-color:#3a3a3a;color:#ddd;background:transparent}
@@ -195,7 +197,7 @@ body.dark .dr-save{color:#111}
 
 /* 再生の段の字幕・反転・スキップ（v53.322）。反転は動画の枠だけ（字幕は外に重ねる＝鏡文字にしない） */
 #drl-dk-player.drl-mir{transform:scaleX(-1)}
-#drl-dk-sub{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);max-width:92%;padding:3px 9px;border-radius:5px;background:rgba(0,0,0,.72);color:#fff;font-size:clamp(12px,2.6vw,17px);line-height:1.4;text-align:center;white-space:pre-line;pointer-events:none;z-index:2}
+#drl-dk-sub{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);max-width:92%;padding:3px 9px;border-radius:5px;background:rgba(0,0,0,.72);color:#fff;font-size:clamp(12px,2.6vw,17px);line-height:1.4;text-align:center;white-space:pre-line;pointer-events:none;z-index:2}
 .drl-dk-trow .drl-dk-subbtn{padding:0 9px;font-size:12px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .drl-dk-skips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .drl-dk-sk{flex:1 1 0;min-width:34px;height:28px;padding:0 2px;border:1px solid #3a3a3a;border-radius:6px;background:#2a2a2a;color:#ddd;font-size:11px;cursor:pointer;white-space:nowrap;font-family:inherit}

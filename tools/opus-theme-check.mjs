@@ -295,7 +295,8 @@ const pM = await pg.evaluate(async () => {
   btn && btn.click(); await new Promise(r => setTimeout(r, 50));
   const pr = document.getElementById('note-view-pop')?.getBoundingClientRect(); document.getElementById('note-view-pop')?.remove();
   const fs = [...document.querySelectorAll('.notes-topbar button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().right));
-  return { maxR: Math.max(...fs), vis: !!(btn && btn.offsetParent), btn: q && [Math.round(q.left), Math.round(q.right)], w: innerWidth, pop: pr && [Math.round(pr.left), Math.round(pr.right), Math.round(pr.bottom)], h: innerHeight };
+  window.__hdr = [...document.querySelectorAll('.notes-topbar button, .notes-topbar .n-topbar-fmt-sep')].filter(x => x.offsetParent).map(x => (x.id||x.className.split(' ')[0]||x.textContent.trim().slice(0,6)) + ':' + Math.round(x.getBoundingClientRect().left) + '-' + Math.round(x.getBoundingClientRect().right));
+  return { hdr: window.__hdr, maxR: Math.max(...fs), vis: !!(btn && btn.offsetParent), btn: q && [Math.round(q.left), Math.round(q.right)], w: innerWidth, pop: pr && [Math.round(pr.left), Math.round(pr.right), Math.round(pr.bottom)], h: innerHeight };
 });
 if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/nv390.png', clip: { x: 0, y: 0, width: 390, height: 420 } });
 await pg.setViewportSize({ width: 1300, height: 900 });
@@ -409,7 +410,7 @@ ck('⑦ WAZA: テーマの依頼に、抜き出し・骨組み・本文の頼み
   ck('⑦ ページを開き直しても、途中の結果から続ける（抜き出し・骨組みを頼み直さない）', /途中まで作った結果/.test(s4) && !c4.some(c => c.kind === 'pick' || c.kind === 'outline') && m4 === 1, { s4, k: c4.map(c => c.kind) });
   await p4.close();
 }
-// ⑧ 目次（v53.322・オーナー「目次を常に表示できるようにして各項目にジャンプ」／v53.325「画面の上半分が目次に取られちゃう」「ボタンで出し入れ」）
+// ⑧ 目次（v53.322〜・v53.327 から Notes の上の帯（ヘッダー）の「📑 目次」・オーナー「スクロールしたら目次なくなってんじゃん。ヘッダーにおけよ」）
 for (const [w, h] of [[1300, 900], [390, 700]]) {
   await pg.setViewportSize({ width: w, height: h });
   const tc = await pg.evaluate(async () => {
@@ -419,24 +420,28 @@ for (const [w, h] of [[1300, 900], [390, 700]]) {
     const long = 'この段落は長い本文です。'.repeat(40);
     blk.note = Object.assign({}, blk.note, { sections: Array.from({ length: 8 }, (_, i) => ({ name: 'パート' + (i + 1), body: long + '\n' + long, clips: [] })) });
     window.switchTab?.('notes'); window._notesOpenNote(nt.id); await new Promise(r => setTimeout(r, 300));
-    const sc = document.getElementById('notesContent'), toc = sc.querySelector('.op-toc'), hd = toc.querySelector('.op-toc-hd');
-    const h0 = toc.getBoundingClientRect().height, shut0 = toc.classList.contains('shut');
+    const sc = document.getElementById('notesContent'), btn = document.getElementById('nTocBtn');
+    const inNote = !!sc.querySelector('.op-toc'), shown = btn && btn.offsetParent !== null;
+    const br = btn.getBoundingClientRect(), fitBtn = br.right <= innerWidth + 0.5 && br.left >= -0.5;
     const s1 = sc.querySelector('.op-theme > .op-sec').getBoundingClientRect().top;
-    hd.click(); await new Promise(r => setTimeout(r, 50));
-    const open1 = !toc.classList.contains('shut'), s1b = sc.querySelector('.op-theme > .op-sec').getBoundingClientRect().top, h1 = toc.getBoundingClientRect().height;
-    const links = [...toc.querySelectorAll('a[data-toc]')].map(a => a.textContent);
-    toc.querySelector('a[data-toc="5"]').click(); await new Promise(r => setTimeout(r, 1500));
-    const top0 = sc.getBoundingClientRect().top, tr = toc.getBoundingClientRect(), sec = sc.querySelectorAll('.op-theme > .op-sec')[5], sr = sec.getBoundingClientRect();
-    const shut2 = toc.classList.contains('shut'), cur = toc.querySelector('.op-toc-cur').textContent, now = toc.querySelector('a.now')?.textContent;
-    const vis = tr.top >= top0 - 1 && tr.top <= top0 + 60, below = sr.top >= tr.bottom - 2 && sr.top <= tr.bottom + 80;
-    hd.click(); await new Promise(r => setTimeout(r, 50)); const open3 = !toc.classList.contains('shut');
-    sec.querySelector('.op-p').click(); await new Promise(r => setTimeout(r, 50)); const shut4 = toc.classList.contains('shut');
-    const ls = localStorage.getItem('wk_opTocOpen');
+    btn.click(); await new Promise(r => setTimeout(r, 50));
+    const pop = document.getElementById('note-toc-pop'), items = pop ? [...pop.querySelectorAll('[data-toc]')].map(x => x.textContent) : [];
+    const s1b = sc.querySelector('.op-theme > .op-sec').getBoundingClientRect().top, pr = pop.getBoundingClientRect(), fitPop = pr.right <= innerWidth + 0.5 && pr.left >= -0.5 && pr.bottom <= innerHeight + 0.5;
+    pop.querySelector('[data-toc="5"]').click(); await new Promise(r => setTimeout(r, 1500));
+    const closed = !document.getElementById('note-toc-pop');
+    const top0 = sc.getBoundingClientRect().top, sr = sc.querySelectorAll('.op-theme > .op-sec')[5].getBoundingClientRect();
+    const landed = sr.top >= top0 - 2 && sr.top <= top0 + 40;
+    const br2 = btn.getBoundingClientRect(), stillVis = br2.top >= 0 && br2.bottom <= innerHeight && br2.width > 0 && document.elementFromPoint((br2.left + br2.right) / 2, (br2.top + br2.bottom) / 2)?.closest('#nTocBtn') === btn; window.__br2 = [br2.top, br2.bottom, top0];
+    btn.click(); await new Promise(r => setTimeout(r, 50));
+    const cur = document.querySelector('#note-toc-pop [data-toc].on')?.textContent;
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await new Promise(r => setTimeout(r, 50));
+    const closed2 = !document.getElementById('note-toc-pop');
+    const after = JSON.stringify(blk) !== keep ? 'note-changed-by-test-only' : '';
     Object.assign(blk, JSON.parse(keep)); window._notesOpenNote(nt.id);
-    return { links: links.length, h0, shut0, open1, h1, moved: Math.round(s1b - s1), shut2, cur, now, vis, below, open3, shut4, ls, fit: tr.right <= innerWidth + 0.5 && tr.left >= -0.5 };
+    return { br2: window.__br2, inNote, shown, fitBtn, n: items.length, moved: Math.round(s1b - s1), fitPop, closed, landed, stillVis, cur, closed2, after };
   });
-  ck(`⑧ 目次 ${w}px: 最初は閉じた1行（高さ50px以下）・押すと一覧が本文の上に重なって開く（本文は動かない）・項目を押すとそのパートへ飛んで閉じる・スクロールしても1行は上に見える・今のパートの名前・外を押すと閉じる・開閉を覚えない`,
-    tc.links === 10 && tc.shut0 && tc.h0 <= 50 && tc.open1 && tc.moved === 0 && tc.shut2 && tc.vis && tc.below && tc.cur === 'パート6' && tc.now === 'パート6' && tc.open3 && tc.shut4 && tc.ls == null && tc.fit, tc);
+  ck(`⑧ 目次 ${w}px: ノートの中には無く、上の帯の「目次」から開く・パートが全部並ぶ・本文は動かない・画面の中に出る・選ぶとそのパートへ飛んで閉じる・スクロールしてもボタンは見える・今のパートに印・外を押すと閉じる`,
+    !tc.inNote && tc.shown && tc.fitBtn && tc.n === 10 && tc.moved === 0 && tc.fitPop && tc.closed && tc.landed && tc.stillVis && tc.cur === 'パート6' && tc.closed2, tc);
 }
 await pg.setViewportSize({ width: 1300, height: 900 });
 ck('エラーが出ない', !errs.length, errs);

@@ -11273,31 +11273,40 @@ window.vpOpusThemeImportAll = async function () {
 };
 // Notes の type:'opus' のブロックを描く（読むだけ・notes.js の _blockHTML から呼ばれる）。見た目はメモの解説ノート（.op-note）と同じ。
 // 区間の札は動画の番号つき。押すとその動画を動画パネルで開き、その区間をくり返す
-// 目次の動き（v53.322）: 開閉・飛ぶ・いま読んでいるパートの印
-// v53.325 から目次はいつも閉じた1行で始まり、押すと一覧が本文の上に重なって開く。項目を選ぶ・外を押すと閉じる（オーナー「画面の上半分が目次に取られちゃう」「ボタンで出し入れ」）。
-// 開閉は覚えない（前の版の wk_opTocOpen は読まない）
-window.wkOpTocOpen = () => false;
-window.wkOpTocToggle = btn => { const t = btn.closest('.op-toc'); if (t) t.classList.toggle('shut'); };
-document.addEventListener('click', e => { document.querySelectorAll('.op-toc:not(.shut)').forEach(t => { if (!t.contains(e.target)) t.classList.add('shut'); }); }, true);
+// 目次（v53.322〜）。v53.327 から Notes の上の帯（ヘッダー）の「📑 目次」に置く（オーナー「スクロールしたら目次なくなってんじゃん。ヘッダーにおけよ」）。
+// ノートの中の目次（.op-toc）は描かない。押すとブックマークの ⚙ と同じ小さなメニュー（.memo-fol-pop）でパートの一覧・いま読んでいるパートに印。
+// 選ぶとそのパートへ飛んで閉じる。読むだけ・ノートの中身には書かない
+const _opTocNote = () => document.querySelector('#notesContent .op-note.op-theme');
 const _opTocSecs = note => [...note.querySelectorAll(':scope > .op-sec')];
-window.wkOpTocGo = (a, i) => {
-  const note = a.closest('.op-note'), toc = a.closest('.op-toc'), sec = note && _opTocSecs(note)[i]; if (!sec) return;
-  if (toc) toc.classList.add('shut');   // 選んだら閉じる（目次の1行だけ残る）
+const _opTocName = s => (s.querySelector('.op-h2')?.textContent || '').replace(/\s+/g, ' ').trim();
+function _opTocCur(note) {
+  const sc = note.closest('.notes-content'); const lim = (sc ? sc.getBoundingClientRect().top : 0) + 60;
+  let cur = -1; _opTocSecs(note).forEach((s, i) => { if (s.getBoundingClientRect().top <= lim) cur = i; }); return cur;
+}
+window.wkOpTocGo = i => {
+  const note = _opTocNote(), sec = note && _opTocSecs(note)[i]; if (!sec) return;
+  document.getElementById('note-toc-pop')?.remove();
   const sc = sec.closest('.notes-content') || document.scrollingElement, k = window.wkZoomK?.() || 1;
-  const off = (sec.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k - (toc ? toc.getBoundingClientRect().height / k : 0) - 8;
+  const off = (sec.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k - 8;
   sc.scrollTo({ top: sc.scrollTop + off, behavior: 'smooth' });
 };
-function _opTocNow() {
-  document.querySelectorAll('.op-note.op-theme').forEach(note => {
-    const toc = note.querySelector(':scope > .op-toc'); if (!toc) return;
-    const lim = toc.getBoundingClientRect().bottom + 12;
-    let cur = -1; _opTocSecs(note).forEach((s, i) => { if (s.getBoundingClientRect().top <= lim) cur = i; });
-    toc.querySelectorAll('a[data-toc]').forEach(x => x.classList.toggle('now', Number(x.dataset.toc) === cur));
-    const c = toc.querySelector('.op-toc-cur'), nm = cur >= 0 ? toc.querySelector(`a[data-toc="${cur}"]`)?.textContent || '' : '';
-    if (c && c.textContent !== nm) c.textContent = nm;
-  });
-}
-document.addEventListener('scroll', () => requestAnimationFrame(_opTocNow), true);
+window.wkOpTocMenu = function (btn) {
+  let pop = document.getElementById('note-toc-pop');
+  if (pop) { pop.remove(); return; }
+  const note = _opTocNote(); if (!note) return;
+  const secs = _opTocSecs(note), cur = _opTocCur(note);
+  const e = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  pop = document.createElement('div'); pop.id = 'note-toc-pop'; pop.className = 'memo-fol-pop';
+  pop.innerHTML = `<div class="mfp-q">目次</div><div class="mfp-list">${secs.map((s, i) => `<button type="button" data-toc="${i}" class="${i === cur ? 'on' : ''}">${e(_opTocName(s))}</button>`).join('')}</div>`;
+  pop.addEventListener('click', ev => { const b = ev.target.closest('[data-toc]'); if (b) window.wkOpTocGo(Number(b.dataset.toc)); });
+  document.body.appendChild(pop);
+  const k = window.wkZoomK ? window.wkZoomK() : 1, r = btn.getBoundingClientRect();
+  const vw = innerWidth / k, vh = innerHeight / k, w = Math.min(pop.offsetWidth, vw - 16);
+  let left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)), top = r.bottom / k + 6;
+  pop.style.left = left + 'px'; pop.style.top = top + 'px'; pop.style.maxWidth = (vw - 16) + 'px'; pop.style.maxHeight = (vh - top - 8) + 'px'; pop.style.overflowY = 'auto';
+  pop.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!pop.contains(ev.target) && !btn.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+};
 window._opusThemeHtml = function (b) {
   const e = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const n = (b && b.note) || {}, tracks = Array.isArray(b && b.tracks) ? b.tracks : [];
@@ -11379,16 +11388,7 @@ window._opusThemeHtml = function (b) {
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
-  // 目次（v53.322・オーナー「横断解説ノートが長くなりがちなので目次を常に表示できるようにして各項目にジャンプ」）。
-  // ノートの上に貼り付いて、スクロールしても見える（position:sticky）。押すとそのパートへ飛ぶ。開閉はこの端末だけ（localStorage wk_opTocOpen・既定は開く）。
-  // 描くだけ・ノートの中身（ブロック）には書かない
-  { const secs = (Array.isArray(n.sections) ? n.sections : []).filter(x => x && typeof x === 'object');
-    const extra = [];
-    if ((Array.isArray(n.pitfalls) ? n.pitfalls : []).length) extra.push('講師が挙げた失敗');
-    if ((Array.isArray(n.check) ? n.check : []).length) extra.push('理解チェック');
-    if ((Array.isArray(n.unclear) ? n.unclear : []).length) extra.push('字幕で聞き取れていなかった所');
-    const names = secs.map(x => String(x.name || '')).concat(extra);
-    if (names.length > 1) L.push(`<div class="op-toc shut" contenteditable="false"><button type="button" class="op-toc-hd" onclick="event.stopPropagation();window.wkOpTocToggle(this)"><span class="op-toc-ic">📑</span><b>目次</b><span class="op-toc-cur"></span><span class="op-toc-n">${names.length}</span><span class="op-toc-ar">▾</span></button><ol class="op-toc-list">${names.map((nm, i) => `<li><a data-toc="${i}" onclick="event.stopPropagation();window.wkOpTocGo(this,${i})">${e(nm)}</a></li>`).join('')}</ol></div>`); }
+  // 目次は Notes の上の帯（#nTocBtn・v53.327）。ノートの中には描かない
   (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
     if (!x || typeof x !== 'object') return;
     const ps = String(x.body == null ? '' : x.body).split(/\n+/).map(t => t.trim()).filter(Boolean);

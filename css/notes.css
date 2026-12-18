@@ -1534,7 +1534,9 @@ body.dark .n-move-banner { background: #4f46e5 }
 
 
 /* Notes の上の帯の「▶ 動画」（v53.317）: 狭い画面は記号だけ（ほかのボタンを押し出さない） */
-@media (max-width: 560px) { #nVideoViewBtn { padding: 0 3px } #nVideoViewBtn .n-tfb-lbl, #nVideoViewSep { display: none !important } }
+/* 狭い画面では上の帯のボタンの左右の余白を詰め、帯の中の区切り線を出さない（目次・動画のボタンが画面の外に出ないように・v53.327） */
+@media (max-width: 560px) { .n-topbar-fmt .n-topbar-fmt-btn { padding: 0 4px } .n-topbar-fmt .n-topbar-fmt-sep { display: none } #nVideoViewBtn, #nTocBtn { padding: 0 3px } #nVideoViewBtn .n-tfb-lbl, #nVideoViewSep, #nTocBtn .n-tfb-lbl, #nTocSep { display: none !important } }
+#note-toc-pop .mfp-list button { text-align: left }
 
 /* テーマの解説ノートの目次（v53.322）: ノートの上に貼り付く・押すとそのパートへ */
 .op-note .op-toc{position:sticky;top:-52px;z-index:5;margin:0 0 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
