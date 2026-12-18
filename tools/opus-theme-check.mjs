@@ -26,7 +26,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8319;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
 const FILE = fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme.txt'), 'utf8');
-const PICKF = fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-pick.txt'), 'utf8'), MERGEF = fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-merge.txt'), 'utf8');
+const PR = f => fs.readFileSync(path.join(ROOT, 'prompts/' + f), 'utf8');
+const PICKF = PR('ainote-theme-pick.txt'), OUTLINEF = PR('ainote-theme-outline.txt'), WRITEF = PR('ainote-theme-write.txt');
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
   if (p.startsWith('/api/')) { r.writeHead(500); return r.end('{}'); }
   const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(''); }
@@ -95,7 +96,7 @@ await p2.addInitScript(({ packText, resp }) => {
   const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
   const mcp = { callTool: async (srv, tool, args) => {
     if (tool === 'search_files' && /mimeType = 'application\/vnd\.google-apps\.folder'/.test(args.query)) return { payload: { files: /title = 'WAZA_解説ノート'/.test(args.query) && /parentId = 'root'/.test(args.query) ? [{ id: 'D1' }] : [] } };
-    if (tool === 'search_files') { window.__q = args.query; return { payload: { files: [{ id: 'Q1', modifiedTime: JSON.parse(packText).at }] } }; }
+    if (tool === 'search_files') { if (/依頼/.test(args.query)) window.__q = args.query; else return { payload: { files: [] } }; return { payload: { files: [{ id: 'Q1', modifiedTime: JSON.parse(packText).at }] } }; }
     if (tool === 'download_file_content') return { content: [{ type: 'resource', resource: { uri: 'x', mimeType: 'text/plain', blob: b64(packText) } }] };
     if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
     throw { code: 'x' };
@@ -267,77 +268,112 @@ await pg.setViewportSize({ width: 1300, height: 900 });
 ck('⑥ スマホ 390px でも上の帯のボタンとメニューが画面の中', pM.vis && pM.btn && pM.btn[0] >= 0 && pM.btn[1] <= pM.w && pM.pop && pM.pop[0] >= 0 && pM.pop[1] <= pM.w && pM.pop[2] <= pM.h && pM.maxR <= pM.w, pM);
 ck('⑥ 動画のデータを変えない', await pg.evaluate(s => JSON.stringify(window.videos) === s, snapV));
 
-// ⑦ 字幕が多いときは2段で作る（v53.319・2026-12-18 41本・約81,000文字を1回で頼んで、Opus が1文字も書かずに終わった＝empty_completion・275秒）
-//    組に分けて抜き出す（PICK）→ 1つにまとめる（MERGE）。失敗した組だけ頼み直す・済んだ組は「続きから作る」で頼み直さない
-ck('⑦ WAZA: テーマの依頼に、抜き出し・まとめの頼み方の文もファイルのまま入る', pk.pick === PICKF && pk.merge === MERGEF, { pick: !!pk.pick, merge: !!pk.merge });
+// ⑦ 字幕が多いときは段に分けて作る（v53.320）。2026-12-18: 41本・約81,000文字を1回で頼んで、Opus が1文字も書かずに終わった（275秒）。
+//    v53.319 の「抜き出し → 全部を1回でまとめる」も、まとめに 59,390文字を渡して同じく終わった（250秒）。
+//    いまは ① 組ごとに抜き出す ② 見出しだけで骨組み（多ければ組ごと→もう一度）③ パートごとに本文。どの1回も 15,000文字まで
+ck('⑦ WAZA: テーマの依頼に、抜き出し・骨組み・本文の頼み方の文がファイルのまま入る（まとめの文は無い）', pk.pick === PICKF && pk.outline === OUTLINEF && pk.write === WRITEF && !('merge' in pk), { pick: !!pk.pick, outline: !!pk.outline, write: !!pk.write });
 {
   const line = (i, k) => `[${Math.floor(i / 60)}:${String(i % 60).padStart(2, '0')}] 動画${k}の${i}秒目の話。ラッソーの足を相手の脇に深く入れて、引き手で袖を持つ。`;
   const big = k => Array.from({ length: 140 }, (_, i) => line(i * 3, k)).join('\n');   // 1本 約7,000文字
   const items = [1, 2, 3, 4, 5].map(k => ({ vid: 'V' + k, title: 'トラック' + k, dur: 600, transcript: big(k), bookmarks: [], dividers: [], roles: { src: 'none' } }));
-  const pack2 = JSON.stringify({ kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: FILE, pick: PICKF, merge: MERGEF, items });
-  const p3 = await ctx.newPage();
-  p3.on('pageerror', e => errs.push('page3: ' + String(e).split('\n')[0]));
-  await p3.addInitScript(({ packText, PICKH, MERGEH, note }) => {
-    window.__calls = []; window.__made = []; window.__failOnce = new Set(['3']); window.__failAlways = new Set();
+  const reqAt = new Date().toISOString();
+  const pack2 = JSON.stringify({ kind: 'waza-ainote-theme-request', v: 1, at: reqAt, prompt: FILE, pick: PICKF, outline: OUTLINEF, write: WRITEF, items });
+  const H = t => t.split('{{theme}}')[0];
+  const init = ({ packText, PICKH, OUTH, WRH, saved }) => {
+    window.__calls = []; window.__made = []; window.__failOnce = new Set(['3']); window.__failAlways = new Set(); window.__failPart = '';
     const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
+    const res = t => ({ content: [{ type: 'resource', resource: { uri: 'x', mimeType: 'text/plain', blob: b64(t) } }] });
     const mcp = { callTool: async (srv, tool, args) => {
       if (tool === 'search_files' && /folder/.test(args.query)) return { payload: { files: [{ id: 'D1' }] } };
+      if (tool === 'search_files' && /途中/.test(args.query)) return { payload: { files: saved.map((t, i) => ({ id: 'S' + i })).reverse() } };
+      if (tool === 'search_files' && /頼み方/.test(args.query)) return { payload: { files: [] } };
       if (tool === 'search_files') return { payload: { files: [{ id: 'Q1', modifiedTime: JSON.parse(packText).at }] } };
-      if (tool === 'download_file_content') return { content: [{ type: 'resource', resource: { uri: 'x', mimeType: 'text/plain', blob: b64(packText) } }] };
+      if (tool === 'download_file_content') return res(args.fileId === 'Q1' ? packText : saved[+args.fileId.slice(1)]);
       if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' } }; }
       throw { code: 'x' };
     } };
+    const err = () => { const e = new Error('Claude returned no text for this prompt'); e.code = 'empty_completion'; return e; };
     const sample = async (input, opts) => {
-      const kind = input.startsWith(PICKH) ? 'pick' : input.startsWith(MERGEH) ? 'merge' : 'one';
-      const ns = [...input.matchAll(/^【動画(\d+)】/gm)].map(m => m[1]);
-      window.__calls.push({ kind, input, ns: [...new Set(ns)], model: opts.model, effort: opts.effort });
+      const kind = input.startsWith(PICKH) ? 'pick' : input.startsWith(OUTH) ? 'outline' : input.startsWith(WRH) ? 'write' : 'one';
+      const ns = [...new Set([...input.matchAll(/^【動画(\d+)】/gm)].map(m => m[1]))];
+      window.__calls.push({ kind, input, ns, model: opts.model, effort: opts.effort });
       if (kind === 'pick') {
         const key = ns[0];
-        if (window.__failAlways.has(key)) { const e = new Error('Claude returned no text for this prompt'); e.code = 'empty_completion'; throw e; }
-        if (window.__failOnce.has(key)) { window.__failOnce.delete(key); const e = new Error('Claude returned no text for this prompt'); e.code = 'empty_completion'; throw e; }
-        return { text: JSON.stringify({ points: [...new Set(ns)].map(n => [n, '0:03', '0:40', '手順', '動画' + n + 'の抜き出し']).concat([['99', '0:01', '0:02', '要点', 'この組に無い動画']]), unclear: [[ns[0], '0:06', 'ラスト', 'ラッソー']] }), modelApplied: 'claude-opus-5-5' };
+        if (window.__failAlways.has(key)) throw err();
+        if (window.__failOnce.has(key)) { window.__failOnce.delete(key); throw err(); }
+        const pts = ns.flatMap(n => Array.from({ length: 110 }, (_, i) => [n, `${Math.floor(i * 6 / 60)}:${String(i * 6 % 60).padStart(2, '0')}`, `${Math.floor((i * 6 + 5) / 60)}:${String((i * 6 + 5) % 60).padStart(2, '0')}`, i === 0 ? '失敗' : '手順', `動画${n}の見出し${i}`, `動画${n}の${i}番目の話の中身。`]));
+        return { text: JSON.stringify({ points: pts.concat([['99', '0:01', '0:02', '要点', 'x', 'この組に無い動画']]), unclear: [[ns[0], '0:06', 'ラスト', 'ラッソー']] }), modelApplied: 'claude-opus-5-5' };
       }
-      return { text: JSON.stringify(note), modelApplied: 'claude-opus-5-5' };
+      if (kind === 'outline') {
+        const ids = [...input.matchAll(/^([PG]\d+) /gm)].map(m => m[1]), h = Math.ceil(ids.length / 2);
+        return { text: JSON.stringify({ title: 'テーマの題', lead: '説明', who: '講師は下', sections: [{ name: '前半の話', items: ids.slice(0, h) }, { name: '後半の話', items: ids.slice(h, -1) }] }), modelApplied: 'claude-opus-5-5' };   // 最後の1件はどのパートにも入れない
+      }
+      if (kind === 'write') {
+        const name = (input.split('このパートの見出し：\n')[1] || '').split('\n')[0];
+        if (window.__failPart && name === window.__failPart) throw err();
+        const first = input.match(/^\[(\d+:\d+)〜(\d+:\d+)\]/m), n = ns[0];
+        return { text: JSON.stringify({ body: name + 'の本文', table: { cols: ['', ''], rows: [['', '']] }, clips: [[n, first[1], first[2], '札'], [n, '0:03', '0:04', '無い時刻']], check: ['問い' + name, '答え'] }), modelApplied: 'claude-opus-5-5' };
+      }
+      return { text: '{}', modelApplied: 'claude-opus-5-5' };
     };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
-  }, { packText: pack2, PICKH: PICKF.split('{{theme}}')[0], MERGEH: MERGEF.split('{{theme}}')[0], note: Object.assign({}, NOTE, { unclear: [['1', '0:00', 'まとめが書いた', 'もの']] }) });
-  await p3.goto(`http://localhost:${PORT}/docs/ainote-theme/index.html`, { waitUntil: 'domcontentloaded' });
-  await p3.waitForFunction(() => document.querySelectorAll('#pickSc tr[data-row]').length === 5, null, { timeout: 8000 }).catch(() => {});
-  await p3.fill('#theme', 'ラッソー'); await p3.waitForTimeout(80);
+  };
+  const open = async saved => {
+    const pg3 = await ctx.newPage();
+    pg3.on('pageerror', e => errs.push('page3: ' + String(e).split('\n')[0]));
+    await pg3.addInitScript(init, { packText: pack2, PICKH: H(PICKF), OUTH: H(OUTLINEF), WRH: H(WRITEF), saved });
+    await pg3.goto(`http://localhost:${PORT}/docs/ainote-theme/index.html`, { waitUntil: 'domcontentloaded' });
+    await pg3.waitForFunction(() => document.querySelectorAll('#pickSc tr[data-row]').length === 5, null, { timeout: 8000 }).catch(() => {});
+    await pg3.fill('#theme', 'ラッソー'); await pg3.waitForTimeout(150);
+    return pg3;
+  };
+  const runTo = async (pg3, sel) => { await pg3.click(sel); await pg3.waitForFunction(() => !document.querySelector('#busy .spin') && (window.__made.some(m => /結果_/.test(m.title)) || document.querySelector('#out .an-ng')), null, { timeout: 30000 }).catch(() => {}); await pg3.waitForTimeout(200); };
+  const p3 = await open([]);
   const sumT = await p3.textContent('#sum');
-  await p3.click('#go');
-  await p3.waitForFunction(() => !document.querySelector('#busy .spin') && (window.__made.length || document.querySelector('#out .an-ng')), null, { timeout: 30000 }).catch(() => {});
-  await p3.waitForTimeout(200);
-  const c1 = await p3.evaluate(() => window.__calls), m1 = await p3.evaluate(() => window.__made);
-  const picks = c1.filter(c => c.kind === 'pick'), merges = c1.filter(c => c.kind === 'merge');
+  await p3.evaluate(() => { window.__failPart = '後半の話'; });   // ③ で1パートだけ何度やっても書けない
+  await runTo(p3, '#go');
+  const c1 = await p3.evaluate(() => window.__calls), o1 = await p3.textContent('#out'), m1 = await p3.evaluate(() => window.__made);
+  const picks = c1.filter(c => c.kind === 'pick'), outs = c1.filter(c => c.kind === 'outline'), wr = c1.filter(c => c.kind === 'write');
   const nb = new Set(picks.map(c => c.ns.join(','))).size;
-  ck('⑦ 字幕が多いとき、画面に「N組に分けて抜き出し、1つにまとめる」と出る', /組に分けて/.test(sumT) && /Opus に\d+回/.test(sumT), sumT);
+  ck('⑦ 字幕が多いとき、画面に「組に分けて抜き出す → 骨組み → パートごとに本文」と出る', /組に分けて/.test(sumT) && /骨組み/.test(sumT) && /本文/.test(sumT), sumT);
   ck('⑦ 1回で頼まない・組ごとに抜き出す（Opus・high）・どの組も 15,000文字＋頼み方の文に収まる・全部の動画がどこかの組に入る',
     !c1.some(c => c.kind === 'one') && nb >= 2 && picks.every(c => c.model === 'claude-opus-5-5' && c.effort === 'high' && c.input.length <= 15000 + PICKF.length + 20)
-    && [1, 2, 3, 4, 5].every(k => picks.some(c => c.ns.includes(String(k)))), { nb, lens: picks.map(c => c.input.length), ns: picks.map(c => c.ns) });
+    && [1, 2, 3, 4, 5].every(k => picks.some(c => c.ns.includes(String(k)))), { nb, lens: picks.map(c => c.input.length) });
   const pi = picks[0] ? picks[0].input : ''; const [pp, pr] = PICKF.split('{{theme}}'); const [pm, pq] = (pr || '').split('{{videos}}');
   ck('⑦ 抜き出しの文は prompts/ainote-theme-pick.txt のまま（差し込むのはテーマと字幕だけ）', pi.startsWith(pp + 'ラッソー' + pm) && pi.endsWith(pq) && /字幕：/.test(pi));
   ck('⑦ 失敗した組は自動で1回だけ頼み直す（ほかの組は1回ずつ）', picks.filter(c => c.ns.includes('3')).length === 2 && picks.filter(c => !c.ns.includes('3')).every(c => picks.filter(d => d.ns.join() === c.ns.join()).length === 1), picks.map(c => c.ns.join()));
-  const mi = merges[0] ? merges[0].input : '';
-  ck('⑦ まとめは1回・頼み方の文は prompts/ainote-theme-merge.txt・渡すのは抜き出しだけ（字幕は渡さない）・組に無い動画の番号は捨てる',
-    merges.length === 1 && mi.startsWith(MERGEF.split('{{theme}}')[0] + 'ラッソー') && !/字幕：/.test(mi) && !/秒目の話/.test(mi) && [1, 2, 3, 4, 5].every(k => mi.includes(`[0:03〜0:40]（手順）動画${k}の抜き出し`)) && !/この組に無い動画/.test(mi), mi.slice(-600));
-  const r2 = m1[0] ? JSON.parse(m1[0].textContent) : {};
-  ck('⑦ できたノートを WAZA へ送る・字幕で読めなかった所は抜き出しが書いたもの', m1.length === 1 && r2.item && r2.item.note.title === 'テーマの題' && JSON.stringify(r2.item.note.unclear) === JSON.stringify([['1', '0:06', 'ラスト', 'ラッソー']].concat(r2.item.note.unclear.slice(1))) && r2.item.note.unclear.every(q => q[2] !== 'まとめが書いた') && r2.tracks.length === 5, r2.item && r2.item.note.unclear);
-  ck('⑦ 表示に「2段で作成」', /2段で作成/.test(await p3.textContent('#out')));
-  // 何度やっても抜き出せない組がある → 止まる・送らない・「続きから作る」で、済んだ組は頼み直さない
-  await p3.evaluate(() => { window.__calls = []; window.__made = []; window.__failAlways = new Set(['5']); });
-  await p3.fill('#theme', 'ラッソー2'); await p3.waitForTimeout(80);
-  await p3.click('#go');
-  await p3.waitForFunction(() => !document.querySelector('#busy .spin') && document.querySelector('#out .an-ng'), null, { timeout: 30000 }).catch(() => {});
-  const c2 = await p3.evaluate(() => window.__calls), o2 = await p3.textContent('#out'), m2 = await p3.evaluate(() => window.__made.length);
-  ck('⑦ 抜き出せない組が残ったら、まとめを頼まず送らない・どの組か・エラーの種類を日本語で出す・「続きから作る」',
-    !c2.some(c => c.kind === 'merge') && m2 === 0 && /抜き出せませんでした/.test(o2) && /動画5/.test(o2) && /1文字も書かないうちに/.test(o2) && /empty_completion/.test(o2) && !!(await p3.$('#retry')), o2.slice(0, 400));
-  await p3.evaluate(() => { window.__calls = []; window.__failAlways = new Set(); });
-  await p3.click('#retry');
-  await p3.waitForFunction(() => !document.querySelector('#busy .spin') && window.__made.length, null, { timeout: 30000 }).catch(() => {});
-  const c3 = await p3.evaluate(() => window.__calls), m3 = await p3.evaluate(() => window.__made.length);
-  ck('⑦ 「続きから作る」は失敗した組だけ頼み直してからまとめる', c3.filter(c => c.kind === 'pick').length === 1 && c3[0].ns.includes('5') && c3.filter(c => c.kind === 'merge').length === 1 && m3 === 1, c3.map(c => c.kind + ':' + c.ns.join()));
+  const body = c => (c.input.split(/項目：\n/)[1] || '');
+  ck('⑦ 骨組みには見出しだけ（字幕・話の中身は渡さない）・見出しが 15,000文字を超えたら組ごとに作り、パートの名前をもう一度骨組みにかける',
+    outs.length >= 3 && outs.every(c => !/字幕：/.test(c.input) && !/番目の話の中身/.test(c.input) && body(c).length <= 15000) && outs.some(c => /^G1 /m.test(c.input)) && /^P1 動画1 \[0:00〜0:05\]（失敗）動画1の見出し0$/m.test(outs[0].input) && !/この組に無い動画/.test(outs.map(c => c.input).join()),
+    outs.map(c => body(c).length));
+  const parts = new Set(wr.map(c => (c.input.split('このパートの見出し：\n')[1] || '').split('\n')[0]));
+  const wPts = wr.filter((c, i) => wr.findIndex(d => d.input === c.input) === i).reduce((n, c) => n + (c.input.split('講師の話：')[1] || '').split('\n').filter(l => /^\[\d+:\d+〜/.test(l)).length, 0);
+  ck('⑦ 本文はパートごと・渡すのはそのパートの話の中身だけ（字幕は渡さない）・どの話もどれか1つのパートに入る（骨組みが落とした話も「そのほかの話」へ）',
+    wr.length >= 3 && wr.every(c => !/字幕：/.test(c.input) && /番目の話の中身/.test(c.input) && c.input.length <= 15000 + WRITEF.length + 200) && parts.has('そのほかの話') && wPts === 550, { parts: [...parts], wPts });
+  ck('⑦ 書けないパートが残ったら止まる・送らない・どのパートか・エラーの種類を日本語で出す・「続きから作る」',
+    !m1.some(m => /結果_/.test(m.title)) && /本文を書けませんでした/.test(o1) && /後半の話/.test(o1) && /1文字も書かないうちに/.test(o1) && /empty_completion/.test(o1) && !!(await p3.$('#retry')), o1.slice(0, 400));
+  const prog = m1.filter(m => /途中_/.test(m.title));
+  ck('⑦ 途中の結果をドライブのフォルダに書く（抜き出し・骨組み・本文の済んだもの）', prog.length >= 2 && prog.every(m => m.parentId === 'D1') && JSON.parse(prog[prog.length - 1].textContent).outline, prog.length);
+  // 続きから作る: ① ② は頼まない・書けなかったパートだけ
+  await p3.evaluate(() => { window.__calls = []; window.__failPart = ''; });
+  await runTo(p3, '#retry');
+  const c2 = await p3.evaluate(() => window.__calls), m2 = await p3.evaluate(() => window.__made.filter(m => /結果_/.test(m.title)));
+  ck('⑦ 「続きから作る」は書けなかったパートだけ頼み直す（抜き出し・骨組みは頼まない）', c2.length >= 1 && c2.every(c => c.kind === 'write' && /後半の話/.test(c.input)) && m2.length === 1, c2.map(c => c.kind));
+  const r2 = m2[0] ? JSON.parse(m2[0].textContent) : {}, n2 = r2.item ? r2.item.note : {};
+  ck('⑦ できたノート: 題は骨組み・パートは本文・札は渡した区間だけ（無い時刻は捨てる）・失敗は抜き出しの「失敗」そのまま・読めなかった所は抜き出しが書いたもの',
+    n2.title === 'テーマの題' && Array.isArray(n2.sections) && n2.sections.length === parts.size && n2.sections.every(x => /の本文$/.test(x.body) && x.clips.length === 1 && x.clips[0][3] === '札' && !x.table)
+    && n2.pitfalls.length === 5 && n2.pitfalls.every(x => /0番目の話の中身/.test(x[0])) && n2.check.length === 3 && JSON.stringify(n2.unclear[0]) === JSON.stringify(['1', '0:06', 'ラスト', 'ラッソー']) && r2.tracks.length === 5,
+    n2.sections && n2.sections.map(x => x.name));
+  ck('⑦ 表示に「分けて作成」', /分けて作成/.test(await p3.textContent('#out')));
   await p3.close();
+  // ページを開き直しても、ドライブの途中の結果から続ける（同じ依頼・同じテーマ・同じ範囲）
+  const savedTexts = prog.map(m => m.textContent);
+  const p4 = await open(savedTexts.slice(0, -1));   // 最後の1つ（全部済んだもの）を除く＝本文の途中まで
+  const s4 = await p4.textContent('#srcMsg');
+  await runTo(p4, '#go');
+  const c4 = await p4.evaluate(() => window.__calls), m4 = await p4.evaluate(() => window.__made.filter(m => /結果_/.test(m.title)).length);
+  ck('⑦ ページを開き直しても、途中の結果から続ける（抜き出し・骨組みを頼み直さない）', /途中まで作った結果/.test(s4) && !c4.some(c => c.kind === 'pick' || c.kind === 'outline') && m4 === 1, { s4, k: c4.map(c => c.kind) });
+  await p4.close();
 }
 ck('エラーが出ない', !errs.length, errs);
 await b.close(); srv.close();
