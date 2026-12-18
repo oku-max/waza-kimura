@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: Dashboard タブ</title>
+<meta name="claude:search" content="BJJ 動画管理アプリの新しい Dashboard タブの見本。よく見ている動画・最近見た動画・よく見ているジャンル・最近のつぶやき・今日の動画を1画面に並べる。PC とスマホの幅、明るい表示と暗い表示を切り替えて見比べられる。">
+<style>
+:root{--bg:#f6f6f4;--sf:#fff;--sf2:#f1f1ef;--sf3:#e8e8e5;--ac:#111;--gold:#7a6200;--gold-soft:#fdf8e8;--tx:#111;--tx2:#555;--tx3:#70706c;--bd:#e0e0dc;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8}
+.dark{--bg:#1c1c1e;--sf:#2c2c2e;--sf2:#38383a;--sf3:#48484a;--ac:#e5c47a;--gold:#e5c47a;--gold-soft:#2e2a1e;--tx:#e5e5e7;--tx2:#ababab;--tx3:#9a9aa0;--bd:#48484a;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#888;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:20;background:#222;color:#eee;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top b{margin-right:4px}.seg{display:flex;gap:4px}
+.seg button{background:#333;color:#ddd;border:1.5px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-weight:700}
+.seg button.on{border-color:#e5c47a;color:#fff}
+.note{width:100%;color:#bbb;font-size:12px}
+.stage{display:flex;justify-content:center;padding:16px}
+.dev{background:var(--bg);color:var(--tx);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.dev.pc{width:1280px;max-width:100%;min-height:820px}.dev.sp{width:390px;min-height:844px;border-radius:28px}
+.nav{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--sf);font-size:13px;overflow-x:auto}
+.nav span{padding:5px 10px;border-radius:6px;color:var(--tx2);white-space:nowrap}.nav .on{background:var(--ac);color:var(--sf);font-weight:700}
+.dark .nav .on{color:#1a1a1a}
+.sp .nav{order:9;border-top:1px solid var(--bd);border-bottom:0;justify-content:space-between;font-size:11px;padding:8px 6px}
+.sp .nav span{padding:4px 6px}
+.main{flex:1;padding:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-content:start}
+.sp .main{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hd h2{font-size:14px;margin:0;flex:1}
+.hd .more{font-size:12px;color:var(--tx3)}
+.tabs{display:flex;gap:4px}.tabs button{font:inherit;font-size:12px;border:1.5px solid var(--bd);background:none;color:var(--tx2);border-radius:8px;padding:2px 10px;cursor:pointer}
+.tabs button.on{border-color:var(--gold);color:var(--tx);font-weight:700}
+.today{grid-column:1/-1;display:flex;gap:16px;align-items:center;background:var(--gold-soft);border-color:transparent}
+.sp .today{flex-direction:column;align-items:stretch;gap:10px}
+.thumb{background:linear-gradient(135deg,#3b4a5a,#1b2128);border-radius:8px;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;position:relative;flex:none}
+.thumb i{position:absolute;right:6px;bottom:5px;font-style:normal;font-size:11px;background:rgba(0,0,0,.7);padding:0 5px;border-radius:4px}
+.today .thumb{width:320px}.sp .today .thumb{width:100%}
+.today .lab{font-size:12px;color:var(--gold);font-weight:700}
+.today .t{font-size:20px;font-weight:800;line-height:1.3;margin:2px 0 4px}
+.today .s{font-size:12px;color:var(--tx2)}
+.today .acts{display:flex;gap:8px;margin-top:10px}
+.btn{font:inherit;font-size:13px;border-radius:8px;padding:7px 14px;cursor:pointer;border:1.5px solid var(--bd);background:var(--sf);color:var(--tx)}
+.btn.p{background:var(--ac);color:var(--sf);border-color:var(--ac);font-weight:700}.dark .btn.p{color:#1a1a1a}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--bd)}
+.row:first-child{border-top:0}
+.row .thumb{width:96px;font-size:14px}
+.row .tx{flex:1}.row .t{font-weight:700;font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .s{font-size:11px;color:var(--tx3)}
+.row .n{font-size:12px;color:var(--tx2);white-space:nowrap;text-align:right}
+.row .n b{font-size:16px;color:var(--tx)}
+.rank{width:18px;text-align:center;font-weight:800;color:var(--tx3)}
+.empty{font-size:13px;color:var(--tx2);background:var(--sf2);border-radius:8px;padding:14px;line-height:1.7}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:13px}
+.bar .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .f{height:12px;background:var(--sf2);border-radius:6px;overflow:hidden}
+.bar .f span{display:block;height:100%;background:var(--green);border-radius:6px}
+.bar .v{text-align:right;color:var(--tx2);font-size:12px}
+.gsel{font:inherit;font-size:12px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:6px;padding:2px 6px}
+.mur{padding:8px 0;border-top:1px solid var(--bd)}.mur:first-child{border-top:0}
+.mur .d{font-size:11px;color:var(--tx3)}.mur .b{font-size:13px;margin-top:2px}
+.kind{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:999px;padding:0 7px;margin-right:4px;color:var(--tx2)}
+.col{display:flex;flex-direction:column;gap:14px}.sp .col{gap:12px}
+.mark{font-size:11px;color:var(--tx3);margin-top:6px}
+</style></head><body>
+<div class="top">
+  <b>見本: Dashboard</b>
+  <div class="seg" id="w"><button class="on" data-v="pc">PC</button><button data-v="sp">スマホ</button></div>
+  <div class="seg" id="th"><button class="on" data-v="light">明るい</button><button data-v="dark">暗い</button></div>
+  <div class="note">中の動画・つぶやき・数字はすべて見本用の作り話です。「よく見てる」の「30日」は、今日から記録を始めた直後の見え方です（押して切り替え）。</div>
+</div>
+<div class="stage"><div class="dev pc" id="dev">
+  <div class="nav"><span class="on">◉ Dashboard</span><span>□ Library</span><span>○ Search</span><span>≡ Notes</span><span>★ Picks</span><span>◷ Journal</span><span>⚙ Settings</span></div>
+  <div class="main">
+    <section class="card today">
+      <div class="thumb">▶<i>12:48</i></div>
+      <div>
+        <div class="lab">今日の動画 · 12月18日</div>
+        <div class="t">デラヒーバからのベリンボロ 入り方の3パターン</div>
+        <div class="s">Lachlan Giles · De La Riva Series ・ 最後に見たのは 4か月前（2回）</div>
+        <div class="acts"><button class="btn p">▶ 見る</button></div>
+      </div>
+    </section>
+    <div class="col">
+      <section class="card">
+        <div class="hd"><h2>よく見てる動画</h2>
+          <div class="tabs" id="per"><button class="on" data-v="all">これまで</button><button data-v="30">30日</button></div>
+        </div>
+        <div id="top"></div>
+      </section>
+      <section class="card">
+        <div class="hd"><h2>最近見た動画</h2><span class="more">すべて ›</span></div>
+        <div class="rows" id="rec"></div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <div class="hd"><h2>よく見てるジャンル</h2>
+          <select class="gsel" aria-label="集計するタグ"><option>ポジション</option><option>カテゴリ</option><option>タグ1</option><option>テクニック</option></select>
+        </div>
+        <div class="bars" id="gen"></div>
+        <div class="mark">開いた回数をタグごとに足したもの</div>
+      </section>
+      <section class="card">
+        <div class="hd"><h2>最近のつぶやき</h2><span class="more">Journal ›</span></div>
+        <div id="mur"></div>
+      </section>
+    </div>
+  </div>
+</div></div>
+<script>
+{
+const vids=[
+ ["ハーフガードからのオールドスクールスイープ","Bernardo Faria · Half Guard",42],
+ ["ニートゥチェストの基本と足の置き場所","Craig Jones · Leg Lock",31],
+ ["ラッソーXガードからのリアスイープ","Lachlan Giles · Lasso",27],
+ ["クローズドガードのグリップ 襟と袖","Roger Gracie · Closed Guard",22],
+ ["ショルダードライブパス","Gordon Ryan · Passing",19]];
+const rec=[
+ ["ショルダードライブパス 15-4","今日 21:40"],
+ ["K GUARD-1 足の入れ方","今日 20:12"],
+ ["バックロールスイープ","昨日"],
+ ["デラヒーバセミナー Part 1-1","3日前"]];
+const gen=[["ハーフガード",96],["デラヒーバ",71],["クローズドガード",58],["ラッソー",44],["Kガード",30],["バック",18]];
+const mur=[
+ ["今日 22:05","課題","ハーフで下になるとアンダーフックが取れずに潰される。肘の位置か？"],
+ ["昨日","よかったこと","ショルダードライブで初めて紫帯をパスできた"],
+ ["12月15日","やること","ラッソーの足を深く入れる練習を週2で"]];
+const $=i=>document.getElementById(i);
+const thumb=s=>`<div class="thumb">▶<i>${s}</i></div>`;
+function top(p){
+  if(p==='30'){$('top').innerHTML=`<div class="empty">12月18日から見た記録をつけ始めました。<br>見るたびにここに数が入ります（まだ 0 本）。<br>それまでは「これまで」で見られます。</div>`;return}
+  $('top').innerHTML='<div class="rows">'+vids.map((v,i)=>`<div class="row"><div class="rank">${i+1}</div>${thumb('▶')}<div class="tx"><div class="t">${v[0]}</div><div class="s">${v[1]}</div></div><div class="n"><b>${v[2]}</b> 回</div></div>`).join('')+'</div>';
+}
+$('rec').innerHTML=rec.map(r=>`<div class="row">${thumb('▶')}<div class="tx"><div class="t">${r[0]}</div><div class="s">${r[1]}</div></div></div>`).join('');
+const mx=gen[0][1];
+$('gen').innerHTML=gen.map(g=>`<div class="bar"><div class="k">${g[0]}</div><div class="f"><span style="width:${g[1]/mx*100}%"></span></div><div class="v">${g[1]} 回</div></div>`).join('');
+$('mur').innerHTML=mur.map(m=>`<div class="mur"><div class="d">${m[0]}</div><div class="b"><span class="kind">${m[1]}</span>${m[2]}</div></div>`).join('');
+top('all');
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)});
+seg('w',v=>{$('dev').classList.toggle('pc',v==='pc');$('dev').classList.toggle('sp',v==='sp')});
+seg('th',v=>$('dev').classList.toggle('dark',v==='dark'));
+seg('per',top);
+}
+</script>
+</body></html>
