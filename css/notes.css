@@ -1532,3 +1532,6 @@ body.dark .n-ctrl-bar .n-ctrl-sep { background: #b0b0cc }
 }
 body.dark .n-move-banner { background: #4f46e5 }
 
+
+/* Notes の上の帯の「▶ 動画」（v53.317）: 狭い画面は記号だけ（ほかのボタンを押し出さない） */
+@media (max-width: 560px) { #nVideoViewBtn { padding: 0 3px } #nVideoViewBtn .n-tfb-lbl, #nVideoViewSep { display: none !important } }
