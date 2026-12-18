@@ -6205,7 +6205,7 @@ function _chapRun(txt) {
         <div style="flex:1;overflow-y:auto;padding:18px 16px">
           <div class="vp-flow-run"><span class="vp-flow-spin"></span><b>${_vpEsc(j.label)}</b></div>
           <div style="font-size:11px;color:var(--text3,#999);margin:6px 0 0 24px">経過 <span class="vp-chap-el">${_chapElapsed()}</span></div>
-          <div class="vp-flow-hint"><span>「閉じて続ける」を押しても作成は続きます。進み具合は画面の左下の帯と「AI」ボタンに出ます。終わったら帯が「確認する」に変わります（勝手にブックマークには入れません）。</span><br><b>アプリを閉じる・再読み込みすると止まります</b><span>（作り終わった字幕は残ります）。</span></div>
+          <div class="vp-flow-hint"><span>「閉じて続ける」を押しても作成は続きます。進み具合は画面の一番上の1行と「AI」ボタンに出ます。終わったら一番上の1行の右に「確認する」が出ます（勝手にブックマークには入れません）。</span><br><b>アプリを閉じる・再読み込みすると止まります</b><span>（作り終わった字幕は残ります）。</span></div>
         </div>
         <div style="padding:9px 14px 12px;display:flex;gap:7px;align-items:center;border-top:0.5px solid var(--border,#444)">
           <button class="vp-flow-back" data-stop title="結果を受け取らずにやめます。AIへの依頼は止まらないため、料金がかかることがあります">作成をやめる</button>
@@ -6233,7 +6233,7 @@ function _chapWaitShown() {
   if (!j || !_flowWin.el || _flowWin.visible) return Promise.resolve();
   j.phase = 'ready';
   _chapChipSync(); _chapBtnSync(j.id);
-  window.toast?.('✔ ブックマークができました。左下の「確認する」から追加できます', 6000);
+  window.toast?.('✔ ブックマークができました。画面の一番上の右の「確認する」から追加できます', 6000);
   return new Promise(r => { j.wake = r; });
 }
 // 作成中・確認待ちを、AI の帯（js/vp-ai.js の wkAiJobs・3つで1本）に知らせる（v53.024。以前は専用の帯 #vp-chap-chip）。
