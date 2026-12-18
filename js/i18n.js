@@ -2315,6 +2315,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '続きを読み込んでいます…（# / #本）':'Loading more… (# / #)',
     ': Google Drive の動画だけ（#本は対象外）':': Google Drive videos only (# excluded)', ': YouTube・Google Drive の動画だけ（#本は対象外）':': YouTube / Google Drive videos only (# excluded)', ': ブックマークの無い動画は対象外（#本）':': videos without bookmarks are excluded (#)', 'AI（選んだ#本）':'AI (# selected)', '（ブックマークの無い動画など #本を除外）':'(# excluded, e.g. no bookmarks)', '説明が空のブックマークが無いので飛ばした: #本':'Skipped, no empty descriptions: #', '（説明 #件）':'(# descriptions)',
     'Google ドライブの返事 #':'Google Drive replied #','解説ノート（Opus）の結果のファイルを#件読めませんでした':'Could not read # Study notes (Opus) result file(s)','解説ノート（Opus）の取り込み待ち #件':'# Study notes (Opus) waiting to import',
     '🧩 テーマで解説ノート（複数トラック）（#本）':'🧩 Theme study note (multiple tracks) (#)',

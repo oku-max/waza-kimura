@@ -2615,6 +2615,27 @@ function _vplMeta(rv) {
 // カード表示も同じチップ（v52.920・オーナー「リストと同じにしてください」）。作るのはここ1か所
 window.wkJumpChipsHTML = _vplMeta;
 
+// 一番下まで行ったら続きを読み込む（v53.324・オーナー「リスト、一番↓までいったら続き読み込むようにしてくれ」）。
+// 最初は first 件（今の動画が入るまで）を描き、最後の行の後ろの目印が見えたら step 件ずつ足す。
+// 目印は IntersectionObserver で見る（どの枠の中でスクロールしても効く）。描くだけ・動画のデータは読むだけ
+function _vplLazy(box, items, row, first, step) {
+  if (box._vplIO) { box._vplIO.disconnect(); box._vplIO = null; }
+  let shown = Math.min(items.length, first);
+  const more = () => items.length > shown ? `<div class="vpl-more" style="padding:10px;text-align:center;font-size:11px;color:var(--text3)">続きを読み込んでいます…（${shown} / ${items.length}本）</div>` : '';
+  box.insertAdjacentHTML('beforeend', items.slice(0, shown).map(row).join('') + more());
+  if (shown >= items.length || typeof IntersectionObserver === 'undefined') return;
+  const io = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting)) return;
+    const m = box.querySelector(':scope > .vpl-more'); if (!m) return;
+    const next = Math.min(items.length, shown + step), add = items.slice(shown, next).map(row).join('');
+    shown = next; m.remove();
+    box.insertAdjacentHTML('beforeend', add + more());
+    const m2 = box.querySelector(':scope > .vpl-more');
+    io.disconnect(); if (m2) io.observe(m2); else box._vplIO = null;
+  }, { rootMargin: '0px 0px 300px 0px' });
+  box._vplIO = io; io.observe(box.querySelector(':scope > .vpl-more'));
+}
+
 // ── blur-area: 次の動画リスト ──
 function _renderBlurArea(id) {
   const area = document.getElementById('vpanel-blur-area');
@@ -2625,15 +2646,14 @@ function _renderBlurArea(id) {
   const idx = all.findIndex(v => v.id === id);
   if (idx < 0) { area.innerHTML = ''; return; }
 
-  // _noteVidList は手動順を保持、それ以外はソート（最大20件）
-  const _filtered = all.filter((_, i) => i !== idx);
-  const candidates = _filtered.slice(0, 20);
+  // _noteVidList は手動順を保持、それ以外はソート（最初は20件・一番下まで行ったら続き）
+  const candidates = all.filter((_, i) => i !== idx);
 
   if (candidates.length === 0) { area.innerHTML = ''; return; }
 
   area.innerHTML = `
-    <div style="padding:7px 10px 3px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--text3);text-transform:uppercase">次の動画</div>
-    ${candidates.map((rv) => {
+    <div style="padding:7px 10px 3px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--text3);text-transform:uppercase">次の動画</div>`;
+  _vplLazy(area, candidates, (rv) => {
       const ytId = _extractYtId(rv.emb || '');
       const gdId = (rv.id||'').replace(/^gd-/,'');
       const thumb = rv.thumb || (ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : rv.pt === 'gdrive' ? `https://drive.google.com/thumbnail?id=${gdId}&sz=w320` : '');
@@ -2647,7 +2667,7 @@ function _renderBlurArea(id) {
         </div>
         ${_vplDur(rv) ? `<div style="flex-shrink:0;font-size:10px;color:var(--text3);font-family:'DM Mono',monospace">${_vplDur(rv)}</div>` : ''}
       </div>`;
-    }).join('')}`;
+    }, 20, 20);
 }
 
 // ── ☰ ボトムシート: 次の動画リスト（ポートレート用） ──
@@ -2711,10 +2731,10 @@ window.vpOpenNextList = function () {
   if (!list) return;
   const hdr = document.getElementById('vp-bs-hdr');
   if (hdr) hdr.textContent = '次の動画';
-  // 上限 50本（v52.913・オーナー「一つの教則は30本くらいまで、何千本あるときは絞り込んで使う」）。上から順に切る
-  const sorted = window._noteVidList ? all : all.slice(0, 50);
-  const displayAll = sorted;
-  list.innerHTML = displayAll.map(rv => {
+  // 最初は50本（v52.913）。一番下まで行ったら50本ずつ続きを読み込む（v53.324）。今の動画が50本目より後ろなら、そこまで描く
+  const idx = all.findIndex(v => v.id === id);
+  list.innerHTML = '';
+  _vplLazy(list, all, rv => {
     const isCur = rv.id === id;
     const ytId = _extractYtId(rv.emb || '');
     const _gdId2 = (rv.id||'').replace(/^gd-/,'');
@@ -2724,7 +2744,7 @@ window.vpOpenNextList = function () {
       <div class="bs-info"><div class="bs-title">${rv.title || '(タイトルなし)'}</div><div class="vpl-meta">${_vplMeta(rv)}</div></div>
       ${_vplDur(rv) ? `<div class="bs-dur">${_vplDur(rv)}</div>` : ''}
     </div>`;
-  }).join('');
+  }, Math.max(50, idx + 11), 50);
   // 現在の動画までスクロール
   requestAnimationFrame(() => {
     const cur = list.querySelector('.now');
