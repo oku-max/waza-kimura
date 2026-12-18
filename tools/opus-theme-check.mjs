@@ -137,20 +137,21 @@ ck('③ ページの表示: 題・札（動画の番号つき）・WAZA へ送�
 await p2.close();
 
 // ── WAZA に取り込む ──
-const imp = async (ok) => pg.evaluate(async ({ body, ok }) => {
-  window.__patch = []; window.__notesOk = ok;
+const imp = async (ok, exp) => pg.evaluate(async ({ body, ok, exp }) => {
+  window.__patch = []; window.__notesOk = ok; window.__ref = 0;
   const of = window.fetch;
   window.fetch = async (u, o) => { u = String(u);
+    if (exp && /googleapis/.test(u) && !(o && o.headers && String(o.headers.Authorization) === 'Bearer tk2')) return new Response('{}', { status: 401 });
     if (u.includes('/drive/v3/files?q=')) return new Response(JSON.stringify({ files: [{ id: 'TF1', name: 'WAZA_解説ノートテーマ結果_1.json' }] }), { status: 200 });
     if (/\/drive\/v3\/files\/TF1\?alt=media/.test(u)) return new Response(body, { status: 200 });
     if (/\/drive\/v3\/files\/[^?]+\?fields=id/.test(u) && o && o.method === 'PATCH') { window.__patch.push(u); return new Response('{}', { status: 200 }); }
     return of(u, o); };
-  window.getDriveTokenIfAvailable = () => 'tk';
+  window.getDriveTokenIfAvailable = () => 'tk'; window.refreshDriveTokenSilently = async () => { window.__ref++; return exp === 'dead' ? null : 'tk2'; };
   const r = await window.vpOpusThemeImportAll();
   await new Promise(r => setTimeout(r, 50)); window.fetch = of;
   const root = window._notesGetRoot();
-  return { r, patch: window.__patch.length, n: root.length, notes: JSON.stringify(root), job: window.wkAiJobs && window.wkAiJobs.get('opus') };
-}, { body: made[0].textContent, ok });
+  return { r, ref: window.__ref, patch: window.__patch.length, n: root.length, notes: JSON.stringify(root), job: window.wkAiJobs && window.wkAiJobs.get('opus'), err: window.wkAiJobs && window.wkAiJobs.get('opuserr') };
+}, { body: made[0].textContent, ok, exp });
 const i0 = await imp(false);
 ck('④ ノートを保存できなければ「取込済_」を付けない（ノートは足してある）', i0.r.added === 1 && i0.patch === 0 && i0.n === 2, i0);
 await pg.evaluate(() => { const root = window._notesGetRoot(); root.splice(1); });   // 読み直しで消えた形
@@ -162,6 +163,16 @@ ck('④ 今あるノートは1文字も変えない', JSON.stringify(nn[0]) === 
 ck('④ 帯に「開く」', i1.job && /テーマの解説ノート「テーマの題」を Notes に入れました/.test(i1.job.head) && i1.job.go === '開く', i1.job);
 const i2 = await imp(true);
 ck('④ 二度入れない（同じファイルのブロックがあれば入れない）', i2.r.added === 0 && i2.n === 2, i2.r);
+// ④b ドライブの鍵が切れていたら（401）黙って取り直して読み直す（v53.321・2026-12-18 オーナーの画面「Google ドライブの返事 401」）
+await pg.evaluate(() => { const root = window._notesGetRoot(); root.splice(1); });
+const i3 = await imp(true, 'exp');
+ck('④b 鍵が切れていても、取り直して読み直し、ノートを入れる（取り直しは1回）', i3.r.added === 1 && i3.n === 2 && i3.ref === 1 && i3.patch === 1, { r: i3.r, ref: i3.ref });
+await pg.evaluate(() => { const root = window._notesGetRoot(); root.splice(1); });
+const i4 = await imp(true, 'dead');
+ck('④b 取り直せなければ入れず、「返事 401」ではなく認証が切れていると言う', i4.r.ok === false && i4.n === 1 && i4.err && /認証が切れています/.test(JSON.stringify(i4.err)) && !/返事 401/.test(JSON.stringify(i4.err)), { r: i4.r, err: i4.err });
+await pg.evaluate(() => { window.wkAiJobs && window.wkAiJobs.clear && window.wkAiJobs.clear('opuserr'); });
+const i5 = await imp(true);
+ck('④b 元に戻す（入れ直せる）', i5.r.added === 1 && i5.n === 2, i5.r);
 ck('④ 取り込みでも動画のデータを変えない', await pg.evaluate(s => JSON.stringify(window.videos) === s, snapV));
 
 // ── Notes で描く・札を押す ──
@@ -178,6 +189,18 @@ if (process.env.SHOT) { const el = await pg.$('.op-note.op-theme'); if (el) awai
 ck('⑤ Notes でブロックが描ける（題・テーマ・動画の一覧・札・失敗・理解チェック）',
   rn.has && /テーマの題/.test(rn.txt) && /ラッソーの崩し/.test(rn.txt) && /1本目/.test(rn.txt) && rn.chips.length === 3 && /講師が挙げた失敗/.test(rn.txt) && /理解チェック/.test(rn.txt), rn);
 ck('⑤ 札を押すと（Notes の中では）その動画のその区間を、ノートを隠さずに開く（動画パネルは開かない）', rn.open.length === 0, rn.open);
+// ⑤b 札は講師が続けて話している場面ごとに1つ（v53.321・オーナー「なんでこんなに刻んでんだよ」「この刻みじゃ意味ねー。中身がない」）
+const jc = await pg.evaluate(() => {
+  const blk = { type: 'opus', fid: 'X', theme: 't', tracks: [{ n: 1, vid: 'v1', title: 'A' }, { n: 2, vid: 'v2', title: 'B' }], note: { title: 'T', sections: [
+    { name: 'P1', body: 'x', clips: [['1', '1:00', '1:12', 'あ'], ['1', '1:40', '1:50', 'う'], ['2', '0:10', '0:20', 'え'], ['1', '5:00', '5:08', 'お']] },
+    { name: 'P2', body: 'y', clips: [['1', '1:15', '1:35', 'い'], ['1', '9:00', '8:00', 'か']] }],
+    pitfalls: [['失敗', '1', '1:45', '1:48']] } };
+  const d = document.createElement('div'); d.innerHTML = window._opusThemeHtml(blk);
+  return [...d.querySelectorAll('.op-sec')].map(s => [...s.querySelectorAll('a.op-chip')].map(a => a.textContent.trim()));
+});
+ck('⑤b 同じ動画で10秒以内に続く区間は、ほかのパートの区間も合わせて1つの場面（1:00–1:50）。パートの札はその場面・離れた区間と別の動画は別の札・終わりが前の区間は始まりだけ・失敗の札も場面',
+  JSON.stringify(jc) === JSON.stringify([['1 1:00–1:50 あ ／ う', '2 0:10–0:20 え', '1 5:00–5:08 お'], ['1 1:00–1:50 い', '1 9:00 か'], ['1 1:00–1:50']]), jc);
+
 // ⑥ 見せ方は設定で A〜C（v53.313・オーナー決定「A〜C を設定で選べるようにする」「C は見切れないように」）
 const place = async (mode, vw, vh, zoom) => {
   await pg.setViewportSize({ width: vw, height: vh });

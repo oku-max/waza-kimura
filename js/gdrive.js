@@ -183,6 +183,12 @@ export function getDriveTokenIfAvailable() {
   return null;
 }
 
+// ── 期限の切れた鍵を、画面を出さずに取り直す（v53.321）。取れなければ null（ログインの画面は出さない）──
+// 控え（localStorage）は1時間まで有効と見ているが、Google の側で先に切れることがある（2026-12-18 解説ノートの取り込みが 401 で止まった）
+export async function refreshDriveTokenSilently() {
+  try { return await _silentRefresh(); } catch (e) { return null; }
+}
+
 // ── トークンを破棄して再認証を促す ──
 export function clearDriveToken() {
   _token = null;
