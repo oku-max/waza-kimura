@@ -491,6 +491,23 @@ const ml = await pg.evaluate(() => {
 ck('⑰ 10秒以内に続く区間は、ほかのパートの区間も合わせて1つの場面（60–110）。同じ並びの札は1つ・名前は2つ＋ほか・離れた区間は別・実演の回の札は触らない・本文は変えない・二度目は何も変えない',
   ml.ch && JSON.stringify(ml.chips) === JSON.stringify([['34-192 x 1回目', '50-120 x 2回目'], ['60-110 1:00–1:50 あ ／ い ほか1件', '300-308 5:00–5:08 え'], ['60-110 1:00–1:50 お']]) && ml.body === '本文' && ml.again === false, ml);
 ck('⑰ 手で直していないブロックは指紋も今の形（作り直しで入れ替わる）・手で直したブロックは指紋を変えない', ml.fpOk && ml.handFp === false, ml);
+// ⑱ ループのリンクは、その場面を説明している段落のすぐ後ろ（v53.323・オーナー「オーダーノートも同じ仕様にしろ。横断ノート」）
+const pl = await pg.evaluate(() => {
+  const K = window._vpOpusKit;
+  const shape = bk => [...bk.querySelectorAll(':scope > .op-sec')].map(s => [...s.children].map(c => c.matches('.op-p') ? 'P' : c.matches('.op-chips') ? '[' + [...c.querySelectorAll('a span')].map(x => x.textContent).join('|') + ']' : c.matches('.op-tblw') ? 'T' : '').filter(Boolean).join(' '));
+  // 新しい返事（4つ目の欄に段落の番号）
+  const d = document.createElement('div');
+  d.innerHTML = K.v2({ vid: 'V', dur: 600 }, { note: { title: 't', sections: [{ name: 'A', body: '一つ目。\n二つ目。', table: { cols: ['a', 'b'], rows: [['1', '2']] }, clips: [['0:10', '0:30', '後ろ', '2'], ['1:00', '1:20', '前', '1']] }] } }, 'F');
+  const a = shape(d.firstElementChild);
+  // 前の版の返事・前に入ったブロック（リンクはパートの最後）: 言葉の重なりで段落の後ろへ。重ならないものはそのまま
+  const d2 = document.createElement('div');
+  d2.innerHTML = `<div class="op-note" data-opus="F" data-opus-vid="V"><div class="op-sec"><div class="op-h2">P</div><div class="op-p">襟を掴んでスクートする。</div><div class="op-p">足を外側に出してシットアップガードへ移る。</div><div class="op-tblw"><table></table></div><div class="op-chips"><a class="ts-link ts-loop op-chip" data-sec="60" data-end="90"><b>x</b> <span>シットアップガードへ</span></a><a class="ts-link ts-loop op-chip" data-sec="120" data-end="140"><b>x</b> <span>襟でスクート</span></a><a class="ts-link ts-loop op-chip" data-sec="200" data-end="210"><b>x</b> <span>関係ない</span></a></div></div></div>`;
+  const bk = d2.firstElementChild; bk.setAttribute('data-opus-fp', K.fp(bk));
+  const ch = K.place(d2), b = shape(bk), fpOk = bk.dataset.opusFp === K.fp(bk), again = K.place(d2), txt = [...bk.querySelectorAll('.op-p')].map(p => p.textContent).join('/');
+  return { a, ch, b, fpOk, again, txt };
+});
+ck('⑱ ループのリンクは段落のすぐ後ろ: 新しい返事は段落の番号どおり／前に入ったものは言葉の重なりで移す・重ならないものはそのまま・本文は変えない・手で直していなければ指紋も今の形・二度目は何も変えない',
+  JSON.stringify(pl.a) === JSON.stringify(['P [前] P [後ろ] T']) && pl.ch && JSON.stringify(pl.b) === JSON.stringify(['P [襟でスクート] P [シットアップガードへ] T [関係ない]']) && pl.fpOk && pl.again === false && pl.txt === '襟を掴んでスクートする。/足を外側に出してシットアップガードへ移る。', pl);
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');
