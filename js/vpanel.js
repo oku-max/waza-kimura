@@ -11274,18 +11274,15 @@ window.vpOpusThemeImportAll = async function () {
 // Notes の type:'opus' のブロックを描く（読むだけ・notes.js の _blockHTML から呼ばれる）。見た目はメモの解説ノート（.op-note）と同じ。
 // 区間の札は動画の番号つき。押すとその動画を動画パネルで開き、その区間をくり返す
 // 目次の動き（v53.322）: 開閉・飛ぶ・いま読んでいるパートの印
-const OPTOC = 'wk_opTocOpen';
-window.wkOpTocOpen = () => { try { return localStorage.getItem(OPTOC) !== '0'; } catch (e) { return true; } };
-window.wkOpTocToggle = btn => {
-  const t = btn.closest('.op-toc'); if (!t) return;
-  const shut = !t.classList.contains('shut'); t.classList.toggle('shut', shut);
-  try { localStorage.setItem(OPTOC, shut ? '0' : '1'); } catch (e) {}
-};
+// v53.325 から目次はいつも閉じた1行で始まり、押すと一覧が本文の上に重なって開く。項目を選ぶ・外を押すと閉じる（オーナー「画面の上半分が目次に取られちゃう」「ボタンで出し入れ」）。
+// 開閉は覚えない（前の版の wk_opTocOpen は読まない）
+window.wkOpTocOpen = () => false;
+window.wkOpTocToggle = btn => { const t = btn.closest('.op-toc'); if (t) t.classList.toggle('shut'); };
+document.addEventListener('click', e => { document.querySelectorAll('.op-toc:not(.shut)').forEach(t => { if (!t.contains(e.target)) t.classList.add('shut'); }); }, true);
 const _opTocSecs = note => [...note.querySelectorAll(':scope > .op-sec')];
 window.wkOpTocGo = (a, i) => {
   const note = a.closest('.op-note'), toc = a.closest('.op-toc'), sec = note && _opTocSecs(note)[i]; if (!sec) return;
-  // 狭い画面では、押したら一覧を畳む（読む所を広く・見出しの行と今のパートは残る）。開閉の好みには書かない
-  if (toc && innerWidth < 768) toc.classList.add('shut');
+  if (toc) toc.classList.add('shut');   // 選んだら閉じる（目次の1行だけ残る）
   const sc = sec.closest('.notes-content') || document.scrollingElement, k = window.wkZoomK?.() || 1;
   const off = (sec.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k - (toc ? toc.getBoundingClientRect().height / k : 0) - 8;
   sc.scrollTo({ top: sc.scrollTop + off, behavior: 'smooth' });
@@ -11391,7 +11388,7 @@ window._opusThemeHtml = function (b) {
     if ((Array.isArray(n.check) ? n.check : []).length) extra.push('理解チェック');
     if ((Array.isArray(n.unclear) ? n.unclear : []).length) extra.push('字幕で聞き取れていなかった所');
     const names = secs.map(x => String(x.name || '')).concat(extra);
-    if (names.length > 1) L.push(`<div class="op-toc${window.wkOpTocOpen?.() === false ? ' shut' : ''}" contenteditable="false"><button type="button" class="op-toc-hd" onclick="event.stopPropagation();window.wkOpTocToggle(this)"><span class="op-toc-ic">📑</span><b>目次</b><span class="op-toc-cur"></span><span class="op-toc-n">${names.length}</span><span class="op-toc-ar">▾</span></button><ol class="op-toc-list">${names.map((nm, i) => `<li><a data-toc="${i}" onclick="event.stopPropagation();window.wkOpTocGo(this,${i})">${e(nm)}</a></li>`).join('')}</ol></div>`); }
+    if (names.length > 1) L.push(`<div class="op-toc shut" contenteditable="false"><button type="button" class="op-toc-hd" onclick="event.stopPropagation();window.wkOpTocToggle(this)"><span class="op-toc-ic">📑</span><b>目次</b><span class="op-toc-cur"></span><span class="op-toc-n">${names.length}</span><span class="op-toc-ar">▾</span></button><ol class="op-toc-list">${names.map((nm, i) => `<li><a data-toc="${i}" onclick="event.stopPropagation();window.wkOpTocGo(this,${i})">${e(nm)}</a></li>`).join('')}</ol></div>`); }
   (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
     if (!x || typeof x !== 'object') return;
     const ps = String(x.body == null ? '' : x.body).split(/\n+/).map(t => t.trim()).filter(Boolean);

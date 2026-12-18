@@ -409,39 +409,34 @@ ck('⑦ WAZA: テーマの依頼に、抜き出し・骨組み・本文の頼み
   ck('⑦ ページを開き直しても、途中の結果から続ける（抜き出し・骨組みを頼み直さない）', /途中まで作った結果/.test(s4) && !c4.some(c => c.kind === 'pick' || c.kind === 'outline') && m4 === 1, { s4, k: c4.map(c => c.kind) });
   await p4.close();
 }
-// ⑧ 目次（v53.322・オーナー「横断解説ノートが長くなりがちなので目次を常に表示できるようにして各項目にジャンプできるようにして」）
+// ⑧ 目次（v53.322・オーナー「目次を常に表示できるようにして各項目にジャンプ」／v53.325「画面の上半分が目次に取られちゃう」「ボタンで出し入れ」）
 for (const [w, h] of [[1300, 900], [390, 700]]) {
   await pg.setViewportSize({ width: w, height: h });
   const tc = await pg.evaluate(async () => {
-    window.wkDrillDockClose?.(); localStorage.removeItem('wk_opTocOpen');
+    window.wkDrillDockClose?.();
     const root = window._notesGetRoot(), nt = root.find(x => (x.blocks || []).some(b => b.type === 'opus'));
     const blk = nt.blocks.find(b => b.type === 'opus'), keep = JSON.stringify(blk);
     const long = 'この段落は長い本文です。'.repeat(40);
     blk.note = Object.assign({}, blk.note, { sections: Array.from({ length: 8 }, (_, i) => ({ name: 'パート' + (i + 1), body: long + '\n' + long, clips: [] })) });
     window.switchTab?.('notes'); window._notesOpenNote(nt.id); await new Promise(r => setTimeout(r, 300));
-    const sc = document.getElementById('notesContent'), toc = sc.querySelector('.op-toc');
-    const links = toc ? [...toc.querySelectorAll('a[data-toc]')].map(a => a.textContent) : [];
-    const top0 = sc.getBoundingClientRect().top;
-    // 6番目へ飛ぶ
+    const sc = document.getElementById('notesContent'), toc = sc.querySelector('.op-toc'), hd = toc.querySelector('.op-toc-hd');
+    const h0 = toc.getBoundingClientRect().height, shut0 = toc.classList.contains('shut');
+    const s1 = sc.querySelector('.op-theme > .op-sec').getBoundingClientRect().top;
+    hd.click(); await new Promise(r => setTimeout(r, 50));
+    const open1 = !toc.classList.contains('shut'), s1b = sc.querySelector('.op-theme > .op-sec').getBoundingClientRect().top, h1 = toc.getBoundingClientRect().height;
+    const links = [...toc.querySelectorAll('a[data-toc]')].map(a => a.textContent);
     toc.querySelector('a[data-toc="5"]').click(); await new Promise(r => setTimeout(r, 1500));
-    const nar = innerWidth < 768 ? toc.classList.contains('shut') && localStorage.getItem('wk_opTocOpen') == null : true;
-    const sec = sc.querySelectorAll('.op-theme > .op-sec')[5], tr = toc.getBoundingClientRect(), sr = sec.getBoundingClientRect();
-    const cur = toc.querySelector('.op-toc-cur').textContent, now = toc.querySelector('a.now')?.textContent;
-    const vis = tr.top >= top0 - 1 && tr.top <= top0 + 60 && tr.bottom > tr.top;   // 目次がスクロールした後も上に見えている
-    const below = sr.top >= tr.bottom - 2 && sr.top <= tr.bottom + 80;               // そのパートの頭が目次のすぐ下
-    // 閉じる→開き直しても閉じたまま（この端末だけ）
-    if (toc.classList.contains('shut')) toc.classList.remove('shut');
-    toc.querySelector('.op-toc-hd').click(); const ls = localStorage.getItem('wk_opTocOpen');
-    window._notesOpenNote(nt.id); await new Promise(r => setTimeout(r, 200));
-    const shut = sc.querySelector('.op-toc')?.classList.contains('shut');
-    sc.querySelector('.op-toc .op-toc-hd').click();
-    const same = JSON.stringify(blk.note.sections.length) === '8';
+    const top0 = sc.getBoundingClientRect().top, tr = toc.getBoundingClientRect(), sec = sc.querySelectorAll('.op-theme > .op-sec')[5], sr = sec.getBoundingClientRect();
+    const shut2 = toc.classList.contains('shut'), cur = toc.querySelector('.op-toc-cur').textContent, now = toc.querySelector('a.now')?.textContent;
+    const vis = tr.top >= top0 - 1 && tr.top <= top0 + 60, below = sr.top >= tr.bottom - 2 && sr.top <= tr.bottom + 80;
+    hd.click(); await new Promise(r => setTimeout(r, 50)); const open3 = !toc.classList.contains('shut');
+    sec.querySelector('.op-p').click(); await new Promise(r => setTimeout(r, 50)); const shut4 = toc.classList.contains('shut');
+    const ls = localStorage.getItem('wk_opTocOpen');
     Object.assign(blk, JSON.parse(keep)); window._notesOpenNote(nt.id);
-    const fit = tr.right <= innerWidth + 0.5 && tr.left >= -0.5;
-    return { links: links.length, nar, vis, below, cur, now, ls, shut, same, fit, tr: [tr.top, tr.bottom, tr.left, tr.right], top0, sr: sr.top, saved: !!blk.__x };
+    return { links: links.length, h0, shut0, open1, h1, moved: Math.round(s1b - s1), shut2, cur, now, vis, below, open3, shut4, ls, fit: tr.right <= innerWidth + 0.5 && tr.left >= -0.5 };
   });
-  ck(`⑧ 目次 ${w}px: パートの数だけ並ぶ・押すとそのパートの頭が目次のすぐ下・スクロールしても目次が上に見える・今のパートに印・狭い画面では押したら一覧を畳む（好みには書かない）・閉じたら開き直しても閉じたまま・画面の中`,
-    tc.links === 10 && tc.nar && tc.vis && tc.below && tc.cur === 'パート6' && tc.now === 'パート6' && tc.ls === '0' && tc.shut && tc.fit, tc);
+  ck(`⑧ 目次 ${w}px: 最初は閉じた1行（高さ50px以下）・押すと一覧が本文の上に重なって開く（本文は動かない）・項目を押すとそのパートへ飛んで閉じる・スクロールしても1行は上に見える・今のパートの名前・外を押すと閉じる・開閉を覚えない`,
+    tc.links === 10 && tc.shut0 && tc.h0 <= 50 && tc.open1 && tc.moved === 0 && tc.shut2 && tc.vis && tc.below && tc.cur === 'パート6' && tc.now === 'パート6' && tc.open3 && tc.shut4 && tc.ls == null && tc.fit, tc);
 }
 await pg.setViewportSize({ width: 1300, height: 900 });
 ck('エラーが出ない', !errs.length, errs);
