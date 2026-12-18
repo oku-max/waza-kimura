@@ -212,7 +212,7 @@ window.addEventListener('beforeunload', _flush);
 window._murmursHasPendingSave = () => !!_saveTimer;
 window._murmursGetData = () => _data;   // バックアップ用に公開
 window._murmursIsReady = () => _ready;  // クラウドの状態を把握できたか（Dashboard の AI のまとめは把握してから作る）
-// Dashboard（v53.319）から: 種類の一覧（読むだけ）と、1行だけ書き足す（ふだんの「書く」と同じ _commit を通る＝足すだけ）
+// Dashboard（v53.328）から: 種類の一覧（読むだけ）と、1行だけ書き足す（ふだんの「書く」と同じ _commit を通る＝足すだけ）
 window.wkMurmurKinds = () => _liveKinds().map(k => ({ id: k.id, name: k.name }));
 window.wkMurmurQuickAdd = function(body) {
   body = String(body || '').trim(); if (!body) return null;

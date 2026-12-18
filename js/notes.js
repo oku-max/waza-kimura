@@ -2645,7 +2645,7 @@ function _renderNote(id) {
   `;
 
   // 上の帯の「動画の見せ方」は、テーマの解説ノート（札を押すと再生の段が開く）を開いているときだけ出す（v53.317）
-  { const on = (note.blocks || []).some(b => b && b.type === 'opus'); ['nVideoViewBtn', 'nVideoViewSep'].forEach(x => { const el = document.getElementById(x); if (el) el.style.display = on ? '' : 'none'; }); }
+  { const on = (note.blocks || []).some(b => b && b.type === 'opus'); ['nVideoViewBtn', 'nVideoViewSep', 'nTocBtn', 'nTocSep'].forEach(x => { const el = document.getElementById(x); if (el) el.style.display = on ? '' : 'none'; }); document.getElementById('note-toc-pop')?.remove(); }
   // スナップショットブロックを初期化（DOM描画後）
   note.blocks.forEach((b, idx) => {
     if (b.type === 'image' && b.snapId) {
@@ -4986,7 +4986,7 @@ export function renderNotes() {
   if (bc) bc.innerHTML = '';
   const content = document.getElementById('notesContent');
   if (content) content.innerHTML = '';
-  ['nVideoViewBtn', 'nVideoViewSep'].forEach(x => { const el = document.getElementById(x); if (el) el.style.display = 'none'; });
+  ['nVideoViewBtn', 'nVideoViewSep', 'nTocBtn', 'nTocSep'].forEach(x => { const el = document.getElementById(x); if (el) el.style.display = 'none'; }); document.getElementById('note-toc-pop')?.remove();
   // デフォルトでサイドバーを開く（モバイルはオーバーレイも表示）
   document.getElementById('notesSidebar')?.classList.add('open');
   if (window.innerWidth < 768) {

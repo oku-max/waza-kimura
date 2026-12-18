@@ -202,7 +202,7 @@ window.wkPlayhead = function() {
   return { enabled: _enabled, uid: _uid, count: ids.length, dirty: _dirty.size, recent };
 };
 
-// 続きから再生の位置の一覧（読むだけ・写し）。Dashboard の「途中で止めた動画」（v53.319）
+// 続きから再生の位置の一覧（読むだけ・写し）。Dashboard の「途中で止めた動画」（v53.328）
 window.phAll = () => (_enabled ? Object.keys(_pos).map(id => ({ id, t: Number(_pos[id]?.t) || 0, at: _pos[id]?.at || '' })).filter(x => x.t >= MIN_KEEP) : []);
 window.phRecord     = phRecord;
 window.phGetResume  = phGetResume;

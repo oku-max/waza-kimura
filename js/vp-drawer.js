@@ -293,8 +293,9 @@
     const r = r0 && { top: r0.top / k, bottom: r0.bottom / k, left: r0.left / k, right: r0.right / k };
     // ⚙ の下に出す。下に入りきらなければ、下の端が画面の中に来るまで上へずらす（v53.119。
     // 前は上限を画面全体の高さにして ⚙ の下に置いたので、スマホで下の端が画面の外に出てスクロールもできなかった）
-    let top = r ? r.bottom + 6 : m;
-    if (top + full > vh - m) top = Math.max(m, vh - m - full);
+    const mt = m + (window.wkTopInset?.() || 0) / k;   // 上の端の作成中の1行（v53.323）の下から
+    let top = r ? r.bottom + 6 : mt;
+    if (top + full > vh - m) top = Math.max(mt, vh - m - full);
     el.style.top = top + 'px';
     el.style.maxHeight = Math.floor(vh - m - top) + 'px';   // 入りきらない分は中でスクロール
     let left = r ? r.right - w : (vw - w) / 2;

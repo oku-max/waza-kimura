@@ -212,7 +212,7 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
       h2: T('.op-h2'), body: [...B.querySelectorAll('.op-sec')][0]?.querySelectorAll(':scope > .op-p').length,
       th: T('.op-sec table.op-tbl:not(.op-unk) th').join('|'), td: [...B.querySelectorAll('.op-sec')][0]?.querySelectorAll('table td').length,
       clips: [...B.querySelectorAll('.op-sec')].map(s => s.querySelectorAll(':scope > .op-chips a.op-chip').length),
-      loop1: !!B.querySelector('a.ts-loop.op-chip[data-sec="97"][data-end="101"]'),
+      loop1: !!B.querySelector('a.ts-loop.op-chip[data-sec="97"][data-end="113"]'),
       ng: T('.op-ng .op-ngl'), ngChip: B.querySelectorAll('.op-ng a.op-chip').length,
       q: B.querySelectorAll('details.op-q').length, qA: T('details.op-q .op-p'),
       unk: B.querySelectorAll('.op-unk tbody tr').length, unkT: [...B.querySelectorAll('.op-unk tbody tr')].map(r => r.cells[0].textContent), ft: T('.op-ft')[0], vid: B && B.dataset.opusVid, fp: !!(B && B.dataset.opusFp),
@@ -220,7 +220,7 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
       shown: !!el().querySelector('.op-note'), renamed: names.R1, toast: document.getElementById('toast')?.textContent || '' };
     // ⑦ 札を押すとくり返す・もう一度で止まる
     { const K = window._vpDrillKit; K.loopStop?.(); const c = el().querySelector('a.ts-loop.op-chip[data-sec="97"]');
-      c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 101 && !s2.on }; }
+      c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { has: !!c, html: c && c.outerHTML, s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 113 && !s2.on }; }
     // ⑤ 元に戻す
     const undoBtn = document.querySelector('#vp-ai-dock [data-go="opus"]'); out.undoLabel = undoBtn && undoBtn.textContent; undoBtn?.click();
     out.undo = { back: v.memo === orig, el: el().innerHTML === orig };
@@ -260,7 +260,7 @@ ck('④ 描き方の順: 題 → lead（段落）→ 立ち位置 → 実演の�
 ck('④ 立ち位置は「この動画の立ち位置：」の1行・{{ }} は点線の印（かっこは出さない）・**…** は太字',
   A.who === 'この動画の立ち位置：講師が下、受けの人が上（立っている）' && A.add && A.b, { who: A.who, lead: A.lead });
 ck('④ パート: 見出し・本文は段落のまま（箇条書きに割らない）・表は本物の表・場面の札は全部',
-  A.h2 && A.h2[0] === '肩を寄せて右手で捕まえる' && A.body === 2 && A.th === '受けの人の手|講師の右手' && A.td === 6 && JSON.stringify(A.clips) === '[3,2,0,0,0]' && A.loop1, A);
+  A.h2 && A.h2[0] === '肩を寄せて右手で捕まえる' && A.body === 2 && A.th === '受けの人の手|講師の右手' && A.td === 6 && JSON.stringify(A.clips) === '[2,2,0,0,0]'  /* 1:37–1:41 と 1:41–1:53 は続いているので1つ（v53.321） */ && A.loop1, A);
 ck('④ 動画の長さの外・終わりが始まりより前の区間は札を出さない（文は残す）・出さなかった数を最後に書く',
   A.runs === 2 && A.ng && A.ng.length === 2 && A.ngChip === 1 && /出さなかった時刻 4/.test(A.ft || ''), { runs: A.runs, ngChip: A.ngChip, ft: A.ft });
 ck('④ 理解チェックは開くと答えが見える形・字幕で聞き取れていなかった所は表', A.q === 2 && A.qA && A.qA[0] === '深く入っていて抜きにくいから' && A.unk === 4 && JSON.stringify(A.unkT) === JSON.stringify(['0:05', '2:10', '', '冒頭']), A);
@@ -477,6 +477,37 @@ const vis = await pg.evaluate(async ({ id, orig, resText }) => {
 ck('⑯ ドライブを読めないときは、理由（ドライブの返事）を左下の帯に出す', vis.a && /結果を読めませんでした/.test(vis.a.head || '') && /403/.test(vis.a.label || '') && /結果を読めませんでした/.test(vis.a.dock), vis.a);
 ck('⑯ メモに入力中で取り込めなかった結果は「取り込み待ち 1件・取り込む」と出し、押すと入って帯が消える', vis.typingSkip && vis.b && /取り込み待ち 1件/.test(vis.b.head || '') && vis.b.go === '取り込む' && vis.imported && vis.cleared, vis);
 ck('⑯ 認証が無いとき、この端末で最近送っていれば理由を出す（送っていなければ出さない）', vis.noSent && /認証が切れている/.test(vis.c || ''), { noSent: vis.noSent, c: vis.c });
+// ⑰ ループの札は講師が続けて話している場面ごとに1つ（v53.321・オーナー「ループが短過ぎでなんのことかわかんねーよ」「これまでつくったやつ全部直せ」）
+const ml = await pg.evaluate(() => {
+  const K = window._vpOpusKit, c = (a, b, l) => `<a class="ts-link ts-loop op-chip" contenteditable="false" data-sec="${a}" data-end="${b}"><b>x</b> <span>${l}</span></a>`;
+  const mk = () => { const d = document.createElement('div');
+    d.innerHTML = `<div class="op-note" data-opus="F" data-opus-vid="V"><div class="op-chips">${c(34, 192, '1回目')}${c(50, 120, '2回目')}</div><div class="op-sec"><div class="op-h2">P</div><div class="op-p">本文</div><div class="op-chips">${c(60, 72, 'あ')}${c(75, 95, 'い')}${c(100, 110, 'う')}${c(300, 308, 'え')}</div></div><div class="op-sec"><div class="op-chips">${c(90, 99, 'お')}</div></div></div>`;
+    const bk = d.firstElementChild; bk.setAttribute('data-opus-fp', K.fp(bk)); return d; };
+  const d = mk(); const ch = K.merge(d); const bk = d.firstElementChild;
+  const out = { ch, chips: [...bk.querySelectorAll('.op-chips')].map(x => [...x.querySelectorAll('a')].map(a => a.dataset.sec + '-' + a.dataset.end + ' ' + a.textContent)), fpOk: bk.dataset.opusFp === K.fp(bk), again: K.merge(d), body: bk.querySelector('.op-p').textContent };
+  const d2 = mk(); d2.querySelector('.op-p').textContent = '手で直した'; K.merge(d2); out.handFp = d2.firstElementChild.dataset.opusFp === K.fp(d2.firstElementChild);
+  return out;
+});
+ck('⑰ 10秒以内に続く区間は、ほかのパートの区間も合わせて1つの場面（60–110）。同じ並びの札は1つ・名前は2つ＋ほか・離れた区間は別・実演の回の札は触らない・本文は変えない・二度目は何も変えない',
+  ml.ch && JSON.stringify(ml.chips) === JSON.stringify([['34-192 x 1回目', '50-120 x 2回目'], ['60-110 1:00–1:50 あ ／ い ほか1件', '300-308 5:00–5:08 え'], ['60-110 1:00–1:50 お']]) && ml.body === '本文' && ml.again === false, ml);
+ck('⑰ 手で直していないブロックは指紋も今の形（作り直しで入れ替わる）・手で直したブロックは指紋を変えない', ml.fpOk && ml.handFp === false, ml);
+// ⑱ ループのリンクは、その場面を説明している段落のすぐ後ろ（v53.323・オーナー「オーダーノートも同じ仕様にしろ。横断ノート」）
+const pl = await pg.evaluate(() => {
+  const K = window._vpOpusKit;
+  const shape = bk => [...bk.querySelectorAll(':scope > .op-sec')].map(s => [...s.children].map(c => c.matches('.op-p') ? 'P' : c.matches('.op-chips') ? '[' + [...c.querySelectorAll('a span')].map(x => x.textContent).join('|') + ']' : c.matches('.op-tblw') ? 'T' : '').filter(Boolean).join(' '));
+  // 新しい返事（4つ目の欄に段落の番号）
+  const d = document.createElement('div');
+  d.innerHTML = K.v2({ vid: 'V', dur: 600 }, { note: { title: 't', sections: [{ name: 'A', body: '一つ目。\n二つ目。', table: { cols: ['a', 'b'], rows: [['1', '2']] }, clips: [['0:10', '0:30', '後ろ', '2'], ['1:00', '1:20', '前', '1']] }] } }, 'F');
+  const a = shape(d.firstElementChild);
+  // 前の版の返事・前に入ったブロック（リンクはパートの最後）: 言葉の重なりで段落の後ろへ。重ならないものはそのまま
+  const d2 = document.createElement('div');
+  d2.innerHTML = `<div class="op-note" data-opus="F" data-opus-vid="V"><div class="op-sec"><div class="op-h2">P</div><div class="op-p">襟を掴んでスクートする。</div><div class="op-p">足を外側に出してシットアップガードへ移る。</div><div class="op-tblw"><table></table></div><div class="op-chips"><a class="ts-link ts-loop op-chip" data-sec="60" data-end="90"><b>x</b> <span>シットアップガードへ</span></a><a class="ts-link ts-loop op-chip" data-sec="120" data-end="140"><b>x</b> <span>襟でスクート</span></a><a class="ts-link ts-loop op-chip" data-sec="200" data-end="210"><b>x</b> <span>関係ない</span></a></div></div></div>`;
+  const bk = d2.firstElementChild; bk.setAttribute('data-opus-fp', K.fp(bk));
+  const ch = K.place(d2), b = shape(bk), fpOk = bk.dataset.opusFp === K.fp(bk), again = K.place(d2), txt = [...bk.querySelectorAll('.op-p')].map(p => p.textContent).join('/');
+  return { a, ch, b, fpOk, again, txt };
+});
+ck('⑱ ループのリンクは段落のすぐ後ろ: 新しい返事は段落の番号どおり／前に入ったものは言葉の重なりで移す・重ならないものはそのまま・本文は変えない・手で直していなければ指紋も今の形・二度目は何も変えない',
+  JSON.stringify(pl.a) === JSON.stringify(['P [前] P [後ろ] T']) && pl.ch && JSON.stringify(pl.b) === JSON.stringify(['P [襟でスクート] P [シットアップガードへ] T [関係ない]']) && pl.fpOk && pl.again === false && pl.txt === '襟を掴んでスクートする。/足を外側に出してシットアップガードへ移る。', pl);
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

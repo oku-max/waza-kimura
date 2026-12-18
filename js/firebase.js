@@ -1027,7 +1027,7 @@ async function _vpPrefStart(uid) {
   }, e => console.warn('[vpPrefs] onSnapshot:', e));
 }
 
-// ── Dashboard（v53.319・試験版・オーナーだけ・js/dashboard.js）──
+// ── Dashboard（v53.328・試験版・オーナーだけ・js/dashboard.js）──
 // 文書 users/{uid}/data/dashboard = { layout: {list, at}, conf: {freq, at}, sums: { <id>: {…, at} }, savedBy, updatedAt }。
 // 動画・つぶやき・設定の文書とは別。中身の判断（新しい方を採る・形が正しいか）は js/dashboard.js（wkDash.applyRemote）。
 // 【安全側の決まり】vpPrefs と同じ
@@ -1080,7 +1080,7 @@ async function _dashStart(uid) {
   }, e => console.warn('[dashboard] onSnapshot:', e));
 }
 
-// ── 見た日の記録（v53.319・試験版・オーナーだけ）──
+// ── 見た日の記録（v53.328・試験版・オーナーだけ）──
 // 文書 users/{uid}/data/playLog = { days: { 'YYYY-MM-DD': { <動画id>: 開いた回数 } } }。
 // 動画を開くたびに、その日のその動画の数を1つ足すだけ（increment＝端末どうしで上書きしない・消さない）。
 // 前は日ごとの記録が無かった（動画ごとの累計 playCount と最後に開いた日時 lastPlayed だけ）。過去の分は作れない。

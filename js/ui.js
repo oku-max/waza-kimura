@@ -100,7 +100,7 @@ export function switchTab(t) {
   if (t === 'notes')    window.renderNotes?.();
   if (t === 'murmurs')  window.renderMurmurs?.();
   if (t === 'drills')   window.renderDrills?.();
-  if (t === 'dashboard') window.renderDashboard?.();   // v53.319 試験版（オーナーだけ）
+  if (t === 'dashboard') window.renderDashboard?.();   // v53.328 試験版（オーナーだけ）
   if (window.bulkMode) {
     if (t !== 'home') window.exitBulk?.();
   }

@@ -390,7 +390,7 @@ async function handleAiSummary(request, env) {
   // 解説ノート（v53.200・js/vp-ainote.js）: 字幕から「咀嚼した解説」を JSON で返す。サーバーは何も保存しない。メモには書かない。
   if (source === 'ainote') return _streamJson(() => _aiNote(env, body, title, channel, playlist));
   if (source === 'ainoteshot') return _streamJson(() => _aiNoteShot(env, body));
-  // つぶやきのまとめ（v53.319・Dashboard の試験版・js/dashboard.js）: つぶやきだけを読み、課題・手応え・前からの変化を番号つきで返す。サーバーは何も保存しない。
+  // つぶやきのまとめ（v53.328・Dashboard の試験版・js/dashboard.js）: つぶやきだけを読み、課題・手応え・前からの変化を番号つきで返す。サーバーは何も保存しない。
   if (source === 'murmursum') return _streamJson(() => _aiMurmurSum(env, body));
   // 解説ノートの新しい作り方（v53.249）: 段ごとに1回ずつ頼む（画面が段をつなぐ）
   if (source === 'ainote2') return _streamJson(() => _aiNote2Step(env, body));
@@ -880,7 +880,7 @@ ${_descRule(desc, 'text')}
   return jsonRes({ summary: result.summary, usage: result.usage, costUsd: result.costUsd, via: 'bmdesc', clipped });
 }
 
-// ── つぶやきのまとめ（v53.319・Dashboard の試験版）──
+// ── つぶやきのまとめ（v53.328・Dashboard の試験版）──
 // 受け取るのは、その期間のつぶやき（番号・日付・種類・タグ・本文）と、前のまとめ（あれば）。
 // 返すのは番号で根拠を示した JSON。根拠の番号は画面の側でつぶやきの id に直し、実在しない番号は捨てる。
 const MURMUR_SUM_MAX = 60000;

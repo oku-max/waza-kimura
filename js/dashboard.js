@@ -1,4 +1,4 @@
-// ═══ Dashboard（v53.319・試験版・オーナーだけ）═══
+// ═══ Dashboard（v53.328・試験版・オーナーだけ）═══
 // オーナー（2026-12-18）「現在地を知れるようにする」「パーツ、パーツっていう考え方。表示させる・させない、大きさ、ドラッグ＆ドロップ」
 // 「つぶやきを AI に拾ってもらう」「頻度は実験的にいろいろ試せるように全部」「自由入力のパーツ（目標・直近の課題・自分への一言）」。
 // 見本: mock-dashboard.html。
@@ -137,7 +137,7 @@
         if (!a.length) return empty('途中で止めた動画はありません');
         return a.slice(0, LIM[sz]).map(x => { const pct = x.v.duration ? Math.min(100, Math.round(x.t / x.v.duration * 100)) : 0;
           return vrow(x.v, `<div class="db-prog"><span style="width:${pct}%"></span></div>${fmt(x.t)} まで${x.v.duration ? ` / ${fmt(x.v.duration)}` : ''}`, '', '', x.t); }).join(''); } },
-    top: { n: 'よく見てる動画', ic: '↑', k: 'now', sz: 'M', ds: '開いた回数の多い順。「これまで」は今までの累計、「30日」は見た日の記録（v53.319 から記録）。',
+    top: { n: 'よく見てる動画', ic: '↑', k: 'now', sz: 'M', ds: '開いた回数の多い順。「これまで」は今までの累計、「30日」は見た日の記録（v53.328 から記録）。',
       r: sz => { const p = P.topPer === '30' ? '30' : 'all';
         const tabs = `<div class="db-tabs"><button data-act="per" data-v="all" class="${p === 'all' ? 'on' : ''}">これまで</button><button data-act="per" data-v="30" class="${p === '30' ? 'on' : ''}">30日</button></div>`;
         let a;
@@ -185,7 +185,7 @@
       r: sz => { const a = vids(), h = Math.round(a.reduce((s, v) => s + (Number(v.duration) || 0), 0) / 3600), TR = window.tagRegistry;
         const nt = TR ? a.filter(v => !TR.allTagValues(v).length).length : 0, nb = a.filter(v => Array.isArray(v.bookmarks) && v.bookmarks.length).length;
         return `<div class="db-nums">${[[a.length.toLocaleString(), '動画'], [h.toLocaleString() + '時間', '合計'], [nb.toLocaleString(), 'ブックマークあり'], [nt.toLocaleString(), 'タグなし']].map(x => `<div class="db-num"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`; } },
-    cal: { n: '見た日のカレンダー', ic: '▦', k: 'new', sz: 'S', ds: '1日に何本開いたかを色の濃さで（小 12週・中 26週・大 52週）。日ごとの記録は v53.319 から始めた。',
+    cal: { n: '見た日のカレンダー', ic: '▦', k: 'new', sz: 'S', ds: '1日に何本開いたかを色の濃さで（小 12週・中 26週・大 52週）。日ごとの記録は v53.328 から始めた。',
       r: sz => { if (!PL) { loadPL(); return empty('記録を読んでいます…'); }
         const wks = { S: 12, M: 26, L: 52 }[sz], d0 = new Date(); d0.setHours(0, 0, 0, 0);
         const start = d0.getTime() - (((d0.getDay() + 6) % 7) + (wks - 1) * 7) * DAY, cells = [];

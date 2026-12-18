@@ -52,7 +52,8 @@
         if (r && (!jobs[r.dataset.aiKind]?.goOnly || e.target.closest('[data-go]'))) open(r.dataset.aiKind);
       };
     }
-    placeDock();
+    document.documentElement.classList.toggle('wk-ai-line', !!ks.length);
+    if (ks.length) nudgePops();
     // AI ボタンの件数（窓が開いていても数える）
     document.querySelectorAll('.vp-ai-btn').forEach(b => { b.innerHTML = window._wkAiBtnInner(); });
     document.querySelectorAll('.vp-gear-ai').forEach(b => { b.innerHTML = window._wkAiGearBadge(); });   // v53.118 から AI は ⚙ の中
@@ -62,36 +63,31 @@
     if (!anyRun && clock) { clearInterval(clock); clock = null; }
     if (menuId) renderMenu();
   }
-  // 帯が動画パネルのボタン（スキップの列など）・動画に重なったら、重ならない場所へずらす（2026-12-16 オーナー「ここがじゃまでボタンがおせない」）。
-  // 今の場所が空いていれば動かさない。重なったときだけ、いつもの左下にいちばん近い空いた場所を探す（横 40px・縦 16px 刻み）。
-  // どこも空いていなければ左下のまま。置き場所は画面の中だけ（保存しない）
-  // まずボタンにも動画にも重ならない場所、無ければボタンにだけ重ならない場所（動画の上）。どちらも無ければ左下
-  function placeDock() {
-    const dock = document.getElementById('vp-ai-dock'); if (!dock) return;
-    const vp = document.getElementById('vpanel');
-    const rects = sel => vp && vp.getClientRects().length ? [...vp.querySelectorAll(sel)].filter(e => !dock.contains(e))
-      .map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight) : [];
-    const btns = rects('button,a[href],a[onclick],input,select,textarea,[role="button"]'), vids = rects('video,iframe,#vpanel-video-wrap');
-    const reset = () => { dock.style.left = dock.style.top = dock.style.right = dock.style.bottom = ''; };
-    if (!btns.length && !vids.length) return reset();
-    const d0 = dock.getBoundingClientRect(), W = d0.width, H = d0.height;
-    const hit = (obs, x, y) => obs.some(r => r.right > x && r.left < x + W && r.bottom > y && r.top < y + H);
-    const all = btns.concat(vids);
-    if (!hit(all, d0.left, d0.top)) return;
-    const x0 = 14, y0 = innerHeight - H - 16, xs = [];
-    for (let x = 14; x <= innerWidth - W - 14; x += 40) xs.push(x);
-    xs.push(Math.max(14, innerWidth - W - 14));
-    const find = obs => { let best = null;
-      for (let y = y0; y >= 14; y -= 16) for (const x of xs) { if (hit(obs, x, y)) continue; const dist = Math.abs(x - x0) + Math.abs(y - y0); if (!best || dist < best.dist) best = { x, y, dist }; }
-      return best; };
-    const best = find(all) || find(btns);
-    if (!best) return reset();
-    const k = window.wkZoomK ? window.wkZoomK() : 1;
-    dock.style.right = ''; dock.style.bottom = 'auto';
-    dock.style.left = (best.x / k) + 'px'; dock.style.top = (best.y / k) + 'px';
-  }
+  // v53.323 から帯は画面の一番上の1行で、ページと動画パネルをその分下げる（何にも重ならない）。避ける場所を探す処理は使わない。
+  // 呼ぶ所（ほかのファイル・検査）が残っても壊れないよう、何もしない形で残す
+  function placeDock() { const d = document.getElementById('vp-ai-dock'); if (d) d.style.left = d.style.top = d.style.right = d.style.bottom = ''; }
   window._wkAiDockPlace = placeDock;
-  setInterval(() => { if (document.getElementById('vp-ai-dock')) placeDock(); }, 700);
+  // 上の端の1行が出ている間は、その高さ（px・画面の座標）。窓・メニューを置くときの上の端に足す
+  window.wkTopInset = () => document.documentElement.classList.contains('wk-ai-line') ? 22 : 0;
+  // 置き方を自分で決める小さな窓・メニュー（body の直下の position:fixed）が1行の下に潜ったら、1行の下へずらす。
+  // 画面いっぱいの覆い（inset:0 の背景）と、上のバー・動画パネルは CSS で下げているので触らない
+  function nudgePops() {
+    const ins = window.wkTopInset(); if (!ins) return;
+    const k = window.wkZoomK?.() || 1;
+    [...document.body.children].forEach(e => {
+      if (e.id === 'vp-ai-dock' || e.classList.contains('vpanel') || !e.getClientRects().length) return;
+      const cs = getComputedStyle(e); if (cs.position !== 'fixed' || cs.visibility === 'hidden') return;
+      const r = e.getBoundingClientRect();
+      if (r.top >= ins - 0.5 || r.top < -1 || r.height >= innerHeight - ins - 2 || r.width >= innerWidth - 1 && r.height >= innerHeight * 0.9) return;
+      const d = (ins - r.top) / k, t = parseFloat(cs.top);
+      if (!isFinite(t) || cs.top === 'auto') return;
+      e.style.top = (t + d) + 'px';
+      const mh = parseFloat(cs.maxHeight); if (isFinite(mh)) e.style.maxHeight = Math.max(80, mh - d) + 'px';
+    });
+  }
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(nudgePops).observe(document.body, { childList: true }));
+  if (document.body) new MutationObserver(nudgePops).observe(document.body, { childList: true });
+  setInterval(nudgePops, 400);
   function tick() {
     document.querySelectorAll('.vp-ai-el').forEach(e => { const j = jobs[e.dataset.k]; if (j && j.start) e.textContent = fmt(Date.now() - j.start); });
     document.querySelectorAll('.vp-ai-mel').forEach(e => { e.textContent = fmt(Date.now() - Number(e.dataset.start)); });
