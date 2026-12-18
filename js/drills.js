@@ -1290,12 +1290,32 @@
     dockOpen({ id: 'note|' + vid + '|' + a + '|' + (loop ? b : ''), vid, a: Number(a) || 0, b: loop ? Number(b) : Infinity, title: v.title || '', note: true, loop, place: window.wkNoteViewGet(), anchor });
     return true;
   };
+  const NV_OPTS = [['side', '右に再生の段', 'ノートは左に出たまま、右で再生します。動画の下にブックマークとループ。スマホは画面の下'], ['inline', '札の下に開く', '押した札のすぐ下に開きます。読んでいる所から目を動かしません'], ['float', '右下に小さく', '右下の小さな窓で再生します。スクロールしてもついてきます']];
+  // Notes の上の帯の「▶ 動画の見せ方」（v53.317・オーナー「ヘッダーって言っただろう」）。設定の画面と同じ値（wkNoteViewSet）。メニューはブックマークの ⚙ と同じ形（.memo-fol-pop）
+  window.wkNoteViewMenu = function (btn) {
+    let pop = document.getElementById('note-view-pop');
+    if (pop) { pop.remove(); return; }
+    const cur = window.wkNoteViewGet();
+    pop = document.createElement('div'); pop.id = 'note-view-pop'; pop.className = 'memo-fol-pop';
+    pop.innerHTML = `<div class="mfp-q">動画の見せ方</div><div class="mfp-list">${NV_OPTS.map(([k, n, d]) => `<button type="button" data-nv-k="${k}" class="${k === cur ? 'on' : ''}">${n}<small>${d}</small></button>`).join('')}</div>`;
+    pop.addEventListener('click', e => { const b = e.target.closest('[data-nv-k]'); if (!b) return; window.wkNoteViewSet(b.dataset.nvK); pop.remove(); });
+    document.body.appendChild(pop);
+    const k = window.wkZoomK ? window.wkZoomK() : 1, r = btn.getBoundingClientRect();
+    const vw = innerWidth / k, vh = innerHeight / k, w = pop.offsetWidth, h = pop.offsetHeight;
+    let left = r.right / k - w, top = r.bottom / k + 6;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    if (top + h > vh - 8) top = Math.max(8, r.top / k - h - 6);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px'; pop.style.maxHeight = (vh - top - 8) + 'px'; pop.style.overflowY = 'auto';
+    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!pop.contains(e.target) && !btn.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+  };
   // 設定の画面（Settings ＞ 再生設定 ＞ ノートの動画の見せ方）
   window.wkNoteViewDraw = function () {
     const cur = window.wkNoteViewGet();
-    document.querySelectorAll('.op-nv [data-nv-k]').forEach(b => b.classList.toggle('on', b.dataset.nvK === cur));   // ノートの見出しの切り替え（v53.314）
+    const opts = NV_OPTS;
+    const vb = document.getElementById('nVideoViewBtn'); if (vb) vb.title = '動画の見せ方: ' + { side: '右に再生の段', inline: '札の下に開く', float: '右下に小さく' }[cur];   // Notes の上の帯（v53.317）
+    const pop = document.getElementById('note-view-pop');
+    if (pop) pop.querySelectorAll('[data-nv-k]').forEach(b => b.classList.toggle('on', b.dataset.nvK === cur));
     const box = document.getElementById('note-view-settings'); if (!box) return;
-    const opts = [['side', '右に再生の段', 'ノートは左に出たまま、右で再生します。動画の下にブックマークとループ。スマホは画面の下'], ['inline', '札の下に開く', '押した札のすぐ下に開きます。読んでいる所から目を動かしません'], ['float', '右下に小さく', '右下の小さな窓で再生します。スクロールしてもついてきます']];
     box.innerHTML = opts.map(([k, n, d]) => `<button type="button" class="vp-sub-pick${k === cur ? ' on' : ''}" onclick="wkNoteViewSet('${k}')" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;cursor:pointer;font-family:inherit"><b style="font-size:12px">${n}</b><div style="font-size:11px;color:var(--text3)">${d}</div></button>`).join('');
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => window.wkNoteViewDraw()); else setTimeout(() => window.wkNoteViewDraw(), 0);
