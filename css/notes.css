@@ -1535,3 +1535,18 @@ body.dark .n-move-banner { background: #4f46e5 }
 
 /* Notes の上の帯の「▶ 動画」（v53.317）: 狭い画面は記号だけ（ほかのボタンを押し出さない） */
 @media (max-width: 560px) { #nVideoViewBtn { padding: 0 3px } #nVideoViewBtn .n-tfb-lbl, #nVideoViewSep { display: none !important } }
+
+/* テーマの解説ノートの目次（v53.322）: ノートの上に貼り付く・押すとそのパートへ */
+.op-note .op-toc{position:sticky;top:-52px;z-index:5;margin:0 0 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+@media (max-width:767px){.op-note .op-toc{top:-52px}}
+.op-toc-hd{display:flex;align-items:center;gap:6px;width:100%;padding:8px 12px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.op-toc-cur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2);font-size:12px}
+.op-toc-n{color:var(--text3);font-size:11px}
+.op-toc-ar{color:var(--text3);transition:transform .15s}
+.op-toc.shut .op-toc-ar{transform:rotate(-90deg)}
+.op-toc-list{margin:0;padding:2px 12px 10px 34px;max-height:min(40vh,320px);overflow-y:auto;font-size:13px;line-height:1.5;border-top:1px solid var(--border)}
+.op-toc.shut .op-toc-list{display:none}
+.op-toc-list li{padding:2px 0}
+.op-toc-list a{color:var(--text2);cursor:pointer;text-decoration:none}
+.op-toc-list a:hover{color:var(--text)}
+.op-toc-list a.now{color:var(--accent);font-weight:700}

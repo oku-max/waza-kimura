@@ -71,7 +71,11 @@
     const vp = document.getElementById('vpanel');
     const rects = sel => vp && vp.getClientRects().length ? [...vp.querySelectorAll(sel)].filter(e => !dock.contains(e))
       .map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight) : [];
-    const btns = rects('button,a[href],a[onclick],input,select,textarea,[role="button"]'), vids = rects('video,iframe,#vpanel-video-wrap');
+    // 開いている ⚙ の引き出し・小さなメニューは、ボタンだけでなく窓ごと避ける（v53.322・オーナー「プロセス示すウィンドウが邪魔なんだって、裏のボタン押せねーじゃん」。
+    // 引き出し #vp-more-menu は body の直下にあり #vpanel の中しか見ていなかったので、引き出しの「その他」の段に帯が重なっていた）
+    const pops = [...document.querySelectorAll('#vp-more-menu,.memo-fol-pop,#drl-pop,#vp-ai-menu')].filter(e => !dock.contains(e) && e.getClientRects().length)
+      .map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight);
+    const btns = rects('button,a[href],a[onclick],input,select,textarea,[role="button"]').concat(pops), vids = rects('video,iframe,#vpanel-video-wrap');
     const reset = () => { dock.style.left = dock.style.top = dock.style.right = dock.style.bottom = ''; };
     if (!btns.length && !vids.length) return reset();
     const d0 = dock.getBoundingClientRect(), W = d0.width, H = d0.height;

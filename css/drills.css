@@ -192,3 +192,11 @@ body.dark .dr-save{color:#111}
 #drl-dock.flt .drl-dk-video{aspect-ratio:16/9;height:auto;max-height:none}
 #drl-dock.flt .drl-dk-grip,#drl-dock.flt .drl-dk-tools,#drl-dock.flt .drl-dk-list{display:none}
 #drl-dock.flt #drl-dk-vp span{display:none}
+
+/* 再生の段の字幕・反転・スキップ（v53.322）。反転は動画の枠だけ（字幕は外に重ねる＝鏡文字にしない） */
+#drl-dk-player.drl-mir{transform:scaleX(-1)}
+#drl-dk-sub{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);max-width:92%;padding:3px 9px;border-radius:5px;background:rgba(0,0,0,.72);color:#fff;font-size:clamp(12px,2.6vw,17px);line-height:1.4;text-align:center;white-space:pre-line;pointer-events:none;z-index:2}
+.drl-dk-trow .drl-dk-subbtn{padding:0 9px;font-size:12px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.drl-dk-skips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.drl-dk-sk{flex:1 1 0;min-width:34px;height:28px;padding:0 2px;border:1px solid #3a3a3a;border-radius:6px;background:#2a2a2a;color:#ddd;font-size:11px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.drl-dk-sk:hover{color:#fff;border-color:#555}

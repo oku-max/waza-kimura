@@ -1057,7 +1057,7 @@
       P.kind = 'gd'; const fileId = String(v.id).replace(/^gd-/, ''), token = window.getDriveTokenIfAvailable?.();
       if (!token) {
         b.innerHTML = '<div class="drl-dk-auth"></div>';
-        if (window._showGDriveAuthUI) window._showGDriveAuthUI(b.querySelector('.drl-dk-auth'), fileId, () => { if (DOCK && P.vid === d.vid) { P.vid = null; mountPlayer(DOCK); } });
+        if (window._showGDriveAuthUI) window._showGDriveAuthUI(b.querySelector('.drl-dk-auth'), fileId, () => { if (DOCK && P.vid === d.vid) { P.vid = null; mountPlayer(DOCK); dockSubLoad(DOCK.vid); } });
         else b.innerHTML = '<div class="drl-dk-msg">Googleにログインしてください</div>';
         return;
       }
@@ -1077,7 +1077,7 @@
       el = document.createElement('div'); el.id = 'drl-dock';
       el.innerHTML = `<div class="drl-dk-hd"><span class="drl-dk-ttl" id="drl-dk-ttl" data-user-text="1"></span>
         <button id="drl-dk-vp" title="いつもの動画パネルで開く（見ていた位置から）">⛶ <span>動画パネルで開く</span></button><button id="drl-dk-x" title="閉じる">✕</button></div>
-        <div class="drl-dk-video"><div id="drl-dk-player"></div></div><div class="drl-dk-tools" id="drl-dk-tools"></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
+        <div class="drl-dk-video"><div id="drl-dk-player"></div><span id="drl-dk-sub" data-user-text="1"></span></div><div class="drl-dk-tools" id="drl-dk-tools"></div><div class="mm-dlist drl-dk-list" id="drl-dk-list"></div>`;
       el.insertAdjacentHTML('afterbegin', '<div class="drl-dk-grip" title="ドラッグで大きさを変える"></div>');
       document.body.appendChild(el);
       dockGrip(el);
@@ -1153,6 +1153,31 @@
   const DK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
   const dkRateLbl = r => (r === 1 ? '1' : String(r)) + '×';
   const DK = { rate: 1, rep: false, tap: null, spd: false };   // 画面の中だけ
+  // 字幕・反転・スキップ（v53.322・オーナー「このプレビューのプレーヤーで通常のvパネルと同じ機能を…字幕とか反転とか」・決定 字幕・反転・スキップの3つ・反転で再生バーが逆になるのはそのままでよい）。
+  // 字幕は動画パネルと同じ所から同じ整形で読む（_vpDrillKit.subCues・読むだけ）。反転は動画の枠（#drl-dk-player）だけ左右を返し、字幕はその外に重ねる＝鏡文字にしない。
+  // 字幕のオン／オフと反転はこの端末だけ（localStorage wk_drlDockView）。どの字幕を出しているかは画面の中だけ。動画・ループには何も書かない
+  const DKV = 'wk_drlDockView';
+  const dkView = () => { try { return JSON.parse(localStorage.getItem(DKV) || '{}') || {}; } catch (e) { return {}; } };
+  const dkViewSet = (k, v) => { const z = dkView(); z[k] = v; try { localStorage.setItem(DKV, JSON.stringify(z)); } catch (e) {} };
+  const SUB = { vid: null, tracks: [], idx: 0, why: '', loading: false, req: 0 };
+  const DK_SKIPS = [-60, -30, -10, -3, -1, 1, 3, 10, 30, 60];
+  const skLbl = n => { const a = Math.abs(n), t = a >= 60 ? (a / 60) + 'm' : a + 's'; return n < 0 ? '◀' + t : t + '▶'; };
+  async function dockSubLoad(vid) {
+    const req = ++SUB.req; SUB.vid = vid; SUB.tracks = []; SUB.idx = 0; SUB.why = ''; SUB.loading = true; dockTools(); dockSubDraw(null);
+    let r = null; try { r = await window._vpDrillKit?.subCues?.(videoOf(vid)); } catch (e) { r = null; }
+    if (req !== SUB.req) return;
+    SUB.loading = false; SUB.tracks = (r && r.tracks) || []; SUB.idx = Math.max(0, Math.min(SUB.tracks.length - 1, (r && r.pick) || 0)); SUB.why = (r && r.why) || (r ? '' : 'fetch');
+    dockTools(); dockSubDraw(pnow());
+  }
+  function dockSubDraw(t) {
+    const el = document.getElementById('drl-dk-sub'); if (!el) return;
+    const tr = dkView().sub && SUB.tracks[SUB.idx];
+    const cue = tr && t != null ? tr.cues.find(c => t >= c.start && t < c.end) : null;
+    const txt = cue ? cue.text : '';
+    if (el.dataset.t !== txt) { el.dataset.t = txt; el.textContent = txt; }
+    el.style.display = txt ? '' : 'none';
+  }
+  function dockMirror() { const b = pbox(); if (b) b.classList.toggle('drl-mir', !!dkView().mir); }
   function dockTools() {
     const box = document.getElementById('drl-dk-tools'); if (!box) return;
     const c = DOCK;
@@ -1162,8 +1187,22 @@
         <button type="button" data-dk="rep" class="vp-sc-btn${DK.rep ? ' on' : ''}" title="リピート（最後まで行ったら頭から）">${DK_IC.rep}</button>
         <button type="button" data-dk="bm" class="vp-sc-btn" title="今の位置でブックマーク">${DK_IC.bm}</button>
         <button type="button" data-dk="loop" class="vp-sc-btn drl-dk-loopbtn${tapOn ? ' on' : ''}" title="${tapOn ? '終わりで押すとループに保存' : 'ループを作る（始まりで1回・終わりでもう1回）'}"><span class="drl-pill">LOOP</span></button>
+        <button type="button" data-dk="mir" class="vp-sc-btn${dkView().mir ? ' on' : ''}" title="反転（左右を入れ替える）">⇋</button>
+        <button type="button" data-dk="sub" class="vp-sc-btn drl-dk-subbtn${dkView().sub && SUB.tracks.length ? ' on' : ''}" title="${subTitle()}">${subLbl()}</button>
         ${tapOn ? `<span class="drl-dk-tapmsg">${fmt(DK.tap.t)} から · 終わりでもう一度 LOOP</span>` : ''}
-      </div>${DK.spd ? `<div class="vpd-speed drl-dk-rates">${DK_RATES.map(r => `<button type="button" class="vp-rate-chip${Math.abs(r - DK.rate) < 0.001 ? ' on' : ''}" data-dk="rate" data-rate="${r}">${dkRateLbl(r)}</button>`).join('')}</div>` : ''}`;
+      </div><div class="drl-dk-skips">${DK_SKIPS.map(n => `<button type="button" data-dk="skip" data-rate="${n}" class="drl-dk-sk">${skLbl(n)}</button>`).join('')}</div>${DK.spd ? `<div class="vpd-speed drl-dk-rates">${DK_RATES.map(r => `<button type="button" class="vp-rate-chip${Math.abs(r - DK.rate) < 0.001 ? ' on' : ''}" data-dk="rate" data-rate="${r}">${dkRateLbl(r)}</button>`).join('')}</div>` : ''}`;
+  }
+  // 字幕のボタン: 押すたびに オフ → 1つ目 → 2つ目 → … → オフ（字幕が1つならオン／オフ）
+  function subLbl() {
+    if (SUB.loading) return '字幕…';
+    if (!SUB.tracks.length) return '字幕なし';
+    if (!dkView().sub) return '字幕';
+    return SUB.tracks.length > 1 ? '字幕 ' + esc(String(SUB.tracks[SUB.idx].label || (SUB.idx + 1))) : '字幕';
+  }
+  function subTitle() {
+    if (SUB.loading) return '字幕を読んでいます';
+    if (!SUB.tracks.length) return SUB.why === 'auth' ? '字幕を読むには Google ドライブの認証が要ります' : 'この動画の字幕はありません';
+    return dkView().sub ? '字幕を切り替える／消す' : '字幕を出す';
   }
   function dockRate() { try { if (P.kind === 'yt' && P.ytReady) P.yt.setPlaybackRate(DK.rate); if (P.kind === 'gd' && P.video) P.video.playbackRate = DK.rate; } catch (e) {} }
   function dockTool(k, rate) {
@@ -1171,6 +1210,16 @@
     if (k === 'spd') DK.spd = !DK.spd;
     else if (k === 'rate') { DK.rate = Number(rate) || 1; DK.spd = false; dockRate(); }
     else if (k === 'rep') DK.rep = !DK.rep;
+    else if (k === 'mir') { dkViewSet('mir', !dkView().mir); dockMirror(); }
+    else if (k === 'skip') { const t = pnow(); if (t == null) { toast('動画を再生してから押してください'); return; } pseek(Math.max(0, t + Number(rate))); }
+    else if (k === 'sub') {
+      if (!SUB.tracks.length) { if (!SUB.loading) toast(subTitle()); return; }
+      const on = !!dkView().sub;
+      if (!on) { dkViewSet('sub', true); }
+      else if (SUB.idx < SUB.tracks.length - 1) SUB.idx++;
+      else { SUB.idx = 0; dkViewSet('sub', false); }
+      dockSubDraw(pnow());
+    }
     else if (k === 'bm') {
       const v = videoOf(c.vid), t = pnow();
       if (!v) return; if (t == null) { toast('動画を再生してから押してください'); return; }
@@ -1238,7 +1287,7 @@
     }
     document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
     if (DK.tap && DK.tap.vid !== d.vid) DK.tap = null;
-    dockPlace(); mountPlayer(d); dockList(true); dockTools(); markRow();
+    dockPlace(); mountPlayer(d); dockMirror(); if (SUB.vid !== d.vid) dockSubLoad(d.vid); dockList(true); dockTools(); markRow();
     if (!dockTimer) dockTimer = setInterval(() => {
       const c = DOCK; if (!c) return;
       if (!dockAlive(c) || window.openVPanelId) return dockClose();
@@ -1247,13 +1296,14 @@
       if (t != null && c.loop && (t >= c.b || t < c.a - 1.5)) pseek(c.a);
       else if (DK.rep && !c.loop && dockEnded()) pseek(Number.isFinite(c.a) ? c.a : 0);   // リピート: 最後まで行ったら頭から
       if (t != null && DK.rate !== 1 && dockRateNow() !== DK.rate) dockRate();          // 新しく作ったプレーヤーにも速度を当てる
+      dockSubDraw(t);
       dockList(false);
     }, 250);
   }
   function dockEnded() { try { if (P.kind === 'yt' && P.ytReady) return P.yt.getPlayerState() === 0; if (P.kind === 'gd' && P.video) return P.video.ended; } catch (e) {} return false; }
   function dockRateNow() { try { if (P.kind === 'yt' && P.ytReady) return P.yt.getPlaybackRate(); if (P.kind === 'gd' && P.video) return P.video.playbackRate; } catch (e) {} return DK.rate; }
   function dockClose() {
-    clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = ''; DK.tap = null; DK.spd = false;
+    clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = ''; DK.tap = null; DK.spd = false; SUB.req++; SUB.vid = null; SUB.tracks = []; dockSubDraw(null);
     destroyPlayer();
     const el = document.getElementById('drl-dock'); if (el) { el.classList.remove('open'); const b = pbox(); if (b) b.innerHTML = ''; }
     ['drl-body', 'libMain', 'notesContent'].forEach(i => document.getElementById(i)?.classList.remove('drl-docked', 'drl-docked-side'));

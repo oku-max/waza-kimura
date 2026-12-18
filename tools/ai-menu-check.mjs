@@ -442,6 +442,26 @@ for (const [w, h] of [[1300, 900], [1000, 700], [1920, 950], [1600, 820], [1920,
   ck(`⑨ ${w}×${h}: 作成中の帯が動画パネルのボタン（スキップの列など）に重ならない`, !ov.hit.length, ov);
   await pg.evaluate(() => window.wkAiJobs.clear('opusph'));
 }
+
+// ⑨b ⚙ の引き出しを開いている間は、帯が引き出しに重ならない（v53.322・オーナー「プロセス示すウィンドウが邪魔なんだって、裏のボタン押せねーじゃん」）
+for (const [w, h] of [[1300, 900], [1000, 640], [390, 700]]) {
+  await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(250);
+  await pg.evaluate(() => { document.getElementById('vp-more-menu') || document.getElementById('vp-more-btn')?.click(); });
+  await pg.waitForTimeout(300);
+  const ov = await pg.evaluate(() => {
+    window.wkAiJobs.set('opusph', { phase: 'run', head: '解説ノート（Opus）の写真を選んでいます', label: '2/5', start: Date.now() });
+    window._wkAiDockPlace?.();
+    const m = document.getElementById('vp-more-menu'), d = document.getElementById('vp-ai-dock').getBoundingClientRect();
+    const r = m && m.getBoundingClientRect();
+    const btn = m ? [...m.querySelectorAll('button')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > d.left && q.left < d.right && q.bottom > d.top && q.top < d.bottom; }).map(e => e.textContent.trim().slice(0, 12)) : null;
+    const over = !!(r && r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom);
+    return { open: !!m, btn, over, d: [d.left, d.top, d.right, d.bottom].map(Math.round), m: r && [r.left, r.top, r.right, r.bottom].map(Math.round) };
+  });
+  // 引き出しが画面をほぼ埋める狭い画面では、窓ごと避ける場所が無いことがある。そのときもボタンには重ならない
+  ck(`⑨b ${w}×${h}: ⚙ の引き出しを開いている間、作成中の帯が引き出しのボタンに重ならない（入る場所があれば窓ごと避ける）`, ov.open && ov.btn && !ov.btn.length && (w < 600 || !ov.over), ov);
+  await pg.evaluate(() => { window.wkAiJobs.clear('opusph'); document.getElementById('vp-more-btn')?.click(); });
+  await pg.waitForTimeout(150);
+}
 await pg.setViewportSize({ width: 1300, height: 900 });
 ck('JSエラーなし', errs.length === 0, errs);
 console.log(fail ? `\n✗ ${fail}件ずれ` : '\n✓ AI ボタン: 問題なし');

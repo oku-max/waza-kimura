@@ -410,7 +410,7 @@ function writeOf(o, pts) {
   const near = (n, a) => pts.find(p => p.n === n && Math.abs(p.a - a) <= 2);
   const seen = new Set();
   let clips = (Array.isArray(o.clips) ? o.clips : []).filter(Array.isArray).map(c => { const n = num(c[0]), a = pSec(c[1]), p = a == null ? null : near(n, a);
-    return p ? [p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '', String(c[3] || '').trim() || p.head] : null; }).filter(c => c && !seen.has(c[0] + '|' + c[1]) && seen.add(c[0] + '|' + c[1]));
+    return p ? [p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '', String(c[3] || '').trim() || p.head].concat(/^\d+$/.test(num(c[4])) ? [num(c[4])] : []) : null; }).filter(c => c && !seen.has(c[0] + '|' + c[1]) && seen.add(c[0] + '|' + c[1]));
   if (!clips.length) clips = pts.map(p => [p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '', p.head]);
   const ck = Array.isArray(o.check) ? (Array.isArray(o.check[0]) ? o.check[0] : o.check) : null;
   const t = o.table && Array.isArray(o.table.rows) && o.table.rows.some(r => cellsOf(r).some(c => String(c || '').trim())) ? o.table : null;

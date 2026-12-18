@@ -11218,6 +11218,34 @@ window.vpOpusThemeImportAll = async function () {
 };
 // Notes の type:'opus' のブロックを描く（読むだけ・notes.js の _blockHTML から呼ばれる）。見た目はメモの解説ノート（.op-note）と同じ。
 // 区間の札は動画の番号つき。押すとその動画を動画パネルで開き、その区間をくり返す
+// 目次の動き（v53.322）: 開閉・飛ぶ・いま読んでいるパートの印
+const OPTOC = 'wk_opTocOpen';
+window.wkOpTocOpen = () => { try { return localStorage.getItem(OPTOC) !== '0'; } catch (e) { return true; } };
+window.wkOpTocToggle = btn => {
+  const t = btn.closest('.op-toc'); if (!t) return;
+  const shut = !t.classList.contains('shut'); t.classList.toggle('shut', shut);
+  try { localStorage.setItem(OPTOC, shut ? '0' : '1'); } catch (e) {}
+};
+const _opTocSecs = note => [...note.querySelectorAll(':scope > .op-sec')];
+window.wkOpTocGo = (a, i) => {
+  const note = a.closest('.op-note'), toc = a.closest('.op-toc'), sec = note && _opTocSecs(note)[i]; if (!sec) return;
+  // 狭い画面では、押したら一覧を畳む（読む所を広く・見出しの行と今のパートは残る）。開閉の好みには書かない
+  if (toc && innerWidth < 768) toc.classList.add('shut');
+  const sc = sec.closest('.notes-content') || document.scrollingElement, k = window.wkZoomK?.() || 1;
+  const off = (sec.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k - (toc ? toc.getBoundingClientRect().height / k : 0) - 8;
+  sc.scrollTo({ top: sc.scrollTop + off, behavior: 'smooth' });
+};
+function _opTocNow() {
+  document.querySelectorAll('.op-note.op-theme').forEach(note => {
+    const toc = note.querySelector(':scope > .op-toc'); if (!toc) return;
+    const lim = toc.getBoundingClientRect().bottom + 12;
+    let cur = -1; _opTocSecs(note).forEach((s, i) => { if (s.getBoundingClientRect().top <= lim) cur = i; });
+    toc.querySelectorAll('a[data-toc]').forEach(x => x.classList.toggle('now', Number(x.dataset.toc) === cur));
+    const c = toc.querySelector('.op-toc-cur'), nm = cur >= 0 ? toc.querySelector(`a[data-toc="${cur}"]`)?.textContent || '' : '';
+    if (c && c.textContent !== nm) c.textContent = nm;
+  });
+}
+document.addEventListener('scroll', () => requestAnimationFrame(_opTocNow), true);
 window._opusThemeHtml = function (b) {
   const e = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const n = (b && b.note) || {}, tracks = Array.isArray(b && b.tracks) ? b.tracks : [];
@@ -11252,15 +11280,38 @@ window._opusThemeHtml = function (b) {
     });
   }
   const sceneOf = x => (scenes.get(x.k) || []).find(s => x.a >= s.a && x.a <= s.b) || x;
-  const joinClips = arr => {
-    const res = [], at = new Map();
+  // pOf（あれば）: 札をどの段落の後ろに置くか（0 から・-1＝パートの最後）。同じ場面にまとめた札は、いちばん前の段落に置く
+  const joinClips = (arr, pOf) => {
+    const res = [], at = new Map(), pmin = (q, p) => p < 0 ? q : q < 0 ? p : Math.min(q, p);
     (Array.isArray(arr) ? arr : []).filter(Array.isArray).forEach(c => {
-      const x = _clipArr(c); if (!x) { res.push(c); return; }
+      const p = pOf ? pOf(c) : -1;
+      const x = _clipArr(c); if (!x) { res.push({ raw: c, p }); return; }
       const s = sceneOf(x), key = x.k + '|' + s.a + '|' + s.b, lab = String(c[3] || '').trim();
-      if (!at.has(key)) { at.set(key, { k: x.k, a: s.a, b: s.b, labels: [] }); res.push(at.get(key)); }
-      const r = at.get(key); if (lab && !r.labels.includes(lab)) r.labels.push(lab);
+      if (!at.has(key)) { at.set(key, { k: x.k, a: s.a, b: s.b, labels: [], p }); res.push(at.get(key)); }
+      const r = at.get(key); r.p = pmin(r.p, p); if (lab && !r.labels.includes(lab)) r.labels.push(lab);
     });
-    return res.map(x => Array.isArray(x) ? x : [x.k, _fmtSec(x.a), x.b > x.a ? _fmtSec(x.b) : '', x.labels.slice(0, 2).join(' ／ ') + (x.labels.length > 2 ? ` ほか${x.labels.length - 2}件` : '')]);
+    return res.map(x => x.raw ? x.raw.slice(0, 4).concat(x.p) : [x.k, _fmtSec(x.a), x.b > x.a ? _fmtSec(x.b) : '', x.labels.slice(0, 2).join(' ／ ') + (x.labels.length > 2 ? ` ほか${x.labels.length - 2}件` : ''), x.p]);
+  };
+  // 札は、その場面を説明している段落のすぐ後ろに置く（v53.322・オーナー「文章の塊のあとにループの塊、これじゃあつながりがわかんねーじゃん。
+  // 説明のあとに対応する動画のリンク、にするべきだろ」「今後はそうやって出力されるようにしろ」）。
+  // 5つ目の欄に段落の番号（1 から）があればそれ（v53.322 から頼み方で書かせる）。無い前のノートは、札の動画の番号を「動画N」と書いている段落の中から、
+  // 札の名前といちばん言葉が重なる段落（同じなら前の方）。どの段落にも「動画N」が無ければ、言葉の重なりだけで選び、重なりも無ければパートの最後（今まで）。
+  // 描くときだけ・保存されたノートは変えない
+  const _bg = t => { const x = String(t || '').replace(/[\s、。・／\/（）()「」『』〜~\-–—:：,.!?！？]/g, ''), o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.slice(i, i + 2)); return o; };
+  const paraOf = ps => {
+    const bgs = ps.map(_bg), txt = ps.map(t => String(t));
+    return c => {
+      const nn = parseInt(String(c[4] == null ? '' : c[4]).replace(/[^\d]/g, ''), 10);
+      if (nn >= 1 && nn <= ps.length) return nn - 1;
+      if (!ps.length) return -1;
+      const k = String(c[0] == null ? '' : c[0]).replace(/[^\d]/g, ''), lb = _bg(c[3]);
+      const score = i => { let s = 0; lb.forEach(g => { if (bgs[i].has(g)) s++; }); return s; };
+      const re = k ? new RegExp('動画\\s*' + k + '(?!\\d)') : null;
+      let cand = re ? txt.map((t, i) => re.test(t) ? i : -1).filter(i => i >= 0) : [];
+      const any = !cand.length; if (any) cand = txt.map((_, i) => i);
+      let best = -1, bs = -1; cand.forEach(i => { const s = score(i); if (s > bs) { bs = s; best = i; } });
+      return any && bs <= 0 ? -1 : best;
+    };
   };
   const chips = arr => { const h = joinClips(arr).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="op-chips">${h}</div>` : ''; };
   const cells = r => (Array.isArray(r) ? r : r && Array.isArray(r.c) ? r.c : []).map(c => mark(c));
@@ -11276,7 +11327,22 @@ window._opusThemeHtml = function (b) {
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
-  (Array.isArray(n.sections) ? n.sections : []).forEach(x => { if (x && typeof x === 'object') L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${paras(x.body)}${table(x.table)}${chips(x.clips)}</div>`); });
+  // 目次（v53.322・オーナー「横断解説ノートが長くなりがちなので目次を常に表示できるようにして各項目にジャンプ」）。
+  // ノートの上に貼り付いて、スクロールしても見える（position:sticky）。押すとそのパートへ飛ぶ。開閉はこの端末だけ（localStorage wk_opTocOpen・既定は開く）。
+  // 描くだけ・ノートの中身（ブロック）には書かない
+  { const secs = (Array.isArray(n.sections) ? n.sections : []).filter(x => x && typeof x === 'object');
+    const extra = [];
+    if ((Array.isArray(n.pitfalls) ? n.pitfalls : []).length) extra.push('講師が挙げた失敗');
+    if ((Array.isArray(n.check) ? n.check : []).length) extra.push('理解チェック');
+    if ((Array.isArray(n.unclear) ? n.unclear : []).length) extra.push('字幕で聞き取れていなかった所');
+    const names = secs.map(x => String(x.name || '')).concat(extra);
+    if (names.length > 1) L.push(`<div class="op-toc${window.wkOpTocOpen?.() === false ? ' shut' : ''}" contenteditable="false"><button type="button" class="op-toc-hd" onclick="event.stopPropagation();window.wkOpTocToggle(this)"><span class="op-toc-ic">📑</span><b>目次</b><span class="op-toc-cur"></span><span class="op-toc-n">${names.length}</span><span class="op-toc-ar">▾</span></button><ol class="op-toc-list">${names.map((nm, i) => `<li><a data-toc="${i}" onclick="event.stopPropagation();window.wkOpTocGo(this,${i})">${e(nm)}</a></li>`).join('')}</ol></div>`); }
+  (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
+    if (!x || typeof x !== 'object') return;
+    const ps = String(x.body == null ? '' : x.body).split(/\n+/).map(t => t.trim()).filter(Boolean);
+    const cs = joinClips(x.clips, paraOf(ps)), at = i => { const h = cs.filter(c => c[4] === i).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="op-chips">${h}</div>` : ''; };
+    L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${ps.map((t, i) => `<div class="op-p">${mark(t)}</div>${at(i)}`).join('')}${table(x.table)}${at(-1)}</div>`);
+  });
   const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
   if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => { const c = joinClips([[x[1], x[2], x[3], '']])[0] || []; return `<div class="op-ngl">${mark(x[0])}${chip(c[0], c[1], c[2])}</div>`; }).join('')}</div>`);
   const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());

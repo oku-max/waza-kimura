@@ -613,7 +613,7 @@ const FAKE_YT = () => {
       return { w: el.offsetWidth, saved: JSON.parse(localStorage.getItem('wk_drlDock') || '{}').w, pad: parseFloat(getComputedStyle(document.getElementById('libMain')).paddingRight), left: r.left, tbRight: tb && tb.right }; });
     ck('⑦b PC: 段の左の縁をドラッグすると幅が変わり、この端末に覚え、表の空ける幅もついてくる（1A）', Math.abs(g1.w - g0.w - 120) <= 2 && g1.saved === g1.w && Math.abs(g1.pad - g1.w) <= 2 && g1.tbRight <= g1.left + 1, [g0, g1]);
     const tl = await pg.evaluate(() => [...document.querySelectorAll('#drl-dk-tools .drl-dk-trow > button')].map(b => b.dataset.dk));
-    ck('⑦b 動画の下に 速度・リピート・ブックマーク・ループを作る の4つ（2B）', tl.join() === 'spd,rep,bm,loop', tl);
+    ck('⑦b 動画の下に 速度・リピート・ブックマーク・ループを作る（2B）・反転・字幕（v53.322）', tl.join() === 'spd,rep,bm,loop,mir,sub', tl);
     await pg.click('#drl-dk-tools [data-dk="spd"]'); await wait(100);
     await pg.click('#drl-dk-tools [data-dk="rate"][data-rate="1.5"]'); await wait(150);
     ck('⑦b 速度: 押すと速度の選択が出て、1.5× を選ぶと段の動画が 1.5 倍になる', (await dkYt())?.rate === 1.5 && /1\.5×/.test(await pg.textContent('#drl-dk-tools [data-dk="spd"]')), await dkYt());
@@ -639,6 +639,38 @@ const FAKE_YT = () => {
     ck('⑦b ループを作る: 1回目で始まり・2回目で終わり（始まりは押した2秒前）でループに1件足す・動画には書かない', armed.on && /5:00/.test(armed.msg) && made.length === 1
       && await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wk_drills') || '{}').items || {}).length) === dr0 + 1
       && await pg.evaluate(() => window.videos.find(v => v.id === 'AAAAAAAAAAA').bookmarks.length) === bmAfter.length, [armed, made]);
+    // ── 字幕・反転・スキップ（v53.322・オーナー決定 字幕・反転・スキップの3つ・反転で再生バーが逆になるのはそのままでよい）──
+    {
+      const vA = await pg.evaluate(() => JSON.stringify(window.videos.find(v => v.id === 'AAAAAAAAAAA')));
+      await pg.evaluate(() => { window.__subOrig = window._vpDrillKit.subCues; window._vpDrillKit.subCues = async () => ({ pick: 0, tracks: [
+        { label: '日本語', cues: [{ start: 70, end: 90, text: '右手で袖を持つ' }] }, { label: 'English', cues: [{ start: 70, end: 90, text: 'grip the sleeve' }] }] }); });
+      await pg.click('#drl-dk-x'); await wait(200);
+      await pg.evaluate(() => document.querySelector('#org-row-AAAAAAAAAAA .org-td-fixed-title').click()); await wait(700);
+      await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 78; }); await wait(400);
+      const s0 = await pg.evaluate(() => ({ txt: document.getElementById('drl-dk-sub').textContent, shown: document.getElementById('drl-dk-sub').style.display !== 'none', lbl: document.querySelector('#drl-dk-tools [data-dk="sub"]').textContent }));
+      await pg.click('#drl-dk-tools [data-dk="sub"]'); await wait(400);
+      const s1 = await pg.evaluate(() => ({ txt: document.getElementById('drl-dk-sub').textContent, lbl: document.querySelector('#drl-dk-tools [data-dk="sub"]').textContent, on: document.querySelector('#drl-dk-tools [data-dk="sub"]').classList.contains('on'), saved: JSON.parse(localStorage.getItem('wk_drlDockView') || '{}').sub }));
+      await pg.click('#drl-dk-tools [data-dk="sub"]'); await wait(400);
+      const s2 = await pg.evaluate(() => ({ txt: document.getElementById('drl-dk-sub').textContent, lbl: document.querySelector('#drl-dk-tools [data-dk="sub"]').textContent }));
+      ck('⑦c 字幕: 最初は出さない・押すと1つ目（動画パネルと同じ所から読む）・もう一度で2つ目・この端末に覚える', s0.txt === '' && /字幕/.test(s0.lbl) && s1.txt === '右手で袖を持つ' && s1.on && s1.saved === true && /日本語/.test(s1.lbl) && s2.txt === 'grip the sleeve' && /English/.test(s2.lbl), [s0, s1, s2]);
+      await pg.click('#drl-dk-tools [data-dk="mir"]'); await wait(200);
+      const m1 = await pg.evaluate(() => { const pl = document.getElementById('drl-dk-player'), sub = document.getElementById('drl-dk-sub');
+        let el = sub, flip = false; while (el) { const t = getComputedStyle(el).transform; if (t && t !== 'none' && new DOMMatrix(t).a < 0) flip = true; el = el.parentElement; }
+        return { mir: new DOMMatrix(getComputedStyle(pl).transform).a < 0, subFlip: flip, saved: JSON.parse(localStorage.getItem('wk_drlDockView') || '{}').mir, on: document.querySelector('#drl-dk-tools [data-dk="mir"]').classList.contains('on') }; });
+      ck('⑦c 反転: 動画の枠だけ左右を返す・字幕は鏡文字にしない・この端末に覚える', m1.mir && !m1.subFlip && m1.saved === true && m1.on, m1);
+      await pg.click('#drl-dk-tools [data-dk="mir"]'); await wait(150);
+      ck('⑦c 反転をもう一度押すと元に戻る', await pg.evaluate(() => !document.getElementById('drl-dk-player').classList.contains('drl-mir') && JSON.parse(localStorage.getItem('wk_drlDockView') || '{}').mir === false));
+      await pg.click('#drl-dk-tools [data-dk="sub"]'); await wait(300);
+      ck('⑦c 字幕: 最後の字幕の次はオフ', await pg.evaluate(() => document.getElementById('drl-dk-sub').textContent === '' && JSON.parse(localStorage.getItem('wk_drlDockView') || '{}').sub === false));
+      await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 300; }); await wait(100);
+      const sk = await pg.evaluate(() => [...document.querySelectorAll('#drl-dk-tools .drl-dk-sk')].map(b => b.textContent));
+      await pg.click('#drl-dk-tools .drl-dk-sk[data-rate="-10"]'); await wait(100); const k1 = (await dkYt()).t;
+      await pg.click('#drl-dk-tools .drl-dk-sk[data-rate="30"]'); await wait(100); const k2 = (await dkYt()).t;
+      ck('⑦c スキップ: 動画パネルと同じ刻み（◀1m〜1m▶）・押すとその秒だけ動く', sk.join(' ') === '◀1m ◀30s ◀10s ◀3s ◀1s 1s▶ 3s▶ 10s▶ 30s▶ 1m▶' && Math.abs(k1 - 290) < 1 && Math.abs(k2 - 320) < 1.5, { sk, k1, k2 });
+      ck('⑦c 字幕・反転・スキップは動画のデータに書かない', await pg.evaluate(() => JSON.stringify(window.videos.find(v => v.id === 'AAAAAAAAAAA'))) === vA);
+      if (process.env.SHOT) { await pg.click('#drl-dk-tools [data-dk="sub"]'); await pg.click('#drl-dk-tools [data-dk="mir"]'); await pg.evaluate(() => { const p = window.__yt.filter(x => !x.__st.dead).pop(); p.__st.t = 78; }); await wait(400); await pg.screenshot({ path: process.env.SHOT + '/dock-sub-mir.png' }); await pg.click('#drl-dk-tools [data-dk="mir"]'); await pg.click('#drl-dk-tools [data-dk="sub"]'); await pg.click('#drl-dk-tools [data-dk="sub"]'); }
+      await pg.evaluate(() => { window._vpDrillKit.subCues = window.__subOrig; localStorage.removeItem('wk_drlDockView'); });
+    }
     if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lib-dock-tools.png' });
     // 狭い画面（下に出る）は上の縁で高さ
     await pg.setViewportSize({ width: 700, height: 900 }); await wait(400);
