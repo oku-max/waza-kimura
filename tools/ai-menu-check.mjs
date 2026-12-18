@@ -124,11 +124,14 @@ ck('③ 解説ノート（Opus）へ送る: 字幕は1行ごとの時刻つき�
   op2.lines === '[0:01] こんにちは\n[0:05] グリップの話' && op2.roles && op2.roles.src === 'none' && /YouTube/.test(op2.roles.why), { lines: op2.lines, roles: op2.roles });
 // Drive の認証があるとき: マイドライブ直下の「WAZA_解説ノート依頼.json」1つだけを作り、2回目は同じファイルに上書きする（ほかのファイルには書かない）
 const op3 = await pg.evaluate(async id => {
-  const calls = []; let made = '';
+  const calls = []; let made = '', dirMade = false;
   const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
-    if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) { calls.push(['list', decodeURIComponent(u)]); return new Response(JSON.stringify({ files: made ? [{ id: made }] : [] }), { status: 200 }); }
+    if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) { const d = decodeURIComponent(u); calls.push(['list', d]);
+      if (/name='WAZA_解説ノート' and mimeType='application\/vnd\.google-apps\.folder' and 'root' in parents/.test(d)) return new Response(JSON.stringify({ files: dirMade ? [{ id: 'D1' }] : [] }), { status: 200 });
+      return new Response(JSON.stringify({ files: made && /'D1' in parents/.test(d) ? [{ id: made }] : [] }), { status: 200 }); }
+    if (/googleapis\.com\/drive\/v3\/files\?fields=id/.test(u) && o.method === 'POST') { calls.push(['mkdir', String(o.body)]); dirMade = true; return new Response(JSON.stringify({ id: 'D1' }), { status: 200 }); }
     if (/upload\/drive\/v3\/files/.test(u)) { const body = o.body instanceof Blob ? await o.body.text() : String(o.body);
-      calls.push([o.method, u.replace(/\?.*$/, ''), /"name":"WAZA_解説ノート依頼\.json"/.test(body), /"parents":\["root"\]/.test(body), /"kind":"waza-ainote-request"/.test(body)]); made = made || 'F1';
+      calls.push([o.method, u.replace(/\?.*$/, ''), /"name":"WAZA_解説ノート依頼\.json"/.test(body), /"parents":\["D1"\]/.test(body), /"kind":"waza-ainote-request"/.test(body)]); made = made || 'F1';
       return new Response(JSON.stringify({ id: made, name: 'x' }), { status: 200 }); }
     return of(u, o); };
   const ow = window.open; window.open = () => ({ close() {}, location: {} });
@@ -136,10 +139,25 @@ const op3 = await pg.evaluate(async id => {
   let r1, r2; try { r1 = await window.vpOpusNoteSend(id); r2 = await window.vpOpusNoteSend(id); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
   return { h1: r1 && r1.how, h2: r2 && r2.how, calls };
 }, ID);
-const up = op3.calls.filter(c => c[0] !== 'list');
-ck('③ 解説ノート（Opus）へ送る: Drive に「WAZA_解説ノート依頼.json」をマイドライブ直下に1つ作り、2回目は同じファイルに上書き（v53.265）',
+const up = op3.calls.filter(c => c[0] !== 'list' && c[0] !== 'mkdir');
+ck('③ 解説ノート（Opus）へ送る: Drive のフォルダ「WAZA_解説ノート」（無ければ1回だけ作る）に「WAZA_解説ノート依頼.json」を1つ作り、2回目は同じファイルに上書き（v53.265・v53.315）',
   op3.h1 === 'drive' && op3.h2 === 'drive' && up.length === 2 && up[0][0] === 'POST' && up[0][2] && up[0][3] && up[0][4] && up[1][0] === 'PATCH' && /files\/F1$/.test(up[1][1]) && up[1][4]
-  && op3.calls.filter(c => c[0] === 'list').every(c => /name='WAZA_解説ノート依頼\.json' and 'root' in parents and trashed=false/.test(c[1])), op3);
+  && op3.calls.filter(c => c[0] === 'mkdir').length === 1 && /"parents":\["root"\]/.test(op3.calls.find(c => c[0] === 'mkdir')[1])
+  && op3.calls.filter(c => c[0] === 'list' && /WAZA_解説ノート依頼/.test(c[1])).every(c => /name='WAZA_解説ノート依頼\.json' and '(D1|root)' in parents and trashed=false/.test(c[1])), op3);
+// v53.315: 直下に残った WAZA_解説ノート… のファイル（依頼・結果・取込済_）だけをフォルダへ移す。ほかのファイル・名前・中身には触らない
+const op3t = await pg.evaluate(async () => {
+  const moves = [], other = [];
+  const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u); const d = decodeURIComponent(u);
+    if (/drive\/v3\/files\?q=/.test(u) && /'root' in parents and mimeType != /.test(d)) return new Response(JSON.stringify({ files: [
+      { id: 'A', name: 'WAZA_解説ノート依頼.json' }, { id: 'B', name: '取込済_WAZA_解説ノート結果_gd-1_x_1.json' }, { id: 'C', name: 'WAZA_解説ノートテーマ結果_1.json' }, { id: 'X', name: '警視庁 予約.pdf' }, { id: 'Y', name: 'メモ WAZA_解説ノート.txt' }] }), { status: 200 });
+    if (/drive\/v3\/files\/[A-Z]\?addParents=/.test(u)) { moves.push([u.match(/files\/([A-Z])\?/)[1], /addParents=D1&removeParents=root/.test(u), o.method, o.body]); return new Response('{"id":"x"}', { status: 200 }); }
+    other.push([o.method || 'GET', u]); return new Response('{"files":[{"id":"D1"}]}', { status: 200 }); };
+  const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
+  let n; try { n = await window._opusTidy(true); } finally { window.fetch = of; window.getDriveTokenIfAvailable = tk; }
+  return { n, moves, other };
+});
+ck('③ 片付け（v53.315）: 直下の WAZA_解説ノート…・取込済_WAZA_解説ノート… だけをフォルダへ移す（名前・中身は送らない・ほかのファイルは触らない）',
+  op3t.n === 3 && op3t.moves.map(m => m[0]).join() === 'A,B,C' && op3t.moves.every(m => m[1] && m[2] === 'PATCH' && m[3] === '{}') && !op3t.other.some(x => x[0] !== 'GET'), op3t);
 // Drive の動画（v53.275）: 映像から講師の上下を取り（サーバーの vrole・Drive の動画の id とトークンを渡す）、依頼ファイルに roles として入れる。字幕は1行ずつ
 const op3v = await pg.evaluate(async () => {
   const v = { id: 'gd-VID1', title: 'v', pt: 'gdrive', duration: 60, tb: [], cat: [], pos: [], tags: [], bookmarks: [] }; window.videos.push(v);

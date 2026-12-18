@@ -93,6 +93,7 @@ await p2.addInitScript(({ packText, resp }) => {
   window.__calls = []; window.__made = [];
   const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
   const mcp = { callTool: async (srv, tool, args) => {
+    if (tool === 'search_files' && /mimeType = 'application\/vnd\.google-apps\.folder'/.test(args.query)) return { payload: { files: /title = 'WAZA_解説ノート'/.test(args.query) && /parentId = 'root'/.test(args.query) ? [{ id: 'D1' }] : [] } };
     if (tool === 'search_files') { window.__q = args.query; return { payload: { files: [{ id: 'Q1', modifiedTime: JSON.parse(packText).at }] } }; }
     if (tool === 'download_file_content') return { content: [{ type: 'resource', resource: { uri: 'x', mimeType: 'text/plain', blob: b64(packText) } }] };
     if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
@@ -129,6 +130,7 @@ const res = made[0] ? JSON.parse(made[0].textContent) : {};
 ck('③ 結果のファイル: WAZA_解説ノートテーマ結果_・kind・テーマ・番号と vid・ノート',
   made.length === 1 && /^WAZA_解説ノートテーマ結果_\d+\.json$/.test(made[0].title) && res.kind === 'waza-ainote-theme-result' && res.theme === 'ラッソーの崩し'
   && res.tracks.length === 2 && res.tracks[0].n === 1 && res.tracks[0].vid === A && res.tracks[0].ranges[0].a === 60 && res.tracks[1].vid === B && res.item.note.title === 'テーマの題', { t: made[0] && made[0].title, kind: res.kind });
+ck('③ 結果のファイルはフォルダ「WAZA_解説ノート」（マイドライブ直下）に書く（2026-12-18 オーナー「保存場所、ここじゃこまる」）', made.length === 1 && made[0].parentId === 'D1', made.map(m => m.parentId));
 ck('③ ページの表示: 題・札（動画の番号つき）・WAZA へ送った', /テーマの題/.test(out) && /2本目の札/.test(out) && /WAZA へ送りました/.test(out) && !/無い動画/.test(out), out.slice(0, 300));
 await p2.close();
 
