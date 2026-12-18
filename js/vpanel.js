@@ -10377,6 +10377,15 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   let promptTpl = '';
   try { const pr = await fetch('/prompts/' + tplName, { cache: 'no-store' }); if (pr.ok) promptTpl = await pr.text(); } catch (_) {}
   if (!promptTpl || !keys.every(k => promptTpl.includes(k))) return { ok: false, error: `頼み方の文（prompts/${tplName}）を読めませんでした。再読み込みしてからもう一度押してください` };
+  // テーマ: 字幕が多いとき、ページは2段で作る（1段目＝組ごとに抜き出す prompts/ainote-theme-pick.txt・2段目＝まとめる prompts/ainote-theme-merge.txt）。v53.319
+  // 1回で頼むと、41本（約81,000文字）で Opus が1文字も書かないうちに終わった（2026-12-18・empty_completion・275秒）。読めなければ入れない（ページは1回で頼む）
+  const more = {};
+  if (TH) {
+    for (const [k, f] of [['pick', 'ainote-theme-pick.txt'], ['merge', 'ainote-theme-merge.txt']]) {
+      try { const r = await fetch('/prompts/' + f, { cache: 'no-store' }); const t = r.ok ? await r.text() : ''; if (t.includes('{{theme}}') && t.includes('{{videos}}')) more[k] = t; } catch (_) {}
+    }
+    if (!more.pick || !more.merge) return { ok: false, error: '頼み方の文（prompts/ainote-theme-pick.txt・ainote-theme-merge.txt）を読めませんでした。再読み込みしてからもう一度押してください' };
+  }
   const items = [], skipped = []; let cost = 0, made = 0;
   for (let i = 0; i < ids.length; i++) {
     if (o.aborted && o.aborted()) break;
@@ -10404,7 +10413,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     items.push(pack);
   }
   if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
-  const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: promptTpl, items }
+  const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: promptTpl, pick: more.pick, merge: more.merge, items }
     : { kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, items });
   const fname = TH ? OPUS_THEME_FILE : OPUS_NOTE_FILE;
   let how = '';
