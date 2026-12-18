@@ -513,7 +513,18 @@ async function runRanges(rs, opt) {
   if ($('retry')) $('retry').onclick = () => { const r2 = retryRs.slice(); if (r2.length) runRanges(r2, { retry: true }); };
   render(); if (opt.trial) { const el = $('mlog'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
 }
-// 作った解説を Google ドライブのマイドライブ直下に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
+// 作った解説を Google ドライブのマイドライブ直下のフォルダ「WAZA_解説ノート」に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
+// フォルダは WAZA が依頼を送るときに作る（2026-12-18 オーナー「解説メモの保存場所、ここじゃこまる」）。見つからない・書けないときは今までどおり直下に書く（WAZA が取り込んだ後でフォルダへ移す）
+let WDIR = '';
+async function wazaDir() {
+  if (WDIR) return WDIR;
+  try {
+    const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = 'WAZA_解説ノート' and mimeType = 'application/vnd.google-apps.folder' and parentId = 'root' and trashed = false`, excludeContentSnippets: true, pageSize: 5 });
+    const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+    const f = (p.files || [])[0];
+    return (WDIR = (f && f.id) || '');
+  } catch (e) { console.warn('フォルダを探せませんでした', e); return ''; }
+}
 // WAZA は動画パネルを開いたとき・画面に戻ったときにこれを探し、その動画のメモの最後にブロックとして足す（今のメモは消さない）
 const safeId = x => String(x || '').replace(/[^\w-]/g, '_').slice(0, 120);
 async function sendToWaza(it) {
@@ -521,7 +532,10 @@ async function sendToWaza(it) {
   const item = { a: it.r.a, b: it.r.b, label: it.r.label, fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha, dur: it.dur, note: it.note };
   const pack = { kind: 'waza-ainote-result', v: 2, at: it.at, vid: P.vid, title: P.title || '', dur: Number(P.dur) || 0, items: [item] };
   try {
-    await mcp.callTool('Google Drive', 'create_file', { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true });
+    const args = { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
+    const dir = await wazaDir();
+    if (dir) { try { await mcp.callTool('Google Drive', 'create_file', Object.assign({ parentId: dir }, args)); return { ok: true }; } catch (e) { console.warn('フォルダに書けなかったので直下に書きます', e); } }
+    await mcp.callTool('Google Drive', 'create_file', args);
     return { ok: true };
   } catch (e) { return { ok: false, why: mcpWhy(e) }; }
 }
