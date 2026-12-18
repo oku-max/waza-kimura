@@ -93,6 +93,7 @@ await p2.addInitScript(({ packText, resp }) => {
   window.__calls = []; window.__made = [];
   const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
   const mcp = { callTool: async (srv, tool, args) => {
+    if (tool === 'search_files' && /mimeType = 'application\/vnd\.google-apps\.folder'/.test(args.query)) return { payload: { files: /title = 'WAZA_解説ノート'/.test(args.query) && /parentId = 'root'/.test(args.query) ? [{ id: 'D1' }] : [] } };
     if (tool === 'search_files') { window.__q = args.query; return { payload: { files: [{ id: 'Q1', modifiedTime: JSON.parse(packText).at }] } }; }
     if (tool === 'download_file_content') return { content: [{ type: 'resource', resource: { uri: 'x', mimeType: 'text/plain', blob: b64(packText) } }] };
     if (tool === 'create_file') { window.__made.push(args); return { payload: { id: 'R' + window.__made.length } }; }
@@ -129,6 +130,7 @@ const res = made[0] ? JSON.parse(made[0].textContent) : {};
 ck('③ 結果のファイル: WAZA_解説ノートテーマ結果_・kind・テーマ・番号と vid・ノート',
   made.length === 1 && /^WAZA_解説ノートテーマ結果_\d+\.json$/.test(made[0].title) && res.kind === 'waza-ainote-theme-result' && res.theme === 'ラッソーの崩し'
   && res.tracks.length === 2 && res.tracks[0].n === 1 && res.tracks[0].vid === A && res.tracks[0].ranges[0].a === 60 && res.tracks[1].vid === B && res.item.note.title === 'テーマの題', { t: made[0] && made[0].title, kind: res.kind });
+ck('③ 結果のファイルはフォルダ「WAZA_解説ノート」（マイドライブ直下）に書く（2026-12-18 オーナー「保存場所、ここじゃこまる」）', made.length === 1 && made[0].parentId === 'D1', made.map(m => m.parentId));
 ck('③ ページの表示: 題・札（動画の番号つき）・WAZA へ送った', /テーマの題/.test(out) && /2本目の札/.test(out) && /WAZA へ送りました/.test(out) && !/無い動画/.test(out), out.slice(0, 300));
 await p2.close();
 
@@ -173,7 +175,96 @@ const rn = await pg.evaluate(async () => {
 if (process.env.SHOT) { const el = await pg.$('.op-note.op-theme'); if (el) await el.screenshot({ path: process.env.SHOT + '/theme-note.png' }).catch(e => console.log('shot', String(e).slice(0, 120))); console.log('    tab:', await pg.evaluate(() => [...document.querySelectorAll('.tab-pane,[id^=tab-]')].filter(x => x.offsetParent).map(x => x.id).join(','))); }
 ck('⑤ Notes でブロックが描ける（題・テーマ・動画の一覧・札・失敗・理解チェック）',
   rn.has && /テーマの題/.test(rn.txt) && /ラッソーの崩し/.test(rn.txt) && /1本目/.test(rn.txt) && rn.chips.length === 3 && /講師が挙げた失敗/.test(rn.txt) && /理解チェック/.test(rn.txt), rn);
-ck('⑤ 札を押すとその動画をその区間の頭で開く', rn.open.length === 1 && rn.open[0][0] === B && rn.open[0][1] === 70, rn.open);
+ck('⑤ 札を押すと（Notes の中では）その動画のその区間を、ノートを隠さずに開く（動画パネルは開かない）', rn.open.length === 0, rn.open);
+// ⑥ 見せ方は設定で A〜C（v53.313・オーナー決定「A〜C を設定で選べるようにする」「C は見切れないように」）
+const place = async (mode, vw, vh, zoom) => {
+  await pg.setViewportSize({ width: vw, height: vh });
+  return pg.evaluate(async ([mode, zoom]) => {
+    document.body.style.zoom = zoom || '';
+    window.wkDrillDockClose?.(); window.wkNoteViewSet(mode); window.switchTab?.('notes'); if (!document.querySelector('#notesContent .op-theme')) window._notesOpenNote(window._notesGetRoot()[1].id);
+    await new Promise(r => setTimeout(r, 200));
+    window.__open = [];
+    const note = document.querySelector('.op-note.op-theme');
+    const c2 = note && [...note.querySelectorAll('a.op-chip')].find(a => /2本目の札/.test(a.textContent)); c2 && c2.click();
+    await new Promise(r => setTimeout(r, 600));
+    const el = document.getElementById('drl-dock'), st = window.wkDrillDockState?.();
+    const dbg = { tab: document.getElementById('notesTab')?.className, th: !!document.querySelector('#notesContent .op-theme'), conn: !!(el && el.isConnected), vp: window.openVPanelId };
+    const k = window.wkZoomK?.() || 1, r = el && el.getBoundingClientRect();
+    const res = { st, open: window.__open, cls: el ? el.className : '', inNote: !!(el && el.closest('.op-note')), afterChips: !!(el && el.previousElementSibling && el.previousElementSibling.contains(c2)),
+      r: r && { l: r.left, t: r.top, rr: r.right, b: r.bottom }, vw: innerWidth, vh: innerHeight, pad: document.getElementById('notesContent').className, dbg };
+    c2 && c2.click(); await new Promise(r => setTimeout(r, 100));   // もう一度押すと閉じる
+    res.closed = !window.wkDrillDockState?.(); res.home = el && el.parentNode === document.body;
+    document.body.style.zoom = '';
+    return res;
+  }, [mode, zoom]);
+};
+const pA = await place('side', 1300, 900);
+ck('⑥ A 右に再生の段: 右に出てノートの右を空ける・区間 1:10 から・くり返し・もう一度押すと閉じる',
+  pA.st && pA.st.vid === B && pA.st.a === 70 && pA.st.loop && /side/.test(pA.cls) && !/inl|flt/.test(pA.cls) && /drl-docked-side/.test(pA.pad) && pA.open.length === 0 && pA.closed, pA);
+const pB = await place('inline', 1300, 900);
+ck('⑥ B 札の下に開く: 押した札の並びのすぐ後ろ（ノートの中）・閉じるとノートから出る',
+  pB.st && pB.st.vid === B && pB.st.loop && /inl/.test(pB.cls) && pB.inNote && pB.afterChips && pB.closed && pB.home, pB);
+const shots = [];
+for (const [w, h, z] of [[1300, 900], [390, 700], [360, 560], [800, 340], [390, 700, '1.3']]) {
+  const pc = await place('float', w, h, z);
+  const k = Number(z) || 1, R = pc.r && { l: pc.r.l * (z ? 1 : 1), t: pc.r.t, rr: pc.r.rr, b: pc.r.b };
+  // 画面の中（zoom のときは getBoundingClientRect も拡大後の値なので innerWidth/innerHeight と比べる）
+  shots.push({ w, h, z, ok: pc.st && /flt/.test(pc.cls) && !pc.inNote && R && R.l >= 0 && R.t >= 0 && R.rr <= pc.vw + 0.5 && R.b <= pc.vh + 0.5, r: R, vw: pc.vw, vh: pc.vh, pad: pc.pad });
+}
+ck('⑥ C 右下に小さく: どの画面の大きさ・表示の大きさでも画面の中に収まる（見切れない）・ノートの幅を空けない',
+  shots.every(x => x.ok && !/drl-docked/.test(x.pad)), shots);
+await pg.setViewportSize({ width: 1300, height: 900 });
+const pX = await pg.evaluate(async () => {
+  window.wkNoteViewSet('side'); window.__open = [];
+  const v = window.videos.find(x => x.id === 'BBBBBBBBBBB'), keep = { pt: v.pt, ytId: v.ytId }; v.pt = 'vimeo'; v.ytId = ''; window._wkVYtId && (v.id);
+  const note = document.querySelector('.op-note.op-theme');
+  const c2 = note && [...note.querySelectorAll('a.op-chip')].find(a => /2本目の札/.test(a.textContent));
+  const orig = window._wkVYtId; window._wkVYtId = () => ''; c2 && c2.click(); window._wkVYtId = orig; Object.assign(v, keep);
+  await new Promise(r => setTimeout(r, 100));
+  const box = document.getElementById('note-view-settings');
+  return { open: window.__open, dock: window.wkDrillDockState?.(), set: box ? [...box.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')) : null, ls: localStorage.getItem('wk_noteVideoView') };
+});
+ck('⑥ ここで再生できない動画は今までどおり動画パネル（その区間の頭）', pX.open.length === 1 && pX.open[0][1] === 70 && !pX.dock, pX);
+ck('⑥ 設定の画面に3つの選び方・今のものに印・この端末だけ（localStorage）', pX.set && pX.set.length === 3 && pX.set.filter(t => t.endsWith('*')).length === 1 && pX.set.some(t => /^右に再生の段.*\*$/.test(t)) && pX.ls === 'side', pX);
+const pH = await pg.evaluate(async () => {
+  window.wkNoteViewSet('side'); await new Promise(r => setTimeout(r, 50));
+  const note = document.querySelector('.op-note.op-theme');
+  const inNote = !!(note && note.querySelector('.op-nv,[data-nv-k]'));
+  const btn = document.getElementById('nVideoViewBtn'), bar = btn && btn.closest('.notes-topbar');
+  const shown = !!(btn && btn.offsetParent), lbl0 = document.getElementById('nVideoViewLbl')?.textContent;
+  btn && btn.click(); await new Promise(r => setTimeout(r, 50));
+  const pop = document.getElementById('note-view-pop');
+  const items = pop ? [...pop.querySelectorAll('[data-nv-k]')].map(b => b.dataset.nvK + (b.classList.contains('on') ? '*' : '')) : null;
+  const pr = pop && pop.getBoundingClientRect(), inView = !!pr && pr.left >= 0 && pr.right <= innerWidth && pr.top >= 0 && pr.bottom <= innerHeight;
+  pop && pop.querySelector('[data-nv-k="float"]').click(); await new Promise(r => setTimeout(r, 50));
+  const closed = !document.getElementById('note-view-pop'), lbl1 = document.getElementById('nVideoViewLbl')?.textContent;
+  const setOn = [...document.querySelectorAll('#note-view-settings button.on')].map(b => b.textContent);
+  const c2 = note && [...note.querySelectorAll('a.op-chip')].find(a => /2本目の札/.test(a.textContent)); c2 && c2.click();
+  await new Promise(r => setTimeout(r, 300));
+  const cls = document.getElementById('drl-dock')?.className || '';
+  window.wkDrillDockClose?.(); window.wkNoteViewSet('side');
+  // テーマの解説ノートでないノートでは出さない
+  const other = window._notesCreateNote?.({ name: 'ふつうのノート', blocks: [] }); other && window._notesOpenNote?.(other); await new Promise(r => setTimeout(r, 100));
+  const hidOther = btn && btn.style.display === 'none';
+  return { inNote, topbar: !!bar, shown, lbl0, items, inView, closed, lbl1, setOn, ls: localStorage.getItem('wk_noteVideoView'), cls, hidOther };
+});
+ck('⑥ 見せ方の切り替えは Notes の上の帯（ヘッダー）にある・ノートの中には無い（v53.317）', pH.topbar && pH.shown && !pH.inNote && pH.lbl0 === '動画', pH);
+ck('⑥ 上の帯のボタンで3つの選び方・今のものに印・画面の中・押すと設定の画面と同じ値が変わり、次の札はその見せ方で開く',
+  pH.items && pH.items.join() === 'side*,inline,float' && pH.inView && pH.closed && pH.lbl1 === '動画' && pH.setOn.length === 1 && /^右下に小さく/.test(pH.setOn[0]) && /flt/.test(pH.cls), pH);
+ck('⑥ テーマの解説ノートでないノートでは上の帯に出さない', pH.hidOther, pH);
+await pg.setViewportSize({ width: 390, height: 760 });
+const pM = await pg.evaluate(async () => {
+  window.switchTab?.('notes'); window._notesOpenNote(window._notesGetRoot()[1].id); await new Promise(r => setTimeout(r, 300));
+  const btn = document.getElementById('nVideoViewBtn'), q = btn && btn.getBoundingClientRect();
+  btn && btn.click(); await new Promise(r => setTimeout(r, 50));
+  const pr = document.getElementById('note-view-pop')?.getBoundingClientRect(); document.getElementById('note-view-pop')?.remove();
+  const fs = [...document.querySelectorAll('.notes-topbar button')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().right));
+  return { maxR: Math.max(...fs), vis: !!(btn && btn.offsetParent), btn: q && [Math.round(q.left), Math.round(q.right)], w: innerWidth, pop: pr && [Math.round(pr.left), Math.round(pr.right), Math.round(pr.bottom)], h: innerHeight };
+});
+if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/nv390.png', clip: { x: 0, y: 0, width: 390, height: 420 } });
+await pg.setViewportSize({ width: 1300, height: 900 });
+ck('⑥ スマホ 390px でも上の帯のボタンとメニューが画面の中', pM.vis && pM.btn && pM.btn[0] >= 0 && pM.btn[1] <= pM.w && pM.pop && pM.pop[0] >= 0 && pM.pop[1] <= pM.w && pM.pop[2] <= pM.h && pM.maxR <= pM.w, pM);
+ck('⑥ 動画のデータを変えない', await pg.evaluate(s => JSON.stringify(window.videos) === s, snapV));
 ck('エラーが出ない', !errs.length, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

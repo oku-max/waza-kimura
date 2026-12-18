@@ -363,14 +363,28 @@ async function run() {
   }
   busy = false; busyShow(''); draw(); render();
 }
-// できたノートを Google ドライブのマイドライブ直下に「WAZA_解説ノートテーマ結果_<時刻>.json」として書く。
+// できたノートを Google ドライブのマイドライブ直下のフォルダ「WAZA_解説ノート」に「WAZA_解説ノートテーマ結果_<時刻>.json」として書く。
+// フォルダは WAZA が依頼を送るときに作る（2026-12-18 オーナー「解説メモの保存場所、ここじゃこまる」）。見つからない・書けないときは今までどおり直下に書く（WAZA が取り込んだ後でフォルダへ移す）
+let WDIR = '';
+async function wazaDir() {
+  if (WDIR) return WDIR;
+  try {
+    const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = 'WAZA_解説ノート' and mimeType = 'application/vnd.google-apps.folder' and parentId = 'root' and trashed = false`, excludeContentSnippets: true, pageSize: 5 });
+    const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+    const f = (p.files || [])[0];
+    return (WDIR = (f && f.id) || '');
+  } catch (e) { console.warn('フォルダを探せませんでした', e); return ''; }
+}
 // WAZA は起動したとき・画面に戻ったときにこれを探し、Notes に新しいノートとして入れる（今あるノートには触らない）
 async function sendToWaza(it) {
   if (!mcp) return { ok: false, why: 'Drive に書けません' };
   const pack = { kind: 'waza-ainote-theme-result', v: 1, at: it.at, theme: it.theme, tracks: it.tracks,
     item: { note: it.note, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha } };
   try {
-    await mcp.callTool('Google Drive', 'create_file', { title: `WAZA_解説ノートテーマ結果_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true });
+    const args = { title: `WAZA_解説ノートテーマ結果_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
+    const dir = await wazaDir();
+    if (dir) { try { await mcp.callTool('Google Drive', 'create_file', Object.assign({ parentId: dir }, args)); return { ok: true }; } catch (e) { console.warn('フォルダに書けなかったので直下に書きます', e); } }
+    await mcp.callTool('Google Drive', 'create_file', args);
     return { ok: true };
   } catch (e) { return { ok: false, why: mcpWhy(e) }; }
 }

@@ -178,3 +178,17 @@ body.dark .dr-save{color:#111}
 #drl-dock .drl-dk-trow .vp-sc-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(229,196,122,.12)}
 #drl-dock .drl-dk-rates .vp-rate-chip{border-color:#3a3a3a;color:#ddd;background:transparent}
 #drl-dock .drl-dk-rates .vp-rate-chip.on{border-color:var(--accent);color:#fff}
+
+/* テーマの解説ノート（Notes）の札で開く再生の段（v53.313・A〜C を設定で選ぶ）。A は今までの段（右・狭い画面は下） */
+#notesContent.drl-docked-side{padding-right:min(var(--drl-dk-w,440px),80vw)}
+#notesContent.drl-docked:not(.drl-docked-side){padding-bottom:var(--drl-dk-h,52dvh)}
+/* B 札の下に開く: ノートの中の1つの箱 */
+#drl-dock.inl{position:relative;z-index:1;left:auto;right:auto;top:auto;bottom:auto;width:auto;max-width:none;height:auto;margin:6px 0 12px;border-radius:10px;overflow:hidden;box-shadow:none;border:1px solid #2a2a2a}
+#drl-dock.inl .drl-dk-video{aspect-ratio:16/9;height:auto;max-height:none}
+#drl-dock.inl .drl-dk-list{max-height:240px;overflow:auto}
+#drl-dock.inl .drl-dk-grip{display:none}
+/* C 右下に小さく: 見出しと動画だけ。幅と位置は drills.js の dockPlace が見える所に収まるように決める */
+#drl-dock.flt{left:auto;top:auto;height:auto;border-radius:10px;overflow:hidden;box-shadow:0 8px 26px rgba(0,0,0,.55);border:1px solid #2a2a2a}
+#drl-dock.flt .drl-dk-video{aspect-ratio:16/9;height:auto;max-height:none}
+#drl-dock.flt .drl-dk-grip,#drl-dock.flt .drl-dk-tools,#drl-dock.flt .drl-dk-list{display:none}
+#drl-dock.flt #drl-dk-vp span{display:none}

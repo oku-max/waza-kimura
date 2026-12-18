@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: テーマの解説ノートで動画を見る（A〜D）</title>
+<style>
+:root{--bg:#1e1f22;--sf:#26272b;--sf2:#2e3035;--bd:#3a3c42;--tx:#e8e8ea;--tx2:#a9abb2;--ac:#c8831a;--gr:#3fae6a;--bl:#4a8fe0}
+*{box-sizing:border-box}body{margin:0;background:#111;color:var(--tx);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+.top{position:sticky;top:0;z-index:50;background:#111;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #333}
+.top b{margin-right:6px}.seg{display:flex;gap:4px}.seg button{background:#222;color:#ddd;border:1.5px solid #444;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}
+.seg button.on{border-color:var(--ac);color:#fff}.desc{width:100%;color:#bbb;font-size:13px}
+.stage{display:flex;justify-content:center;padding:14px}
+.dev{background:var(--bg);border:1px solid #444;border-radius:10px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.dev.pc{width:1280px;height:760px}.dev.sp{width:390px;height:780px;border-radius:26px}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--tx2)}.bar .on{color:#fff;background:#444;border-radius:6px;padding:2px 8px}
+.body{flex:1;display:flex;min-height:0;position:relative}
+.side{width:210px;flex:none;border-right:1px solid var(--bd);padding:10px;font-size:12px;color:var(--tx2);overflow:auto}.sp .side{display:none}
+.side div{padding:4px 6px;border-radius:6px}.side .cur{background:var(--sf2);color:#fff}
+.main{flex:1;min-width:0;overflow:auto;padding:16px}
+.note{border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:12px 14px;line-height:1.75;max-width:860px;margin:0 auto}
+.h1{font-size:1.25em;font-weight:800;line-height:1.3;margin-bottom:6px}.leg{color:var(--tx2);font-size:12px}
+.lead{background:rgba(74,143,224,.12);border-radius:10px;padding:10px 14px;margin:8px 0}
+.trk{font-size:12px;border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin:8px 0;max-height:110px;overflow:auto}.trk b{color:var(--ac);margin-right:4px}
+.h2{font-weight:800;margin:14px 0 4px;font-size:1.05em}.p{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1.5px solid var(--gr);color:#d6f5e1;border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;background:transparent}
+.chip b{color:#9be3b6}.chip .n{background:var(--gr);color:#08130c;border-radius:999px;padding:0 6px;font-weight:800}.chip.on{background:rgba(63,174,106,.25)}
+.vid{background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ccc;text-align:center;font-size:12px;aspect-ratio:16/9;width:100%;position:relative}
+.vid .big{font-size:26px}.vid .lp{color:#9be3b6;font-weight:700;margin-top:4px}
+/* A */
+.dock{width:440px;flex:none;border-left:1px solid var(--bd);background:var(--sf);display:flex;flex-direction:column;min-height:0}
+.sp .dock{position:absolute;left:0;right:0;bottom:0;width:auto;height:52%;border-left:0;border-top:1px solid var(--bd);box-shadow:0 -6px 18px rgba(0,0,0,.5)}
+.dh{display:flex;gap:6px;align-items:center;padding:8px 10px;font-size:12px;font-weight:700}.dh .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dh button,.tools button{background:var(--sf2);color:#ddd;border:1px solid var(--bd);border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+.tools{display:flex;gap:6px;padding:6px 10px}.dl{flex:1;overflow:auto;padding:0 10px 10px;font-size:12px}
+.dl .hd{background:var(--sf2);border-radius:6px;padding:4px 8px;margin:6px 0;font-weight:700}
+.row{display:flex;gap:8px;padding:4px 6px;border-bottom:1px solid var(--bd)}.row .tm{border:1px solid var(--ac);color:var(--ac);border-radius:5px;padding:0 5px;font-size:11px}
+.row.now{background:rgba(200,131,26,.18)}.row.lp .tm{border-color:var(--gr);color:var(--gr)}
+.sp .main{padding-bottom:var(--pad,16px)}
+/* B */
+.inl{border:1px solid var(--bd);border-radius:10px;background:#15161a;padding:8px;margin:6px 0 10px}
+.inl .dh{padding:0 0 6px}
+/* C */
+.pip{position:absolute;right:16px;bottom:16px;width:340px;background:var(--sf);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.6);padding:6px;z-index:5}
+.sp .pip{width:210px;right:10px;bottom:10px}
+.pip .dh{padding:2px 2px 6px}
+/* D */
+.full{position:absolute;inset:0;background:var(--bg);z-index:8;display:flex;flex-direction:column}
+.full .vid{border-radius:0;max-height:62%;width:auto;align-self:center;height:62%}
+.full .dl{border-top:1px solid var(--bd)}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#333;padding:6px 14px;border-radius:8px;font-size:12px;z-index:9}
+</style></head><body>
+<div class="top"><b>見本：テーマの解説ノートで動画の札を押したとき</b>
+<div class="seg" id="pat"><button data-p="A" class="on">A 右に再生の段</button><button data-p="B">B 札の下に開く</button><button data-p="C">C 右下に小さく</button><button data-p="D">D 全画面（今）</button></div>
+<div class="seg" id="dev"><button data-d="pc" class="on">PC</button><button data-d="sp">スマホ</button></div>
+<div class="desc" id="desc"></div></div>
+<div class="stage"><div class="dev pc" id="frame"></div></div>
+<script>
+const D={"title": "ボトムからの崩し：押し引きのつながり、引き寄せ、相手の体重と反応の読み方", "theme": "ボトムポジションから仕掛ける崩し", "lead": "ボトムからの崩しの話は、多くの動画に分かれて出てくる。動画1・2はヘッドクォーターズ（両足をヒップ、ダブルスリーブ）での押し引きと体重の読み方。動画3・7・8・9・11はカラー＆スリーブなどで、相手が片膝・コンバットベース・両膝・ステップオーバーで反応したときの崩し方。動画6・10はXガードやデラヒーバに移りながら崩す方法。動画4は崩した後の進み方。動画5・12は崩しの前にガードとつながりを作る話。動画13はガードプルの種類の説明で崩しの話は無いので、このノートには入れていない。", "tracks": [{"n": 1, "title": "01 -Basic Open Guard Movement Exploration Drill - Jiu Jitsu X"}, {"n": 2, "title": "02 -How To Organize Our Bodies For Maximum Leverage Against Our Opponent - Jiu Jitsu X"}, {"n": 3, "title": "03 -The Combat Base Position - Jiu Jitsu X"}, {"n": 4, "title": "05 - Choosing A Pathway From The Off-Balance That Suits Your Strength"}, {"n": 5, "title": "07 - How To Make Good Grip Choices"}, {"n": 6, "title": "08 - Collar And Sleeve To The X Guard Transition"}, {"n": 7, "title": "13 - If They Stay On Both Knees - Bailing To Butterfly.mp4"}, {"n": 8, "title": "11 - Off-Balancing From Collar And Sleeve 10 - When Opponent Drops To Combat Base.mp4"}, {"n": 9, "title": "10 - Reading Our Partner's Movement And Kinetic Energy.mp4"}, {"n": 10, "title": "09 - Collar And Sleeve To De La Riva Transition"}, {"n": 11, "title": "12 - If They Stay On Both Knees - Bailing To SLX.mp4"}, {"n": 12, "title": "14 - The Minimum Distance Needed To Initiate Grips And Hand Fighting.mp4"}, {"n": 13, "title": "15 - Neutral Guard Pull VS Advancing Guard Pull .mp4"}], "sections": [{"name": "技を選ぶ前に、相手を倒す方向を決める", "body": "講師は、スイープを狙うときはどの技をかけるかより先に、相手を頭上・背後・左右のどの方向へ動かすかを理解する、と話す。これが最初によく考えるべき最も基本的なことだからだ。動画1では、立っている相手をマットに倒すことが最初の動きの目標で、バランスを崩す目的は相手をスイープすることだとしている。スイープの後は、バックテイクなどのためにヒップラインを越えて前に進む。", "clips": [["1", "0:25", "0:49", "技より先に方向を決める理由"], ["1", "4:31", "5:01", "崩しの目的はスイープ"]]}, {"name": "崩しを考える前に、ガードに入ってつながりを作る", "body": "動画12で講師は、オフバランシングを考える前の最初の要件はガードポジションに入ることだと話す。動画5では、まず相手とより良いコネクションを作ることが目的で、良いコネクションができてから崩しを考えられる、としている。動画2でも、両足をヒップに置いてダブルスリーブで始めるとき、最初に考えるのは足を通じてどれだけつながっているかと、両手をどう使うかだと話している。", "clips": [["12", "1:57", "2:04", "崩しの前の最初の要件"], ["5", "9:04", "9:17", "崩すより先にコネクション"], ["2", "0:12", "0:27", "足と手のつながりを最初に確認"]]}, {"name": "足で押すのと同じだけ手で引き、押しと引きを釣り合わせる", "body": "講師がコネクションと呼ぶものは、反対方向の力、つまり押しと引きの相互作用だ。相手を同じ位置に固定したいときは、足で一定の力で押すと同時に、同じだけの引く力を加える。足を押し出すだけで腕に何もしないと、相手の腕がだらりとしてコントロールできず、相手が少し動くだけで足を外せてしまうからだ。動画2では、全部をただ押すと相手を遠ざけてしまうので、右足で押しつつ拮抗する力を作り、相手を同じ位置にとどめる。動画7でも、足で押すだけでは大きさの等しい反作用を生み出せないので、ヒップを押しながら拮抗する力を探る。動画10では、デラヒーバの足は押しが主なので、左手でヒールを引いて対抗力を作る。", "clips": [["1", "1:42", "2:06", "押しと引きのコネクション"], ["2", "1:46", "2:05", "押しすぎず同じ位置にとどめる"], ["7", "1:40", "1:52", "足で押すだけでは足りない"], ["10", "4:00", "4:30", "デラヒーバフックと左手のテンション"]]}, {"name": "膝を少し曲げたまま、足を相手の腰骨に合わせる", "body": "足を完全に伸ばして引くと、相手が動くだけで足を外せてしまう。だから講師は、足で十分に押しつつ膝の曲がりを適度に残す中間地点を探る。足はパートナーの腰骨に溶け込むような感覚で当て、踏みつけるのではない。パートナーは動く床のようなもので、相手が体幹を対角線上に動かせば講師も足を合わせる必要があるので、足を同じ向きに揃えたままにはしない。", "clips": [["1", "2:13", "2:33", "伸ばしきらず膝を曲げる"], ["1", "2:44", "3:10", "腰骨に溶け込むように当てる"], ["1", "3:10", "3:25", "相手の対角の動きに足を合わせる"]]}]};
+const BM=[['0:00','オープンガードのムーブメント探索'],['0:49','ヘッドクォーターズからの足の操作'],['1:38','コネクションを作る押し引きの力'],['2:24','適切な膝の曲がりと足のフィット感'],['3:10','動く床に対するアライメントとステップ']];
+const DESC={A:'ノートは左に見えたまま。札を押すと右で再生（区間をくり返す）。動画の下にその動画のブックマークとループ。別の札で入れ替わり、同じ札をもう一度で閉じる。スマホは下半分に出る（ノートは上で読める）。ライブラリのテーブル・Picks と同じ部品。',
+B:'押した札の段落のすぐ下に小さなプレーヤーが開く。読んでいる所から目を動かさない。同時に1本。幅はノートの幅まで。',
+C:'右下に小さな窓。スクロールしてもついてくる。ノートを広く使えるが、動画は小さくブックマークは出さない。',
+D:'今の動き。動画パネルが画面全体に開き、ノートは隠れる。閉じるとノートの同じ位置に戻る（戻す所だけ直す案）。'};
+let P='A',DV='pc',cur=null;
+const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const tt=n=>{const t=D.tracks.find(x=>String(x.n)===String(n));return t?t.title:''};
+function chip(c,si,ci){const k=si+'_'+ci,on=cur&&cur.k===k;return `<button class="chip${on?' on':''}" data-k="${k}" data-n="${c[0]}" data-a="${c[1]}" data-b="${c[2]}"><span class="n">${e(c[0])}</span><b>${e(c[1])}–${e(c[2])}</b>${e(c[3]||'')}</button>`}
+function vid(){return `<div class="vid"><div class="big">▶</div><div>動画${e(cur.n)}　${e(tt(cur.n))}</div><div class="lp">↻ ${e(cur.a)}–${e(cur.b)} をくり返し中</div></div>`}
+function head(x){return `<div class="dh"><span class="t">動画${e(cur.n)}・${e(tt(cur.n))}</span>${x?'<button>⛶ 動画パネルで開く</button>':''}<button data-x>✕</button></div>`}
+function list(){return `<div class="dl"><div class="hd">🔖 ブックマーク ${BM.length}件</div>${BM.map((b,i)=>`<div class="row${i==2?' now':''}"><span class="tm">${b[0]}</span>${e(b[1])}</div>`).join('')}<div class="hd">↻ ループ</div><div class="row lp now"><span class="tm">${e(cur.a)}–${e(cur.b)}</span>この札の区間</div></div>`}
+function note(){let h=`<div class="note"><div class="h1">🧩 ${e(D.title)}</div><div class="leg">テーマ：${e(D.theme)}</div><div class="lead">${e(D.lead)}</div><div class="trk">${D.tracks.map(t=>`<div><b>${t.n}</b>${e(t.title)}</div>`).join('')}</div>`;
+ D.sections.forEach((s,si)=>{h+=`<div class="h2">${e(s.name)}</div>`+String(s.body).split(/\n+/).map(p=>`<div class="p">${e(p)}</div>`).join('');
+  h+=`<div class="chips">${(s.clips||[]).map((c,ci)=>chip(c,si,ci)).join('')}</div>`;
+  if(P==='B'&&cur&&cur.si===si)h+=`<div class="inl">${head(true)}${vid()}</div>`;});
+ return h+'</div>'}
+function draw(){const f=document.getElementById('frame');f.className='dev '+DV;
+ let main=`<div class="main" id="mn">${note()}</div>`,extra='';
+ if(cur&&P==='A')extra=`<div class="dock">${head(true)}${vid()}<div class="tools"><button>1×</button><button>🔁</button><button>🔖 ＋</button><button>LOOP</button></div>${list()}</div>`;
+ if(cur&&P==='C')extra=`<div class="pip">${head(false)}${vid()}</div>`;
+ if(cur&&P==='D')extra=`<div class="full"><div class="dh"><span class="t">動画${e(cur.n)}・${e(tt(cur.n))}</span><button data-x>✕ 閉じてノートへ戻る</button></div>${vid()}${list()}</div>`;
+ f.innerHTML=`<div class="bar"><span>Library</span><span class="on">Notes</span><span>Picks</span><span>Journal</span></div><div class="body"><div class="side"><div>メモ 覚書</div><div>原理原則</div><div>ラッソー</div><div class="cur">ボトムからの崩し：押し引き…</div></div>${main}${extra}</div>`;
+ const mn=document.getElementById('mn');if(DV==='sp'&&cur&&P==='A')mn.style.paddingBottom='56%';
+ if(window._st!=null){mn.scrollTop=window._st}
+ mn.onscroll=()=>window._st=mn.scrollTop;
+ f.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;cur=cur&&cur.k===k?null:{k,si:+k.split('_')[0],n:b.dataset.n,a:b.dataset.a,b:b.dataset.b};draw()});
+ f.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{cur=null;draw()});
+ document.getElementById('desc').textContent='【'+P+'】'+DESC[P]+'　（緑の札を押してください）';}
+document.querySelectorAll('#pat button').forEach(b=>b.onclick=()=>{P=b.dataset.p;document.querySelectorAll('#pat button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+document.querySelectorAll('#dev button').forEach(b=>b.onclick=()=>{DV=b.dataset.d;document.querySelectorAll('#dev button').forEach(x=>x.classList.toggle('on',x===b));window._st=0;draw()});
+cur={k:'2_0',si:2,n:'1',a:'1:42',b:'2:06'};draw();
+</script></body></html>
