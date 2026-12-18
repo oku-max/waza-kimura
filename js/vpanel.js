@@ -5581,7 +5581,8 @@ async function _vpGenSubtitleBody(id, preset) {
   const btn = null;   // ボタンは AI のメニューに移った（v53.024）。言語のメニューは AI ボタンの下
   // 音声認識で作るときは、先に話されている言語を聞き、次に字幕の言語を聞く（v53.281）。
   // 日本語は ElevenLabs、英語は AssemblyAI（サーバーが srcLang で決める）
-  const engine0 = (preset && preset.engine) || subOpts().genEngine || 'gemini';
+  // Drive の動画はいつも音声認識（v53.315・「AIに見せる」は設定画面から外した。前に保存した genEngine は読まない）
+  const engine0 = (preset && preset.engine) || 'asr';
   let srcLang = preset ? (preset.srcLang || null) : null;
   if (engine0 === 'asr' && !preset) {
     srcLang = await _askSubtitleSrcLang(window._wkAiAnchor?.(id));
@@ -7597,7 +7598,6 @@ function _subRow(label, hint, control) {
 function _subOptsHTML(scope) {
   const o   = subOpts();
   const sec = t => `<div style="font-size:10.5px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-top:4px">${t}</div>`;
-  const langChoices = [['ja','日本語'],['orig','原語のまま']];
 
   // パネルの一番上に置く断り書き。
   // ここの設定が効くのは WAZA KIMURA が作った字幕だけで、YouTube純正の字幕
@@ -7713,15 +7713,10 @@ function _subOptsHTML(scope) {
 
   if (scope === 'full') {
     html += sec('生成の設定（変更すると再生成が必要 ＝ コストがかかります）')
-      + _subRow('エンジン', '音声認識は時刻を音から実測するのでズレません。AIに見せる方式は長尺で時刻が壊れます',
-                _subSeg('genEngine', o.genEngine, [['asr','音声認識'],['gemini','AIに見せる']])
-                + `<div style="font-size:10.5px;color:var(--text3);margin-top:4px">YouTubeの動画は音声だけを取り出せないため、この設定にかかわらず「AIに見せる」方式になります</div>`)
-      + _subRow('出力言語', '「原語のまま」は話されている言語で文字起こし', _subSeg('genLang', o.genLang, langChoices))
-      + _subRow('文体', '', _subSeg('genStyle', o.genStyle, [['desu','ですます調'],['dearu','である調']]))
-      + _subRow('起こし方', '意訳のほうが字幕としては読みやすい', _subSeg('genVerbatim', o.genVerbatim, [['natural','意訳して短く'],['verbatim','逐語']]))
-      + _subRow('専門用語', 'ガード/スイープ等の扱い', _subSeg('genTerms', o.genTerms, [['katakana','カタカナ'],['english','英語のまま'],['translate','訳す']]))
-      + _subRow('フィラー', '「えーと」「you know」などを残すか', _subSeg('genFillers', o.genFillers, [['drop','落とす'],['keep','残す']]))
-      + _subRow('画面内の文字', 'ホワイトボードやテロップも拾う（精度は落ちる場合あり）', _subSeg('genOnScreen', o.genOnScreen, [[false,'拾わない'],[true,'拾う']]));
+      // v53.315 音声認識で効かない設定（エンジン・出力言語・起こし方・フィラー・画面内の文字）は出さない（オーナー「効かない設定は画面から外して」「AI に見せる方式も使わないから表示させない」）。
+      // 文体と専門用語は、英語の字幕を日本語に訳すときに効くので残す。保存済みの値は消さない（読まれないだけ）
+      + _subRow('文体', '英語の字幕を日本語に訳すときに使います', _subSeg('genStyle', o.genStyle, [['desu','ですます調'],['dearu','である調']]))
+      + _subRow('専門用語', 'ガード/スイープ等の扱い（英語の字幕を日本語に訳すとき）', _subSeg('genTerms', o.genTerms, [['katakana','カタカナ'],['english','英語のまま'],['translate','訳す']]));
   }
 
   html += `<div style="display:flex;justify-content:flex-end;padding-top:4px">
