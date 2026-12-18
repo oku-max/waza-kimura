@@ -1292,8 +1292,9 @@
   };
   // 設定の画面（Settings ＞ 再生設定 ＞ ノートの動画の見せ方）
   window.wkNoteViewDraw = function () {
-    const box = document.getElementById('note-view-settings'); if (!box) return;
     const cur = window.wkNoteViewGet();
+    document.querySelectorAll('.op-nv [data-nv-k]').forEach(b => b.classList.toggle('on', b.dataset.nvK === cur));   // ノートの見出しの切り替え（v53.314）
+    const box = document.getElementById('note-view-settings'); if (!box) return;
     const opts = [['side', '右に再生の段', 'ノートは左に出たまま、右で再生します。動画の下にブックマークとループ。スマホは画面の下'], ['inline', '札の下に開く', '押した札のすぐ下に開きます。読んでいる所から目を動かしません'], ['float', '右下に小さく', '右下の小さな窓で再生します。スクロールしてもついてきます']];
     box.innerHTML = opts.map(([k, n, d]) => `<button type="button" class="vp-sub-pick${k === cur ? ' on' : ''}" onclick="wkNoteViewSet('${k}')" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;cursor:pointer;font-family:inherit"><b style="font-size:12px">${n}</b><div style="font-size:11px;color:var(--text3)">${d}</div></button>`).join('');
   };

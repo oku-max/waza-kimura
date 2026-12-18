@@ -11138,6 +11138,9 @@ window._opusThemeHtml = function (b) {
   const L = [];
   L.push(`<div class="op-h1">🧩 ${e(n.title || 'テーマの解説ノート')}</div>`);
   if (b.theme) L.push(`<div class="op-legend">テーマ：${e(b.theme)}</div>`);
+  // 札を押したときの動画の見せ方（v53.314・オーナー「設定はノートのヘッダーにも置いて」）。Settings ＞ 再生設定 と同じ値（この端末だけ）
+  { const cur = window.wkNoteViewGet ? window.wkNoteViewGet() : 'side';
+    L.push(`<div class="op-nv" contenteditable="false"><span>動画の見せ方</span>${[['side', '右に再生の段'], ['inline', '札の下に開く'], ['float', '右下に小さく']].map(([k, n]) => `<button type="button" data-nv-k="${k}" class="${k === cur ? 'on' : ''}" onclick="event.stopPropagation();window.wkNoteViewSet?.('${k}')">${n}</button>`).join('')}</div>`); }
   if (tracks.length) L.push(`<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null,this)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`);
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);

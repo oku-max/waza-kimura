@@ -224,6 +224,21 @@ const pX = await pg.evaluate(async () => {
 });
 ck('⑥ ここで再生できない動画は今までどおり動画パネル（その区間の頭）', pX.open.length === 1 && pX.open[0][1] === 70 && !pX.dock, pX);
 ck('⑥ 設定の画面に3つの選び方・今のものに印・この端末だけ（localStorage）', pX.set && pX.set.length === 3 && pX.set.filter(t => t.endsWith('*')).length === 1 && pX.set.some(t => /^右に再生の段.*\*$/.test(t)) && pX.ls === 'side', pX);
+const pH = await pg.evaluate(async () => {
+  window.wkNoteViewSet('side'); await new Promise(r => setTimeout(r, 50));
+  const note = document.querySelector('.op-note.op-theme'), bar = note && note.querySelector('.op-nv');
+  const btns = bar ? [...bar.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')) : null;
+  bar && bar.querySelector('[data-nv-k="float"]').click(); await new Promise(r => setTimeout(r, 50));
+  const after = bar ? [...bar.querySelectorAll('button')].filter(b => b.classList.contains('on')).map(b => b.dataset.nvK) : null;
+  const setOn = [...document.querySelectorAll('#note-view-settings button.on')].map(b => b.textContent);
+  const c2 = note && [...note.querySelectorAll('a.op-chip')].find(a => /2本目の札/.test(a.textContent)); c2 && c2.click();
+  await new Promise(r => setTimeout(r, 300));
+  const cls = document.getElementById('drl-dock')?.className || '';
+  window.wkDrillDockClose?.(); window.wkNoteViewSet('side');
+  return { btns, after, setOn, ls: localStorage.getItem('wk_noteVideoView'), cls, top: bar ? bar.getBoundingClientRect().top - note.getBoundingClientRect().top : null };
+});
+ck('⑥ ノートの見出しにも見せ方の切り替え（3つ・今のものに印）・押すと設定の画面と同じ値が変わり、次の札はその見せ方で開く',
+  pH.btns && pH.btns.length === 3 && /^右に再生の段\*$/.test(pH.btns[0]) && pH.after && pH.after.join() === 'float' && pH.setOn.length === 1 && /^右下に小さく/.test(pH.setOn[0]) && /flt/.test(pH.cls) && pH.top < 120, pH);
 ck('⑥ 動画のデータを変えない', await pg.evaluate(s => JSON.stringify(window.videos) === s, snapV));
 ck('エラーが出ない', !errs.length, errs);
 await b.close(); srv.close();
