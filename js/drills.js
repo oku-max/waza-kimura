@@ -1095,15 +1095,33 @@
     }
     return el;
   }
-  // 段の置き場所: Picks の表は #drl-body、ライブラリの表（v53.170）は #libMain
-  const dockHost = () => document.getElementById(DOCK && DOCK.lib ? 'libMain' : 'drl-body');
+  // 段の置き場所: Picks の表は #drl-body、ライブラリの表（v53.170）は #libMain、Notes のテーマの解説ノート（v53.313）は #notesContent
+  const dockHost = () => document.getElementById(DOCK && DOCK.note ? 'notesContent' : DOCK && DOCK.lib ? 'libMain' : 'drl-body');
   const libTableOn = () => { const w = document.getElementById('org-table-wrap'); return !!w && w.offsetParent !== null && window._libViewMode === 'org'; };
-  const dockAlive = c => c.lib ? libTableOn() : (tabOn() && prefs.view === 'table');
+  const noteOn = () => { const el = document.getElementById('drl-dock');
+    return !!document.getElementById('notesTab')?.classList.contains('active') && !!document.querySelector('#notesContent .op-theme') && !!el && el.isConnected; };
+  const dockAlive = c => c.note ? noteOn() : c.lib ? libTableOn() : (tabOn() && prefs.view === 'table');
   function dockPlace() {
     const el = document.getElementById('drl-dock'), body = dockHost(); if (!el || !body) return;
-    const k = window.wkZoomK?.() || 1, side = window.matchMedia('(min-width:900px)').matches;
-    el.classList.toggle('side', side);
+    const k = window.wkZoomK?.() || 1;
     const nav = document.getElementById('mnav-drills')?.parentElement, navH = nav && nav.offsetParent ? nav.getBoundingClientRect().height / k : 0;
+    const place = DOCK && DOCK.note ? DOCK.place : 'side';
+    el.classList.toggle('inl', place === 'inline'); el.classList.toggle('flt', place === 'float');
+    if (place !== 'side') {   // ノートの中に開く（B）・右下に小さく浮かせる（C）は、ノートの幅を空けない
+      body.classList.remove('drl-docked', 'drl-docked-side'); el.classList.remove('side');
+      ['top', 'bottom', 'left', 'right', 'width', 'height'].forEach(x => el.style[x] = '');
+      if (place === 'float') {   // C: 画面からはみ出さないように、見える所の大きさから幅を決める（表示の大きさ zoom も割り戻す）
+        const vv = window.visualViewport, vw = (vv ? vv.width : innerWidth) / k, vh = (vv ? vv.height : innerHeight) / k;
+        const top = Math.max(0, body.getBoundingClientRect().top / k), m = 12, hd = 40;
+        const availH = Math.max(120, vh - navH - top - m * 2);
+        let w = Math.min(360, vw - m * 2);
+        if (w * 9 / 16 + hd > availH) w = Math.max(160, (availH - hd) * 16 / 9);
+        el.style.width = Math.round(w) + 'px'; el.style.right = m + 'px'; el.style.bottom = (navH + m) + 'px';
+      }
+      return;
+    }
+    const side = window.matchMedia('(min-width:900px)').matches;
+    el.classList.toggle('side', side);
     if (side) { el.style.top = Math.max(0, body.getBoundingClientRect().top / k) + 'px'; el.style.bottom = '0px'; }
     else { el.style.top = ''; el.style.bottom = navH + 'px'; }
     body.classList.add('drl-docked'); body.classList.toggle('drl-docked-side', side);
@@ -1208,9 +1226,16 @@
     if (!videoOf(d.vid)) { toast('元の動画がライブラリにありません'); return; }
     if (window.openVPanelId) window.closeVPanel?.();
     window.wkCardPreviewStop?.();
-    if (DOCK && !!DOCK.lib !== !!d.lib) dockClose();
-    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.lib ? false : (!isStar(d) || !!prefs.starLoop), title: d.title, lib: !!d.lib };
+    const kind = x => x.note ? 'note' : x.lib ? 'lib' : 'pick';
+    if (DOCK && (kind(DOCK) !== kind(d) || DOCK.place !== (d.note ? d.place : 'side'))) dockClose();
+    DOCK = { id: d.id, vid: d.vid, a: d.a, b: d.b, loop: d.note ? !!d.loop : d.lib ? false : (!isStar(d) || !!prefs.starLoop), title: d.title, lib: !!d.lib, note: !!d.note, place: d.note ? d.place : 'side' };
     const el = dockEl(); el.classList.add('open');
+    // B（札の下に開く）: 押した札の段のすぐ後ろへ移す。動画の枠は動かすと読み直しになるので、場所が変わったら作り直す
+    const want = d.note && d.place === 'inline' && d.anchor ? (d.anchor.closest('.op-chips,.op-ngl,.op-tblw,.op-who') || d.anchor) : null;
+    if (want ? el.previousElementSibling !== want : el.parentNode !== document.body) {
+      destroyPlayer(); const b0 = pbox(); if (b0) b0.innerHTML = '';
+      if (want) want.after(el); else document.body.appendChild(el);
+    }
     document.getElementById('drl-dk-ttl').textContent = (isStar(d) ? '★'.repeat(d.star) + ' ' : '') + d.title;
     if (DK.tap && DK.tap.vid !== d.vid) DK.tap = null;
     dockPlace(); mountPlayer(d); dockList(true); dockTools(); markRow();
@@ -1231,7 +1256,8 @@
     clearInterval(dockTimer); dockTimer = null; DOCK = null; dockSig = ''; DK.tap = null; DK.spd = false;
     destroyPlayer();
     const el = document.getElementById('drl-dock'); if (el) { el.classList.remove('open'); const b = pbox(); if (b) b.innerHTML = ''; }
-    ['drl-body', 'libMain'].forEach(i => document.getElementById(i)?.classList.remove('drl-docked', 'drl-docked-side'));
+    ['drl-body', 'libMain', 'notesContent'].forEach(i => document.getElementById(i)?.classList.remove('drl-docked', 'drl-docked-side'));
+    if (el) { el.classList.remove('inl', 'flt'); ['top', 'bottom', 'left', 'right', 'width', 'height'].forEach(x => el.style[x] = ''); if (el.parentNode !== document.body) document.body.appendChild(el); }
     markRow();
   }
   function markRow() {
@@ -1249,6 +1275,29 @@
     dockOpen({ id: 'lib|' + vid, vid, a: 0, b: Infinity, title: v.title || '', lib: true });
   };
   window.addEventListener('resize', () => { if (DOCK) dockPlace(); });
+  window.visualViewport?.addEventListener('resize', () => { if (DOCK && DOCK.place === 'float') dockPlace(); });
+  // ── テーマの解説ノート（Notes）の札を押したときの見せ方（v53.313・オーナー決定「A〜C を設定で選べるようにする」mock-theme-video.html）──
+  // side＝A 右に再生の段（狭い画面は下）／inline＝B 押した札の下に開く／float＝C 右下に小さく浮かせる（画面からはみ出さない）。
+  // どれもこの再生の段の部品をそのまま使い、置き場所だけ変える。選んだものはこの端末だけ（localStorage wk_noteVideoView・既定 side）。
+  // 読むだけ: 段の「＋ブックマーク」「LOOP」を押したときだけ、今までどおり動画・ループに1件足す。ノートには何も書かない
+  const NV = 'wk_noteVideoView', NV_OK = ['side', 'inline', 'float'];
+  window.wkNoteViewGet = () => { try { const v = localStorage.getItem(NV); return NV_OK.includes(v) ? v : 'side'; } catch (e) { return 'side'; } };
+  window.wkNoteViewSet = v => { if (!NV_OK.includes(v)) return; try { localStorage.setItem(NV, v); } catch (e) {} if (DOCK && DOCK.note) dockClose(); window.wkNoteViewDraw?.(); };
+  window.wkNoteDock = function (vid, a, b, anchor) {
+    const v = videoOf(vid);
+    if (!(v && (window._wkVYtId?.(v) || v.pt === 'gdrive'))) return false;   // ここで再生できない動画は今までどおり動画パネル
+    const loop = b != null && Number(b) > Number(a);
+    dockOpen({ id: 'note|' + vid + '|' + a + '|' + (loop ? b : ''), vid, a: Number(a) || 0, b: loop ? Number(b) : Infinity, title: v.title || '', note: true, loop, place: window.wkNoteViewGet(), anchor });
+    return true;
+  };
+  // 設定の画面（Settings ＞ 再生設定 ＞ ノートの動画の見せ方）
+  window.wkNoteViewDraw = function () {
+    const box = document.getElementById('note-view-settings'); if (!box) return;
+    const cur = window.wkNoteViewGet();
+    const opts = [['side', '右に再生の段', 'ノートは左に出たまま、右で再生します。動画の下にブックマークとループ。スマホは画面の下'], ['inline', '札の下に開く', '押した札のすぐ下に開きます。読んでいる所から目を動かしません'], ['float', '右下に小さく', '右下の小さな窓で再生します。スクロールしてもついてきます']];
+    box.innerHTML = opts.map(([k, n, d]) => `<button type="button" class="vp-sub-pick${k === cur ? ' on' : ''}" onclick="wkNoteViewSet('${k}')" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;cursor:pointer;font-family:inherit"><b style="font-size:12px">${n}</b><div style="font-size:11px;color:var(--text3)">${d}</div></button>`).join('');
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => window.wkNoteViewDraw()); else setTimeout(() => window.wkNoteViewDraw(), 0);
   window.wkDrillDockState = () => DOCK ? { id: DOCK.id, vid: DOCK.vid, a: DOCK.a, b: DOCK.b, loop: DOCK.loop, lib: !!DOCK.lib, t: pnow() } : null;
   window.wkDrillDockClose = dockClose;
   function navHook(dir) {

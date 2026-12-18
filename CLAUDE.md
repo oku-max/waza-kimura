@@ -511,6 +511,12 @@ SRTの `HH:MM:SS,mmm` ではない／構造化出力(responseSchema)で形を強
 - Notes の描き方: notes.js の `_blockHTML` の `case 'opus'` が vpanel.js の `_opusThemeHtml(block)` を呼ぶ（読むだけ・編集しない・`data-user-text` で訳さない）。見た目はメモの解説ノート（`.op-note`）＋ `.op-theme`。札は動画の番号つきで、押すと `vpOpusThemeClip(vid, a, b)`＝その動画を動画パネルで開いて区間をくり返す（Picks のループを開くのと同じ道）。ライブラリに無い動画は知らせるだけ。
   前の版のアプリは type:'opus' を描かないだけで、ノートを保存してもブロックは持ち回る（消さない）。ブロックの削除はほかのブロックと同じ ✕（確かめる）。
 - 実際の Opus の出来・Drive の連携が何本ぶんの依頼を読めるかは**未確認**（この環境から claude.ai の中の Claude は呼べない）。
+- **v53.313 札を押したときの見せ方を設定で選ぶ**（オーナー「動画の表示方法、もうちょいよい見せ方ない？」→ 見本 mock-theme-video.html →「A〜C を設定で選べるようにする」「C は見切れないように」）:
+  Settings ＞ 再生設定 ＞ ノートの動画の見せ方（`#note-view-settings`・この端末だけ localStorage `wk_noteVideoView`・既定 side）。
+  side＝A 右に再生の段（狭い画面は下・ノートの右を空ける）／inline＝B 押した札の並びのすぐ後ろ（ノートの中）／float＝C 右下に小さく（見出しと動画だけ）。
+  どれも Picks・ライブラリの表の再生の段（drills.js の `#drl-dock`・`dockOpen`）をそのまま使い、置き場所だけ変える（`wkNoteDock`・`DOCK.note`・`place`）。札の区間をくり返す・同じ札でもう一度押すと閉じる。
+  C は見える所（visualViewport・下のボタンの列・表示の大きさ zoom）から幅を決め、入らなければ小さくする（`dockPlace`）。B は動画の枠を動かすと読み直しになるので、札が変わったら作り直す。
+  ここで再生できない動画（Vimeo・X）は今までどおり動画パネル。ノートには何も書かない（段の ＋ブックマーク・LOOP は今までどおり動画・ループに1件足す）。検査 `opus-theme-check` ⑥（C の大きさを決める所を外すと赤くなることを確認済み）。
 
 オーナー「無料版はもういい。ブックマークに細かい説明を入れるだけで十分」「自分専用に Opus で解説ノートを作りたい。API は使いたくない。アーティファクトで作る」「探し方はキムラのライブラリから」「限りなく木村の操作性と同じに」。
 - 作るのは claude.ai の成果物のページ「解説ノート（Opus）」（https://claude.ai/artifact/6jSFUC6KuyAA9QF8A4bFUg・元のファイルは docs/ainote-opus/index.html）。

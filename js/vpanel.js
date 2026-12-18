@@ -11128,7 +11128,7 @@ window._opusThemeHtml = function (b) {
     const t = tr(k), r = t ? _opusRange(a, bb, t.dur) : null;
     if (!r) { if (_opusSec(a) != null) dropped++; return ''; }
     const loop = r.b != null && r.b > r.a;
-    return `<a class="op-chip" contenteditable="false" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${r.a},${loop ? r.b : 'null'})"><b>${t.n}</b> <b>${_fmtSec(r.a)}${loop ? '–' + _fmtSec(r.b) : ''}</b>${label ? ` <span>${e(label)}</span>` : ''}</a>`;
+    return `<a class="op-chip" contenteditable="false" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${r.a},${loop ? r.b : 'null'},this)"><b>${t.n}</b> <b>${_fmtSec(r.a)}${loop ? '–' + _fmtSec(r.b) : ''}</b>${label ? ` <span>${e(label)}</span>` : ''}</a>`;
   };
   const chips = arr => { const h = (Array.isArray(arr) ? arr : []).filter(Array.isArray).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="op-chips">${h}</div>` : ''; };
   const cells = r => (Array.isArray(r) ? r : r && Array.isArray(r.c) ? r.c : []).map(c => mark(c));
@@ -11138,7 +11138,7 @@ window._opusThemeHtml = function (b) {
   const L = [];
   L.push(`<div class="op-h1">🧩 ${e(n.title || 'テーマの解説ノート')}</div>`);
   if (b.theme) L.push(`<div class="op-legend">テーマ：${e(b.theme)}</div>`);
-  if (tracks.length) L.push(`<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`);
+  if (tracks.length) L.push(`<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null,this)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`);
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
@@ -11154,8 +11154,11 @@ window._opusThemeHtml = function (b) {
   return `<div class="op-note op-theme" data-user-text="1">${L.join('')}</div>`;
 };
 // 札を押したとき: その動画を動画パネルで開いて、区間をくり返す（Picks のループを開くのと同じ道）
-window.vpOpusThemeClip = function (vid, a, b) {
+window.vpOpusThemeClip = function (vid, a, b, el) {
   if (!(window.videos || []).some(v => v.id === vid)) { window.toast?.('元の動画がライブラリにありません'); return; }
+  // v53.313: Notes の中で押したら、設定で選んだ見せ方（右に再生の段／札の下／右下に小さく・js/drills.js）で開く。
+  // ここで再生できない動画（Vimeo・X）は今までどおり動画パネル
+  if (el && el.closest && el.closest('#notesTab') && window.wkNoteDock && window.wkNoteDock(vid, a, b, el)) return;
   const K = () => window._vpDrillKit;
   const go = () => { const k = K(); if (!k) return; if (b != null && b > a && k.loop) k.loop(a, b); else { k.loopStop?.(); k.seek?.(a); } window.wkLoopsRefresh?.(); };
   if (window.openVPanelId === vid && K()) { K().seek?.(a); return go(); }
