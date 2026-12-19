@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MOCK — 縦向きの再生中、上の操作の段を隠す 7案</title>
+<!--
+  見本の画面。本物のデータには一切書き込まない（保存もしない）。
+  オーナー（2026-12-19）:「縦型で再生中の赤枠部分がもったいない。自動的に隠れてメモなどの表示領域を増やせるようにしたい。
+  EXCELのリボンみたいなかんじ。それを選べるように」「全部動くモックで見たい」
+  赤枠＝題名・時刻の行／⚙ などのボタンの列／スキップの列。
+  右下の「案」のボタンで切り替える。
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#1c1c1e;--surface:#2c2c2e;--surface2:#38383a;--surface3:#48484a;--accent:#e5c47a;--text:#e5e5e7;--text2:#ababab;--text3:#9a9aa0;--border:#48484a;--blue:#1d4f86;--blueb:#3a78c2;--org:#5a3412;--orgb:#a8632a}
+html,body{background:#111;color:var(--text);height:100%;overflow:hidden}
+body{font-family:'Hiragino Sans','Noto Sans JP',-apple-system,sans-serif}
+button{font-family:inherit;cursor:pointer;color:inherit;border:none;background:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:var(--bg)}
+
+/* 動画 */
+#vid{position:relative;flex-shrink:0;aspect-ratio:16/9;background:linear-gradient(135deg,#d9d9d4,#b9bab5 60%,#8f908b);overflow:hidden}
+#vid .floor{position:absolute;left:0;right:0;bottom:0;height:38%;background:linear-gradient(#c9c9c3,#a5a59f)}
+#vid .fig{position:absolute;left:44%;top:12%;width:9%;height:62%;background:#f4f4f2;border-radius:40% 40% 10% 10%;box-shadow:0 0 0 2px #2223}
+#vid .fig2{position:absolute;left:40%;top:63%;width:26%;height:12%;background:#1b1b1b;border-radius:30px}
+#sub{position:absolute;left:0;right:0;bottom:12%;text-align:center;pointer-events:none}
+#sub span{background:#000c;color:#fff;font-size:15px;padding:2px 8px;border-radius:3px}
+#playbtn{position:absolute;left:8px;bottom:8px;width:40px;height:40px;border-radius:50%;background:#0009;color:#fff;font-size:17px;z-index:3}
+#vidhint{position:absolute;right:8px;top:8px;font-size:10.5px;color:#fff;background:#0008;padding:3px 7px;border-radius:10px;pointer-events:none;z-index:3}
+
+/* 上の操作の段（赤枠） */
+#ctl{flex-shrink:0;overflow:hidden;background:var(--bg);border-bottom:1px solid #2a2a2c;transition:height .22s ease}
+#ctlIn{padding:8px 10px 6px}
+.r1{display:flex;align-items:flex-start;gap:8px}
+.r1 .tt{flex:1;min-width:0}
+.r1 .t1{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r1 .t2{font-size:12.5px;color:var(--text3);margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+.r1 .t2 b{font-family:'Hiragino Sans','Noto Sans JP',sans-serif;font-weight:600;color:var(--text2);margin-left:6px}
+.foldbtn{display:none;flex-shrink:0;height:30px;padding:0 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);font-size:12px;color:var(--text2);white-space:nowrap}
+.r2{display:flex;align-items:center;gap:5px;margin-top:8px}
+.back{height:38px;padding:0 14px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);font-size:14px;font-weight:700;margin-right:auto;white-space:nowrap}
+.ib{flex-shrink:0;width:38px;height:38px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);font-size:15px;display:flex;align-items:center;justify-content:center}
+.ib small{font-size:8.5px;font-weight:800;border:1.2px solid currentColor;border-radius:3px;padding:0 2px}
+.r3{display:flex;gap:3px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.r3::-webkit-scrollbar{display:none}
+.sk{flex:1 0 auto;min-width:34px;height:36px;border-radius:7px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.sk.b{background:var(--blue);border:1.5px solid var(--blueb)}
+.sk.f{background:var(--org);border:1.5px solid var(--orgb)}
+.sk.n{background:var(--surface);border:1.5px solid var(--border);min-width:30px;color:var(--text3)}
+
+/* 畳んだときの細い帯（案4・案7） */
+#strip{flex-shrink:0;display:none;align-items:center;gap:8px;height:30px;padding:0 10px;background:var(--surface);border-bottom:1px solid #2a2a2c;font-size:12px;color:var(--text2);cursor:pointer}
+#strip .st{font-family:ui-monospace,Menlo,monospace;color:var(--text)}
+#strip .sn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#strip .sx{flex-shrink:0;color:var(--accent);font-weight:700}
+
+/* 案5: 1行にまとめる */
+#app.m5 .r1{display:none}
+#app.m5 #ctlIn{display:flex;gap:4px;overflow-x:auto;padding:6px 8px;scrollbar-width:none}
+#app.m5 #ctlIn::-webkit-scrollbar{display:none}
+#app.m5 .r2,#app.m5 .r3{margin:0;flex-shrink:0;overflow:visible}
+#app.m5 .back{margin-right:0;height:36px;padding:0 10px;font-size:12.5px}
+#app.m5 .ib{width:36px;height:36px}
+#app.m5 .sk{flex:0 0 auto;min-width:40px}
+#app.m5 .r3::before{content:'';width:1px;background:var(--border);margin:4px 3px}
+#app.m5 .ctlTime{display:flex}
+.ctlTime{display:none;flex-shrink:0;align-items:center;font-size:11.5px;color:var(--text3);font-family:ui-monospace,Menlo,monospace;padding:0 4px}
+
+/* 案6: 動画の上に重ねる */
+#app.m6 #ctl{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,#000e 0%,#000b 70%,#0000);border:none;z-index:4;transition:opacity .2s;height:auto!important}
+#app.m6 #ctl.off{opacity:0;pointer-events:none}
+#app.m6 #ctlIn{padding:18px 8px 6px}
+#app.m6 .r1 .t1{font-size:13px;color:#fff}
+#app.m6 .r1 .t2{color:#ddd;font-size:11px}
+#app.m6 .r2{margin-top:5px}
+#app.m6 .back,#app.m6 .ib{height:32px;background:#0007;border-color:#fff5;color:#fff}
+#app.m6 .ib{width:32px}
+#app.m6 .r3{margin-top:5px}
+#app.m6 .sk{height:30px;font-size:12px}
+#app.m6 #playbtn{bottom:auto;top:8px}
+
+/* 下の欄（ループの帯・メモ）＝スクロールする所 */
+#body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:90px}
+.loopbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a2a2c;font-size:14px;color:var(--text2)}
+.loopon{background:#e5c47a;color:#2a2108;font-weight:800;border-radius:16px;padding:4px 12px;font-size:14px}
+.sec{margin:10px;background:#242426;border-radius:14px;padding:10px 12px}
+.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pm{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);font-weight:800;display:flex;align-items:center;justify-content:center}
+.lbl{font-size:13px;font-weight:800;letter-spacing:.06em;color:var(--text2)}
+.tb{height:32px;padding:0 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px}
+.memo{margin-top:10px;font-size:16px;line-height:1.85;color:var(--text)}
+.memo p{margin:0 4px 14px}
+.memo h3{font-size:15px;margin:18px 4px 8px;color:var(--accent)}
+.clip{display:flex;align-items:center;gap:12px;border:2px solid #6aa3d8;border-radius:28px;padding:8px 14px;margin:4px 4px 16px;font-size:14px;color:#cfe3f7}
+.clip b{color:#8fc1ec;font-family:ui-monospace,Menlo,monospace;font-size:13.5px;line-height:1.4}
+.meta{font-size:12px;color:var(--text3);line-height:1.7;margin:6px 4px}
+
+/* 案を切り替えるボタン・一覧 */
+#pick{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:#3a2f12;color:#f3dc9f;border:1.5px solid #8a6d2a;border-radius:22px;padding:9px 14px;font-size:13px;font-weight:700;box-shadow:0 4px 18px #000a;max-width:calc(100vw - 20px);text-align:left;line-height:1.35}
+#pick small{display:block;font-weight:500;font-size:11px;color:#d9c48f}
+#sheet{position:fixed;inset:0;z-index:60;background:#000a;display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:#1f1f21;width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;border-radius:16px 16px 0 0;padding:14px 12px calc(20px + env(safe-area-inset-bottom))}
+#sheet h2{font-size:15px;margin:0 4px 4px}
+#sheet .lead{font-size:12px;color:var(--text3);line-height:1.6;margin:0 4px 10px}
+.opt{display:block;width:100%;text-align:left;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:transparent}
+.opt.on{border-color:var(--accent)}
+.opt b{font-size:14px}
+.opt b i{font-style:normal;font-size:11px;color:#2a2108;background:var(--accent);border-radius:8px;padding:1px 6px;margin-left:6px}
+.opt span{display:block;font-size:12px;color:var(--text3);line-height:1.6;margin-top:3px}
+#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000d;color:#fff;font-size:13px;padding:8px 14px;border-radius:10px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="vid">
+    <div class="floor"></div><div class="fig"></div><div class="fig2"></div>
+    <div id="sub"><span>脚のこの部分を押さえ皮膚を</span></div>
+    <button id="playbtn" title="再生／一時停止">▶</button>
+    <div id="vidhint"></div>
+  </div>
+  <div id="ctl"><div id="ctlIn">
+    <div class="r1">
+      <div class="tt"><div class="t1">Mikey Musumeci - DeLaRiva - Part 1-1</div><div class="t2"><span class="tm">54:12</span> / 1:03:38<b>Mikey Musumeci</b></div></div>
+      <button class="foldbtn" id="foldbtn">︿ 畳む</button>
+    </div>
+    <div class="r2">
+      <button class="back">← Back</button>
+      <button class="ib">⚙</button><button class="ib">📷</button><button class="ib"><small>LOOP</small></button><button class="ib">🔖</button><button class="ib">💬</button><button class="ib">☰</button><button class="ib">📝</button><button class="ib">?</button>
+    </div>
+    <div class="r3">
+      <span class="ctlTime"><span class="tm">54:12</span></span>
+      <button class="sk n" data-nav="1">⏮</button>
+      <button class="sk b" data-s="-60">◀1m</button><button class="sk b" data-s="-30">◀30s</button><button class="sk b" data-s="-10">◀10s</button><button class="sk b" data-s="-3">◀3s</button>
+      <button class="sk f" data-s="3">3s▶</button><button class="sk f" data-s="10">10s▶</button><button class="sk f" data-s="30">30s▶</button><button class="sk f" data-s="60">1m▶</button>
+      <button class="sk n" data-nav="1">⏭</button>
+    </div>
+  </div></div>
+  <div id="strip"><span>▶</span><span class="st"><span class="tm">54:12</span></span><span class="sn">Mikey Musumeci - DeLaRiva - Part 1-1</span><span class="sx">操作 ▾</span></div>
+
+  <div id="body">
+    <div class="loopbar">⟳ ループ再生 <span class="loopon">🔁 ON 53:52 → 55:28 ✕</span></div>
+    <div class="sec">
+      <div class="hd"><span class="pm">−</span><span class="lbl">MEMO</span><button class="tb">⏱</button><button class="tb">🖼</button><span style="flex:1"></span><button class="tb">▾ 表示</button><button class="tb">A−</button><button class="tb">A＋</button><button class="tb">✎ 編集</button></div>
+      <div class="memo" id="memo"></div>
+    </div>
+    <div class="sec"><div class="hd"><span class="pm">−</span><span class="lbl">SNAPSHOT</span><span style="color:var(--text3);font-size:13px">40枚</span></div></div>
+  </div>
+</div>
+
+<button id="pick"></button>
+<div id="sheet"><div class="in">
+  <h2>上の操作の段の隠し方（見本）</h2>
+  <div class="lead">選ぶとすぐ切り替わります。▶ で再生してから、メモを下へ・上へスクロールしたり、動画を押したりして比べてください。右下のボタンに「メモが見える高さ」を出しています。</div>
+  <div id="opts"></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const MODES=[
+ {k:1,n:'1 常時表示（今と同じ）',d:'いつも出ています。'},
+ {k:2,n:'2 自動で隠す',d:'再生中に3秒さわらないと畳みます。動画を押すと出ます（もう一度押すと畳む）。一時停止中は出たまま。'},
+ {k:3,n:'3 スクロールで隠す',d:'メモを下へ読み進めると畳み、少し上へ戻すと出ます。時間では消えません。畳んでいる間は何も残りません。'},
+ {k:4,n:'4 手動で畳む（Excel のリボン）',d:'「︿ 畳む」で細い帯1本に。帯を押すと一時的に開き、ボタンを押して2.5秒たつか、メモをスクロールすると、また畳みます。開いた状態で「📌 開いたまま」を押すと畳むのをやめます。'},
+ {k:5,n:'5 常に小さく（1行にまとめる）',d:'題名の行をやめ、時刻・ボタン・スキップを1行に。入りきらない分は指で横にずらします。隠れません。'},
+ {k:6,n:'6 動画の上に重ねる',d:'操作を動画の下の端に半透明で重ねます。動画を押すと出し入れ、再生中は3秒で消えます。メモの欄はいちばん広くなります。'},
+ {k:7,n:'7 スクロールで隠す＋細い帯',rec:1,d:'3 と同じくスクロールで畳み、畳んだときは 4 の細い帯（時刻・題名）を残します。帯を押すと開きます。'}
+];
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const app=$('#app'), ctl=$('#ctl'), ctlIn=$('#ctlIn'), strip=$('#strip'), body=$('#body'), vid=$('#vid');
+let mode=+(location.hash.slice(1))||7, shown=true, playing=false, t=54*60+12, timer=null, pinned=false, tmp=false;
+
+// メモの中身（オーナーの画面の解説ノートに似せた文）
+const P=['デラヒーバのフックは、相手の足の外側から膝の裏に入れる。足首を返して、すねの外側に足の甲を引っかけると、相手が足を引いても抜けにくい。',
+'襟は鎖骨の真上を持つ。鎖骨の下だと、体重をかけられた時にフレームが効かないからだ。骨を制する必要があり、鎖骨の上の襟グリップが、相手の前進を完全に阻む壁になる。',
+'反対の手は袖を持ち、相手の腕を自分の膝の外へ伸ばしておく。腕が戻ってくると、相手は手をついてバランスを取り直せる。',
+'ここで腰を相手の足の方へ少し寄せる。離れたままだとフックが浅くなり、相手が膝を外へ回すだけで外れてしまう。'];
+let h='';
+['デラヒーバの概念と要塞の理論','スイープの体系とフレームの基本','トップの分類と強固な砦の構築','デラヒーバのフレーム詳細と完成形'].forEach((s,i)=>{
+  h+='<h3>▾ '+(i+1)+'. '+s+'</h3>';
+  for(let j=0;j<4;j++){h+='<p>'+P[(i+j)%4]+'</p>'; if(j==1||j==3){const a=50+i*3+j,b=a+1;h+='<div class="clip"><span>▶</span><b>'+a+':5'+j+'–<br>'+b+':1'+j+'</b><span>鎖骨の上と下の違い ／ 骨で壁を作る ほか1件</span></div>';}}
+});
+h+='<div class="meta">範囲 0:05–1:03:38・モデル claude-opus-5-5・考える量 high・作成 2026/12/13 16:56（日本時間）・かかった時間 254秒・渡した文 21828文字・返事 12208文字</div>';
+$('#memo').innerHTML=h;
+
+function fmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function drawTime(){$$('.tm').forEach(e=>e.textContent=fmt(t));}
+setInterval(()=>{if(playing){t+=1;drawTime();}},1000);
+
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1200);}
+
+// 出す／畳む
+function setShown(b){
+  shown=b;
+  if(mode==6){ctl.classList.toggle('off',!b);ctl.style.height='';strip.style.display='none';return;}
+  ctl.classList.remove('off');
+  if(mode==1||mode==5){ctl.style.height='';strip.style.display='none';return;}
+  ctl.style.height=(b?ctlIn.offsetHeight:0)+'px'; ctl.style.borderBottomWidth=b?'':'0';
+  strip.style.display=(!b&&(mode==4||mode==7))?'flex':'none';
+  drawPick();
+}
+function arm(ms){ // 自動で畳むタイマー
+  clearTimeout(timer);
+  if(mode==2||mode==6){ if(playing&&shown) timer=setTimeout(()=>setShown(false),ms||3000); }
+  else if(mode==4&&tmp&&!pinned){ timer=setTimeout(()=>{tmp=false;setShown(false);},ms||2500); }
+}
+
+function setMode(k){
+  mode=k; location.hash=k; clearTimeout(timer); pinned=false; tmp=false;
+  app.className='m'+k;
+  // 案6は操作を動画の中へ移す
+  if(k==6){ if(ctl.parentNode!==vid) vid.appendChild(ctl); }
+  else if(ctl.parentNode!==app){ app.insertBefore(ctl,strip); }
+  ctl.style.transition='none'; ctl.style.height=''; ctl.style.borderBottomWidth='';
+  $('#foldbtn').style.display=(k==4)?'block':'none';
+  $('#foldbtn').textContent='︿ 畳む';
+  $('#vidhint').textContent=(k==2||k==6)?'動画を押すと操作の出し入れ':'';
+  $('#vidhint').style.display=(k==2||k==6)?'block':'none';
+  setShown(k!=4 ? true : false);
+  requestAnimationFrame(()=>{ctl.style.transition='';});
+  arm(); drawOpts(); drawPick();
+}
+
+// 動画を押す
+vid.addEventListener('click',e=>{
+  if(e.target.closest('#playbtn')||e.target.closest('#ctl'))return;
+  if(mode==2||mode==6){setShown(!shown);arm();}
+});
+$('#playbtn').onclick=e=>{
+  e.stopPropagation(); playing=!playing; $('#playbtn').textContent=playing?'❚❚':'▶';
+  if(!playing&&(mode==2||mode==6)) setShown(true);
+  arm();
+};
+// 操作の段のボタン
+ctl.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.id==='foldbtn'){
+    if(tmp&&!pinned){pinned=true;tmp=false;clearTimeout(timer);b.textContent='︿ 畳む';toast('開いたままにしました');return;}
+    pinned=false;tmp=false;setShown(false);return;
+  }
+  if(b.dataset.s){t+=+b.dataset.s;drawTime();toast((+b.dataset.s>0?'+':'')+b.dataset.s+'秒');}
+  else toast('（見本）'+b.textContent.trim()+' を押しました');
+  arm();
+});
+// 細い帯を押す
+strip.onclick=()=>{
+  if(mode==4){tmp=true;pinned=false;$('#foldbtn').textContent='📌 開いたまま';setShown(true);arm(4000);}
+  else setShown(true);
+};
+// スクロール
+let last=0,acc=0;
+body.addEventListener('scroll',()=>{
+  const st=body.scrollTop, d=st-last; last=st;
+  if(mode==4&&tmp&&!pinned&&Math.abs(d)>2){tmp=false;clearTimeout(timer);setShown(false);return;}
+  if(mode!=3&&mode!=7)return;
+  if(st<8){acc=0;if(!shown)setShown(true);return;}
+  acc=(d>0)===(acc>0)?acc+d:d;
+  if(acc>24&&shown)setShown(false);
+  else if(acc<-24&&!shown)setShown(true);
+},{passive:true});
+// 指で触ったらタイマーを延ばす（案2・6）
+document.addEventListener('touchstart',e=>{if(e.target.closest('#ctl'))arm();},{passive:true});
+
+// 案の一覧
+function drawOpts(){
+  $('#opts').innerHTML=MODES.map(m=>'<button class="opt'+(m.k==mode?' on':'')+'" data-k="'+m.k+'"><b>'+m.n+(m.rec?'<i>おすすめ</i>':'')+'</b><span>'+m.d+'</span></button>').join('');
+}
+$('#opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;setMode(+b.dataset.k);$('#sheet').classList.remove('on');};
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on');};
+function drawPick(){
+  const m=MODES.find(x=>x.k==mode);
+  setTimeout(()=>{ $('#pick').innerHTML='案 '+m.n+' ⇅<small>メモが見える高さ '+Math.round(body.clientHeight)+'px（押すと案を選ぶ）</small>'; },260);
+}
+$('#pick').onclick=()=>{drawOpts();$('#sheet').classList.add('on');};
+window.addEventListener('resize',()=>{if(mode!=1&&mode!=5&&mode!=6&&shown){ctl.style.height=ctlIn.offsetHeight+'px';}drawPick();});
+
+drawTime(); setMode(mode);
+if(!location.hash.slice(1)||!sessionStorage.getItem('mockHeadSeen')){sessionStorage.setItem('mockHeadSeen','1');$('#sheet').classList.add('on');}
+</script>
+</body>
+</html>
