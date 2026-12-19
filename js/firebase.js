@@ -1035,20 +1035,26 @@ async function _vpPrefStart(uid) {
 //   ・書くのは変えた1つの欄だけ（update の欄の道）。文書のほかの欄には触らない。消す書き方はしない
 //   ・自分が書いた変更の知らせは受け取らない（savedBy）
 let _dashReady = false, _dashUid = null, _dashUnsub = null;
+// 同期の状態（画面に出すだけ・保存しない）。v53.330: ほかの端末に出ないとき、どこで止まっているかを画面で見るため
+const _dashSync = { read: '', readErr: '', sent: 0, sentAt: 0, wErr: '', wErrAt: 0, recvAt: 0 };
+window._dashSyncState = () => ({ ..._dashSync, ready: _dashReady });
+const _dashSyncTell = () => { try { window.wkDash?.syncChanged?.(); } catch (e) {} };
 const _dashRef = uid => _dataDoc(uid, 'dashboard');
 async function _dashWrite(uid, path, val) {
   if (!Array.isArray(path) || !path.length || val == null) return;
   const meta = { savedBy: _sessionId, updatedAt: new Date().toISOString() };
   try {
     await _dashRef(uid).update(new firebase.firestore.FieldPath(...path), val, 'savedBy', meta.savedBy, 'updatedAt', meta.updatedAt);
+    _dashSync.sent++; _dashSync.sentAt = Date.now(); _dashSync.wErr = '';
   } catch (e) {
     if (e && (e.code === 'not-found' || /No document to update/i.test(String(e.message)))) {
       const o = {}; let c = o;
       path.forEach((k, i) => { c[k] = i === path.length - 1 ? val : {}; c = c[k]; });
-      try { await _dashRef(uid).set({ ...o, ...meta }, { merge: true }); }
-      catch (e2) { console.warn('[dashboard] 保存に失敗', e2); }
-    } else console.warn('[dashboard] 保存に失敗', e);
+      try { await _dashRef(uid).set({ ...o, ...meta }, { merge: true }); _dashSync.sent++; _dashSync.sentAt = Date.now(); _dashSync.wErr = ''; }
+      catch (e2) { console.warn('[dashboard] 保存に失敗', e2); _dashSync.wErr = (e2 && (e2.code || e2.message)) || 'error'; _dashSync.wErrAt = Date.now(); }
+    } else { console.warn('[dashboard] 保存に失敗', e); _dashSync.wErr = (e && (e.code || e.message)) || 'error'; _dashSync.wErrAt = Date.now(); }
   }
+  _dashSyncTell();
 }
 window._dashPush = function(path, val) {
   if (!_dashReady || !currentUser || currentUser.uid !== _dashUid) return false;   // 読み終えるまでは書かない（読んだ後に送る）
@@ -1064,7 +1070,9 @@ async function _dashStart(uid) {
     const snap = await _dashRef(uid).get();
     if (currentUser?.uid !== uid) return;
     d = snap.exists ? (snap.data() || {}) : {};
-  } catch (e) { console.warn('[dashboard] 読み込みに失敗（この端末の分だけ使う・クラウドへは書かない）', e); return; }
+  } catch (e) { console.warn('[dashboard] 読み込みに失敗（この端末の分だけ使う・クラウドへは書かない）', e);
+    _dashSync.read = 'fail'; _dashSync.readErr = (e && (e.code || e.message)) || 'error'; _dashSyncTell(); return; }
+  _dashSync.read = 'ok'; _dashSync.readErr = ''; _dashSyncTell();
   // 手元と比べて新しい方を採る。手元の方が新しい欄（同じアカウントの分だけ）は送る
   const push = window.wkDash?.applyRemote(d, uid, true) || [];
   _dashReady = true;
@@ -1076,8 +1084,9 @@ async function _dashStart(uid) {
       const x = s.data() || {};
       if (x.savedBy === _sessionId) return;
       window.wkDash?.applyRemote(x, uid, false);
+      _dashSync.recvAt = Date.now(); _dashSyncTell();
     } catch (e) { console.warn('[dashboard] 受け取りに失敗（現状維持）', e); }
-  }, e => console.warn('[dashboard] onSnapshot:', e));
+  }, e => { console.warn('[dashboard] onSnapshot:', e); _dashSync.read = 'fail'; _dashSync.readErr = 'onSnapshot: ' + ((e && (e.code || e.message)) || 'error'); _dashSyncTell(); });
 }
 
 // ── 見た日の記録（v53.328・試験版・オーナーだけ）──

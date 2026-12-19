@@ -28,7 +28,18 @@
   try { P = JSON.parse(localStorage.getItem(LP) || '{}') || {}; } catch (e) { P = {}; }
   const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
   const saveP = () => { try { localStorage.setItem(LP, JSON.stringify(P)); } catch (e) {} };
-  const push = (path, val) => window._dashPush?.(path, val);
+  let unsent = 0;
+  const push = (path, val) => { const ok = window._dashPush?.(path, val); if (!ok) { unsent++; syncDraw(); } return ok; };
+  // 同期の状態（v53.330）。ほかの端末に出ないとき、どこで止まっているかを画面で見る。表示だけ・保存しない
+  const hm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function syncHTML() {
+    const st = window._dashSyncState?.(); if (!st) return '';
+    if (st.read === 'fail') return `<span class="db-sync bad">クラウドを読めていません（${esc(st.readErr)}）。この端末で変えたものはほかの端末に届きません</span>`;
+    if (st.wErr) return `<span class="db-sync bad">クラウドに保存できませんでした（${esc(st.wErr)}・${hm(st.wErrAt)}）。ほかの端末には届いていません</span>`;
+    if (!st.ready) return `<span class="db-sync">クラウドを読み込み中…${unsent ? `（送れていない変更 ${unsent}件・読み終えたら送ります）` : ''}</span>`;
+    return `<span class="db-sync ok">同期中${st.sentAt ? ` · 最後に送った ${hm(st.sentAt)}` : ''}${st.recvAt ? ` · ほかの端末から受け取った ${hm(st.recvAt)}` : ''}</span>`;
+  }
+  function syncDraw() { const el = $('db-sync'); if (el) el.innerHTML = syncHTML(); }
 
   const SIZES = ['S', 'M', 'L'];
   const okLayout = l => l && Array.isArray(l.list) && Number(l.at) > 0 && l.list.every(x => Array.isArray(x) && typeof x[0] === 'string' && SIZES.includes(x[1]));
@@ -312,7 +323,7 @@
   function render() {
     const host = $('dashboardTab'); if (!host) return;
     if (!owner()) { host.innerHTML = '<div class="db-wrap"><div class="db-empty">Dashboard は試験中です（オーナーだけ）。</div></div>'; return; }
-    host.innerHTML = `<div class="db-wrap${edit ? ' edit' : ''}" id="dbw"><div class="db-head"><h1>Dashboard <span class="db-s">試験版</span></h1>
+    host.innerHTML = `<div class="db-wrap${edit ? ' edit' : ''}" id="dbw"><div class="db-head"><h1>Dashboard <span class="db-s">試験版</span></h1><span id="db-sync">${syncHTML()}</span>
       <button class="db-btn" id="db-add"${edit ? '' : ' hidden'}>＋ パーツ</button><button class="db-btn${edit ? ' p' : ''}" id="db-ed">${edit ? '✔ 完了' : '✎ 並べ替え'}</button></div>
       <div class="db-grid" id="dbg"></div></div>
       <div class="db-drawer" id="db-dw" hidden><div class="db-dr" role="dialog" aria-label="パーツを追加"><div class="db-drh"><b>パーツを追加</b><button class="db-x" id="db-dwx" aria-label="閉じる">✕</button></div><div class="db-drl" id="db-dl"></div></div></div>`;
@@ -432,5 +443,5 @@
   setInterval(syncNav, 2000); setTimeout(syncNav, 300);
 
   window.renderDashboard = () => { syncNav(); render(); if (owner() && !PL) loadPL(); };
-  window.wkDash = { applyRemote, playLocal, raw: () => JSON.parse(JSON.stringify(S)), _periodOf: periodOf, _autoCheck: autoCheck, _make: makeSum };
+  window.wkDash = { syncChanged: () => { if (window._dashCloudReady?.()) unsent = 0; syncDraw(); }, applyRemote, playLocal, raw: () => JSON.parse(JSON.stringify(S)), _periodOf: periodOf, _autoCheck: autoCheck, _make: makeSum };
 })();
