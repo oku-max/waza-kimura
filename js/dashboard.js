@@ -42,6 +42,11 @@
   function syncDraw() { const el = $('db-sync'); if (el) el.innerHTML = syncHTML(); }
 
   const SIZES = ['S', 'M', 'L'];
+  // v53.332: クラウドには並びを「キー|大きさ」の文字の並びで書く。Firestore は配列の中に配列を持てず、
+  // [['today','L'],…] のまま送ると invalid-argument で全部断られていた（オーナーの画面「クラウドに保存できませんでした（invalid-argument）」）
+  const layoutOut = l => ({ list: l.list.map(x => x[0] + '|' + x[1]), at: l.at, ...(l.all ? { all: 1 } : {}) });
+  const layoutIn = l => (l && Array.isArray(l.list) && l.list.every(x => typeof x === 'string'))
+    ? { ...l, list: l.list.map(x => { const i = x.lastIndexOf('|'); return [x.slice(0, i), x.slice(i + 1)]; }) } : l;
   const okLayout = l => l && Array.isArray(l.list) && Number(l.at) > 0 && l.list.every(x => Array.isArray(x) && typeof x[0] === 'string' && SIZES.includes(x[1]));
   const okConf = c => c && ['month', 'week', 'manual', 'count'].includes(c.freq) && Number(c.at) > 0;
   const okSum = (x, id) => x && typeof x === 'object' && x.id === id && Number(x.at) > 0;
@@ -54,9 +59,10 @@
     const mine = S.uid === uid || !S.uid;
     const out = [];
     const one = (k, ok) => {
-      const c = ok(d[k]) ? d[k] : null, l = ok(S[k]) ? S[k] : null;
+      const dk = k === 'layout' ? layoutIn(d[k]) : d[k];
+      const c = ok(dk) ? dk : null, l = ok(S[k]) ? S[k] : null;
       if (c && (!l || Number(c.at) > Number(l.at))) S[k] = c;
-      else if (l && initial && mine && (!c || Number(l.at) > Number(c.at))) out.push([[k], l]);
+      else if (l && initial && mine && (!c || Number(l.at) > Number(c.at))) out.push([[k], k === 'layout' ? layoutOut(l) : l]);
     };
     one('layout', okLayout); one('conf', okConf);
     for (const k of ['sums', 'cards']) {
@@ -85,13 +91,13 @@
     return [...base, ...extra];
   };
   function setLayout(list) {
-    S.layout = { list: list.map(x => [x[0], x[1]]), at: now(), ...(!okLayout(S.layout) || S.layout.all ? { all: 1 } : {}) }; saveLocal(); push(['layout'], S.layout);   // 既定（全部）から変えたときも印を付ける
+    S.layout = { list: list.map(x => [x[0], x[1]]), at: now(), ...(!okLayout(S.layout) || S.layout.all ? { all: 1 } : {}) }; saveLocal(); push(['layout'], layoutOut(S.layout));   // 既定（全部）から変えたときも印を付ける
   }
   function fillAllOnce() {
     if (!owner() || !window._dashCloudReady?.() || !okLayout(S.layout) || S.layout.all) return;
     const has = new Set(S.layout.list.map(x => x[0]));
     const add = DEF.filter(([k]) => !has.has(k));
-    S.layout = { list: [...S.layout.list.map(x => [x[0], x[1]]), ...add], at: now(), all: 1 }; saveLocal(); push(['layout'], S.layout);
+    S.layout = { list: [...S.layout.list.map(x => [x[0], x[1]]), ...add], at: now(), all: 1 }; saveLocal(); push(['layout'], layoutOut(S.layout));
   }
   const freq = () => (okConf(S.conf) ? S.conf.freq : 'month');
   function setFreq(f) { S.conf = { freq: f, at: now() }; saveLocal(); push(['conf'], S.conf); }
@@ -428,7 +434,9 @@
       const gr = e.target.closest('.db-grip'); if (!gr || !edit) return; e.preventDefault();
       const w = gr.closest('.db-w'), r = w.getBoundingClientRect(), gh = w.cloneNode(true);
       gh.classList.add('db-ghost'); Object.assign(gh.style, { width: r.width + 'px', left: r.left + 'px', top: r.top + 'px' }); document.body.appendChild(gh);
-      w.classList.add('db-drag'); D = { w, gh, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      w.classList.add('db-drag'); D = { w, gh, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY };
+      try { gr.releasePointerCapture?.(e.pointerId); } catch (er) {}
+      dragScroll();
     });
   }
   function freeAct(c, act, t) {
@@ -439,19 +447,42 @@
     else if (act === 'icnt') { const it = c.items[i]; it.n = Math.max(0, (Number(it.n) || 0) + Number(t.dataset.d)); putCard(c); drawBody(); }
     else if (act === 'istar') { const it = c.items[i], v = Number(t.dataset.v); it.n = it.n === v ? v - 1 : v; putCard(c); drawBody(); }
   }
-  addEventListener('pointermove', e => {
-    if (!D) return; D.gh.style.left = (e.clientX - D.dx) + 'px'; D.gh.style.top = (e.clientY - D.dy) + 'px';
-    const g = $('dbg'), t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.db-w:not(.db-ghost)');
-    if (!g || !t || t === D.w || t.parentNode !== g) return;
+  // v53.332（オーナー「スマホでドラッグできない」）: 画面の上下の端に指を持っていくと画面が動く（スマホは1列で、行き先が画面の外にある）。
+  // 指のドラッグはブラウザがスクロールに取ると pointercancel で止まるので、touchmove も止める・止まったら元に戻す
+  function dragOver(x, y) {
+    if (!D) return; D.gh.style.left = (x - D.dx) + 'px'; D.gh.style.top = (y - D.dy) + 'px';
+    const g = $('dbg'), t = document.elementFromPoint(x, y)?.closest('.db-w:not(.db-ghost)');
+    if (g && (!t || t.parentNode !== g)) {   // パーツの外: 最初のパーツより上なら先頭へ・最後のパーツより下なら最後へ
+      const f = g.firstElementChild, l = g.lastElementChild;
+      if (f && f !== D.w && y < f.getBoundingClientRect().top) g.insertBefore(D.w, f);
+      else if (l && l !== D.w && y > l.getBoundingClientRect().bottom) g.appendChild(D.w);
+      return;
+    }
+    if (!g || !t || t === D.w) return;
     const ks = [...g.children], a = ks.indexOf(D.w), b = ks.indexOf(t);
     g.insertBefore(D.w, a < b ? t.nextSibling : t);
-  });
-  addEventListener('pointerup', () => {
+  }
+  function dragScroll() {
+    if (!D) return;
+    const vh = window.visualViewport?.height || innerHeight, nav = document.querySelector('.mobile-nav, #mnav')?.getBoundingClientRect?.();
+    const bot = nav && nav.height && nav.top < vh ? nav.top : vh, edge = 80;
+    const v = D.y < edge ? -Math.ceil((edge - D.y) / 4) : D.y > bot - edge ? Math.ceil((D.y - (bot - edge)) / 4) : 0;
+    if (v) { scrollBy(0, v); dragOver(D.x, D.y); }
+    requestAnimationFrame(dragScroll);
+  }
+  addEventListener('pointermove', e => { if (!D) return; D.x = e.clientX; D.y = e.clientY; dragOver(e.clientX, e.clientY); });
+  addEventListener('touchmove', e => { if (!D) return; e.preventDefault(); const t = e.touches[0]; if (t) { D.x = t.clientX; D.y = t.clientY; dragOver(t.clientX, t.clientY); } }, { passive: false });
+  // 指のときは pointercancel が来ても touchmove で続け、指を離した所（touchend）で決める
+  addEventListener('pointercancel', e => { if (!D || e.pointerType === 'touch') return; D.gh.remove(); D.w.classList.remove('db-drag'); D = null; drawBody(); });
+  addEventListener('touchend', () => dragEnd());
+  addEventListener('touchcancel', () => dragEnd());
+  addEventListener('pointerup', () => dragEnd());
+  function dragEnd() {
     if (!D) return; const g = $('dbg'); D.gh.remove(); D.w.classList.remove('db-drag');
     const L = layout(), by = Object.fromEntries(L.map(x => [x[0], x]));
     const next = [...g.children].map(w => by[w.dataset.k]).filter(Boolean);
     D = null; if (next.length === L.length && next.some((x, i) => x !== L[i])) setLayout(next); drawBody();
-  });
+  }
 
   // ── タブ（オーナーだけ出す）──
   function syncNav() {

@@ -57,7 +57,7 @@ await pg.evaluate(({ LASTMONTH }) => {
     yt('CCCCCCCCCCC', '教則C（まだ見ていない）', {}), yt('DDDDDDDDDDD', 'アーカイブ', { archived: true, playCount: 99 }));
   window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
   window._firebaseCurrentUser = () => window.__me;
-  window.__push = []; window._dashPush = (p, v) => { window.__push.push([p.join('.'), JSON.parse(JSON.stringify(v))]); return true; };
+  window.__push = []; window.__pushAll = []; window._dashPush = (p, v) => { const x = [p.join('.'), JSON.parse(JSON.stringify(v))]; window.__push.push(x); window.__pushAll.push(x); return true; };
   window._dashCloudReady = () => true; window._murmursIsReady = () => true;
   window.__toasts = []; window.toast = m => window.__toasts.push(String(m));
   window.__calls = []; window.__reply = null;
@@ -91,7 +91,7 @@ ck('① 今日の動画は開き直しても同じ・アーカイブは選ばな
 console.log('── ② 並べ替え・大きさ・隠す・足す ──');
 await pg.evaluate(() => { window.__push.length = 0; }); await pg.click('#db-ed');
 await pg.click('.db-w[data-k="recent"] [data-act="size"][data-v="L"]');
-ck('② 大きさを変えると layout の欄だけを送る', await pg.evaluate(() => window.__push.length === 1 && window.__push[0][0] === 'layout' && window.__push[0][1].list.find(x => x[0] === 'recent')[1] === 'L'), await pg.evaluate(() => JSON.stringify(window.__push).slice(0, 400)));
+ck('② 大きさを変えると layout の欄だけを送る', await pg.evaluate(() => window.__push.length === 1 && window.__push[0][0] === 'layout' && window.__push[0][1].list.includes('recent|L') && window.__push[0][1].list.every(x => typeof x === 'string')), await pg.evaluate(() => JSON.stringify(window.__push).slice(0, 400)));
 await pg.click('.db-w[data-k="genre"] [data-act="hide"]');
 ck('② ✕ で隠れる', await pg.evaluate(() => !document.querySelector('.db-w[data-k="genre"]')));
 await pg.click('#db-add'); await pg.click('[data-add="genre"]'); await pg.click('#db-dwx');
@@ -100,7 +100,7 @@ const g1 = await pg.locator('.db-w[data-k="murmur"] .db-grip').boundingBox(), g2
 await pg.mouse.move(g1.x + 5, g1.y + 5); await pg.mouse.down(); await pg.mouse.move(g2.x + 30, g2.y + 20, { steps: 12 }); await pg.mouse.up(); await wait(100);
 const ord = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
 ck('② ⠿ をドラッグで並べ替えられる', ord[0] === 'murmur', ord);
-ck('② 並びは送ったものと同じ', await pg.evaluate(() => JSON.stringify(window.__push.at(-1)[1].list.map(x => x[0])) === JSON.stringify([...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k))));
+ck('② 並びは送ったものと同じ', await pg.evaluate(() => JSON.stringify(window.__push.at(-1)[1].list.map(x => x.split('|')[0])) === JSON.stringify([...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k))));
 
 console.log('── ③ 自由なパーツ ──');
 await pg.click('#db-add'); await pg.click('[data-new="issue"]'); await wait(100);
@@ -173,6 +173,9 @@ const r6 = await pg.evaluate(() => { const L0 = window.wkDash.raw().layout;
 ck('⑥ クラウドの方が新しければ採る', JSON.stringify(r6.L1) === '[["today","S"]]', r6);
 ck('⑥ 手元の方が新しい欄だけ送り返す', r6.b.includes('layout') && !r6.a.includes('layout'), r6);
 ck('⑥ ほかのアカウントの控えは使わない・送らない', r6.c === 0 && JSON.stringify(r6.Lc) === '[["notes","M"]]', r6);
+const r6s = await pg.evaluate(() => { window.wkDash.applyRemote({ layout: { list: ['recent|M', 'free:ab|L'], at: Date.now() + 5e9, all: 1 } }, 'u9', false); return window.wkDash.raw().layout.list; });
+ck('⑥ クラウドの並び（「キー|大きさ」の文字）を読む', JSON.stringify(r6s) === '[["recent","M"],["free:ab","L"]]', r6s);
+ck('⑥ 送る値に配列の中の配列が無い（Firestore が断る形）', await pg.evaluate(() => { const bad = (v, a) => Array.isArray(v) ? (a || v.some(x => bad(x, true))) : (v && typeof v === 'object' ? Object.values(v).some(x => bad(x, false)) : false); return !window.__pushAll.some(x => bad(x[1], false)); }));
 ck('⑥ 動画のデータは1文字も変えない', before === await pg.evaluate(() => JSON.stringify(window.videos)));
 
 console.log('── ⑧ 自由なパーツは並びに無くても出る・前の並びには足りないパーツを1回だけ足す（v53.331）──');
@@ -196,6 +199,25 @@ ck('⑦ 390px で横にはみ出さない・下のタブに出る', sp.sw <= 391
 await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['cal', 'L']], at: Date.now() + 9e7 } }, 'u1', false)); await wait(200);
 const cal = await pg.evaluate(() => { const c = document.querySelector('.db-cal'), td = c?.querySelector('i.td'); if (!c || !td) return null; const r = c.getBoundingClientRect(), t = td.getBoundingClientRect(); return { wide: c.scrollWidth > c.clientWidth, in: t.left >= r.left - 1 && t.right <= r.right + 1 }; });
 ck('⑦ スマホで入りきらないカレンダー（大）は今日（右の端）が見えている', cal && cal.wide && cal.in, cal);
+// ⑦ 指で ⠿ をドラッグして並べ替えられる（v53.332・オーナー「スマホでドラッグできない」。本物の指と同じ Input.dispatchTouchEvent で踏む）
+await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['today', 'S'], ['stats', 'S'], ['top', 'S'], ['murmur', 'S']], at: Date.now() + 9e8 } }, 'u1', false)); await wait(200);
+await pg.evaluate(() => { scrollTo(0, 0); if (!document.querySelector('.db-wrap.edit')) document.getElementById('db-ed').click(); }); await wait(150);
+const cdp = await ctx.newCDPSession(pg); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+const tg = await pg.locator('.db-w[data-k="stats"] .db-grip').boundingBox(), tt = await pg.locator('.db-w[data-k="today"]').boundingBox();
+const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+const sx = tg.x + tg.width / 2, sy = tg.y + tg.height / 2, ex = tt.x + 40, ey = tt.y + 20;
+await pg.evaluate(() => { window.__ev = []; ['pointerdown','pointermove','pointerup','pointercancel'].forEach(t => addEventListener(t, e => window.__ev.push(t + ':' + (e.target.className||e.target.tagName)), true)); }); await tp('touchStart', sx, sy); for (let i = 1; i <= 15; i++) { await tp('touchMove', sx + (ex - sx) * i / 15, sy + (ey - sy) * i / 15); await wait(16); } await tp('touchEnd'); await wait(200);
+const tord = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
+ck('⑦ スマホで ⠿ を指でドラッグして並べ替えられる', tord[0] === 'stats', [tord.slice(0,4), await pg.evaluate(() => window.__ev.slice(0,8)), sx, sy]);
+// 行き先が画面の外: 下のパーツを画面の上の端まで持っていくと画面が動き、一番上に入れられる
+await pg.evaluate(() => document.querySelector('.db-w[data-k="murmur"]').scrollIntoView({ block: 'center' })); await wait(150);
+const mg = await pg.locator('.db-w[data-k="murmur"] .db-grip').boundingBox();
+const mx = mg.x + mg.width / 2, my = mg.y + mg.height / 2;
+await tp('touchStart', mx, my); for (let i = 1; i <= 10; i++) { await tp('touchMove', mx, my + (20 - my) * i / 10); await wait(16); }
+for (let i = 0; i < 90; i++) { await tp('touchMove', mx, 20 + (i % 2)); await wait(20); } await tp('touchEnd'); await wait(200);
+const tord2 = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
+ck('⑦ 指で画面の上の端まで持っていくと画面が動き、画面の外の一番上に入れられる', tord2[0] === 'murmur', tord2.slice(0, 4));
+await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 if (process.env.SHOT) { await pg.screenshot({ path: process.env.SHOT + '/dash-sp.png', fullPage: true }); await pg.setViewportSize({ width: 1400, height: 1000 }); await wait(200); await pg.evaluate(() => scrollTo(0, 0)); await wait(100); await pg.screenshot({ path: process.env.SHOT + '/dash-pc.png' }); }
 
 ck('JSエラーなし', errs.length === 0, errs);

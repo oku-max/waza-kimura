@@ -42,10 +42,15 @@ const INIT = seed => {
   window.__fsLog = [];
   const doc = p => ({
     get: async () => { if (window.__cvfFail && /cvFilters$/.test(p)) throw new Error('読めない'); const d = (await all())[p]; return { exists: d !== undefined, data: () => d && JSON.parse(JSON.stringify(d)), metadata:{} }; },
-    set: async (d, opt) => { await window.__fsSet(p, JSON.stringify(d), !!(opt && opt.merge)); },
+    set: async (d, opt) => { const bad = (v, inArr) => v === undefined || (Array.isArray(v) ? (inArr || v.some(x => bad(x, true))) : (v && typeof v === 'object' ? Object.values(v).some(x => bad(x, false)) : false));
+      if (bad(d, false)) { const e = new Error('Function set() called with invalid data. Nested arrays are not supported'); e.code = 'invalid-argument'; throw e; }
+      await window.__fsSet(p, JSON.stringify(d), !!(opt && opt.merge)); },
     update: async (...a) => { let d = a[0];
       if (a.length > 1) { d = {}; for (let i = 0; i < a.length; i += 2) { const k = a[i]; d[k && k.__fp ? '\u0001' + JSON.stringify(k.__fp) : k] = a[i + 1]; } }
       window.__fsLog.push(Object.keys(d));
+      // 本物の Firestore と同じく、配列の中の配列・undefined は invalid-argument で断る（v53.332 まで偽物は通していた）
+      const bad = (v, inArr) => v === undefined || (Array.isArray(v) ? (inArr || v.some(x => bad(x, true))) : (v && typeof v === 'object' ? Object.values(v).some(x => bad(x, false)) : false));
+      if (Object.values(d).some(v => bad(v, false))) { const e = new Error('Function update() called with invalid data. Nested arrays are not supported'); e.code = 'invalid-argument'; throw e; }
       if (window.__wFail && /dashboard$/.test(p)) { const e = new Error('denied'); e.code = 'permission-denied'; throw e; }
       const r = await window.__fsUpdate(p, JSON.stringify(d)); if (r === 'not-found') { const e = new Error('No document to update'); e.code = 'not-found'; throw e; } },
     delete: async () => { await put(p, undefined); },
@@ -91,7 +96,7 @@ await A.click('#db-ed'); await A.click('#db-add'); await A.click('[data-new="goa
 await A.fill('.db-w[data-k^="free:"] [data-act="itext"]', 'A で書いた目標'); await wait(1500);
 await A.click('.db-w[data-k="recent"] [data-act="size"][data-v="L"]'); await wait(800);
 const c1 = dash();
-ck('クラウドに自由なパーツと並びが入る', c1.cards && Object.values(c1.cards).some(c => c.items?.[0]?.text === 'A で書いた目標') && c1.layout?.list?.some(x => x[0].startsWith('free:')), JSON.stringify(c1).slice(0, 300));
+ck('クラウドに自由なパーツと並びが入る', c1.cards && Object.values(c1.cards).some(c => c.items?.[0]?.text === 'A で書いた目標') && c1.layout?.list?.some(x => typeof x === 'string' && x.startsWith('free:')), JSON.stringify(c1).slice(0, 300));
 const B = await open(await newCtx());
 await B.evaluate(() => window.switchTab('dashboard')); await wait(800);
 const b1 = await B.evaluate(() => ({ ks: [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k), t: [...document.querySelectorAll('#dbg [data-act="itext"]')].map(x => x.value) }));
