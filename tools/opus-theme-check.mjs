@@ -128,6 +128,8 @@ ck('② Opus に1回だけ（Opus・high）・差し込むのは {{theme}} と {
   calls.length === 1 && calls[0].model === 'claude-opus-5-5' && calls[0].effort === 'high' && inp.startsWith(pre + 'ラッソーの崩し' + mid) && inp.endsWith(post), { n: calls.length });
 ck('② 動画は番号つき・選んだ範囲の行だけ（1本目は 1:00〜 の行だけ・2本目は全文）',
   /【動画1】1本目/.test(inp) && /【動画2】2本目/.test(inp) && !/\[0:01\] こんにちは[\s\S]*【動画2】/.test(inp) && /【動画1】[\s\S]*\[1:10\][\s\S]*【動画2】[\s\S]*\[0:01\] こんにちは/.test(inp), inp.slice(inp.indexOf('動画：')));
+ck('② 動画ごとに範囲の中のブックマーク（章の名前）を渡す・無ければ「なし」（v53.337・技の名前を Opus に渡す）',
+  /【動画1】1本目[\s\S]*ブックマーク：\n1:00 次\n字幕：/.test(inp) && !/0:00 最初/.test(inp) && /【動画2】2本目[\s\S]*ブックマーク：\nなし\n字幕：/.test(inp), inp.slice(inp.indexOf('動画：'), inp.indexOf('動画：') + 300));
 const res = made[0] ? JSON.parse(made[0].textContent) : {};
 ck('③ 結果のファイル: WAZA_解説ノートテーマ結果_・kind・テーマ・番号と vid・ノート',
   made.length === 1 && /^WAZA_解説ノートテーマ結果_\d+\.json$/.test(made[0].title) && res.kind === 'waza-ainote-theme-result' && res.theme === 'ラッソーの崩し'

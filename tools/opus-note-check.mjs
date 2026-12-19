@@ -2,7 +2,7 @@
 // 使い方: node tools/opus-note-check.mjs
 // 本物の index.html（WAZA）と本物の docs/ainote-opus/index.html（ページ）で、Claude と Google ドライブを偽物にして踏む:
 //   ① WAZA が依頼のファイルに prompts/ainote-opus.txt の中身をそのまま入れる・字幕は1行ずつの全文（切らない）
-//   ② ページが Opus に渡した文が、prompts/ainote-opus.txt と1文字も違わない（{{roles}} と {{transcript}} の差し込みを除く）
+//   ② ページが Opus に渡した文が、prompts/ainote-opus.txt と1文字も違わない（{{roles}}・{{bookmarks}}・{{transcript}} の差し込みを除く）
 //      ・呼び出しは1回・モデル claude-opus-5-5・考える量 high・講師の上下が取れなければ「不明」・映像からなら「相手」
 //   ③ 返事の JSON のかっこが崩れていても対応を直して読む・読めなければ WAZA に送らない
 //   ④ WAZA のメモ: 今のメモの文字列はそのまま、最後にブロック（div.op-note）1つを足す・描き方の順・時刻の札（動画の長さの外・終わりが前は出さない）
@@ -137,8 +137,9 @@ const st2 = await runPage({ packText: req.clip, resp: RESP_BROKEN, oldText: oldP
 ck('⓪ 読み直しても古い中身なら、画面にそう出す（黙って古いまま使わない）',
   /読み直しても古い中身/.test(st2.srcMsg) && /読んだ回数 2/.test(st2.srcInfo), { srcMsg: st2.srcMsg, srcInfo: st2.srcInfo });
 // 差し込みを外すと、ファイルと1文字も違わないか（差し込んだ中身そのものは比べない）
-const [P0, rest] = FILE.split('{{roles}}'); const [P1, P2] = rest.split('{{transcript}}');
-const sameAsFile = (sent, roles, tr) => sent === P0 + roles + P1 + tr + P2 && sent.startsWith(P0) && sent.endsWith(P2) && sent.slice(P0.length + roles.length, P0.length + roles.length + P1.length) === P1;
+// v53.337 から {{bookmarks}}（範囲のブックマーク「m:ss 名前」・無ければ「なし」）も差し込む
+const [P0, rest] = FILE.split('{{roles}}'); const [P1, rest2] = rest.split('{{bookmarks}}'); const [P1b, P2] = rest2.split('{{transcript}}');
+const sameAsFile = (sent, roles, tr, bms = 'なし') => sent === P0 + roles + P1 + bms + P1b + tr + P2;
 const a = await runPage({ packText: req.clip, resp: RESP_BROKEN });
 const sent = a.calls[0] && a.calls[0].input;
 ck('② ページが Opus に渡した文は prompts/ainote-opus.txt と1文字も違わない（差し込み以外）・講師の上下が取れなければ「不明」・字幕は WAZA が送った全文',
@@ -162,8 +163,8 @@ const trR = (a, b) => pack.transcript.split('\n').filter(l => { const m = l.matc
 const R1 = '講師: 白い道着\n相手: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）';
 const R2 = '講師: 白い道着\n相手: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）\n1:30〜1:50 講師＝上（トップ）';
 const mr = ar.made.map(m => { try { return JSON.parse(m.textContent).items[0]; } catch (_) { return null; } });
-ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下だけ',
-  ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5)) && sameAsFile(ar.calls[1].input, R2, trR(70, 232)), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
+ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下・範囲のブックマークだけ',
+  ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5), '0:00 始まり') && sameAsFile(ar.calls[1].input, R2, trR(70, 232), '1:10 最後'), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
 ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブに書く', mr.length === 2 && mr[0].a === 0 && mr[0].b === 5 && mr[0].label === '始まり' && mr[1].a === 70 && mr[1].b === 232, mr.map(x => x && [x.a, x.b, x.label]));
 // ⑭ 失敗したら、経過秒数・届いていた文字数・書き始め・エラーの種類を画面に出す（表示だけ・ドライブには書かない・自動で頼み直さない）
 const fl = await runPage({ packText: req.clip, resp: '{"title":"途中', fail: 'upstream_error' });

@@ -268,7 +268,7 @@ claude.use('mcp').then(m => { mcp = m; if (m) readDrive(); else msg('srcMsg', '�
 
 // ── 作る（今の決定 2026-12-12）──
 // 頼み方の文は WAZA の prompts/ainote-opus.txt をそのまま使う（WAZA が依頼のファイルの prompt に入れて送る）。
-// このページは文を書き換えない・要約しない・足さない。差し替えるのは {{roles}} と {{transcript}} の2か所だけ。
+// このページは文を書き換えない・要約しない・足さない。差し替えるのは {{roles}}・{{transcript}}・{{bookmarks}}（範囲のブックマーク）だけ。
 // 字幕は1行ごとの時刻つきで全文（WAZA が送った transcript そのまま）。講師の上下は映像から（Drive の動画）。取れなければ「不明」。
 // 呼び出しは1回（区切らない・段を分けない）。モデルは Opus・考える量は high。
 const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
@@ -277,8 +277,10 @@ function rolesText(R) {
   return [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `相手: ${R.partner}` : '',
     ...R.segments.map(x => `${x.t}〜${x.e} 講師＝${POS[x.position] || x.position}${x.see ? `（${x.see}）` : ''}`)].filter(Boolean).join('\n');
 }
-// {{roles}} と {{transcript}} だけを差し替える（1回で・差し込んだ中身の中の {{…}} はもう一度差し替えない）
-function fill(tpl, roles, transcript) { return String(tpl).replace(/\{\{(roles|transcript)\}\}/g, (_, k) => k === 'roles' ? roles : transcript); }
+// {{roles}}・{{transcript}}・{{bookmarks}} だけを差し替える（1回で・差し込んだ中身の中の {{…}} はもう一度差し替えない）
+function fill(tpl, roles, transcript, bms) { return String(tpl).replace(/\{\{(roles|transcript|bookmarks)\}\}/g, (_, k) => k === 'roles' ? roles : k === 'bookmarks' ? (bms || 'なし') : transcript); }
+// 範囲に入っているブックマーク（章の名前）を「m:ss 名前」の1行ずつに（v53.337・技の名前を Opus に渡す）
+function rangeBms(r) { const L = (P.bookmarks || []).filter(b => String(b.label || '').trim() && (r.a === 0 && r.b == null || inR(Number(b.t) || 0, r))).map(b => `${fmt(Number(b.t) || 0)} ${String(b.label).trim()}`); return L.join('\n'); }
 // 範囲の字幕（WAZA が送った1行ずつの字幕のうち、範囲の中の行）・範囲に重なる講師の上下の区間。動画全体ならそのまま全部
 const inR = (t, r) => t >= r.a && (r.b == null || t < r.b);
 function rangeTr(r) { if (r.a === 0 && r.b == null) return String(P.transcript || ''); return cues.filter(c => inR(c.t, r)).map(c => `[${fmt(c.t)}] ${c.text}`).join('\n'); }
@@ -287,7 +289,7 @@ function rangeRoles(r) {
   const segs = (Array.isArray(R.segments) ? R.segments : []).filter(x => { const t = pSec(x.t), e = pSec(x.e); return t != null && e != null && e > r.a && (r.b == null || t < r.b); });
   return Object.assign({}, R, { segments: segs });
 }
-function prompt(r) { r = r || { a: 0, b: null }; return fill(P.prompt, rolesText(rangeRoles(r)), rangeTr(r)); }
+function prompt(r) { r = r || { a: 0, b: null }; return fill(P.prompt, rolesText(rangeRoles(r)), rangeTr(r), rangeBms(r)); }
 window.__opusKit = { fill, rolesText, prompt: r => prompt(r), parseJson: t => parseJson(t) };   // 検査で使う
 async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
 // ── 範囲（前と同じ窓: 仕切り／ブックマーク／時刻を指定／動画全体。隣り合うものは1つにつなぐ・範囲ごとに1回）──
