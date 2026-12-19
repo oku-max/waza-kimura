@@ -180,6 +180,9 @@ await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['today', '
 await pg.setViewportSize({ width: 390, height: 844 }); await pg.evaluate(() => window.renderDashboard()); await wait(300);
 const sp = await pg.evaluate(() => ({ sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#dbg .db-w')].filter(w => w.getBoundingClientRect().right > 391).map(w => w.dataset.k), nav: getComputedStyle(document.getElementById('mnav-dashboard')).display }));
 ck('⑦ 390px で横にはみ出さない・下のタブに出る', sp.sw <= 391 && !sp.over.length && sp.nav !== 'none', sp);
+await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['cal', 'L']], at: Date.now() + 9e7 } }, 'u1', false)); await wait(200);
+const cal = await pg.evaluate(() => { const c = document.querySelector('.db-cal'), td = c?.querySelector('i.td'); if (!c || !td) return null; const r = c.getBoundingClientRect(), t = td.getBoundingClientRect(); return { wide: c.scrollWidth > c.clientWidth, in: t.left >= r.left - 1 && t.right <= r.right + 1 }; });
+ck('⑦ スマホで入りきらないカレンダー（大）は今日（右の端）が見えている', cal && cal.wide && cal.in, cal);
 if (process.env.SHOT) { await pg.screenshot({ path: process.env.SHOT + '/dash-sp.png', fullPage: true }); await pg.setViewportSize({ width: 1400, height: 1000 }); await wait(200); await pg.evaluate(() => scrollTo(0, 0)); await wait(100); await pg.screenshot({ path: process.env.SHOT + '/dash-pc.png' }); }
 
 ck('JSエラーなし', errs.length === 0, errs);

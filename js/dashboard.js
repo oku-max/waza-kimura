@@ -337,6 +337,7 @@
         <span class="db-tools"><span class="db-sz">${SIZES.map(s => `<button data-act="size" data-v="${s}" class="${s === sz ? 'on' : ''}">${{ S: '小', M: '中', L: '大' }[s]}</button>`).join('')}</span><button class="db-x" data-act="hide" title="隠す" aria-label="隠す">✕</button></span></div>${body}</section>`;
     }).join('') || `<div class="db-empty" style="grid-column:1/-1">パーツがありません。「✎ 並べ替え」→「＋ パーツ」で足します。</div>`;
     if (keep) { const el = g.querySelector(`.db-w[data-k="${CSS.escape(keep.k || '')}"] [data-act="${keep.act}"]${keep.i != null ? `[data-i="${keep.i}"]` : ''}`); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
+    g.querySelectorAll('.db-cal').forEach(c => { c.scrollLeft = c.scrollWidth; });   // カレンダーは狭い画面で入りきらないので、今日（右の端）を見せる
     setTimeout(autoCheck, 0);
   }
   function drawDrawer() {
