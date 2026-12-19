@@ -214,7 +214,7 @@ await pg.evaluate(() => document.querySelector('.db-w[data-k="murmur"]').scrollI
 const mg = await pg.locator('.db-w[data-k="murmur"] .db-grip').boundingBox();
 const mx = mg.x + mg.width / 2, my = mg.y + mg.height / 2;
 await tp('touchStart', mx, my); for (let i = 1; i <= 10; i++) { await tp('touchMove', mx, my + (20 - my) * i / 10); await wait(16); }
-for (let i = 0; i < 90; i++) { await tp('touchMove', mx, 20 + (i % 2)); await wait(20); } await tp('touchEnd'); await wait(200);
+for (let i = 0; i < 40; i++) { await tp('touchMove', mx, 60 + (i % 2)); await wait(20); } await tp('touchEnd'); await wait(200);
 const tord2 = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
 ck('⑦ 指で画面の上の端まで持っていくと画面が動き、画面の外の一番上に入れられる', tord2[0] === 'murmur', tord2.slice(0, 4));
 await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });

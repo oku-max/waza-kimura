@@ -465,8 +465,11 @@
   function dragScroll() {
     if (!D) return;
     const vh = window.visualViewport?.height || innerHeight, nav = document.querySelector('.mobile-nav, #mnav')?.getBoundingClientRect?.();
-    const bot = nav && nav.height && nav.top < vh ? nav.top : vh, edge = 80;
-    const v = D.y < edge ? -Math.ceil((edge - D.y) / 4) : D.y > bot - edge ? Math.ceil((D.y - (bot - edge)) / 4) : 0;
+    // 上の端は、上に残る見出し（ヘッダー）の下の端から数える（v53.333・オーナー「一気に上までやれない」）。指が見出しにかかったら最速
+    const hd = document.querySelector('body > .topbar')?.getBoundingClientRect?.();
+    const top = hd && hd.height && hd.bottom > 0 && hd.bottom < vh / 3 ? hd.bottom : 0;
+    const bot = nav && nav.height && nav.top < vh ? nav.top : vh, edge = 110, sp = d => Math.min(40, Math.ceil(d / 2.5));
+    const v = D.y < top + edge ? -sp(top + edge - D.y) : D.y > bot - edge ? sp(D.y - (bot - edge)) : 0;
     if (v) { scrollBy(0, v); dragOver(D.x, D.y); }
     requestAnimationFrame(dragScroll);
   }
