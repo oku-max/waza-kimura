@@ -3471,6 +3471,30 @@ window._notesVlAddAllVideos = function(noteId, path, videoIds) {
 };
 
 // 統合オーバーレイ等から呼べる、指定ノートの再描画
+// テーマで解説ノートのループのリンクを直す（v53.336）。書くのはそのブロック（type:'opus'・同じ fid）の loopEd[key] だけ。
+// key は描いたときのリンクの区間（動画id|開始|終了）。val が null なら外す（元に戻す）。
+// expect: 今の loopEd[key] がこれと同じときだけ書く（待っている間・ほかの端末で変わっていたら書かない）。書けたら true
+window._notesOpusFidAt = function(noteId, idx) {
+  const f = _findNote(noteId), bl = f && (f.note.blocks || [])[idx];
+  return bl && bl.type === 'opus' && bl.fid ? bl.fid : null;
+};
+window._notesOpusLoopGet = function(noteId, fid, key) {
+  const f = _findNote(noteId); if (!f) return null;
+  const bl = (f.note.blocks || []).find(b => b && b.type === 'opus' && b.fid === fid);
+  return bl && bl.loopEd && bl.loopEd[key] ? JSON.parse(JSON.stringify(bl.loopEd[key])) : null;
+};
+window._notesOpusLoopSet = function(noteId, fid, key, val, expect) {
+  const f = _findNote(noteId); if (!f) return false;
+  const bl = (f.note.blocks || []).find(b => b && b.type === 'opus' && b.fid === fid); if (!bl) return false;
+  const now = bl.loopEd && bl.loopEd[key] ? bl.loopEd[key] : null;
+  if (JSON.stringify(now) !== JSON.stringify(expect == null ? null : expect)) return false;
+  if (val) { if (!bl.loopEd || typeof bl.loopEd !== 'object') bl.loopEd = {}; bl.loopEd[key] = val; }
+  else if (bl.loopEd) { delete bl.loopEd[key]; if (!Object.keys(bl.loopEd).length) delete bl.loopEd; }
+  f.note.updatedAt = Date.now();
+  _save();
+  if (_activeId === noteId) _renderNote(noteId);
+  return true;
+};
 window._notesRerenderNote = function(noteId) {
   if (_findNote(noteId)) _renderNote(noteId);
 };

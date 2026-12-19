@@ -11354,11 +11354,19 @@ window._opusThemeHtml = function (b) {
   const mark = x => e(x).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="memo-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
   const paras = x => String(x == null ? '' : x).split(/\n+/).map(t => t.trim()).filter(Boolean).map(t => `<div class="op-p">${mark(t)}</div>`).join('');
   let dropped = 0;
+  // 手で直したループ（v53.336・ブロックの loopEd・key は描いた区間）と、ループに追加済みの印（ループの保存を読むだけ）
+  const ed = b && b.loopEd && typeof b.loopEd === 'object' ? b.loopEd : {};
+  const dl = (window.wkDrills?.list?.() || []);
+  const looped = (vid, a, b2) => dl.some(d => d && d.vid === vid && ((Math.abs(Number(d.srcA) - a) < 0.05 && Math.abs(Number(d.srcB) - b2) < 0.05) || (Math.abs(d.a - a) < 0.5 && Math.abs(d.b - b2) < 0.5)));
   const chip = (k, a, bb, label) => {
-    const t = tr(k), r = t ? _opusRange(a, bb, t.dur) : null;
-    if (!r) { if (_opusSec(a) != null) dropped++; return ''; }
-    const loop = r.b != null && r.b > r.a;
-    return `<a class="op-chip" contenteditable="false" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${r.a},${loop ? r.b : 'null'},this)"><b>${t.n}</b> <b>${_fmtSec(r.a)}${loop ? '–' + _fmtSec(r.b) : ''}</b>${label ? ` <span>${e(label)}</span>` : ''}</a>`;
+    const t = tr(k), r0 = t ? _opusRange(a, bb, t.dur) : null;
+    if (!r0) { if (_opusSec(a) != null) dropped++; return ''; }
+    const loop = r0.b != null && r0.b > r0.a;
+    if (!loop) return `<a class="op-chip" contenteditable="false" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${r0.a},null,this)"><b>${t.n}</b> <b>${_fmtSec(r0.a)}</b>${label ? ` <span>${e(label)}</span>` : ''}</a>`;
+    const key = `${t.vid}|${r0.a}|${r0.b}`, o = ed[key] && Number(ed[key].b) > Number(ed[key].a) ? ed[key] : null;
+    const r = o ? { a: Number(o.a), b: Number(o.b) } : r0, lab = o && o.t != null ? String(o.t) : label;
+    const lp = looped(t.vid, r.a, r.b) || (o && looped(t.vid, r0.a, r0.b));
+    return `<a class="op-chip${lp ? ' op-looped' : ''}" contenteditable="false" data-vid="${e(t.vid)}" data-sec="${r.a}" data-end="${r.b}" data-key="${e(key)}"${o ? ' data-op-ed="1"' : ''} onclick="event.stopPropagation();if(this.getBoundingClientRect().right-event.clientX<30)return window.vpOpusThemeMore(this);window.vpOpusThemeClip('${e(t.vid)}',${r.a},${r.b},this)"><b>${t.n}</b> <b>${_fmtSec(Math.round(r.a))}–${_fmtSec(Math.round(r.b))}</b>${lab ? ` <span>${e(lab)}</span>` : ''}</a>`;
   };
   // 札は「講師が続けて説明・実演している場面」ごとに1つ（v53.321・2026-12-18 オーナー「なんでこんなに刻んでんだよ」「この刻みじゃ意味ねー。中身がない」）。
   // 3段で作ると、抜き出した話1件ごとの区間がそのまま札になっていた。実物のノート（41本）で札420個・長さの中央値16秒・半分が15秒以下＝
@@ -11460,6 +11468,40 @@ window.vpOpusThemeClip = function (vid, a, b, el) {
     if (window.openVPanelId !== vid || !K()) return;
     clearInterval(iv); setTimeout(() => { if (window.openVPanelId === vid) go(); }, 600);
   }, 150);
+};
+// テーマで解説ノートのループのリンクの ⋯（v53.336・メモの解説ノートと同じメニュー・同じカード）。
+// 直す・追加はどちらも動画パネルのカードで行うので、その動画を開いてからカードを出す（一覧の「区間を直す」wkDrillEdit と同じ待ち方）
+function _opusWithPanel(vid, a, fn) {
+  if (!(window.videos || []).some(v => v.id === vid)) { window.toast?.('元の動画がライブラリにありません'); return; }
+  if (window.openVPanelId === vid && window._vpDrillKit) return fn();
+  (window.vpOpenAt || window.openVPanel)?.(vid, a);
+  let n = 0; const iv = setInterval(() => {
+    if (++n > 40) { clearInterval(iv); return; }
+    if (window.openVPanelId !== vid || !window._vpDrillKit) return;
+    clearInterval(iv); setTimeout(() => { if (window.openVPanelId === vid) fn(); }, 600);
+  }, 150);
+}
+window.vpOpusThemeMore = function (c) {
+  const wrap = c.closest('[data-note-id]'), bk = wrap && wrap.getAttribute('data-note-id');
+  const nIdx = wrap ? Number(wrap.getAttribute('data-idx')) : -1;
+  const vid = c.dataset.vid, a = Number(c.dataset.sec), b = Number(c.dataset.end), key = c.dataset.key;
+  const name = (c.querySelector('span')?.textContent || '').trim();
+  window.wkOpLoopMenu?.(c, { name, a, b, note: true,
+    edit: () => {
+      const fid = window._notesOpusFidAt?.(bk, nIdx); if (!fid) { window.toast?.('このノートを読めませんでした'); return; }
+      _opusWithPanel(vid, a, () => window.wkDrillCardFor?.({ vid, title: name, a, b, head: '解説のループを直す', onSave: r => {
+        if (!(r.b > r.a)) return;
+        const ed = window._notesOpusLoopGet?.(bk, fid, key) || null;
+        const val = { a: r.a, b: r.b, t: String(r.title || '').trim(), at: Date.now() };
+        if (!window._notesOpusLoopSet?.(bk, fid, key, val, ed)) { window.toast?.('書き換えられませんでした（ノートがその後に変わっています）', 6000); return; }
+        (window.toastUndo || window.toast)?.('✔ 解説のループを直しました', () => {
+          if (window._notesOpusLoopSet?.(bk, fid, key, ed, val)) window.toast?.('↩ 前のループに戻しました', 4000);
+          else window.toast?.('戻せませんでした（その後に変わっています）', 6000);
+        }, '元に戻す');
+      } }));
+    },
+    add: () => _opusWithPanel(vid, a, () => window.wkDrillFromOpus?.(vid, a, b, name)),
+  });
 };
 window._vpSumKit = {
   nowSec: () => _getCurrentTime(),

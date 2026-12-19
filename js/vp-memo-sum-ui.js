@@ -365,13 +365,19 @@
 
   // 解説のループのリンクの ⋯ のメニュー（v53.334・mock-opus-loop-edit.html。見た目は ⚙ のメニューと同じ .memo-fol-pop）
   function opLoopMenu(c) {
-    document.getElementById('memo-act-pop')?.remove();
     const id = cur.id, a = Number(c.dataset.sec), b = Number(c.dataset.end), name = (c.querySelector('span')?.textContent || '').trim();
+    loopMenu(c, { name, a, b,
+      edit: () => window.vpOpusLoopEdit?.(id, c), add: () => window.wkDrillFromOpus?.(id, a, b, name) });
+  }
+  // メモの解説ノートと Notes のテーマの解説ノートで同じメニュー（v53.336）
+  function loopMenu(c, o) {
+    document.getElementById('memo-act-pop')?.remove();
+    const a = o.a, b = o.b, name = o.name;
     const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const pop = document.createElement('div'); pop.id = 'memo-act-pop'; pop.className = 'memo-fol-pop';
     pop.innerHTML = `<div class="mfp-q" data-user-text="1">${e(name || fmtT(a) + '–' + fmtT(b))}</div><div class="mfp-list">
-      <button data-a="edit">✎ 区間を直す<small>このリンクの開始・終了・名前を直します（メモの中のこのリンクだけ）</small></button>
-      <button data-a="add">＋ ループに追加<small>この区間を ★ Picks のループに入れます（メモは変わりません）</small></button></div>`;
+      <button data-a="edit">✎ 区間を直す<small>${o.note ? 'このリンクの開始・終了・名前を直します（ノートの中のこのリンクだけ）' : 'このリンクの開始・終了・名前を直します（メモの中のこのリンクだけ）'}</small></button>
+      <button data-a="add">＋ ループに追加<small>${o.note ? 'この区間を ★ Picks のループに入れます（ノートは変わりません）' : 'この区間を ★ Picks のループに入れます（メモは変わりません）'}</small></button></div>`;
     document.body.appendChild(pop);
     const er = c.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, k = window.wkZoomK?.() || 1;
     const vw = window.innerWidth / k, vh = window.innerHeight / k, top = er.bottom / k + 4;
@@ -382,13 +388,20 @@
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
     pop.addEventListener('click', ev => {
       const bt = ev.target.closest('button[data-a]'); if (!bt) return; close();
-      if (bt.dataset.a === 'edit') window.vpOpusLoopEdit?.(id, c);
-      else window.wkDrillFromOpus?.(id, a, b, name);
+      if (bt.dataset.a === 'edit') o.edit(); else o.add();
     });
   }
+  window.wkOpLoopMenu = loopMenu;
   // ループに追加したリンクに「LOOP」の印（v53.334・オーナー決定 A）。メモには何も書かず、<style> の属性の一致で付ける。
   // 追加したループ: そのリンクから作った（srcA/srcB）か、区間が同じ（0.5秒以内）ループがこの動画にある
   function opLoopMark() {
+    // Notes のテーマの解説ノート（v53.336）: 描き直さずに印だけ付け替える
+    { const ls = window.wkDrills?.list?.() || [];
+      document.querySelectorAll('.op-note.op-theme a.op-chip[data-vid][data-end]').forEach(c => {
+        const v = c.dataset.vid, a = Number(c.dataset.sec), b = Number(c.dataset.end), k = String(c.dataset.key || '').split('|');
+        const hit = (x, y) => ls.some(d => d && d.vid === v && ((Math.abs(Number(d.srcA) - x) < 0.05 && Math.abs(Number(d.srcB) - y) < 0.05) || (Math.abs(d.a - x) < 0.5 && Math.abs(d.b - y) < 0.5)));
+        c.classList.toggle('op-looped', hit(a, b) || (k.length === 3 && hit(Number(k[1]), Number(k[2]))));
+      }); }
     let st = document.getElementById('vp-oploop-style');
     if (!cur || !cur.el.isConnected) { if (st) st.textContent = ''; return; }
     const ls = (window.wkDrills?.list?.() || []).filter(d => d && d.vid === cur.id);

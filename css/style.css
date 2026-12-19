@@ -1990,6 +1990,11 @@ html.wk-ai-line .vpanel{top:var(--wk-ai-line);}
 .op-note.op-theme a.op-chip span{font-weight:400;color:var(--text)}
 .op-note.op-theme a.op-chip:hover{background:var(--blue-soft)}
 .op-note.op-theme .op-ngl a.op-chip{min-height:26px;padding:1px 10px}
+/* テーマの解説ノートのループのリンクの ⋯ と LOOP の印（v53.336・メモの解説ノートと同じ見た目） */
+.op-note.op-theme a.op-chip[data-end]{padding-right:4px}
+.op-note.op-theme a.op-chip[data-end]::after{content:'⋯';flex:none;align-self:stretch;display:flex;align-items:center;margin-left:2px;padding:0 7px 0 8px;border-left:1px solid var(--border);color:var(--text2);font-weight:400;cursor:pointer;user-select:none}
+.op-note.op-theme a.op-chip.op-looped{border-color:#2e9d5a}
+.op-note.op-theme a.op-chip.op-looped::before{content:'LOOP';border:0;background:#2e9d5a;color:#fff;font-size:9px;font-weight:800;letter-spacing:.04em;line-height:1;padding:3px 5px;border-radius:4px}
 .op-note.op-theme .op-who b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border-radius:50%;background:var(--blue);color:var(--surface);font-size:.8em;margin-right:4px}
 .op-note.op-theme a.op-trk{color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* 開閉の ▾（js/vp-memo-sum-ui.js の opFold。要約の見出しの ▾ と同じ見た目） */

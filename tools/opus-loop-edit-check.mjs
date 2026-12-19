@@ -9,9 +9,10 @@
 //   ⑤ 直したリンクは、開いたときのまとめ直し（_opusMergeLoops）で区間を書き換えない
 //   ⑥ ループに追加: 同じカード（ループを作る）→ ループが1件・元のリンクの区間を srcA/srcB に残す・メモは変わらない
 //   ⑦ 追加したリンクにだけ「LOOP」の印（<style> で付ける・メモの中身には何も入らない）
+//   ⑧ Notes のテーマの解説ノートも同じ（v53.336）: 直した区間はそのブロックの loopEd にだけ入る・元に戻す・ループに追加・印
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
-setTimeout(() => { console.log('⏱ 60秒で打ち切り'); process.exit(3); }, 60000).unref?.();
+setTimeout(() => { console.log('⏱ 90秒で打ち切り'); process.exit(3); }, 90000).unref?.();
 const { execSync } = await import('child_process');
 let chromium;
 for (const c of ['playwright', path.join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'playwright', 'index.mjs')]) {
@@ -125,6 +126,46 @@ await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(300);
   ck('⑦ 追加したリンクにだけ LOOP の印', r[0] !== '"LOOP"' && r[1] === '"LOOP"', r);
   ck('⑦ 印はメモの中身に入らない', !/LOOP/.test(await memo())); }
 // ⑦b 区間を直してからでも、元のリンクから作ったループなら印が残る（srcA/srcB）
+// ⑧ Notes のテーマの解説ノート（v53.336）: 同じ ⋯・同じカード。直した区間はそのブロックの loopEd にだけ入る
+await pg.evaluate(() => window.closeVPanel?.());
+const NID = await pg.evaluate(id => {
+  const n = window._notesCreateNote({ name: 'テーマのノート', blocks: [{ type: 'text', content: 'そのまま' }, { type: 'opus', fid: 'F9', theme: 'テーマ', tracks: [{ n: 1, vid: id, title: 'テスト動画', dur: 300 }],
+    note: { title: '題', sections: [{ name: 'パート', body: '本文。', clips: [['1', '0:10', '0:25', '膝を入れる'], ['1', '2:00', '2:20', '後ろへ返す']] }] } }] });
+  window.switchTab?.('notes'); window._notesOpenNote(n.id || n); return n.id || n;
+}, ID);
+await pg.waitForSelector('#notesContent .op-theme a.op-chip[data-end]', { timeout: 8000 });
+const blk = () => pg.evaluate(nid => { const n = window._notesGetRoot().find(x => x.id === nid); return JSON.stringify(n.blocks); }, NID);
+const blk0 = await blk(), memoN0 = await memo();
+const tChip = i => pg.evaluate(i => { const c = document.querySelectorAll('#notesContent .op-theme a.op-chip[data-end]')[i]; c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, t: c.textContent }; }, i);
+{ const c = await tChip(0); await pg.mouse.click(c.r - 10, c.y + c.h / 2); await pg.waitForTimeout(200);
+  const m = await pg.evaluate(() => [...document.querySelectorAll('#memo-act-pop button')].map(b => b.dataset.a));
+  ck('⑧ ノートのリンクの右の ⋯ で同じメニュー', JSON.stringify(m) === '["edit","add"]', m); }
+await pg.click('#memo-act-pop button[data-a="edit"]');
+await pg.waitForFunction(id => window.openVPanelId === id && document.querySelector('#vp-drill-slot .dr-card'), ID, { timeout: 10000 });
+{ const c = await pg.evaluate(() => ({ hd: document.querySelector('#vp-drill-slot .dr-card-hd')?.textContent || '', nm: document.getElementById('vp-drill-name')?.value, a: document.getElementById('vp-drill-a')?.textContent, b: document.getElementById('vp-drill-b')?.textContent }));
+  ck('⑧ 動画パネルを開いて同じカード（解説のループを直す・今の区間と名前）', /解説のループを直す/.test(c.hd) && c.nm === '膝を入れる' && c.a === '0:10' && c.b === '0:25', c); }
+await pg.evaluate(() => window.wkDrillNudge('b', 3));
+await pg.fill('#vp-drill-name', '膝を深く');
+await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(250);
+{ const b1 = JSON.parse(await blk()), o = b1[1].loopEd || {};
+  const want = JSON.parse(blk0); want[1].loopEd = o;
+  ck('⑧ 書くのはそのブロックの loopEd の1件だけ（区間・名前）・ほかのブロック・本文はそのまま', JSON.stringify(b1) === JSON.stringify(want) && Object.keys(o).length === 1 && o[ID + '|10|25'] && o[ID + '|10|25'].a === 10 && o[ID + '|10|25'].b === 28 && o[ID + '|10|25'].t === '膝を深く', o);
+  ck('⑧ メモ・ループは変わらない', (await memo()) === memoN0 && (await pg.evaluate(() => window.wkDrills.list().length)) === 1); }
+{ const still = await pg.evaluate(async () => { window.closeVPanel?.(); await new Promise(r => setTimeout(r, 400)); const el = document.querySelector('#notesContent .op-theme'); return !!(el && el.offsetParent); });
+  ck('⑧ 動画パネルを閉じるとノートがそのまま見える', still); }
+{ const c = await tChip(0); ck('⑧ ノートのリンクは直した区間と名前で出る', /0:10–0:28/.test(c.t) && /膝を深く/.test(c.t), c.t); }
+await pg.evaluate(() => window.__undo && window.__undo()); await pg.waitForTimeout(200);
+ck('⑧ 元に戻すでブロックが直す前と1文字も同じ', (await blk()) === blk0);
+{ const c = await tChip(1); await pg.mouse.click(c.r - 10, c.y + c.h / 2); await pg.waitForTimeout(200); }
+await pg.click('#memo-act-pop button[data-a="add"]');
+await pg.waitForFunction(id => window.openVPanelId === id && document.querySelector('#vp-drill-slot .dr-card'), ID, { timeout: 10000 });
+await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(300);
+{ const ds = await pg.evaluate(() => window.wkDrills.list().map(d => [d.a, d.b, d.srcA, d.srcB, d.title]));
+  ck('⑧ ループに追加: 1件増え、元のリンクの区間が残る・ノートは変わらない', ds.length === 2 && ds.some(d => d[0] === 120 && d[1] === 140 && d[2] === 120 && d[3] === 140 && /^後ろへ返す/.test(d[4])) && (await blk()) === blk0, ds); }
+{ const still = await pg.evaluate(async () => { window.closeVPanel?.(); await new Promise(r => setTimeout(r, 400)); const el = document.querySelector('#notesContent .op-theme'); return !!(el && el.offsetParent); });
+  ck('⑧ 動画パネルを閉じるとノートがそのまま見える', still); }
+{ const r = await pg.evaluate(() => [...document.querySelectorAll('#notesContent .op-theme a.op-chip[data-end]')].map(c => getComputedStyle(c, '::before').content));
+  ck('⑧ 追加したリンクにだけ LOOP の印', r[0] !== '"LOOP"' && r[1] === '"LOOP"', r); }
 if (process.env.SHOT) { const dir = process.env.SHOT; fs.mkdirSync(dir, { recursive: true });
   const c = await chipBox(0); await pg.screenshot({ path: path.join(dir, 'oploop-chips.png'), clip: { x: Math.max(0, c.x - 40), y: Math.max(0, c.y - 80), width: 520, height: 160 } });
   await openMenu(1); await pg.screenshot({ path: path.join(dir, 'oploop-menu.png') }); }
