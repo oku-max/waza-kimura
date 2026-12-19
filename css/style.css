@@ -610,7 +610,7 @@ body.bulk-mode .card-pv-pair{display:none;}
   display:flex;
   flex-direction:column;
   position:fixed;
-  top:var(--topbar-h, 72px);
+  top:calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));
   left:var(--sbw, 0px);
   right:0;
   bottom:0;
@@ -619,7 +619,7 @@ body.bulk-mode .card-pv-pair{display:none;}
   z-index:15;
 }
 @media(max-width:767px){
-  #organizeTab.active{ left:0; top:var(--topbar-h, 56px); }
+  #organizeTab.active{ left:0; top:calc(var(--topbar-h,56px) + var(--wk-ai-line,0px)); }
 }
 #organizeTab { overflow-x:hidden; }
 /* Mobile */
@@ -732,8 +732,8 @@ body.bulk-mode .card-pv-pair{display:none;}
     min-width:220px;
     flex-shrink:0;
     position:sticky;
-    top:var(--topbar-h, 72px);
-    height:calc(var(--zvh-100,100vh) - var(--topbar-h,72px));
+    top:calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));
+    height:calc(var(--zvh-100,100vh) - var(--topbar-h,72px) - var(--wk-ai-line,0px));
     overflow-y:hidden;
     background:var(--surface);
     border-right:1px solid var(--border);
@@ -1372,7 +1372,7 @@ body.dark .ts-link:hover{background:#27323f;}
   background: var(--surface2);
   border-top: 2px solid var(--border);
   position: sticky;
-  top: var(--topbar-h, 56px);
+  top: calc(var(--topbar-h,56px) + var(--wk-ai-line,0px));
   z-index: 20;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -1455,7 +1455,7 @@ body.dark .ts-link:hover{background:#27323f;}
 /* PC: topbarを表示（モバイルと共通） */
 @media(min-width:1200px) {
   .app-shell { margin-top: 0; }
-  .filter-sidebar { top: var(--topbar-h, 72px) !important; height:calc(var(--zvh-100,100vh) - var(--topbar-h,72px)) !important; }
+  .filter-sidebar { top: calc(var(--topbar-h,72px) + var(--wk-ai-line,0px)) !important; height:calc(var(--zvh-100,100vh) - var(--topbar-h,72px) - var(--wk-ai-line,0px)) !important; }
 }
 
 @media(min-width:1200px) {

@@ -543,7 +543,7 @@
   display: flex;
   flex-direction: column;
   position: fixed;
-  top: var(--topbar-h, 72px);
+  top: calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));
   left: 0;
   right: 0;
   bottom: 0;
@@ -738,7 +738,7 @@
   display: flex; align-items: center; gap: 8px;
   background: var(--surface);
   position: fixed;
-  top: var(--topbar-h, 72px);
+  top: calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));
   left: 0;
   right: 0;
   z-index: 101;
@@ -1224,8 +1224,8 @@
 
 /* ── responsive ── */
 @media (max-width: 767px) {
-  #notesTab.active { left: 0; top: var(--topbar-h, 56px); }
-  .notes-topbar { left: 0; top: var(--topbar-h, 56px); }
+  #notesTab.active { left: 0; top: calc(var(--topbar-h,56px) + var(--wk-ai-line,0px)); }
+  .notes-topbar { left: 0; top: calc(var(--topbar-h,56px) + var(--wk-ai-line,0px)); }
   .notes-content { padding: 52px 16px 16px }
   .n-page-title { font-size: 20px }
 }

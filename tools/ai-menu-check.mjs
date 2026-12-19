@@ -450,6 +450,28 @@ for (const [w, h] of [[1300, 900], [390, 700]]) {
   const off = await pg.evaluate(() => ({ dock: !!document.getElementById('vp-ai-dock'), cls: document.documentElement.classList.contains('wk-ai-line'), pad: getComputedStyle(document.body).paddingTop }));
   ck(`⑨ ${w}×${h}: 終わって消えたら、ページは元の位置に戻る`, !off.dock && !off.cls && off.pad === '0px', off);
 }
+// ⑨c 1行が出ている間も、各タブの画面は上のバーの下の端から始まる（v53.339・オーナーのスマホ「見切れてる上が」。
+// ページの上のバーは1行ぶん下がるのに、固定で置いた各タブの画面（top: --topbar-h）は下がらず、上の段がバーの裏に入っていた）
+for (const [w, h] of [[1300, 900], [390, 700]]) {
+  await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(200);
+  for (const on of [true, false]) {
+    if (on) await pg.evaluate(() => window.wkAiJobs.set('opusph', { phase: 'run', head: '解説ノート（Opus）の写真を選んでいます', label: '1/5', start: Date.now() }));
+    else await pg.evaluate(() => window.wkAiJobs.clear('opusph'));
+    const res = {};
+    for (const t of ['home', 'notes', 'drills', 'search']) {
+      await pg.evaluate(t => { window.closeVPanel?.(); window.switchTab?.(t); }, t); await pg.waitForTimeout(250);
+      res[t] = await pg.evaluate(() => {
+        const tb = [...document.querySelectorAll('.topbar')].find(e => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+        const p = document.querySelector('.tab-panel.active');
+        if (!tb || !p) return { none: true };
+        return { bar: Math.round(tb.getBoundingClientRect().bottom), top: Math.round(p.getBoundingClientRect().top), id: p.id, pos: getComputedStyle(p).position };
+      });
+    }
+    ck(`⑨c ${w}×${h} 1行${on ? 'あり' : 'なし'}: ライブラリ・Notes・Picks・Search の画面が上のバーの裏に入らない`,
+      Object.values(res).every(x => x.none || x.pos !== 'fixed' || x.top >= x.bar - 1), res);
+  }
+}
+await pg.evaluate(() => window.switchTab?.('home'));
 await pg.setViewportSize({ width: 1300, height: 900 });
 await pg.evaluate(id => window.openVPanel(id), ID); await pg.waitForSelector('#vp-more-btn'); await pg.waitForTimeout(300);
 ck('JSエラーなし', errs.length === 0, errs);

@@ -52,8 +52,8 @@ body.dark .dr-tap-end{color:#111}
 body.dark .dr-save{color:#111}
 
 /* ── Drill タブ（v52.991: ライブラリと同じ部品。配置は #homeTab と同じ固定の全画面・中でスクロール） ── */
-#drillsTab.active{display:flex;flex-direction:row;position:fixed;top:var(--topbar-h,72px);left:0;right:0;bottom:0;overflow:hidden;background:var(--surface);z-index:15}
-@media(max-width:767px){#drillsTab.active{top:var(--topbar-h,56px);bottom:calc(56px + env(safe-area-inset-bottom))}}
+#drillsTab.active{display:flex;flex-direction:row;position:fixed;top:calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));left:0;right:0;bottom:0;overflow:hidden;background:var(--surface);z-index:15}
+@media(max-width:767px){#drillsTab.active{top:calc(var(--topbar-h,56px) + var(--wk-ai-line,0px));bottom:calc(56px + env(safe-area-inset-bottom))}}
 #drlSbOverlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:99}
 #drlSbOverlay.vis{display:block}
 #drillsTab .results-header{flex-shrink:0;position:sticky;top:0;padding:7px 12px}

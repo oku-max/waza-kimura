@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.338</title>
+<title>WAZA KIMURA v53.339</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -1050,7 +1050,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
   display: flex;
   flex-direction: row;
   position: fixed;
-  top: var(--topbar-h, 72px);
+  top: calc(var(--topbar-h,72px) + var(--wk-ai-line,0px));
   left: 0;
   right: 0;
   bottom: 0;
@@ -1059,7 +1059,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
   z-index: 15;
 }
 @media(max-width:767px) {
-  #homeTab.active { top: var(--topbar-h, 56px); }
+  #homeTab.active { top: calc(var(--topbar-h,56px) + var(--wk-ai-line,0px)); }
 }
 .lib-view-bar {
   flex-shrink: 0;
@@ -3844,8 +3844,8 @@ function adjustTopbarOffset() {
     // app-shellのmarginTopは不要（topbarはstickyで通常フロー内）
     document.documentElement.style.setProperty('--topbar-h', h + 'px');
     if (sidebar) {
-      sidebar.style.top = h + 'px';
-      sidebar.style.height = 'calc(var(--zvh-100,100vh) - ' + h + 'px)';
+      sidebar.style.top = 'calc(' + h + 'px + var(--wk-ai-line,0px))';
+      sidebar.style.height = 'calc(var(--zvh-100,100vh) - ' + h + 'px - var(--wk-ai-line,0px))';
     }
   } catch(e) { console.error('adjustTopbarOffset error:', e); }
 }

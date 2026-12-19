@@ -13,7 +13,7 @@
 /* ── sticky ラッパー（検索バー・履歴・件数/並び替えをまとめて固定） ── */
 .yt-sr-sticky-wrap {
   position: sticky;
-  top: var(--topbar-h, 56px);
+  top: calc(var(--topbar-h,56px) + var(--wk-ai-line,0px));
   z-index: 79;
   flex-shrink: 0;
 }
