@@ -194,6 +194,12 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
+    '上の操作の段（縦向き）':'Top controls (portrait)', '常時表示':'Always show', '自動で隠す':'Auto hide', '手動で畳む':'Fold manually', 'スクロール':'On scroll',
+    'いつも出しておきます（今までと同じ）。':'Always shown (same as before).',
+    '再生中に3秒さわらないと隠します。動画を押すと出し入れ、一時停止すると出ます。':'Hidden after 3 seconds without touching while playing. Tap the video to show/hide; shown when paused.',
+    '「︿ 畳む」で細い帯にします。帯を押すと一時的に開き、操作の後かスクロールでまた畳みます。':'"︿ Fold" turns it into a thin bar. Tap the bar to open it for a moment; it folds again after you use it or scroll.',
+    'メモなどを下へスクロールすると隠れて細い帯が残り、上へ戻すか帯を押すと出ます。':'Scrolling down the memo etc. hides it and leaves a thin bar; scroll back up or tap the bar to show it.',
+    '︿ 畳む':'︿ Fold', '📌 開いたまま':'📌 Keep open', '操作 ▾':'Controls ▾',
     '🧩 テーマで解説ノート（複数トラック）':'🧩 Theme study note (multiple tracks)', 'テーマで解説ノート':'Theme study note', '自動ブックマーク・解説ノート（Opus）・テーマで解説ノート':'Auto bookmarks / Study notes (Opus) / Theme study note',
     '選んだ動画の字幕・ブックマーク・仕切りを、テーマで解説ノートのページへまとめて送ります。ページでテーマを書き、トラックごとに範囲を選ぶと、全部をまたいだ1つのノートができます。':'Sends the subtitles, bookmarks and dividers of the selected videos to the Theme study note page. Write a theme there and choose ranges per track to make one note across all of them.',
     'Drive の動画は、1本ごとに講師の上下を映像から調べます（少額）。できたノートは Notes に新しいノートとして入ります（今あるノート・メモには触りません）。':'For Drive videos, the instructor\'s top/bottom position is read from the video (small cost). The finished note is added to Notes as a new note (existing notes and memos are not touched).',
