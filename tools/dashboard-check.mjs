@@ -81,7 +81,7 @@ await pg.evaluate(() => window.switchTab('dashboard')); await wait(300);
 const d1 = await pg.evaluate(() => ({ tab: getComputedStyle(document.getElementById('tnav-dashboard')).display !== 'none', act: document.getElementById('dashboardTab').classList.contains('active'),
   parts: [...document.querySelectorAll('#dbg .db-w h2')].map(h => h.textContent), lib: getComputedStyle(document.getElementById('homeTab')).display }));
 ck('① オーナーはタブが出て、押すと Dashboard（ほかのタブは隠れる）', d1.tab && d1.act && d1.lib === 'none', d1);
-ck('① 最初のパーツ: 今日の動画・つぶやきのまとめ・途中で止めた・よく見てる・つぶやき・ジャンル・最近見た', d1.parts.join('|') === '今日の動画|つぶやきのまとめ（AI）|途中で止めた動画|よく見てる動画|最近のつぶやき|よく見てるジャンル|最近見た動画', d1.parts);
+ck('① 最初から全部のパーツ（16個）が出る（v53.331）', d1.parts.length === 16 && d1.parts[0] === '今日の動画' && d1.parts[15] === 'つぶやきから関連動画', d1.parts);
 const top = await pg.evaluate(() => [...document.querySelectorAll('.db-w[data-k="top"] .db-t')].map(x => x.textContent));
 ck('① よく見てる（これまで）は回数順・アーカイブは出さない', top.join('|') === '教則A|教則B', top);
 const tv = await pg.evaluate(() => document.querySelector('.db-w[data-k="today"] .db-big')?.textContent);
@@ -91,11 +91,11 @@ ck('① 今日の動画は開き直しても同じ・アーカイブは選ばな
 console.log('── ② 並べ替え・大きさ・隠す・足す ──');
 await pg.evaluate(() => { window.__push.length = 0; }); await pg.click('#db-ed');
 await pg.click('.db-w[data-k="recent"] [data-act="size"][data-v="L"]');
-ck('② 大きさを変えると layout の欄だけを送る', await pg.evaluate(() => window.__push.length === 1 && window.__push[0][0] === 'layout' && window.__push[0][1].list.find(x => x[0] === 'recent')[1] === 'L'));
+ck('② 大きさを変えると layout の欄だけを送る', await pg.evaluate(() => window.__push.length === 1 && window.__push[0][0] === 'layout' && window.__push[0][1].list.find(x => x[0] === 'recent')[1] === 'L'), await pg.evaluate(() => JSON.stringify(window.__push).slice(0, 400)));
 await pg.click('.db-w[data-k="genre"] [data-act="hide"]');
 ck('② ✕ で隠れる', await pg.evaluate(() => !document.querySelector('.db-w[data-k="genre"]')));
-await pg.click('#db-add'); await pg.click('[data-add="stats"]'); await pg.click('#db-dwx');
-ck('② 「＋ パーツ」から足すと最後に出る', await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].pop().dataset.k === 'stats'));
+await pg.click('#db-add'); await pg.click('[data-add="genre"]'); await pg.click('#db-dwx');
+ck('② 「＋ パーツ」から足すと最後に出る', await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].pop().dataset.k === 'genre'));
 const g1 = await pg.locator('.db-w[data-k="murmur"] .db-grip').boundingBox(), g2 = await pg.locator('.db-w[data-k="today"]').boundingBox();
 await pg.mouse.move(g1.x + 5, g1.y + 5); await pg.mouse.down(); await pg.mouse.move(g2.x + 30, g2.y + 20, { steps: 12 }); await pg.mouse.up(); await wait(100);
 const ord = await pg.evaluate(() => [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k));
@@ -165,16 +165,29 @@ ck('⑤ 記録は increment で足すだけ・オーナーだけ', /_playLogAdd 
 
 console.log('── ⑥ クラウドとの受け渡し ──');
 const r6 = await pg.evaluate(() => { const L0 = window.wkDash.raw().layout;
-  const pushA = window.wkDash.applyRemote({ layout: { list: [['today', 'S']], at: L0.at + 1000 }, sums: {}, cards: {} }, 'u1', true);
+  const pushA = window.wkDash.applyRemote({ layout: { list: [['today', 'S']], at: L0.at + 1000, all: 1 }, sums: {}, cards: {} }, 'u1', true);
   const L1 = window.wkDash.raw().layout;
   const pushB = window.wkDash.applyRemote({ layout: { list: [['recent', 'S']], at: 1 } }, 'u1', true);
-  const pushC = window.wkDash.applyRemote({ layout: { list: [['notes', 'M']], at: 5 } }, 'u9', true);
+  const pushC = window.wkDash.applyRemote({ layout: { list: [['notes', 'M']], at: 5, all: 1 } }, 'u9', true);
   return { L1: L1.list, a: pushA.map(x => x[0].join('.')), b: pushB.map(x => x[0].join('.')), c: pushC.length, Lc: window.wkDash.raw().layout.list }; });
 ck('⑥ クラウドの方が新しければ採る', JSON.stringify(r6.L1) === '[["today","S"]]', r6);
 ck('⑥ 手元の方が新しい欄だけ送り返す', r6.b.includes('layout') && !r6.a.includes('layout'), r6);
 ck('⑥ ほかのアカウントの控えは使わない・送らない', r6.c === 0 && JSON.stringify(r6.Lc) === '[["notes","M"]]', r6);
 ck('⑥ 動画のデータは1文字も変えない', before === await pg.evaluate(() => JSON.stringify(window.videos)));
 
+console.log('── ⑧ 自由なパーツは並びに無くても出る・前の並びには足りないパーツを1回だけ足す（v53.331）──');
+await pg.evaluate(() => { window.__push.length = 0; window.wkDash.applyRemote({ layout: { list: [['today', 'L'], ['recent', 'S']], at: 10 }, cards: { k1: { id: 'k1', title: 'ほかの端末で作った', items: [], at: 20 }, k2: { id: 'k2', title: '隠したもの', items: [], hidden: true, at: 20 } } }, 'u1', false); window.renderDashboard(); });
+await pg.waitForTimeout(200);
+const r8 = await pg.evaluate(() => ({ ks: [...document.querySelectorAll('#dbg .db-w')].map(w => w.dataset.k), push: window.__push.map(x => x[0]), lay: window.wkDash.raw().layout }));
+ck('⑧ ほかの端末で作った自由なパーツは、この端末の並びに入っていなくても出る', r8.ks.includes('free:k1'), r8.ks);
+ck('⑧ 隠した印のある自由なパーツは出さない', !r8.ks.includes('free:k2'), r8.ks);
+ck('⑧ 印の無い前の並びには、足りない用意したパーツを最後に足して1回だけ送る（今の並びの順・大きさはそのまま）', r8.lay.all === 1 && r8.lay.list[0][0] === 'today' && r8.lay.list[1][0] === 'recent' && r8.lay.list.length === 16 && r8.push.filter(x => x === 'layout').length === 1, JSON.stringify(r8));
+await pg.evaluate(() => { window.__push.length = 0; window.renderDashboard(); }); await pg.waitForTimeout(150);
+ck('⑧ 2回目からは足さない・送らない', await pg.evaluate(() => window.__push.length === 0));
+await pg.click('#db-ed'); await pg.click('.db-w[data-k="free:k1"] [data-act="hide"]'); await pg.waitForTimeout(100);
+ck('⑧ ✕ で隠すと、そのパーツに隠した印が付いて送られる（ほかの端末でも出ない）', await pg.evaluate(() => window.wkDash.raw().cards.k1.hidden === true && window.__push.some(x => x[0] === 'cards.k1') && !document.querySelector('.db-w[data-k="free:k1"]')));
+await pg.click('#db-add'); await pg.click('[data-add="free:k1"]'); await pg.click('#db-dwx'); await pg.click('#db-ed');
+ck('⑧ 「出す」で印が外れてまた出る', await pg.evaluate(() => !window.wkDash.raw().cards.k1.hidden && !!document.querySelector('.db-w[data-k="free:k1"]')));
 console.log('── ⑦ スマホ ──');
 await pg.evaluate(() => window.wkDash.applyRemote({ layout: { list: [['today', 'L'], ['aisum', 'L'], ['top', 'M'], ['murmur', 'M'], ['cal', 'S'], ['counter', 'S']], at: Date.now() + 9e6 } }, 'u1', false));
 await pg.setViewportSize({ width: 390, height: 844 }); await pg.evaluate(() => window.renderDashboard()); await wait(300);

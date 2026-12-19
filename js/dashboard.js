@@ -71,10 +71,27 @@
   }
 
   // ── 並び ──
-  const DEF = [['today', 'L'], ['aisum', 'L'], ['resume', 'M'], ['top', 'M'], ['murmur', 'M'], ['genre', 'S'], ['recent', 'S']];
-  const layout = () => (okLayout(S.layout) ? S.layout.list : DEF).filter(([k]) => W[k] || (k.startsWith('free:') && card(k.slice(5))));
+  // v53.331: 最初から全部のパーツを出す（オーナー「全部のパーツを出して」）。前の版で並びを保存していた人には、
+  // クラウドを読み終えた後に1回だけ足りないパーツを最後に足す（印 all・足すだけ・並び・大きさ・隠したものの判断は前のまま）
+  const DEF = [['today', 'L'], ['aisum', 'L'], ['resume', 'M'], ['top', 'M'], ['murmur', 'M'], ['genre', 'S'], ['recent', 'S'],
+    ['todo', 'S'], ['picks', 'M'], ['counter', 'S'], ['stats', 'M'], ['cal', 'L'], ['buried', 'S'], ['added', 'S'], ['notes', 'S'], ['suggest', 'M']];
+  // 自由なパーツは、隠した印（c.hidden）が無ければ出す。並びに入っていなければ最後に足す（v53.331）。
+  // 前は並び（layout・端末どうしで新しい方を採る1つの値）に入っているときだけ出したので、ほかの端末の並びが新しいと、
+  // 作ったパーツが届いていても出なかった
+  const layout = () => {
+    const base = (okLayout(S.layout) ? S.layout.list : DEF).filter(([k]) => W[k] || (k.startsWith('free:') && card(k.slice(5)) && !card(k.slice(5)).hidden));
+    const has = new Set(base.map(x => x[0]));
+    const extra = Object.values(S.cards).filter(c => c && !c.del && !c.hidden && !has.has('free:' + c.id)).sort((a, b) => (a.made || 0) - (b.made || 0)).map(c => ['free:' + c.id, 'M']);
+    return [...base, ...extra];
+  };
   function setLayout(list) {
-    S.layout = { list: list.map(x => [x[0], x[1]]), at: now() }; saveLocal(); push(['layout'], S.layout);
+    S.layout = { list: list.map(x => [x[0], x[1]]), at: now(), ...(!okLayout(S.layout) || S.layout.all ? { all: 1 } : {}) }; saveLocal(); push(['layout'], S.layout);   // 既定（全部）から変えたときも印を付ける
+  }
+  function fillAllOnce() {
+    if (!owner() || !window._dashCloudReady?.() || !okLayout(S.layout) || S.layout.all) return;
+    const has = new Set(S.layout.list.map(x => x[0]));
+    const add = DEF.filter(([k]) => !has.has(k));
+    S.layout = { list: [...S.layout.list.map(x => [x[0], x[1]]), ...add], at: now(), all: 1 }; saveLocal(); push(['layout'], S.layout);
   }
   const freq = () => (okConf(S.conf) ? S.conf.freq : 'month');
   function setFreq(f) { S.conf = { freq: f, at: now() }; saveLocal(); push(['conf'], S.conf); }
@@ -338,6 +355,7 @@
   const draw = render;
   function drawBody() {
     const g = $('dbg'); if (!g) return;
+    fillAllOnce();
     const ae = document.activeElement, keep = ae && g.contains(ae) && ae.matches('input,textarea') ? { k: ae.closest('.db-w')?.dataset.k, i: ae.dataset.i, act: ae.dataset.act, s: ae.selectionStart, e: ae.selectionEnd } : null;
     g.innerHTML = layout().map(([k, sz], i) => {
       const free = k.startsWith('free:'), c = free ? card(k.slice(5)) : null;
@@ -353,7 +371,7 @@
   }
   function drawDrawer() {
     const on = new Set(layout().map(x => x[0]));
-    const hiddenFree = Object.values(S.cards).filter(c => c && !c.del && !on.has('free:' + c.id));
+    const hiddenFree = Object.values(S.cards).filter(c => c && !c.del && (c.hidden || !on.has('free:' + c.id)));
     $('db-dl').innerHTML = `<div class="db-legend">${Object.entries(KIND).map(([k, n]) => `<span class="db-tag ${k}">${n}</span>`).join('')}</div>`
       + `<div class="db-dsec">自由なパーツ（中身を自分で作る・いくつでも）</div>`
       + FREE_PRESETS.map(p => `<div class="db-pi"><div class="db-ic">✎</div><div class="db-tx"><div class="db-t">${p.n}</div><div class="db-s">${p.ds}</div></div><button class="db-btn p" data-new="${p.k}">作る</button></div>`).join('')
@@ -363,8 +381,9 @@
   }
   function onDrawer(e) {
     const a = e.target.closest('[data-add]'), n = e.target.closest('[data-new]'), dl = e.target.closest('[data-cdel]');
-    if (a) { const k = a.dataset.add; setLayout([...layout(), [k, k.startsWith('free:') ? 'M' : W[k].sz]]); drawBody(); drawDrawer(); }
-    else if (n) { const p = FREE_PRESETS.find(x => x.k === n.dataset.new); const c = { id: uid36(), title: p.title || '', items: p.items.map(x => ({ id: uid36(), ...x })) };
+    if (a) { const k = a.dataset.add; if (k.startsWith('free:')) { const c = card(k.slice(5)); if (c && c.hidden) { delete c.hidden; putCard(c, true); } }
+      setLayout([...layout().filter(x => x[0] !== k), [k, k.startsWith('free:') ? 'M' : W[k].sz]]); drawBody(); drawDrawer(); }
+    else if (n) { const p = FREE_PRESETS.find(x => x.k === n.dataset.new); const c = { id: uid36(), made: now(), title: p.title || '', items: p.items.map(x => ({ id: uid36(), ...x })) };
       putCard(c, true); setLayout([...layout(), ['free:' + c.id, 'M']]); $('db-dw').hidden = true; drawBody();
       setTimeout(() => { const el = document.querySelector(`.db-w[data-k="free:${c.id}"]`); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector(c.title ? '.db-in' : '.db-title')?.focus(); }, 50); }
     else if (dl) { const c = S.cards[dl.dataset.cdel]; if (!c || !window.confirm(`「${c.title || '題名なし'}」を削除しますか？ 書いた中身も消えます。`)) return;
@@ -379,7 +398,7 @@
       if (t.dataset.pick) { window.wkDrillOpen?.(t.dataset.pick); return; }
       if (t.dataset.note) { window._notesOpenNote?.(t.dataset.note); return; }
       if (act === 'size') { L[i][1] = t.dataset.v; setLayout(L); drawBody(); }
-      else if (act === 'hide') { L.splice(i, 1); setLayout(L); drawBody(); }
+      else if (act === 'hide') { if (k.startsWith('free:')) { const c = card(k.slice(5)); if (c) { c.hidden = true; putCard(c, true); } } L.splice(i, 1); setLayout(L); drawBody(); }
       else if (act === 'reroll') { const d = dayKey(); P.today = { day: d, off: (P.today && P.today.day === d ? Number(P.today.off) || 0 : 0) + 1 }; saveP(); drawBody(); }
       else if (act === 'per') { P.topPer = t.dataset.v; saveP(); drawBody(); }
       else if (act === 'make') makeSum(periodOf('manual'), 'manual');
