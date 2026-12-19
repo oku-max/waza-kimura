@@ -156,15 +156,15 @@ ck('③ 返事の JSON の閉じかっこが欠けていても、かっこの対
 const bad = await runPage({ packText: req.clip, resp: 'すみません、作れませんでした。' });
 ck('③ 読めない返事は保存しない（ドライブに書かない）・画面に「読めませんでした」', bad.calls.length === 1 && bad.made.length === 0 && /読めませんでした/.test(bad.out), { made: bad.made.length, out: bad.out.slice(0, 120) });
 // ⑪ 範囲の窓（前と同じ: 仕切り／ブックマーク／時刻を指定／動画全体）。範囲ごとに1回・文はファイルと1文字も違わない（範囲の字幕・範囲に重なる講師の上下だけ差し込む）
-const packR = Object.assign({}, packV, { bookmarks: [{ t: 0, label: '始まり', note: '', star: 0 }, { t: 5, label: '深く入れる', note: '', star: 0 }, { t: 70, label: '最後', note: '', star: 0 }], dur: 232 });
+const packR = Object.assign({}, packV, { bookmarks: [{ t: 0, label: '始まり', note: '', star: 0 }, { t: 5, label: '深く入れる', note: '', star: 0 }, { t: 70, label: '最後', note: '', star: 0 }], dividers: [{ t: 70, label: '後半の技' }, { t: 40, label: '範囲の外' }], dur: 232 });
 const ar = await runPage({ packText: JSON.stringify(packR), resp: JSON.stringify(NOTE), act: async p => {
   await p.click('#pickSc [data-mode="bm"]'); await p.check('#pickSc input[data-k="0"]'); await p.check('#pickSc input[data-k="2"]'); } });
 const trR = (a, b) => pack.transcript.split('\n').filter(l => { const m = l.match(/^\[(\d+):(\d+)\]/); const t = +m[1] * 60 + +m[2]; return t >= a && (b == null || t < b); }).join('\n');
 const R1 = '講師: 白い道着\n相手: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）';
 const R2 = '講師: 白い道着\n相手: 青い道着\n0:00〜1:30 講師＝下（ボトム）（仰向け）\n1:30〜1:50 講師＝上（トップ）';
 const mr = ar.made.map(m => { try { return JSON.parse(m.textContent).items[0]; } catch (_) { return null; } });
-ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下・範囲のブックマークだけ',
-  ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5), '0:00 始まり') && sameAsFile(ar.calls[1].input, R2, trR(70, 232), '1:10 最後'), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
+ck('⑪ 範囲の窓がある・選んだ範囲ごとに1回（ブックマーク1番目と3番目＝2つ）・文はファイルと1文字も違わない・範囲の字幕と範囲に重なる講師の上下・範囲のブックマークと仕切り（［仕切り］の印・時刻の順）だけ',
+  ar.calls.length === 2 && sameAsFile(ar.calls[0].input, R1, trR(0, 5), '0:00 始まり') && sameAsFile(ar.calls[1].input, R2, trR(70, 232), '1:10 ［仕切り］後半の技\n1:10 最後'), { n: ar.calls.length, c0: ar.calls[0] && ar.calls[0].input.slice(P0.length, P0.length + 120) });
 ck('⑪ 結果は範囲ごとに1つ（a・b・ラベルつき）でドライブに書く', mr.length === 2 && mr[0].a === 0 && mr[0].b === 5 && mr[0].label === '始まり' && mr[1].a === 70 && mr[1].b === 232, mr.map(x => x && [x.a, x.b, x.label]));
 // ⑭ 失敗したら、経過秒数・届いていた文字数・書き始め・エラーの種類を画面に出す（表示だけ・ドライブには書かない・自動で頼み直さない）
 const fl = await runPage({ packText: req.clip, resp: '{"title":"途中', fail: 'upstream_error' });

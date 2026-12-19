@@ -299,12 +299,16 @@ function rolesText(R, rs) {
   return [R.instructor ? `講師: ${R.instructor}` : '', R.partner ? `相手: ${R.partner}` : '', ...segs.map(x => `${x.t}〜${x.e} 講師＝${POS[x.position] || x.position}${x.see ? `（${x.see}）` : ''}`)].filter(Boolean).join('\n');
 }
 // その動画の、範囲に入っているブックマーク（章の名前）（v53.337・技の名前を Opus に渡す）
-function bmsText(x) { const L = (x.P.bookmarks || []).filter(b => String(b.label || '').trim() && x.rs.some(r => inR(Number(b.t) || 0, r))).map(b => `${fmt(Number(b.t) || 0)} ${String(b.label).trim()}`); return L.length ? L.join('\n') : 'なし'; }
+function bmsText(x) {
+  const inr = b => String(b.label || '').trim() && x.rs.some(r => inR(Number(b.t) || 0, r));
+  const L = [...(x.P.dividers || []).filter(inr).map(b => ({ t: Number(b.t) || 0, s: `［仕切り］${String(b.label).trim()}`, k: 0 })), ...(x.P.bookmarks || []).filter(inr).map(b => ({ t: Number(b.t) || 0, s: String(b.label).trim(), k: 1 }))];
+  return L.length ? L.sort((a, b) => a.t - b.t || a.k - b.k).map(y => `${fmt(y.t)} ${y.s}`).join('\n') : 'なし';
+}
 function videosText(u) {
   return u.map(x => {
     const whole = x.rs.length === 1 && x.rs[0].a === 0 && x.rs[0].b == null;
     const tr = whole ? String(x.P.transcript || '') : x.rs.map(r => `（範囲 ${fmt(r.a)}〜${r.b != null ? fmt(r.b) : '最後'}${r.label ? '・' + r.label : ''}）\n` + x.cues.filter(c => inR(c.t, r)).map(c => `[${fmt(c.t)}] ${c.text}`).join('\n')).join('\n');
-    return `【動画${x.n}】${x.P.title || '（名前なし）'}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマーク：\n${bmsText(x)}\n字幕：\n${tr}`;
+    return `【動画${x.n}】${x.P.title || '（名前なし）'}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマークと仕切り：\n${bmsText(x)}\n字幕：\n${tr}`;
   }).join('\n\n');
 }
 // ── 字幕が多いときは段に分けて作る（v53.320）──
@@ -317,7 +321,7 @@ function videosText(u) {
 // ③ 本文: パートごとに、そのパートの話の中身だけを渡して書く（prompts/ainote-theme-write.txt）
 // 字幕の合計が LIMIT 以下なら今までどおり1回で頼む
 const LIMIT = 15000, POOL = 3;
-function headOf(x, more) { return `【動画${x.n}】${x.P.title || '（名前なし）'}${more ? '（続き）' : ''}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマーク：\n${bmsText(x)}\n字幕：\n`; }
+function headOf(x, more) { return `【動画${x.n}】${x.P.title || '（名前なし）'}${more ? '（続き）' : ''}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマークと仕切り：\n${bmsText(x)}\n字幕：\n`; }
 function linesOf(x) {
   const whole = x.rs.length === 1 && x.rs[0].a === 0 && x.rs[0].b == null;
   if (whole) return String(x.P.transcript || '').split('\n').filter(l => l.trim());

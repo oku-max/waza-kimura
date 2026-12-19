@@ -65,7 +65,7 @@ const A = 'AAAAAAAAAAA', B = 'BBBBBBBBBBB';
 await pg.evaluate(({ A, B }) => {
   window.videos.length = 0;
   const mk = (id, title, extra) => Object.assign({ id, ytId: id, pt: 'youtube', title, duration: 232, tb: [], cat: [], pos: [], tags: [], memo: '<div>自分のメモ</div>', bookmarks: [] }, extra || {});
-  window.videos.push(mk(A, '1本目', { bookmarks: [{ time: 0, label: '最初' }, { time: 60, label: '次' }] }), mk(B, '2本目'));
+  window.videos.push(mk(A, '1本目', { bookmarks: [{ time: 0, label: '最初' }, { time: 60, label: '次' }], bmDividers: [{ time: 60, label: '後半' }] }), mk(B, '2本目'));
   window.__me = { uid: 'u1', email: 'okujournal@gmail.com', getIdToken: async () => 'tok' };
   window._firebaseCurrentUser = () => window.__me;
   window.debounceSave = () => {}; window.wkSaveNow = async () => true;
@@ -128,8 +128,8 @@ ck('② Opus に1回だけ（Opus・high）・差し込むのは {{theme}} と {
   calls.length === 1 && calls[0].model === 'claude-opus-5-5' && calls[0].effort === 'high' && inp.startsWith(pre + 'ラッソーの崩し' + mid) && inp.endsWith(post), { n: calls.length });
 ck('② 動画は番号つき・選んだ範囲の行だけ（1本目は 1:00〜 の行だけ・2本目は全文）',
   /【動画1】1本目/.test(inp) && /【動画2】2本目/.test(inp) && !/\[0:01\] こんにちは[\s\S]*【動画2】/.test(inp) && /【動画1】[\s\S]*\[1:10\][\s\S]*【動画2】[\s\S]*\[0:01\] こんにちは/.test(inp), inp.slice(inp.indexOf('動画：')));
-ck('② 動画ごとに範囲の中のブックマーク（章の名前）を渡す・無ければ「なし」（v53.337・技の名前を Opus に渡す）',
-  /【動画1】1本目[\s\S]*ブックマーク：\n1:00 次\n字幕：/.test(inp) && !/0:00 最初/.test(inp) && /【動画2】2本目[\s\S]*ブックマーク：\nなし\n字幕：/.test(inp), inp.slice(inp.indexOf('動画：'), inp.indexOf('動画：') + 300));
+ck('② 動画ごとに範囲の中のブックマークと仕切り（章の名前）を渡す・無ければ「なし」（v53.337・技の名前を Opus に渡す）',
+  /【動画1】1本目[\s\S]*ブックマークと仕切り：\n1:00 ［仕切り］後半\n1:00 次\n字幕：/.test(inp) && !/0:00 最初/.test(inp) && /【動画2】2本目[\s\S]*ブックマークと仕切り：\nなし\n字幕：/.test(inp), inp.slice(inp.indexOf('動画：'), inp.indexOf('動画：') + 300));
 const res = made[0] ? JSON.parse(made[0].textContent) : {};
 ck('③ 結果のファイル: WAZA_解説ノートテーマ結果_・kind・テーマ・番号と vid・ノート',
   made.length === 1 && /^WAZA_解説ノートテーマ結果_\d+\.json$/.test(made[0].title) && res.kind === 'waza-ainote-theme-result' && res.theme === 'ラッソーの崩し'
