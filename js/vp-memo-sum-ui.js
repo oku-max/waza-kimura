@@ -62,6 +62,7 @@
 
   function paint() {
     if (!cur || !cur.el.isConnected) return;
+    opLoopMark();
     const kids = [...cur.el.children], hid = new Set(), sel = `#${CSS.escape(cur.el.id)} > :nth-child`;
     let css = '';
     kids.forEach((e, i) => {
@@ -274,6 +275,9 @@
     if (oh && host.contains(oh) && ev.clientX - oh.getBoundingClientRect().left < 28) return { e: oh, op: true, act: 'fold' };
     // パートの見出しの右の ⋯（Drive の動画・オーナーだけ）: この場面をサムネにする（v53.228 と同じ）
     if (oh && host.contains(oh) && oh.matches('.op-h2') && host.classList.contains('vp-memo-gd') && oh.getBoundingClientRect().right - ev.clientX < 28) return { e: oh, op: true, act: 'opshot' };
+    // 解説ノート（Opus）のループのリンクの右の ⋯（v53.334）: 区間を直す・ループに追加。リンクのほかの所は今までどおりくり返す
+    const lc = ev.target.closest?.('.op-note a.op-chip.ts-loop[data-sec][data-end]');
+    if (lc && host.contains(lc) && lc.getBoundingClientRect().right - ev.clientX < 30) return { e: lc, op: true, act: 'oploop' };
     let e = ev.target; while (e && e.parentElement !== host) e = e.parentElement;
     if (!e) return null;
     const k = kind(e), r = e.getBoundingClientRect(), x = ev.clientX;
@@ -359,12 +363,55 @@
     pop.addEventListener('click', e => { if (!e.target.closest('button[data-a="shot"]')) return; close(); window.vpOpusSetShot?.(cur.id, h); });
   }
 
+  // 解説のループのリンクの ⋯ のメニュー（v53.334・mock-opus-loop-edit.html。見た目は ⚙ のメニューと同じ .memo-fol-pop）
+  function opLoopMenu(c) {
+    document.getElementById('memo-act-pop')?.remove();
+    const id = cur.id, a = Number(c.dataset.sec), b = Number(c.dataset.end), name = (c.querySelector('span')?.textContent || '').trim();
+    const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const pop = document.createElement('div'); pop.id = 'memo-act-pop'; pop.className = 'memo-fol-pop';
+    pop.innerHTML = `<div class="mfp-q" data-user-text="1">${e(name || fmtT(a) + '–' + fmtT(b))}</div><div class="mfp-list">
+      <button data-a="edit">✎ 区間を直す<small>このリンクの開始・終了・名前を直します（メモの中のこのリンクだけ）</small></button>
+      <button data-a="add">＋ ループに追加<small>この区間を ★ Picks のループに入れます（メモは変わりません）</small></button></div>`;
+    document.body.appendChild(pop);
+    const er = c.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, k = window.wkZoomK?.() || 1;
+    const vw = window.innerWidth / k, vh = window.innerHeight / k, top = er.bottom / k + 4;
+    pop.style.left = Math.max(8, Math.min(er.right / k - w, vw - w - 8)) + 'px';
+    pop.style.top = (top + ph > vh - 8 ? Math.max(8, er.top / k - ph - 4) : top) + 'px';
+    const close = () => { pop.remove(); document.removeEventListener('pointerdown', off, true); };
+    const off = ev => { if (!ev.target.closest('#memo-act-pop')) close(); };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+    pop.addEventListener('click', ev => {
+      const bt = ev.target.closest('button[data-a]'); if (!bt) return; close();
+      if (bt.dataset.a === 'edit') window.vpOpusLoopEdit?.(id, c);
+      else window.wkDrillFromOpus?.(id, a, b, name);
+    });
+  }
+  // ループに追加したリンクに「LOOP」の印（v53.334・オーナー決定 A）。メモには何も書かず、<style> の属性の一致で付ける。
+  // 追加したループ: そのリンクから作った（srcA/srcB）か、区間が同じ（0.5秒以内）ループがこの動画にある
+  function opLoopMark() {
+    let st = document.getElementById('vp-oploop-style');
+    if (!cur || !cur.el.isConnected) { if (st) st.textContent = ''; return; }
+    const ls = (window.wkDrills?.list?.() || []).filter(d => d && d.vid === cur.id);
+    const sel = `#${CSS.escape(cur.el.id)} .op-note a.op-chip.ts-loop`, seen = new Set(), out = [];
+    cur.el.querySelectorAll('.op-note a.op-chip.ts-loop[data-sec][data-end]').forEach(c => {
+      const sa = c.getAttribute('data-sec'), sb = c.getAttribute('data-end'), a = Number(sa), b = Number(sb), key = sa + '|' + sb;
+      if (seen.has(key)) return; seen.add(key);
+      if (!ls.some(d => (Math.abs(Number(d.srcA) - a) < 0.05 && Math.abs(Number(d.srcB) - b) < 0.05) || (Math.abs(d.a - a) < 0.5 && Math.abs(d.b - b) < 0.5))) return;
+      out.push(`${sel}[data-sec="${CSS.escape(sa)}"][data-end="${CSS.escape(sb)}"]`);
+    });
+    const css = out.length ? `${out.join(',')}{border-color:#2e9d5a}\n${out.map(x => x + '::before').join(',')}{content:'LOOP';border:0;background:#2e9d5a;color:#fff;font-size:9px;font-weight:800;letter-spacing:.04em;line-height:1;padding:3px 5px;border-radius:4px}` : '';
+    if (!st) { if (!css) return; st = document.createElement('style'); st.id = 'vp-oploop-style'; document.head.appendChild(st); }
+    if (st.textContent !== css) st.textContent = css;
+  }
+  window.wkOpLoopMark = opLoopMark;
+
   function onDown(ev) { if (zone(ev)) ev.preventDefault(); }   // 押しても文字の入力に入らない（ts-link と同じ）
   function onClick(ev) {
     const z = zone(ev); if (!z) return;
     ev.preventDefault(); ev.stopPropagation();
     if (document.activeElement === cur.el) { try { cur.el.blur(); } catch (_) {} }
     if (z.op && z.act === 'opshot') opShotMenu(z.e);
+    else if (z.op && z.act === 'oploop') opLoopMenu(z.e);
     else if (z.op) { OPEN.set(z.e, !opOpen(z.e)); paint(); }
     else if (z.act === 'fold') { OPEN.set(z.e, !isOpen(z.e, z.k)); paint(); }
     else menu(z);

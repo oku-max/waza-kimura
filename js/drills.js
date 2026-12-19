@@ -217,6 +217,19 @@
     if (!(b > a + 1)) b = a + 30;
     openCard({ vid, title: String(name || '').trim() ? numberedName(vid, name) : trackName(vid, a), a, b, from: 'メモ' });
   };
+  // 解説メモ（解説ノート（Opus））のループのリンクから（v53.334・オーナー決定 mock-opus-loop-edit.html の A／A）。
+  // 追加: 今のループを作るカードで作る。元のリンクの区間を src に残す（メモの印「LOOP」はこれで見る）。
+  // 直す: 同じカードを開き、保存の代わりに onSave（メモのそのリンクだけを書き換える・vpanel.js）を呼ぶ。ループには何も書かない
+  window.wkDrillFromOpus = function (vid, a, b, name) {
+    if (!guard(vid)) return;
+    a = Math.max(0, Number(a) || 0); b = Number(b) || 0;
+    if (!(b > a + 1)) b = a + 30;
+    openCard({ vid, title: String(name || '').trim() ? numberedName(vid, name) : trackName(vid, a), a, b, from: '解説', src: { a, b } });
+  };
+  window.wkDrillCardFor = function (o) {
+    if (!o || !guard(o.vid) || typeof o.onSave !== 'function') return;
+    openCard({ vid: o.vid, title: String(o.title || ''), a: Number(o.a) || 0, b: Number(o.b) || 0, from: '解説', head: o.head, onSave: o.onSave });
+  };
   // 2回押しの1回目を押した後か（⚙ の引き出し・ショートカットの「ループを作る」が「終わりで押す」と出す。v53.118）
   window.wkDrillTapArmed = vid => !!(TAP && TAP.vid === vid);
   window.wkDrillTap = function (vid) {
@@ -329,7 +342,7 @@
     const edge = (k, lab) => `<div class="dr-edge2"><div class="dr-edge-hd"><span class="dr-k">${lab}</span><span class="dr-v" id="vp-drill-${k}">${fmt(MK[k])}</span>
         <button class="dr-now" onclick="wkDrillSetNow('${k}')">今の位置</button></div>${skipRow(k)}</div>`;
     el.innerHTML = `<div class="dr-card">
-      <div class="dr-card-hd">${PILL} ${MK.id ? 'ループの区間を直す' : 'ループを作る'}<button class="dr-prev${MK.prev ? ' on' : ''}" id="vp-drill-prev" onclick="wkDrillPrev()" title="区間をくり返し再生して確かめる（もう一度押すと止める）">↻ <span id="vp-drill-loops">${!MK.prev ? 'ループで確認' : MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`}</span></button></div>
+      <div class="dr-card-hd">${PILL} ${MK.head ? esc(MK.head) : MK.id ? 'ループの区間を直す' : 'ループを作る'}<button class="dr-prev${MK.prev ? ' on' : ''}" id="vp-drill-prev" onclick="wkDrillPrev()" title="区間をくり返し再生して確かめる（もう一度押すと止める）">↻ <span id="vp-drill-loops">${!MK.prev ? 'ループで確認' : MK.hold ? '▶ 続きを再生中' : `🔁 ${MK.loops + 1}回目`}</span></button></div>
       <input class="dr-name" id="vp-drill-name" value="${esc(MK.title)}" maxlength="120" placeholder="ループの名前" oninput="wkDrillName(this.value)">
       ${edge('a', '開始')}${edge('b', '終了')}
       <div class="dr-row">
@@ -339,7 +352,7 @@
       <div class="dr-row">
         <button class="dr-x" onclick="wkDrillCancel()">やめる</button>
         <span class="dr-len" id="vp-drill-len">長さ ${fmt(MK.b - MK.a)}</span>
-        <button class="dr-save" onclick="wkDrillSave()">${MK.id ? '保存' : 'ループに保存'}</button>
+        <button class="dr-save" onclick="wkDrillSave()">${MK.id || MK.onSave ? '保存' : 'ループに保存'}</button>
       </div>
     </div>`;
   }
@@ -385,9 +398,14 @@
   window.wkDrillSave = function () {
     if (!MK) return;
     const title = String(document.getElementById('vp-drill-name')?.value ?? MK.title).trim() || `${fmt(MK.a)}〜`;
+    if (MK.onSave) {   // 解説メモのリンクを直す（ループには書かない）
+      const f = MK.onSave, r = { title: title.slice(0, 120), a: Math.round(MK.a * 10) / 10, b: Math.round(MK.b * 10) / 10 };
+      closeCard(true); f(r); return;
+    }
     const old = MK.id ? drill(MK.id) : null;
     const d = old ? { ...old } : { id: newId('dr'), created: Date.now(), log: [], n: 0 };
     Object.assign(d, { vid: MK.vid, title: title.slice(0, 120), a: Math.round(MK.a * 10) / 10, b: Math.round(MK.b * 10) / 10, mir: !!MK.mir, sp: MK.sp });
+    if (!old && MK.src) { d.srcA = MK.src.a; d.srcB = MK.src.b; }   // 解説メモのどのリンクから作ったか（印のため）
     put('items', d);
     toast(old ? 'ループを直しました' : 'ループに保存しました（Loop タブで一覧）');
     closeCard(true);
@@ -869,6 +887,7 @@
   }
   function refreshAll() {
     window.wkLoopsRefresh?.();
+    window.wkOpLoopMark?.();
     if (document.getElementById('drillsTab')?.classList.contains('active')) {
       if (document.getElementById('drl-body')) renderMain(); else window.renderDrills();
     }

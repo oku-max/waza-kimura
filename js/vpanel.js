@@ -10702,10 +10702,10 @@ function _opusMergeLoops(root) {
   blocks.forEach(bk => {
     const fpOk = bk.dataset.opusFp && bk.dataset.opusFp === _opusFp(bk);
     const rng = a => { const x = Number(a.dataset.sec), y = Number(a.dataset.end); return isFinite(x) && isFinite(y) && y > x && y - x <= 120 ? { a: x, b: y } : null; };
-    const all = [...bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]')].map(rng).filter(Boolean).sort((p, q) => p.a - q.a || p.b - q.b);
+    const all = [...bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]:not([data-op-ed])')].map(rng).filter(Boolean).sort((p, q) => p.a - q.a || p.b - q.b);
     const sc = []; all.forEach(x => { const l = sc[sc.length - 1]; if (l && x.a - l.b <= 10 && Math.max(l.b, x.b) - l.a <= 120) l.b = Math.max(l.b, x.b); else sc.push({ a: x.a, b: x.b }); });
     const groups = new Map();
-    bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]').forEach(a => {
+    bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]:not([data-op-ed])').forEach(a => {   // 手で直したリンク（data-op-ed・v53.334）はまとめない
       const r = rng(a); if (!r) return; const s = sc.find(z => r.a >= z.a && r.a <= z.b); if (!s) return;
       const key = a.parentNode; if (!groups.has(key)) groups.set(key, new Map());
       const g = groups.get(key), k = s.a + '_' + s.b, lab = (a.querySelector('span')?.textContent || '').trim();
@@ -10931,6 +10931,45 @@ async function _opusSetShot(id, h2) {
   return { ok: true, snapId, t };
 }
 window.vpOpusSetShot = _opusSetShot;
+// 解説メモのループのリンクを直す（v53.334・オーナー決定 mock-opus-loop-edit.html の A「ループを作るのと同じカード」）。
+// 書くのは押したリンク1つの data-sec・data-end・見える文字（時刻と名前）と、手で直した印 data-op-ed だけ。メモのほかは1文字も変えない。
+// 印があるリンクは、開いたときのまとめ直し（_opusMergeLoops）で区間を書き換えない。文字が変わるので、このブロックは手で直したもの扱い（作り直しで入れ替わらない）。
+// 保存の直後は「元に戻す」（そのリンクが今も直したときのままなら前の区間・名前・印に戻す）
+function _opusLoopEdit(id, chip) {
+  const v = (window.videos || []).find(x => x.id === id), nEl = chip && chip.closest('.op-note');
+  if (!v || !nEl) return;
+  const fid = nEl.dataset.opus, chips = n => [...n.querySelectorAll('a.op-chip.ts-loop[data-sec][data-end]')];
+  const j = chips(nEl).indexOf(chip); if (j < 0) return;
+  const st = c => ({ sec: c.getAttribute('data-sec'), end: c.getAttribute('data-end'), html: c.innerHTML, ed: c.getAttribute('data-op-ed') });
+  const was = st(chip), name = (chip.querySelector('span')?.textContent || '').trim();
+  const find = root => { const n = [...root.querySelectorAll('.op-note')].find(x => x.dataset.opus === fid && x.dataset.opusVid === id); return n ? chips(n)[j] || null : null; };
+  const same = (c, x) => c && c.getAttribute('data-sec') === x.sec && c.getAttribute('data-end') === x.end && c.innerHTML === x.html;
+  const apply = (from, to, msg) => {
+    const cur = document.getElementById('vp-memo-' + id);
+    if (cur && cur.contains(document.activeElement)) { window.toast?.('メモに入力中なので書き換えませんでした', 6000); return false; }
+    const box = document.createElement('div'); box.innerHTML = _memoToHtml(v.memo || '');
+    const c = find(box);
+    if (!same(c, from)) { window.toast?.(msg, 6000); return false; }
+    c.setAttribute('data-sec', to.sec); c.setAttribute('data-end', to.end); c.innerHTML = to.html;
+    if (to.ed) c.setAttribute('data-op-ed', to.ed); else c.removeAttribute('data-op-ed');
+    v.memo = box.innerHTML;
+    if (cur && window.openVPanelId === id) { cur.innerHTML = v.memo; _bindTsLinks(cur); }
+    autoSaveVp(id); return true;
+  };
+  window.wkDrillCardFor?.({
+    vid: id, title: name, a: Number(was.sec), b: Number(was.end), head: '解説のループを直す',
+    onSave: r => {
+      if (!(r.b > r.a)) return;
+      const nm = String(r.title || '').trim();
+      const e = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const to = { sec: String(r.a), end: String(r.b), html: `<b>${_fmtSec(Math.round(r.a))}–${_fmtSec(Math.round(r.b))}</b>${nm ? ` <span>${e(nm)}</span>` : ''}`, ed: '1' };
+      if (!apply(was, to, '書き換えられませんでした（解説が作り直されたか、その後に変わっています）')) return;
+      const back = () => { if (apply(to, was, '戻せませんでした（その後に変わっています）')) window.toast?.('↩ 前のループに戻しました', 4000); };
+      (window.toastUndo || window.toast)?.('✔ 解説のループを直しました', back, '元に戻す');
+    },
+  });
+}
+window.vpOpusLoopEdit = _opusLoopEdit;
 window._vpOpusKit = { merge: _opusMergeLoops, place: _opusPlaceLoops, html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld, v2: _opusNoteV2Html, put: _opusPutBlock, fp: _opusFp };   // 検査で使う
 // 結果のファイル1つぶんを、メモ（v.memo）にどう入れるかを決める（v53.299 で切り出し。開いている動画も、開いていない動画の取り込みも同じ決まり）。
 // 書かない（返すだけ）: { how: 'add'|'insert'|'replace', kept, memo: 入れた後のメモ, tail: 'add' のとき最後に足した HTML }。入れるものが無ければ null。
