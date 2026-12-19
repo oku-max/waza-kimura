@@ -2549,7 +2549,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}<button id="vp-loop-btn-${vid}" onclick="vpMemoInsertLoop('${vid}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button>${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"
@@ -9777,6 +9777,61 @@ window.vpMemoInsertTs = function(id) {
   _blurMemo(el);
 };
 
+// メモにループのリンクを入れる（v53.340・オーナー「ループのリンクを入れる機能を作って」）。
+// 押した時点のカーソルの位置を覚え、ループを作るのと同じカード（wkDrillCardFor）で区間を決める。保存でその位置にリンクを入れる。
+// 書くのはメモ（v.memo）だけ。ループ（Picks）には書かない。やめたら何も変えない。
+// 解説ノート（div.op-note）の中なら、ほかのループのリンクと同じ形（op-chip）にし、手で直した印 data-op-ed を付ける
+// （開いたときのまとめ直しで区間を書き換えない・⋯ で直す／ループに追加 が効く）
+window.vpMemoInsertLoop = function (id) {
+  window.wkVpFoldOpen?.('memo');
+  window.vpMemoEdit(id, true);
+  const el = document.getElementById('vp-memo-' + id);
+  if (!el) return;
+  if (typeof window.wkDrillCardFor !== 'function') { window.toast?.('ループのカードを開けませんでした'); return; }
+  const sel = window.getSelection();
+  const at = (sel && sel.rangeCount && el.contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
+  const now = _getCurrentTime();
+  const a = Math.max(0, Math.round(Number(now) || 0));
+  window.wkDrillCardFor({
+    vid: id, title: '', a, b: a + 15, head: 'メモにループのリンクを入れる',
+    onSave: r => {
+      if (!(r.b > r.a)) return;
+      const cur = document.getElementById('vp-memo-' + id);
+      if (!cur) { window.toast?.('メモが開いていないので入れませんでした', 6000); return; }
+      window.vpMemoEdit(id, true);
+      const nm = /^\d+:\d{2}(?::\d{2})?〜$/.test(r.title) ? '' : String(r.title || '').trim();
+      let rg = at && at.startContainer && at.startContainer.isConnected && cur.contains(at.startContainer) ? at : null;
+      const inNote = rg && (rg.startContainer.nodeType === 1 ? rg.startContainer : rg.startContainer.parentElement)?.closest?.('.op-note');
+      const link = document.createElement('a');
+      link.className = inNote ? 'ts-link ts-loop op-chip' : 'ts-link ts-loop';
+      link.contentEditable = 'false';
+      link.setAttribute('data-sec', String(Math.round(r.a)));
+      link.setAttribute('data-end', String(Math.round(r.b)));
+      const span = _fmtSec(Math.round(r.a)) + '–' + _fmtSec(Math.round(r.b));
+      if (inNote) {
+        link.setAttribute('data-op-ed', '1');
+        const bEl = document.createElement('b'); bEl.textContent = span; link.appendChild(bEl);
+        if (nm) { link.appendChild(document.createTextNode(' ')); const sp = document.createElement('span'); sp.textContent = nm; link.appendChild(sp); }
+      } else {
+        link.textContent = '↻ ' + span + (nm ? ' ' + nm : '');
+      }
+      if (rg) {
+        rg.deleteContents();
+        const s1 = document.createTextNode(' '); rg.insertNode(s1); rg.setStartAfter(s1);
+        rg.insertNode(link); rg.setStartAfter(link);
+        const s2 = document.createTextNode(' '); rg.insertNode(s2);
+      } else {
+        cur.appendChild(document.createTextNode(' ')); cur.appendChild(link); cur.appendChild(document.createTextNode(' '));
+        window.toast?.('カーソルの位置が分からなかったので、メモの最後に入れました', 5000);
+      }
+      _bindTsLinks(cur);
+      vpSaveMemo(id);
+      _blurMemo(cur);
+      window.toast?.('✔ ループのリンクを入れました', 3000);
+    },
+  });
+};
+
 // GDrive動画から指定秒のフレームを撮影しスナップショット登録。shotMap{sec:{snapId,thumbDataUrl}}を返す。
 // 要約・分岐で共通利用（同じ撮影ロジックを2箇所に持たないため一本化）。btnがあれば進捗表示。
 // 一括処理ではVPanelが開いていないため _gdVideoEl が無い。
@@ -9915,7 +9970,7 @@ export function _openPanel(id, emb, ext, plat) {
       ${_bookmarkSectionHTML(id)}
       <div class="vp-row" style="margin-top:8px;padding:0 2px">
         <div class="vp-memo-stickyhead">
-          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>${_memoFzBtns()}${_memoEditBtn(id)}</span>
+          <span class="vp-lbl">Memo<button id="vp-ts-btn-${id}" onclick="vpMemoInsertTs('${id}')" title="いまの再生位置をメモに入れる" style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button><button id="vp-loop-btn-${id}" onclick="vpMemoInsertLoop('${id}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button><button id="vp-img-btn-${id}" onclick="vpMemoInsertImage('${id}')" title="画像をメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>${_memoFzBtns()}${_memoEditBtn(id)}</span>
           ${_memoToolbarHTML(id)}
         </div>
         <div class="vp-memo" id="vp-memo-${id}" contenteditable="${_memoEditId === id}"

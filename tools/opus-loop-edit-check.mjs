@@ -125,6 +125,53 @@ await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(300);
 { const r = await pg.evaluate(id => { const cs = document.querySelectorAll('#vp-memo-' + id + ' .op-note a.op-chip.ts-loop'); return [...cs].map(c => getComputedStyle(c, '::before').content); }, ID);
   ck('⑦ 追加したリンクにだけ LOOP の印', r[0] !== '"LOOP"' && r[1] === '"LOOP"', r);
   ck('⑦ 印はメモの中身に入らない', !/LOOP/.test(await memo())); }
+// ⑨ メモにループのリンクを新しく入れる（v53.340・オーナー「ループのリンクを入れる機能を作って」）:
+//   Memo の見出しの ↻ → ループを作るのと同じカード → 保存でカーソルの位置にリンク。ループには書かない・やめたら何も変えない
+{ const caret = (sel, atEnd) => pg.evaluate(({ id, sel }) => {
+    window.vpMemoEdit(id, true);
+    const el = document.querySelector(sel.startsWith('>') ? '#vp-memo-' + id + ' ' + sel : '#vp-memo-' + id + ' ' + sel); const t = [...el.childNodes].find(n => n.nodeType === 3);
+    const r = document.createRange(); r.setStart(t, t.length); r.collapse(true);
+    document.getElementById('vp-memo-' + id).focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }, { id: ID, sel });
+  const btnOk = await pg.evaluate(id => !!document.getElementById('vp-loop-btn-' + id), ID);
+  ck('⑨ Memo の見出しに ↻ のボタン', btnOk);
+  const mBefore = await memo(), dBefore = await pg.evaluate(() => window.wkDrills.list().length);
+  // やめる
+  await caret('.op-p'); await pg.click('#vp-loop-btn-' + ID); await pg.waitForTimeout(200);
+  const hd = await pg.evaluate(() => document.querySelector('#vp-drill-slot .dr-card-hd')?.textContent || '');
+  ck('⑨ ループを作るのと同じカード（見出し「メモにループのリンクを入れる」）', /メモにループのリンクを入れる/.test(hd), hd);
+  await pg.evaluate(() => window.wkDrillCancel()); await pg.waitForTimeout(150);
+  ck('⑨ やめたらメモは1文字も変わらない', (await memo()) === mBefore);
+  // 解説ノートの段落の中へ
+  await caret('.op-p'); await pg.click('#vp-loop-btn-' + ID); await pg.waitForTimeout(200);
+  await pg.evaluate(() => { window.wkDrillNudge('a', 30); window.wkDrillNudge('b', 60); }); await pg.fill('#vp-drill-name', '自分で足した');
+  const ab = await pg.evaluate(() => [document.getElementById('vp-drill-a').textContent, document.getElementById('vp-drill-b').textContent]);
+  await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(250);
+  const m1 = await memo();
+  const r1 = await pg.evaluate(id => { const box = document.createElement('div'); box.innerHTML = window.videos.find(v => v.id === id).memo;
+    const a = box.querySelector('.op-p a.ts-loop'); return a && { cls: a.className, sec: a.dataset.sec, end: a.dataset.end, ed: a.dataset.opEd, txt: a.textContent, before: a.previousSibling?.previousSibling?.textContent || a.parentNode.firstChild.textContent }; }, ID);
+  ck('⑨ 段落の中のカーソルの位置に、ほかのループのリンクと同じ形で入る（手で直した印つき）',
+    r1 && /op-chip/.test(r1.cls) && r1.ed === '1' && r1.txt === `${ab[0]}–${ab[1]} 自分で足した` && /本文です。/.test(r1.before), { r1, ab });
+  const strip = h => h.replace(/ ?<a class="ts-link ts-loop op-chip"[^>]*data-op-ed="1"[^>]*>.*?<\/a> ?/, '');
+  ck('⑨ メモのほかは1文字も同じ', strip(m1) === mBefore, { m1 });
+  ck('⑨ ループ（Picks）には書かない', (await pg.evaluate(() => window.wkDrills.list().length)) === dBefore);
+  { await pg.evaluate(id => window.vpMemoEdit(id, false), ID); await pg.waitForTimeout(150);
+    const box = await pg.evaluate(id => { const a = document.querySelector('#vp-memo-' + id + ' .op-p a.ts-loop'); a.scrollIntoView({ block: 'center' }); const r = a.getBoundingClientRect(); return { x: r.left + 15, y: r.top + r.height / 2, sec: +a.dataset.sec, end: +a.dataset.end }; }, ID);
+    await pg.mouse.click(box.x, box.y); await pg.waitForTimeout(150);
+    const ls = await pg.evaluate(() => window._vpDrillKit?.loopState?.() || {});
+    ck('⑨ 入れたリンクを押すとその区間をくり返す', ls.on && Math.abs(ls.a - box.sec) < 0.5 && Math.abs(ls.b - box.end) < 0.5, { ls, box });
+    await pg.evaluate(() => window._vpDrillKit?.loopStop?.()); }
+  // 解説ノートの外（自分のメモ）へ
+  const mMid = await memo();
+  await caret('> div:first-child'); await pg.click('#vp-loop-btn-' + ID); await pg.waitForTimeout(200);
+  await pg.evaluate(() => { window.wkDrillNudge('a', 60); window.wkDrillNudge('b', 90); });
+  await pg.click('#vp-drill-slot .dr-save'); await pg.waitForTimeout(250);
+  const r2 = await pg.evaluate(id => { const box = document.createElement('div'); box.innerHTML = window.videos.find(v => v.id === id).memo;
+    const a = box.firstElementChild.querySelector('a.ts-loop'); return a && { cls: a.className, txt: a.textContent, ed: a.dataset.opEd || null }; }, ID);
+  ck('⑨ 解説ノートの外では ↻ 時刻 のふつうのループのリンク（名前を付けなければ時刻だけ）', r2 && r2.cls === 'ts-link ts-loop' && /^↻ \d+:\d{2}–\d+:\d{2}$/.test(r2.txt) && !r2.ed, r2);
+  ck('⑨ 解説ノートの中は前のまま', (await memo()).includes(mMid.slice(mMid.indexOf('<div class="op-note"'), mMid.indexOf('<div>最後の行</div>'))));
+  await pg.evaluate(id => window.vpMemoEdit(id, false), ID);
+}
 // ⑦b 区間を直してからでも、元のリンクから作ったループなら印が残る（srcA/srcB）
 // ⑧ Notes のテーマの解説ノート（v53.336）: 同じ ⋯・同じカード。直した区間はそのブロックの loopEd にだけ入る
 await pg.evaluate(() => window.closeVPanel?.());
