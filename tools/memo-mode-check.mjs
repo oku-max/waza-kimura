@@ -71,15 +71,32 @@ const s4 = await pg.evaluate(() => { window.vpSaveMemo('AAAAAAAAAAA'); const v =
 ck('④ 閲覧モードで保存が呼ばれても、欄の中身そのまま（空や別物で上書きしない）', s4.v === s4.html && /本文のメモ/.test(s4.v) && /memo-sum-t/.test(s4.v) && /data-sec="65"/.test(s4.v), s4);
 await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);
 s = await st();
-const ok5a = s.ce === 'true' && s.edit && s.tb !== 'none' && s.btn === '✔ 完了';
+const ok5a = s.ce === 'true' && s.edit && s.tb !== 'none' && s.btn === '🖍 装飾へ';
 await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('Control+End'); await pg.keyboard.type('追記');
-await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);
+await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);   // 編集 → 装飾（v53.341）
 s = await st();
-ck('⑤ 「✎ 編集」で書ける・道具が出る。「✔ 完了」で保存して閲覧モードに戻る', ok5a && /追記/.test(s.memo) && /本文のメモ/.test(s.memo) && /memo-sum-t/.test(s.memo) && s.ce === 'false' && s.tb === 'none' && s.btn === '✎ 編集', { ok5a, s });
+const d8 = await pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA');
+  return { im: el.getAttribute('inputmode'), deco: el.classList.contains('vp-memo-deco'), focused: document.activeElement === el }; });
+const ok8a = /追記/.test(s.memo) && s.ce === 'true' && s.tb !== 'none' && s.btn === '✔ 完了' && d8.im === 'none' && d8.deco && !d8.focused;
+const before8 = s.memo;
+await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('Control+End'); await pg.keyboard.type('打てない'); await pg.keyboard.press('Backspace'); await pg.keyboard.press('Backspace');
+await pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA'); el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })); });
+const t8 = await pg.evaluate(() => document.getElementById('vp-memo-AAAAAAAAAAA').textContent);
+await pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA'), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !/本文のメモ/.test(n.data)); 
+  const r = document.createRange(); const i = n.data.indexOf('本文'); r.setStart(n, i); r.setEnd(n, i + 2); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); window.vpMemoFmt('AAAAAAAAAAA', 'underline'); });
+await pg.waitForTimeout(900);
+const m8 = await pg.evaluate(() => window.videos[0].memo);
+const beforeTxt = (() => { const d = before8.replace(/<[^>]+>/g, ''); return d; })();
+ck('⑧ 装飾モード: キーボードを出さない（inputmode=none）・打つ／消す／貼るは入らない・選んで下線は付いて保存される・文字は1文字も同じ（v53.341）',
+  ok8a && !/打てない/.test(t8) && /追記/.test(t8) && /<u>本文<\/u>|text-decoration[^"]*underline[^>]*>本文/.test(m8) && m8.replace(/<[^>]+>/g, '') === beforeTxt, { ok8a, d8, t8, m8: m8.slice(0, 300) });
+await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);   // 装飾 → 閲覧
+s = await st();
+const im9 = await pg.evaluate(() => document.getElementById('vp-memo-AAAAAAAAAAA').getAttribute('inputmode'));
+ck('⑤ 「✎ 編集」で書ける・道具が出る。「🖍 装飾へ」→「✔ 完了」で保存して閲覧モードに戻る', ok5a && /追記/.test(s.memo) && /本文/.test(s.memo) && /memo-sum-t/.test(s.memo) && s.ce === 'false' && s.tb === 'none' && s.btn === '✎ 編集' && im9 === null, { ok5a, s, im9 });
 await pg.evaluate(() => { window._vpTestTime = 125; });
-const s6 = await pg.evaluate(() => { const g = window._getCurrentTimeForTest; window.vpMemoInsertTs('AAAAAAAAAAA'); const el = document.getElementById('vp-memo-AAAAAAAAAAA');
-  return { ce: el.getAttribute('contenteditable'), btn: document.getElementById('vp-memo-edit-AAAAAAAAAAA')?.textContent }; });
-ck('⑥ ⏱ を押すと編集モードになる', s6.ce === 'true' && s6.btn === '✔ 完了', s6);
+const s6 = await pg.evaluate(() => { window.vpMemoDeco('AAAAAAAAAAA'); window.vpMemoInsertTs('AAAAAAAAAAA'); const el = document.getElementById('vp-memo-AAAAAAAAAAA');
+  return { ce: el.getAttribute('contenteditable'), im: el.getAttribute('inputmode'), btn: document.getElementById('vp-memo-edit-AAAAAAAAAAA')?.textContent }; });
+ck('⑥ ⏱ を押すと編集モードになる（装飾モードからでも・キーボードが出る形に戻る）', s6.ce === 'true' && s6.im === null && s6.btn === '🖍 装飾へ', s6);
 await pg.evaluate(() => { window.closeVPanel(); window.openVPanel('AAAAAAAAAAA'); }); await pg.waitForSelector('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(400);
 const s7a = (await st()).ce;
 await pg.evaluate(() => { window.vpMemoEdit('AAAAAAAAAAA', true); window.openVPanel('BBBBBBBBBBB'); }); await pg.waitForSelector('#vp-memo-edit-BBBBBBBBBBB'); await pg.waitForTimeout(400);

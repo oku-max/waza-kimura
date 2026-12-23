@@ -913,6 +913,10 @@ body.dark .n-editable [style*="background-color"]{color:#1a1a1a;}
 .vp-memo-edit-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4;white-space:nowrap}
 .vp-memo-edit-btn.on{border-color:var(--accent);color:var(--accent);background:var(--sel-bg,transparent)}
 .vp-memo-edit-btn + .vp-memo-full-btn{margin-left:6px}
+/* 装飾モード（v53.341）: キーボードを出さずに色・線だけ。ボタンと欄の縁を蛍光ペンの色にして、いま装飾中と分かるように */
+.vp-memo-edit-btn.deco{border-color:#e0b000;color:#a07800;background:#fffbe0}
+body.dark .vp-memo-edit-btn.deco{background:transparent;color:#f0c840;border-color:#c09a20}
+.vp-memo.vp-memo-deco{outline:2px dashed rgba(224,176,0,.55);outline-offset:2px;-webkit-user-select:text;user-select:text;caret-color:transparent}
 /* ⛶ メモを大きく（v53.000・mock-memo-full.html の B）。#vpanelInner に .vp-memo-focus を付けたときだけ効く */
 .vp-memo-full-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4}
 #vpanelInner.vp-memo-focus .vp-memo-full-btn{background:var(--text);border-color:var(--text);color:var(--surface)}
@@ -2069,7 +2073,7 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd{column-gap:5px}
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is(.vp-memo-fz,.vp-memo-edit-btn,.vp-memo-full-btn):not(:first-child){margin-left:0}
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > .vp-memo-foldall:empty ~ .vp-memo-fz{margin-left:auto}
-#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is([id^="vp-ts-btn-"],[id^="vp-img-btn-"]){margin-left:0!important;padding-left:8px!important;padding-right:8px!important}
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is([id^="vp-ts-btn-"],[id^="vp-loop-btn-"],[id^="vp-img-btn-"]){margin-left:0!important;padding-left:5px!important;padding-right:5px!important}   /* v53.341 ↻ を足して ⛶ が2行目に落ちたので、3つとも詰める */
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is(.vp-memo-edit-btn,.vp-memo-full-btn){padding-left:8px;padding-right:8px}
 .vp-memo-fol{font-size:11.5px;padding:2px 9px;border-radius:12px 0 0 12px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;font-weight:700;white-space:nowrap;line-height:1.4}
 .vp-memo-fol.on{background:rgba(200,131,26,.13);border-color:#e0a64e;color:#c8831a}

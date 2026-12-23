@@ -2533,11 +2533,11 @@ export function openVPanel(id) {
     // ⏱ = いまの再生位置だけを入れる。撮影を伴わないので、どの端末でも必ず使える。
     // （📸 は画面キャプチャが要る＝スマホでは撮れない。役割を分けて並べる）
     const _tsBtn = `<button id="vp-ts-btn-${vid}" onclick="vpMemoInsertTs('${vid}')" title="いまの再生位置をメモに入れる"
-           style="margin-left:8px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button>`;
+           style="margin-left:6px;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #a8c0f0;background:transparent;color:#2050c0;font-weight:700;cursor:pointer;vertical-align:middle">⏱</button>`;
     // 🖼 = 画像をメモに入れる入口。押すと「いまの画面を撮る／端末の画像から選ぶ」を選ばせる。
     // 撮影は端末によってできないので、入口は1つにして中で塞ぐ。
     const _snapBtn = `<button id="vp-img-btn-${vid}" onclick="vpMemoInsertImage('${vid}')" title="画像をメモに入れる"
-           style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>`;
+           style="margin-left:4px;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;vertical-align:middle">🖼</button>`;
     // 字幕生成のボタンは AI のメニュー（ブックマークの見出しの「AI」）に移した（v53.024）
     // ⛶ = メモを大きく（v53.000・オーナー決定 mock-memo-full.html の B）。見た目だけ。メモの中身・保存は今と同じ
     const _memoFocusBtn = `<button id="vp-memo-full-${vid}" class="vp-memo-full-btn" onclick="vpMemoFocusToggle()" title="メモを大きく表示（動画はそのまま）">⛶</button>`;
@@ -2549,7 +2549,7 @@ export function openVPanel(id) {
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}<button id="vp-loop-btn-${vid}" onclick="vpMemoInsertLoop('${vid}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:6px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button>${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}<button id="vp-loop-btn-${vid}" onclick="vpMemoInsertLoop('${vid}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:4px;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button>${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"
@@ -9018,28 +9018,53 @@ window.wkMemoFz = function (d) {
 };
 _memoFzApply();
 let _memoEditId = null;
+// 装飾モード（v53.341・オーナー決定「閲覧 → 編集 → 装飾 をボタン1つで回す」）: 書き換えられる欄のまま、
+// キーボードを出さない（inputmode="none"）。文字を長押しで選んで、道具で色・線を付けるだけ。文字を打つ・消すは止める。
+let _memoDecoId = null;
+const _memoBtnLbl = id => _memoEditId !== id ? ['✎ 編集', 'メモを編集する'] : _memoDecoId === id ? ['✔ 完了', '装飾を終える'] : ['🖍 装飾へ', 'キーボードを出さずに色や線を付ける'];
 function _memoEditBtn(id) {
-  const on = _memoEditId === id;
-  return `<button id="vp-memo-edit-${id}" class="vp-memo-edit-btn${on ? ' on' : ''}" onclick="vpMemoEditToggle('${id}')" title="${on ? '編集を終える' : 'メモを編集する'}">${on ? '✔ 完了' : '✎ 編集'}</button>`;
+  const on = _memoEditId === id, [t, ti] = _memoBtnLbl(id);
+  return `<button id="vp-memo-edit-${id}" class="vp-memo-edit-btn${on ? ' on' : ''}${_memoDecoId === id ? ' deco' : ''}" onclick="vpMemoEditToggle('${id}')" title="${ti}">${t}</button>`;
+}
+function _memoDecoGuard(e) {   // 装飾モードの間は文字を打つ・消す・貼る・落とすを止める（色・線と元に戻すは通す）
+  const el = e.currentTarget; if (!el || !el.classList.contains('vp-memo-deco')) return;
+  const t = e.inputType || '';
+  if (e.type === 'beforeinput' && (/^format/.test(t) || /^history/.test(t))) return;
+  e.preventDefault();
 }
 function _memoModeApply(id) {
   const el = document.getElementById('vp-memo-' + id);
   if (!el || el.tagName === 'TEXTAREA') return;
-  const on = _memoEditId === id;
+  const on = _memoEditId === id, deco = on && _memoDecoId === id;
   el.contentEditable = on ? 'true' : 'false';
-  el.closest('.vp-row')?.querySelector('.vp-memo-stickyhead')?.classList.toggle('vp-memo-ed', on);
+  if (deco) el.setAttribute('inputmode', 'none'); else el.removeAttribute('inputmode');
+  el.classList.toggle('vp-memo-deco', deco);
+  if (!el._decoG) { el._decoG = 1; ['beforeinput', 'paste', 'drop'].forEach(k => el.addEventListener(k, _memoDecoGuard)); }
+  const hd = el.closest('.vp-row')?.querySelector('.vp-memo-stickyhead');
+  hd?.classList.toggle('vp-memo-ed', on); hd?.classList.toggle('vp-memo-deco', deco);
   const b = document.getElementById('vp-memo-edit-' + id);
-  if (b) { b.classList.toggle('on', on); b.textContent = on ? '✔ 完了' : '✎ 編集'; b.title = on ? '編集を終える' : 'メモを編集する'; }
+  if (b) { const [t, ti] = _memoBtnLbl(id); b.classList.toggle('on', on); b.classList.toggle('deco', deco); b.textContent = t; b.title = ti; }
 }
 window.vpMemoEdit = function (id, on) {
   const el = document.getElementById('vp-memo-' + id);
   if (!on && _memoEditId === id && el) { clearTimeout(el._t); el._t = null; vpSaveMemo(id); }   // 打っている途中の分を保存してから閉じる
   _memoEditId = on ? id : (_memoEditId === id ? null : _memoEditId);
+  if (_memoDecoId === id) _memoDecoId = null;   // 編集・閲覧に入ったら装飾は終わり（⏱・↻・写真も文字を入れるので編集に）
   _memoModeApply(id);
   if (on && el) { window.wkVpFoldOpen?.('memo'); }
   if (!on && el && document.activeElement === el) { try { el.blur(); } catch (_) {} }
 };
-window.vpMemoEditToggle = id => window.vpMemoEdit(id, _memoEditId !== id);
+window.vpMemoDeco = function (id) {
+  const el = document.getElementById('vp-memo-' + id);
+  if (_memoEditId !== id) window.vpMemoEdit(id, true);
+  if (el) { clearTimeout(el._t); el._t = null; vpSaveMemo(id); }
+  _memoDecoId = id;
+  if (el && document.activeElement === el) { try { el.blur(); } catch (_) {} }   // 出ているキーボードを閉じる
+  _memoModeApply(id);
+  window.toast?.('🖍 装飾モード：文字を長押しして選び、道具で色や線を付けます（キーボードは出ません）');
+};
+// 閲覧 → 編集 → 装飾 → 閲覧
+window.vpMemoEditToggle = id => _memoEditId !== id ? window.vpMemoEdit(id, true) : _memoDecoId !== id ? window.vpMemoDeco(id) : window.vpMemoEdit(id, false);
 window.vpMemoEditing = id => _memoEditId === id;
 function _initMemoEditor(id, memo) {
   const el = document.getElementById('vp-memo-' + id);
