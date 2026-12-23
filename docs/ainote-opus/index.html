@@ -624,6 +624,7 @@ async function runRanges(rs, opt) {
   render(); if (opt.trial) { const el = $('mlog'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
 }
 // 作った解説を Google ドライブのマイドライブ直下のフォルダ「WAZA_解説ノート」に「WAZA_解説ノート結果_<動画>_<時刻>.json」として書く。
+// 場面の形（form:'scene'）は「WAZA_解説ノート場面_…」（v53.345・開きっぱなしの古い版の WAZA が前の描き方で入れて同じループを並べるのを防ぐ。v53.345 からの WAZA は同じに取り込む）。
 // フォルダは WAZA が依頼を送るときに作る（2026-12-18 オーナー「解説メモの保存場所、ここじゃこまる」）。見つからない・書けないときは今までどおり直下に書く（WAZA が取り込んだ後でフォルダへ移す）
 let WDIR = '';
 async function wazaDir() {
@@ -642,7 +643,7 @@ async function sendToWaza(it) {
   const item = { a: it.r.a, b: it.r.b, label: it.r.label, fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, parts: it.parts, tplSha: it.tplSha, dur: it.dur, note: it.note };
   const pack = { kind: 'waza-ainote-result', v: 2, at: it.at, vid: P.vid, title: P.title || '', dur: Number(P.dur) || 0, items: [item] };
   try {
-    const args = { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
+    const args = { title: `WAZA_解説ノート${item.note && item.note.form === 'scene' ? '場面' : '結果'}_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
     const dir = await wazaDir();
     if (dir) { try { await mcp.callTool('Google Drive', 'create_file', Object.assign({ parentId: dir }, args)); return { ok: true }; } catch (e) { console.warn('フォルダに書けなかったので直下に書きます', e); } }
     await mcp.callTool('Google Drive', 'create_file', args);

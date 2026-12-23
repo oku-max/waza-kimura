@@ -10611,6 +10611,9 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
 //   入れたファイルは名前の頭に「取込済_」を付ける（Drive に書くのは名前だけ・消さない）。メモに入力中は入れない（次に開いた・戻ったとき）。
 // 2026-12-07 の「AI にはメモに一切触らせない」（v53.199）の例外。オーナーがこの1つだけをメモに入れると決めた。
 const OPUS_RESULT_PREFIX = 'WAZA_解説ノート結果_';
+// 場面の形（form:'scene'）の作り直しを置くときの名前（v53.345）。v53.342 までの版は場面の形を前の描き方で入れてしまい、同じループが並ぶ。
+// 開きっぱなしの古い版からは見えない名前で置き、この版からは結果のファイルと同じに扱う（_opusListResults で読み替える）
+const OPUS_SCENE_PREFIX = 'WAZA_解説ノート場面_';
 const _opusBusy = new Set();
 const _opusKey = id => String(id || '').replace(/[^\w-]/g, '_').slice(0, 120);
 function _opusSec(x) { const m = String(x == null ? '' : x).match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/); return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; }
@@ -11352,13 +11355,13 @@ async function _opusDriveFetch(url, H) {
 }
 const _opusDriveWhy = st => st === 401 ? 'Google ドライブの認証が切れています。動画を一度再生すると出る「Googleで認証」からつなぎ直すと、続きを取り込みます' : `Google ドライブの返事 ${st}`;
 async function _opusListResults(H) {
-  const q = encodeURIComponent(`name contains '${OPUS_RESULT_PREFIX}' and not name contains '取込済_' and trashed=false`);
+  const q = encodeURIComponent(`(name contains '${OPUS_RESULT_PREFIX}' or name contains '${OPUS_SCENE_PREFIX}') and not name contains '取込済_' and trashed=false`);
   const files = []; let tok = '';
   for (let i = 0; i < 20; i++) {
     const res = await _opusDriveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime` + (tok ? `&pageToken=${encodeURIComponent(tok)}` : ''), H);
     if (!res.ok) return { ok: false, status: res.status, files };
     const j = await res.json();
-    (j.files || []).forEach(f => files.push(f));
+    (j.files || []).forEach(f => files.push(String(f.name || '').startsWith(OPUS_SCENE_PREFIX) ? { ...f, name: OPUS_RESULT_PREFIX + f.name.slice(OPUS_SCENE_PREFIX.length) } : f));
     tok = j.nextPageToken || ''; if (!tok) break;
   }
   return { ok: true, files };

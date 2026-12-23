@@ -375,6 +375,9 @@ const rg = await pg.evaluate(async ({ id, orig, r1, r2 }) => {
       { const d0 = document.createElement('div'); d0.innerHTML = v.memo; [...d0.children].find(c => c.dataset.opusR === '70_232').querySelector('.op-h2').textContent = '自分で直した題'; v.memo = d0.innerHTML; el().innerHTML = v.memo; }
       files.length = keepFiles; n5.items[0].replaces = ['0_5', '70_232', 'x"y']; add('G6', JSON.stringify(n5)); await window.vpOpusNoteImport(id); out.rep = M(v);
       out.repMsg = JSON.stringify(window.wkAiJobs?.get?.('opus') || {}); out.repKeep = v.memo.startsWith(orig) && v.memo.includes('自分で直した題');
+      // ⑫d 古い版から見えない名前（WAZA_解説ノート場面_）で置いた作り直しも同じに取り込み、済んだら 取込済_ の印を付ける（v53.345）
+      v.memo = keepMemo; el().innerHTML = keepMemo; files.length = keepFiles; add('G7', JSON.stringify(n5)); names.G7 = names.G7.replace('解説ノート結果_', '解説ノート場面_');
+      await window.vpOpusNoteImport(id); out.scene = M(v); for (let i = 0; i < 60 && !/^取込済_/.test(names.G7); i++) await new Promise(r => setTimeout(r, 100)); out.sceneName = names.G7;
       files.length = keepFiles; v.memo = keepMemo; el().innerHTML = keepMemo; }
     // ⑬ Drive の動画で、パートの見出しの ⋯ → この場面をサムネにする
     v.pt = 'gdrive'; window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
@@ -414,6 +417,7 @@ ck('⑫b 後から作った前の範囲は、範囲の開始の順の位置＝�
 ck('⑫c 全体の作り直しに replaces があれば、その範囲の前のブロックが同じ場所で1つに入れ替わる（手で直したもの・書いていない範囲・自分のメモは残る・replaces が無ければ今までどおり足すだけ）',
   rg.rep && JSON.stringify(rg.rep.slice(-4)) === JSON.stringify(['0_end:G6', 'あいだの自分のメモ', '10_60:G4', '70_232:G2']) && rg.repKeep && /手で直してあった前の解説ノート1件/.test(rg.repMsg)
   && rg.repNone && rg.repNone.some(x => x === '0_5:G3') && rg.repNone.some(x => x === '0_end:G5'), rg.rep && { rep: rg.rep, none: rg.repNone, msg: rg.repMsg });
+ck('⑫d 古い版から見えない名前（WAZA_解説ノート場面_）で置いた作り直しも取り込み、「取込済_」の印を付ける', rg.scene && rg.scene.includes('0_end:G7') && !rg.scene.some(x => /^(0_5|70_232):/.test(x)) && /^取込済_WAZA_解説ノート結果_/.test(rg.sceneName), { m: rg.scene, n: rg.sceneName });
 ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサムネにする」で再生中のコマが見出しのすぐ下に入る（スナップショットに保存・押すと大きく見る絵）',
   rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
 ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);
