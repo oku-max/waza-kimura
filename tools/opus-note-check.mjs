@@ -366,6 +366,16 @@ const rg = await pg.evaluate(async ({ id, orig, r1, r2 }) => {
     { const d = document.createElement('div'); d.innerHTML = v.memo; out.mid = [...d.children].map(c => c.matches('.op-note') ? c.dataset.opusR : c.textContent.trim()).filter(Boolean); }
     out.midMsg = JSON.stringify(window.wkAiJobs?.get?.('opus') || {});
     out.keepMid = v.memo.startsWith(orig);
+    // ⑫c 全体の作り直しに replaces があれば、書いた範囲の「入れたときのまま」のブロックだけが、その場所で全体の1つに入れ替わる（v53.344）。書いていない範囲・手で直したブロック・自分のメモは残る
+    { const keepMemo = v.memo, keepFiles = files.length;
+      const n5 = JSON.parse(r1); n5.items[0].a = 0; n5.items[0].b = null; n5.items[0].note.title = '全体の作り直し';
+      const M = v2 => { const d = document.createElement('div'); d.innerHTML = v2.memo; return [...d.children].map(c => c.matches('.op-note') ? c.dataset.opusR + ':' + c.dataset.opus : c.textContent.trim()).filter(Boolean); };
+      add('G5', JSON.stringify(n5)); await window.vpOpusNoteImport(id); out.repNone = M(v);   // replaces なし＝今までどおり足すだけ
+      v.memo = keepMemo; el().innerHTML = keepMemo;
+      { const d0 = document.createElement('div'); d0.innerHTML = v.memo; [...d0.children].find(c => c.dataset.opusR === '70_232').querySelector('.op-h2').textContent = '自分で直した題'; v.memo = d0.innerHTML; el().innerHTML = v.memo; }
+      files.length = keepFiles; n5.items[0].replaces = ['0_5', '70_232', 'x"y']; add('G6', JSON.stringify(n5)); await window.vpOpusNoteImport(id); out.rep = M(v);
+      out.repMsg = JSON.stringify(window.wkAiJobs?.get?.('opus') || {}); out.repKeep = v.memo.startsWith(orig) && v.memo.includes('自分で直した題');
+      files.length = keepFiles; v.memo = keepMemo; el().innerHTML = keepMemo; }
     // ⑬ Drive の動画で、パートの見出しの ⋯ → この場面をサムネにする
     v.pt = 'gdrive'; window.closeVPanel?.(); window.openVPanel(id); await new Promise(r => setTimeout(r, 400));
     out.gd = el().classList.contains('vp-memo-gd');
@@ -401,6 +411,9 @@ ck('⑫ 範囲ごとに別のブロック・作り直すと同じ範囲のブロ
   rg.two && rg.two.length === 2 && rg.two[0][1] === '0_5' && rg.two[1][1] === '70_232' && rg.redo.length === 2 && rg.redo[0][0] === 'G3' && rg.redo[0][1] === '0_5' && /範囲1の作り直し/.test(rg.redo[0][2]) && rg.redo[1][0] === 'G2' && rg.keep, rg);
 ck('⑫b 後から作った前の範囲は、範囲の開始の順の位置＝開始が後のブロックのすぐ前に入る（0〜5 → 自分のメモ → 10〜60 → 70〜）・今のメモはそのまま（v53.298）',
   rg.mid && JSON.stringify(rg.mid.slice(-4)) === JSON.stringify(['0_5', 'あいだの自分のメモ', '10_60', '70_232']) && rg.keepMid && /範囲の順の位置に入れました/.test(rg.midMsg), rg.mid && { mid: rg.mid, msg: rg.midMsg });
+ck('⑫c 全体の作り直しに replaces があれば、その範囲の前のブロックが同じ場所で1つに入れ替わる（手で直したもの・書いていない範囲・自分のメモは残る・replaces が無ければ今までどおり足すだけ）',
+  rg.rep && JSON.stringify(rg.rep.slice(-4)) === JSON.stringify(['0_end:G6', 'あいだの自分のメモ', '10_60:G4', '70_232:G2']) && rg.repKeep && /手で直してあった前の解説ノート1件/.test(rg.repMsg)
+  && rg.repNone && rg.repNone.some(x => x === '0_5:G3') && rg.repNone.some(x => x === '0_end:G5'), rg.rep && { rep: rg.rep, none: rg.repNone, msg: rg.repMsg });
 ck('⑬ Drive の動画: パートの見出しの ⋯ →「この場面をサムネにする」で再生中のコマが見出しのすぐ下に入る（スナップショットに保存・押すと大きく見る絵）',
   rg.gd && rg.menu && rg.set && rg.set.under && rg.set.ph && rg.set.onScreen && rg.set.n === 1, rg);
 ck('⑬ 直後の「元に戻す」で前の写真（無ければ写真なし）に戻る・今のメモはそのまま', rg.undoLabel === '元に戻す' && rg.undo && rg.back && rg.keep2, rg);

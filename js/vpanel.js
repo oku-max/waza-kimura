@@ -11185,13 +11185,20 @@ window._vpOpusKit = { merge: _opusMergeLoops, place: _opusPlaceLoops, uniq: _opu
 // 書かない（返すだけ）: { how: 'add'|'insert'|'replace', kept, memo: 入れた後のメモ, tail: 'add' のとき最後に足した HTML }。入れるものが無ければ null。
 // 決まり: 今のメモは消さない・書き換えない。最後に足す／範囲の開始の順の位置に差し込む（v53.298）／同じ範囲で入れたときのままのブロックだけ入れ替える
 function _opusMerge(v, id, pack, fid, tplSha) {
-  const blocks = pack.items.filter(it => it && it.note).map(it => _opusNoteV2Html(pack, it, fid, { tplMatch: tplSha && it.tplSha ? it.tplSha === tplSha : null }));
+  const its = pack.items.filter(it => it && it.note);
+  const blocks = its.map(it => _opusNoteV2Html(pack, it, fid, { tplMatch: tplSha && it.tplSha ? it.tplSha === tplSha : null }));
   if (!blocks.length) return null;
   const base = _memoToHtml(v.memo || '');
   const box = document.createElement('div'); box.innerHTML = base;
   let how = 'add', kept = 0, addHtml = '';
-  for (const b of blocks) {
+  for (const [i, b] of blocks.entries()) {
     const rk = (b.match(/data-opus-r="([^"]*)"/) || [])[1] || '0_end';
+    // 結果に replaces（この範囲の前のノートの代わり・例 ["0_750"]）が書いてあれば、その範囲のブロックも同じ所で入れ替える（v53.344）。
+    // 範囲つきで作ったノートの隣に全体のノートを足すと、同じ話とループが2つ並ぶため。書いていない結果（ふだんの作成）は今までどおり同じ範囲だけ。手で直したブロックは残す
+    for (const c of [...box.children]) {
+      if (![].concat(its[i].replaces || []).some(r => r !== rk && _opusSameR(c, id, r))) continue;
+      if (c.dataset.opusFp && c.dataset.opusFp === _opusFp(c)) c.dataset.opusR = rk; else kept++;
+    }
     const hasOld = [...box.children].some(c => _opusSameR(c, id, rk) && c.dataset.opusFp && c.dataset.opusFp === _opusFp(c));
     if (hasOld) { const r = _opusPutBlock(box, b, id); how = 'replace'; kept += r ? r.kept : 0; }
     else {
