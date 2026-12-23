@@ -10366,6 +10366,64 @@ async function _opusTidy(force) {
   return n;
 }
 window._opusTidy = _opusTidy;
+// ── 読み込んだトラックを Drive に残す（v53.342・オーナー「一回読み込んだトラックを違う解説ノートを作るときにまた読み込むのは手間。Google ドライブに保存」・決定 1B 2A）──
+// 送るたびに、1本ずつの読み込み結果（字幕1行ずつ・講師の上下・ブックマーク・仕切り）をフォルダ「WAZA_解説ノート」の
+// 「WAZA_解説ノート読み込み_<動画>.json」に上書きで残し、一覧「WAZA_解説ノート読み込み一覧.json」にその動画の行を足す（ほかの動画の行は消さない）。
+// 一覧には頼み方の文も入れる（2つのアーティファクトが WAZA から送らずに、保存したトラックから作るため）。
+// 次に送るとき、字幕が前と同じ（字幕の文字の SHA-256 が同じ）なら、保存した講師の上下を使う（映像を調べ直さない＝Gemini を呼ばない）。
+// 字幕とブックマーク・仕切りは毎回新しく読む（決定 2A）。字幕を作り直したら字幕の文字が変わるので、講師の上下も調べ直す。
+// 【データ】書くのは Drive のこの2種類のファイルだけ。動画・メモ・ブックマーク・Firestore には書かない。
+//   一覧は読めたときだけ書き足す（読めない・形が違うときは書かない＝ほかの動画の行を空で上書きしない）。
+const OPUS_TRACK_PREFIX = 'WAZA_解説ノート読み込み_';
+const OPUS_TRACK_INDEX = 'WAZA_解説ノート読み込み一覧.json';
+const _opusSaved = new WeakMap();
+async function _opusSigOf(s) {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s || ''))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; }
+}
+async function _opusFindIn(token, dir, name) {
+  const q = encodeURIComponent(`name='${String(name).replace(/'/g, "\\'")}' and '${dir}' in parents and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&orderBy=modifiedTime desc&pageSize=1`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Drive を読めませんでした (${res.status})`);
+  return ((await res.json()).files || [])[0]?.id || '';
+}
+async function _opusReadJson(token, fid) {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Drive を読めませんでした (${res.status})`);
+  return JSON.parse(await res.text());
+}
+const _opusTrackName = vid => OPUS_TRACK_PREFIX + _opusKey(vid) + '.json';
+async function _opusTrackLoad(token, vid) {
+  const fid = await _opusFindIn(token, await _opusDirOf(token), _opusTrackName(vid));
+  if (!fid) return { fid: '', data: null };
+  let data = null; try { data = await _opusReadJson(token, fid); } catch (_) {}
+  return { fid, data: data && data.kind === 'waza-ainote-track' && data.vid === vid ? data : null };
+}
+async function _opusTrackSave(token, pack, sig, fid) {
+  const rec = Object.assign({}, pack, { kind: 'waza-ainote-track', v: 1, subSig: sig, savedAt: new Date().toISOString() });
+  delete rec.prompt;
+  const r = await _driveUploadText(token, { name: _opusTrackName(pack.vid), parentId: await _opusDirOf(token), text: JSON.stringify(rec), existingId: fid || '' });
+  const lines = String(pack.transcript || '').split('\n').filter(Boolean).length;
+  return { vid: pack.vid, fid: (r && r.id) || fid || '', title: pack.title, channel: pack.channel, playlist: pack.playlist, dur: pack.dur,
+    at: rec.savedAt, lines, bms: (pack.bookmarks || []).length, divs: (pack.dividers || []).length, roles: pack.roles && pack.roles.src === 'video' ? 'video' : 'none' };
+}
+// 一覧に足す。metas: _opusTrackSave の返事。prompts: { opus } か { theme, pick, outline, write }（あるものだけ入れ替える）
+async function _opusIndexPut(token, metas, prompts) {
+  metas = (metas || []).filter(m => m && m.vid && m.fid);
+  if (!metas.length && !prompts) return false;
+  const dir = await _opusDirOf(token);
+  const fid = await _opusFindIn(token, dir, OPUS_TRACK_INDEX);
+  let cur = { kind: 'waza-ainote-tracks', v: 1, items: {}, prompts: {} };
+  if (fid) {
+    let got = null; try { got = await _opusReadJson(token, fid); } catch (e) { console.warn('[opusnote] 一覧を読めないので書きません', e); return false; }
+    if (!got || got.kind !== 'waza-ainote-tracks' || typeof got.items !== 'object' || !got.items) { console.warn('[opusnote] 一覧の形が違うので書きません'); return false; }
+    cur = got; if (!cur.prompts || typeof cur.prompts !== 'object') cur.prompts = {};
+  }
+  for (const m of metas) cur.items[m.vid] = m;
+  for (const [k, t] of Object.entries(prompts || {})) if (t) cur.prompts[k] = t;
+  cur.at = new Date().toISOString();
+  await _driveUploadText(token, { name: OPUS_TRACK_INDEX, parentId: dir, text: JSON.stringify(cur), existingId: fid });
+  return true;
+}
 // 1本ぶんの依頼（字幕・講師の上下・ブックマーク・仕切り）。1本のとき（vpOpusNoteSend）と一括（vpOpusNoteSendBulk）が同じものを使う（v53.299）。
 // 読むだけ（動画のデータには書かない）。字幕が無ければ e.noSub で投げる
 async function _opusPackOf(v, gdToken, promptTpl) {
@@ -10377,9 +10435,15 @@ async function _opusPackOf(v, gdToken, promptTpl) {
   let lines = (tr.cues || []).map(c => { const t = String(c.text || '').replace(/<[^>]*>/g, '').replace(/\s*\n\s*/g, ' ').trim(); return t ? `[${_chapFmt(c.start)}] ${t}` : ''; }).filter(Boolean).join('\n');
   if (!lines) lines = tr.text;
   const clipped = !!tr.clipped;
+  // 前に保存した読み込み結果（v53.342）。字幕が同じなら講師の上下はそれを使う
+  const sig = await _opusSigOf(lines);
+  let saved = { fid: '', data: null };
+  if (gdToken) { try { saved = await _opusTrackLoad(gdToken, id); } catch (e) { console.warn('[opusnote] 保存した読み込み結果を読めませんでした', e); } }
+  const reuse = !!(sig && saved.data && saved.data.subSig === sig && saved.data.roles && saved.data.roles.src === 'video');
   // 講師が上か下か（映像から・Drive の動画だけ・v53.263 と同じ処理）。料金は Gemini の1回ぶん。取れなければ理由を書いて渡す
   let roles = { src: 'none', why: v.pt === 'gdrive' ? '' : 'YouTube の動画は映像から取れません' };
-  if (v.pt === 'gdrive' && gdToken) {
+  if (reuse) { roles = saved.data.roles; console.log('[opusnote] 講師の上下は保存したものを使います（字幕が前と同じ）'); }
+  else if (v.pt === 'gdrive' && gdToken) {
     try {
       const u = window._firebaseCurrentUser?.();
       const res = await fetch('/api/ai-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -10398,6 +10462,10 @@ async function _opusPackOf(v, gdToken, promptTpl) {
     dividers: _divList(v).filter(d => d && isFinite(Number(d.time))).map(d => ({ t: num(d.time), label: String(d.label || '') })).sort((a, b) => a.t - b.t),
     transcript: lines, clipped, roles,
   };
+  if (gdToken) {
+    try { _opusSaved.set(pack, await _opusTrackSave(gdToken, pack, sig, saved.fid)); }
+    catch (e) { console.warn('[opusnote] 読み込み結果を保存できませんでした', e); }
+  }
   return pack;
 }
 window.vpOpusNoteSend = async function (id) {
@@ -10440,6 +10508,7 @@ window.vpOpusNoteSend = async function (id) {
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken); await _driveUploadText(gdToken, { name: OPUS_NOTE_FILE, parentId: await _opusDirOf(gdToken), text, existingId }); how = 'drive'; _opusTidySoon(); }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
+    try { await _opusIndexPut(gdToken, [_opusSaved.get(pack)], { opus: promptTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) { try { win?.close(); } catch (_) {} return say('送れませんでした（Drive にもクリップボードにも書けませんでした）'); }
@@ -10487,7 +10556,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     }
     if (!more.pick || !more.outline || !more.write) return { ok: false, error: '頼み方の文（prompts/ainote-theme-pick.txt・ainote-theme-outline.txt・ainote-theme-write.txt）を読めませんでした。再読み込みしてからもう一度押してください' };
   }
-  const items = [], skipped = []; let cost = 0, made = 0;
+  const items = [], skipped = [], metas = []; let cost = 0, made = 0;
   for (let i = 0; i < ids.length; i++) {
     if (o.aborted && o.aborted()) break;
     const v = (window.videos || []).find(x => x.id === ids[i]); if (!v) continue;
@@ -10511,7 +10580,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     }
     if (!pack) { skipped.push({ name, why: err && err.noSub ? '字幕がありません' : String((err && err.message) || err || '不明') }); continue; }
     delete pack.prompt;   // 頼み方の文は全体に1つだけ入れる
-    items.push(pack);
+    items.push(pack); metas.push(_opusSaved.get(pack));
   }
   if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
   const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: promptTpl, pick: more.pick, outline: more.outline, write: more.write, items }
@@ -10521,6 +10590,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken, fname); await _driveUploadText(gdToken, { name: fname, parentId: await _opusDirOf(gdToken), text, existingId }); how = 'drive'; _opusTidySoon(); }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
+    try { await _opusIndexPut(gdToken, metas, TH ? { theme: promptTpl, pick: more.pick, outline: more.outline, write: more.write } : { opus: promptTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };

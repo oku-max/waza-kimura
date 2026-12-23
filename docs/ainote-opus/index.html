@@ -97,6 +97,12 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 .bar .msg{flex-basis:100%}
 .an{zoom:var(--anz,1)}.fz{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.fz .btn{min-width:42px;padding:7px 8px}.fz b{font-size:12px;min-width:3.2em;text-align:center;color:var(--text2)}
 .an-why .an-p{margin:0 0 .7em}.an-why .an-p:last-child{margin-bottom:0}
+.sv{margin-top:8px;border:1px solid var(--border);border-radius:9px;padding:8px 10px}
+.sv input[type=search]{width:100%;box-sizing:border-box;padding:7px 9px;border:1.5px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+.sv-list{max-height:50vh;overflow:auto;margin:6px 0;-webkit-overflow-scrolling:touch}
+.sv-r{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-bottom:.5px solid var(--border);cursor:pointer;font-size:13px}
+.sv-r input{margin-top:3px;width:18px;height:18px;flex:none}.sv-r small{display:block;font-size:11px;color:var(--text2)}
+.sv-ft{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.sv-ft small{font-size:11.5px;color:var(--text2)}
 </style>
 </head>
 <body>
@@ -106,8 +112,9 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
   <div class="sc">
     <div class="lb">動画</div>
     <div id="vid" class="vid"><small>まだ読み込んでいません。</small></div>
-    <div class="tools"><button id="reload" class="btn" type="button">WAZA から読み込む</button><p id="srcMsg" class="msg"></p></div>
+    <div class="tools"><button id="reload" class="btn" type="button">WAZA から読み込む</button><button id="svOpen" class="btn" type="button">保存したトラックから選ぶ</button><p id="srcMsg" class="msg"></p></div>
     <p id="srcInfo" class="msg"></p>
+    <div id="svBox" class="sv" hidden></div>
     <details class="more"><summary>ほかの読み込み方（Drive の認証が無かったとき）</summary>
       <p class="msg">WAZA がクリップボードにコピーしたものを貼ります（頼み方の文が入っているのは WAZA から送ったものだけです）。</p>
       <textarea id="paste" placeholder="ここに貼る"></textarea>
@@ -178,7 +185,7 @@ function usePack(p, from) {
   T = ts; curI = -1; act(0);   // -1: 前のトラックの選び方を新しい一覧に書き戻さない
   vidDraw(p);
   const skip = list.length - ts.length;
-  msg('srcMsg', (from === 'drive' ? 'WAZA から読み込みました' : '貼ったものを読み込みました') + (T.length > 1 ? `（${T.length}本）` : '') + '。' + (skip ? `字幕の無い${skip}本は外しました。` : ''), 'good');
+  msg('srcMsg', (from === 'drive' ? 'WAZA から読み込みました' : from === 'saved' ? 'Drive に保存したトラックから読み込みました' : '貼ったものを読み込みました') + (T.length > 1 ? `（${T.length}本）` : '') + '。' + (skip ? `字幕の無い${skip}本は外しました。` : ''), 'good');
   $('pick').hidden = false; draw(); return true;
 }
 // 動画の欄。1本なら今までどおり、2本以上なら一覧（押すとそのトラックの範囲を選ぶ）
@@ -257,6 +264,69 @@ async function readDrive() {
   finally { $('reload').disabled = false; }
 }
 $('reload').addEventListener('click', readDrive);
+// ── 保存したトラックから選ぶ（v53.342・オーナー決定 1B「WAZA から送らずに、前に読み込んだ動画を選んで作る」）──
+// WAZA は送るたびに、1本ずつの読み込み結果を Drive のフォルダ「WAZA_解説ノート」に残し、一覧「WAZA_解説ノート読み込み一覧.json」に足す（頼み方の文も入る）。
+// ここではその一覧を読み、選んだトラックの読み込み結果を読んで、WAZA から送ったときと同じ形の依頼として使う。ドライブには何も書かない（読むだけ）。
+// 字幕・ブックマーク・仕切りは、最後に WAZA から送ったときのもの（保存した日時を出す）。
+const IDX = 'WAZA_解説ノート読み込み一覧.json';
+let SV = null, svSel = new Set(), svQ = '';
+const payOf = r => r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
+async function svFind(name) { const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = '${name}' and trashed = false`, excludeContentSnippets: true, pageSize: 5, orderBy: 'modifiedTime desc' }); return (payOf(r).files || [])[0] || null; }
+const svJson = async fid => parsePack(dlText(await mcp.callTool('Google Drive', 'download_file_content', { fileId: fid })));
+const svWhen = x => { const n = Date.parse(x || ''); return isFinite(n) ? new Date(n).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+function svDraw() {
+  const box = $('svBox'); if (!SV) { box.hidden = true; return; }
+  const all = Object.values(SV.items || {}).filter(x => x && x.vid && x.fid).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const q = svQ.trim().toLowerCase();
+  const rows = q ? all.filter(x => [x.title, x.channel, x.playlist].join(' ').toLowerCase().includes(q)) : all;
+  const ls = box.querySelector('.sv-list'), keep = ls ? ls.scrollTop : 0;
+  box.innerHTML = `<input type="search" id="svQ" placeholder="名前・チャンネル・プレイリストで探す" value="${esc(svQ)}">` +
+    `<div class="sv-list">${rows.length ? rows.map(x => `<label class="sv-r"><input type="checkbox" data-sv="${esc(x.vid)}"${svSel.has(x.vid) ? ' checked' : ''}><span><b>${esc(x.title || '（名前なし）')}</b><small>${esc([x.channel, x.playlist].filter(Boolean).join(' ／ '))}</small><small>${x.dur ? '長さ ' + fmt(x.dur) + '・' : ''}字幕 ${Number(x.lines) || 0}行・ブックマーク ${Number(x.bms) || 0}・仕切り ${Number(x.divs) || 0}・講師の上下 ${x.roles === 'video' ? 'あり' : 'なし'}${svWhen(x.at) ? '・' + svWhen(x.at) + ' に保存' : ''}</small></span></label>`).join('') : '<p class="msg">' + (all.length ? '当てはまるトラックがありません。' : '保存したトラックはまだありません。WAZA から送ると保存されます。') + '</p>'}</div>` +
+    `<div class="sv-ft"><small>保存 ${all.length}本・選択 ${svSel.size}本</small><button id="svAll" class="btn" type="button">表示中を全部選ぶ</button><button id="svNone" class="btn" type="button">選択を外す</button><button id="svGo" class="btn go" type="button"${svSel.size ? '' : ' disabled'}>選んだ${svSel.size}本を読み込む</button></div>`;
+  box.hidden = false;
+  const nl = box.querySelector('.sv-list'); if (nl) nl.scrollTop = keep;
+  const qi = $('svQ'); qi.addEventListener('input', () => { svQ = qi.value; const pos = qi.selectionStart; svDraw(); const n = $('svQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} });
+  box.querySelectorAll('[data-sv]').forEach(c => c.addEventListener('change', () => { c.checked ? svSel.add(c.dataset.sv) : svSel.delete(c.dataset.sv); svDraw(); }));
+  $('svAll').addEventListener('click', () => { rows.forEach(x => svSel.add(x.vid)); svDraw(); });
+  $('svNone').addEventListener('click', () => { svSel.clear(); svDraw(); });
+  $('svGo').addEventListener('click', svLoad);
+}
+async function svOpen() {
+  if (!mcp) { msg('srcMsg', 'このページからは Drive を読めません。', 'err'); return; }
+  if (!$('svBox').hidden && SV) { $('svBox').hidden = true; return; }
+  msg('srcMsg', '保存したトラックの一覧を読んでいます…'); $('svOpen').disabled = true;
+  try {
+    const f = await svFind(IDX);
+    if (!f) { SV = { items: {}, prompts: {} }; svDraw(); msg('srcMsg', '保存したトラックはまだありません。WAZA から送ると保存されます。'); return; }
+    const x = await svJson(f.id);
+    if (!x || x.kind !== 'waza-ainote-tracks') { msg('srcMsg', '保存したトラックの一覧を読めませんでした。', 'err'); return; }
+    SV = x; svDraw(); msg('srcMsg', `保存したトラック ${Object.keys(x.items || {}).length}本。読み込むトラックを選んでください。`);
+  } catch (e) { msg('srcMsg', mcpWhy(e), 'err'); }
+  finally { $('svOpen').disabled = false; }
+}
+async function svLoad() {
+  const PR = (SV && SV.prompts) || {};
+  if (!PR.opus) { msg('srcMsg', '解説ノート（Opus）の頼み方の文がまだ保存されていません。WAZA から1回「解説ノート（Opus）」で送ると保存されます。', 'err'); return; }
+  const ids = [...svSel]; if (!ids.length) return;
+  $('svGo') && ($('svGo').disabled = true);
+  const items = [], bad = [];
+  for (let i = 0; i < ids.length; i++) {
+    const m = SV.items[ids[i]]; if (!m) continue;
+    msg('srcMsg', `保存したトラックを読んでいます（${i + 1} / ${ids.length}）…`);
+    try { const d = await svJson(m.fid); if (d && d.kind === 'waza-ainote-track' && d.vid === m.vid) { const it = Object.assign({}, d); delete it.subSig; items.push(Object.assign(it, { kind: 'waza-ainote-request' })); } else bad.push(m.title || m.vid); }
+    catch (e) { bad.push((m.title || m.vid) + '（' + ((e && (e.code || e.message)) || '不明') + '）'); }
+  }
+  if (!items.length) { msg('srcMsg', '読めたトラックがありませんでした。' + (bad.length ? ' ' + bad.join('・') : ''), 'err'); svDraw(); return; }
+  // 送った日時の代わりに、選んだトラックのいちばん新しい保存日時（同じ選び方・同じ保存なら同じ値＝途中の結果の続きから作れる）
+  const at = items.map(x => String(x.savedAt || x.at || '')).sort().pop() || new Date().toISOString();
+  if (!usePack({ kind: 'waza-ainote-request', v: 3, at, prompt: PR.opus, items }, 'saved')) { msg('srcMsg', '読み込めませんでした。', 'err'); return; }
+  $('srcInfo').textContent = `Drive に保存したトラック ${items.length}本（いちばん新しい保存 ${svWhen(at)}）。字幕・ブックマーク・仕切りは、最後に WAZA から送ったときのものです。`;
+  if (bad.length) msg('srcMsg', `${items.length}本を読み込みました。読めなかったもの: ${bad.join('・')}`, 'err');
+  $('svBox').hidden = true;
+  
+}
+$('svOpen').addEventListener('click', svOpen);
+
 $('usePaste').addEventListener('click', () => {
   const t = $('paste').value.trim(); const pack = parsePack(t);
   if (pack && usePack(pack, 'paste')) return;

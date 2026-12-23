@@ -124,22 +124,32 @@ ck('③ 解説ノート（Opus）へ送る: 字幕は1行ごとの時刻つき�
   op2.lines === '[0:01] こんにちは\n[0:05] グリップの話' && op2.roles && op2.roles.src === 'none' && /YouTube/.test(op2.roles.why), { lines: op2.lines, roles: op2.roles });
 // Drive の認証があるとき: マイドライブ直下の「WAZA_解説ノート依頼.json」1つだけを作り、2回目は同じファイルに上書きする（ほかのファイルには書かない）
 const op3 = await pg.evaluate(async id => {
-  const calls = []; let made = '', dirMade = false;
+  // 偽のドライブは名前ごとにファイルを持つ（v53.342 から読み込み結果・その一覧も同じフォルダに書くので）。依頼のファイルの id は F1
+  const calls = [], files = {}; let dirMade = false, nid = 1;
   const of = window.fetch; window.fetch = async (u, o = {}) => { u = String(u);
     if (/googleapis\.com\/drive\/v3\/files\?q=/.test(u)) { const d = decodeURIComponent(u); calls.push(['list', d]);
       if (/name='WAZA_解説ノート' and mimeType='application\/vnd\.google-apps\.folder' and 'root' in parents/.test(d)) return new Response(JSON.stringify({ files: dirMade ? [{ id: 'D1' }] : [] }), { status: 200 });
-      return new Response(JSON.stringify({ files: made && /'D1' in parents/.test(d) ? [{ id: made }] : [] }), { status: 200 }); }
+      const nm = (d.match(/name='([^']+)'/) || [])[1]; const f = nm && /'D1' in parents/.test(d) ? files[nm] : null;
+      return new Response(JSON.stringify({ files: f ? [{ id: f.id }] : [] }), { status: 200 }); }
+    if (/googleapis\.com\/drive\/v3\/files\/[^?]+\?alt=media/.test(u)) { const id = decodeURIComponent(u.match(/files\/([^?]+)/)[1]); const f = Object.values(files).find(x => x.id === id);
+      return f ? new Response(f.text, { status: 200 }) : new Response('', { status: 404 }); }
     if (/googleapis\.com\/drive\/v3\/files\?fields=id/.test(u) && o.method === 'POST') { calls.push(['mkdir', String(o.body)]); dirMade = true; return new Response(JSON.stringify({ id: 'D1' }), { status: 200 }); }
     if (/upload\/drive\/v3\/files/.test(u)) { const body = o.body instanceof Blob ? await o.body.text() : String(o.body);
-      calls.push([o.method, u.replace(/\?.*$/, ''), /"name":"WAZA_解説ノート依頼\.json"/.test(body), /"parents":\["D1"\]/.test(body), /"kind":"waza-ainote-request"/.test(body)]); made = made || 'F1';
-      return new Response(JSON.stringify({ id: made, name: 'x' }), { status: 200 }); }
+      const parts = body.split(/--wkbnd\w+/); const meta = JSON.parse((parts[1] || '').split('\r\n\r\n')[1] || '{}'); const text = (parts[2] || '').split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '');
+      let f; if (o.method === 'PATCH') { const id = decodeURIComponent(u.match(/files\/([^?]+)/)[1]); f = Object.values(files).find(x => x.id === id); f.text = text; }
+      else { const id = meta.name === 'WAZA_解説ノート依頼.json' ? 'F1' : 'T' + (nid++); f = files[meta.name] = { id, text }; }
+      calls.push([o.method, u.replace(/\?.*$/, ''), /"name":"WAZA_解説ノート依頼\.json"/.test(body), /"parents":\["D1"\]/.test(body), /"kind":"waza-ainote-request"/.test(body), f.id]);
+      return new Response(JSON.stringify({ id: f.id, name: 'x' }), { status: 200 }); }
     return of(u, o); };
   const ow = window.open; window.open = () => ({ close() {}, location: {} });
   const tk = window.getDriveTokenIfAvailable; window.getDriveTokenIfAvailable = () => 'tok';
   let r1, r2; try { r1 = await window.vpOpusNoteSend(id); r2 = await window.vpOpusNoteSend(id); } finally { window.fetch = of; window.open = ow; window.getDriveTokenIfAvailable = tk; }
-  return { h1: r1 && r1.how, h2: r2 && r2.how, calls };
+  return { h1: r1 && r1.how, h2: r2 && r2.how, calls, names: Object.keys(files) };
 }, ID);
-const up = op3.calls.filter(c => c[0] !== 'list' && c[0] !== 'mkdir');
+// 依頼のファイル（F1）への書き込みだけを見る。ほかに書いてよいのは、読み込み結果とその一覧だけ（v53.342）
+const up = op3.calls.filter(c => c[0] !== 'list' && c[0] !== 'mkdir' && (c[2] || c[5] === 'F1'));
+ck('③ 解説ノート（Opus）へ送る: 依頼のほかに書くのは「WAZA_解説ノート読み込み_<動画>.json」と「WAZA_解説ノート読み込み一覧.json」だけ（v53.342）',
+  op3.names.length === 3 && op3.names.includes('WAZA_解説ノート依頼.json') && op3.names.includes('WAZA_解説ノート読み込み_AAAAAAAAAAA.json') && op3.names.includes('WAZA_解説ノート読み込み一覧.json'), op3.names);
 ck('③ 解説ノート（Opus）へ送る: Drive のフォルダ「WAZA_解説ノート」（無ければ1回だけ作る）に「WAZA_解説ノート依頼.json」を1つ作り、2回目は同じファイルに上書き（v53.265・v53.315）',
   op3.h1 === 'drive' && op3.h2 === 'drive' && up.length === 2 && up[0][0] === 'POST' && up[0][2] && up[0][3] && up[0][4] && up[1][0] === 'PATCH' && /files\/F1$/.test(up[1][1]) && up[1][4]
   && op3.calls.filter(c => c[0] === 'mkdir').length === 1 && /"parents":\["root"\]/.test(op3.calls.find(c => c[0] === 'mkdir')[1])
