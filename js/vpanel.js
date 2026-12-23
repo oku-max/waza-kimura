@@ -10400,13 +10400,13 @@ async function _opusTrackLoad(token, vid) {
 }
 async function _opusTrackSave(token, pack, sig, fid) {
   const rec = Object.assign({}, pack, { kind: 'waza-ainote-track', v: 1, subSig: sig, savedAt: new Date().toISOString() });
-  delete rec.prompt;
+  delete rec.prompt; delete rec.next;
   const r = await _driveUploadText(token, { name: _opusTrackName(pack.vid), parentId: await _opusDirOf(token), text: JSON.stringify(rec), existingId: fid || '' });
   const lines = String(pack.transcript || '').split('\n').filter(Boolean).length;
   return { vid: pack.vid, fid: (r && r.id) || fid || '', title: pack.title, channel: pack.channel, playlist: pack.playlist, dur: pack.dur,
     at: rec.savedAt, lines, bms: (pack.bookmarks || []).length, divs: (pack.dividers || []).length, roles: pack.roles && pack.roles.src === 'video' ? 'video' : 'none' };
 }
-// 一覧に足す。metas: _opusTrackSave の返事。prompts: { opus } か { theme, pick, outline, write }（あるものだけ入れ替える）
+// 一覧に足す。metas: _opusTrackSave の返事。prompts: { opus, next } か { theme, pick, outline, write }（あるものだけ入れ替える）
 async function _opusIndexPut(token, metas, prompts) {
   metas = (metas || []).filter(m => m && m.vid && m.fid);
   if (!metas.length && !prompts) return false;
@@ -10426,6 +10426,10 @@ async function _opusIndexPut(token, metas, prompts) {
 }
 // 1本ぶんの依頼（字幕・講師の上下・ブックマーク・仕切り）。1本のとき（vpOpusNoteSend）と一括（vpOpusNoteSendBulk）が同じものを使う（v53.299）。
 // 読むだけ（動画のデータには書かない）。字幕が無ければ e.noSub で投げる
+// 続きの頼み方の文（長い動画で返事が途中で切れたとき、ページが続きを頼むのに使う・v53.343）。読めなければ入れない（ページは前と同じで、切れた所までになる）
+async function _opusNextTpl() {
+  try { const r = await fetch('/prompts/ainote-opus-next.txt', { cache: 'no-store' }); const t = r.ok ? await r.text() : ''; return t.includes('{{from}}') && t.includes('{{done}}') ? t : ''; } catch (_) { return ''; }
+}
 async function _opusPackOf(v, gdToken, promptTpl) {
   const id = v.id;
   const tr = await _subTranscriptOf(v, gdToken);
@@ -10503,12 +10507,13 @@ window.vpOpusNoteSend = async function (id) {
   let pack;
   try { pack = await _opusPackOf(v, gdToken, promptTpl); }
   catch (e) { try { win?.close(); } catch (_) {} return say(e && e.noSub ? '字幕がありません。先に「AI」の「字幕生成」で字幕を作ってください' : '字幕を読めませんでした: ' + (e?.message || e)); }
+  const nextTpl = await _opusNextTpl(); if (nextTpl) pack.next = nextTpl;
   const text = JSON.stringify(pack);
   let how = '';
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken); await _driveUploadText(gdToken, { name: OPUS_NOTE_FILE, parentId: await _opusDirOf(gdToken), text, existingId }); how = 'drive'; _opusTidySoon(); }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
-    try { await _opusIndexPut(gdToken, [_opusSaved.get(pack)], { opus: promptTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
+    try { await _opusIndexPut(gdToken, [_opusSaved.get(pack)], { opus: promptTpl, next: nextTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) { try { win?.close(); } catch (_) {} return say('送れませんでした（Drive にもクリップボードにも書けませんでした）'); }
@@ -10583,14 +10588,15 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     items.push(pack); metas.push(_opusSaved.get(pack));
   }
   if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
+  const nextTpl = TH ? '' : await _opusNextTpl();
   const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: promptTpl, pick: more.pick, outline: more.outline, write: more.write, items }
-    : { kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, items });
+    : { kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, next: nextTpl || undefined, items });
   const fname = TH ? OPUS_THEME_FILE : OPUS_NOTE_FILE;
   let how = '';
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken, fname); await _driveUploadText(gdToken, { name: fname, parentId: await _opusDirOf(gdToken), text, existingId }); how = 'drive'; _opusTidySoon(); }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
-    try { await _opusIndexPut(gdToken, metas, TH ? { theme: promptTpl, pick: more.pick, outline: more.outline, write: more.write } : { opus: promptTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
+    try { await _opusIndexPut(gdToken, metas, TH ? { theme: promptTpl, pick: more.pick, outline: more.outline, write: more.write } : { opus: promptTpl, next: nextTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };
@@ -10842,33 +10848,61 @@ function _opusNoShots(x) {
 //   ① 「A ｜ B」の行が続く所 → 本物の表（先頭が <b> だけの行は見出しの行）。リンク・写真のある行は対象にしない
 //   ② 1行に並んだ場面の区間（行の頭が時刻の札・札と札のあいだが「&nbsp;&nbsp;」）→ 札ごとに1行
 // 何か直したら true
-// 解説ノート（Opus）のループの札を、講師が続けて話している場面ごとに1つにする（v53.321・2026-12-18 オーナー「ループが短過ぎでなんのことかわかんねーよ」「これまでつくったやつ全部直せ」）。
-// 実物（1本のノート 2つ）で札の長さが 7〜45秒・多くは15秒前後だった。ブロック（div.op-note）の中の区間を並べ、間が10秒以内に続くものを1つの場面（2分まで）にし、
-// 同じ並び（.op-chips）の中で同じ場面になる札は1つにまとめる（名前は2つまで＋ほかN件）。対象はパート（.op-sec）の札だけ＝実演の回の札は触らない。2分を超える札もそのまま。
+// 同じループを1つのノートに2回出さない（v53.343・2026-12-23 オーナー「同じループを何度も何度も出すな。1回の解説で終わらせろ」）。
+// xs: [{ a, b, k（動画の印・無ければ同じ動画）, keep（手で直したもの＝必ず残す） }]。残すものの番号の Set を返す。
+// 長いものから順に残し、自分の半分以上がもう残したループに入っているものは出さない（同じ長さなら先に出てくる方を残す）
+function _opusUniqLoops(xs) {
+  const kept = new Set(), by = new Map();
+  xs.map((x, i) => ({ x, i })).sort((p, q) => (q.x.keep ? 1 : 0) - (p.x.keep ? 1 : 0) || (q.x.b - q.x.a) - (p.x.b - p.x.a) || p.i - q.i).forEach(({ x, i }) => {
+    const k = x.k == null ? '' : String(x.k); if (!by.has(k)) by.set(k, []);
+    const iv = by.get(k); let cov = 0, at = x.a;
+    iv.slice().sort((p, q) => p.a - q.a).forEach(y => { const s = Math.max(at, y.a), e = Math.min(x.b, y.b); if (e > s) { cov += e - s; at = e; } });
+    if (!x.keep && cov >= (x.b - x.a) / 2) return;
+    kept.add(i); iv.push({ a: x.a, b: x.b });
+  });
+  return kept;
+}
+// 解説ノート（Opus）のループのまとめ方。
+// v53.321 は「ループが短過ぎる」を直すのに、ノート全部のパートの区間を2分までつなぎ、どのパートのリンクもその大きな区間に書き換えていた。
+// 実物18本で同じループが4〜9個ずつ並んだ（12分30秒の動画で32個のうち中身は7種類）。いまは
+//   ① つなぐのは同じパートの中だけ（間が10秒以内・2分まで。名前は2つまで＋ほかN件）。ほかのパートの区間には広げない
+//   ② ノート全体で同じループは1回だけ（_opusUniqLoops）。前に広げられたノートも、開いたときに2つ目からを消す
+// 対象はパート（.op-sec）の札だけ＝実演の回の札は、パートに同じ区間があるときだけ消す。2分を超える札・手で直した札（data-op-ed）は書き換えない。
 // 手で直していないブロック（入れたときの指紋のまま）は指紋も今の形にする＝作り直しで入れ替わる。変えたら true
 function _opusMergeLoops(root) {
-  let ch = false;
+  let any = false;
   const blocks = root.matches && root.matches('.op-note') ? [root] : [...root.querySelectorAll('.op-note')];
   blocks.forEach(bk => {
+    if (bk.classList.contains('op-theme')) return;
+    let ch = false;
     const fpOk = bk.dataset.opusFp && bk.dataset.opusFp === _opusFp(bk);
-    const rng = a => { const x = Number(a.dataset.sec), y = Number(a.dataset.end); return isFinite(x) && isFinite(y) && y > x && y - x <= 120 ? { a: x, b: y } : null; };
-    const all = [...bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]:not([data-op-ed])')].map(rng).filter(Boolean).sort((p, q) => p.a - q.a || p.b - q.b);
-    const sc = []; all.forEach(x => { const l = sc[sc.length - 1]; if (l && x.a - l.b <= 10 && Math.max(l.b, x.b) - l.a <= 120) l.b = Math.max(l.b, x.b); else sc.push({ a: x.a, b: x.b }); });
+    const rng = a => { const x = Number(a.dataset.sec), y = Number(a.dataset.end); return isFinite(x) && isFinite(y) && y > x ? { a: x, b: y } : null; };
+    const all = () => [...bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]')];
+    const drop = a => { const box = a.parentNode; a.remove(); if (box.matches('.op-chips') && !box.querySelector('a')) box.remove(); ch = true; };
     const groups = new Map();
-    bk.querySelectorAll('.op-sec a.op-chip.ts-loop[data-sec][data-end]:not([data-op-ed])').forEach(a => {   // 手で直したリンク（data-op-ed・v53.334）はまとめない
-      const r = rng(a); if (!r) return; const s = sc.find(z => r.a >= z.a && r.a <= z.b); if (!s) return;
-      const key = a.parentNode; if (!groups.has(key)) groups.set(key, new Map());
-      const g = groups.get(key), k = s.a + '_' + s.b, lab = (a.querySelector('span')?.textContent || '').trim();
-      if (!g.has(k)) g.set(k, { a, s, labs: [] }); else { a.remove(); ch = true; }
-      const it = g.get(k); if (lab && !it.labs.includes(lab)) it.labs.push(lab);
+    all().forEach((el, i) => {
+      const r = rng(el); if (!r || r.b - r.a > 120 || el.hasAttribute('data-op-ed')) return;
+      const key = el.closest('.op-ngl') || el.closest('.op-sec'); if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ el, i, a: r.a, b: r.b });
     });
-    groups.forEach(g => g.forEach(({ a, s, labs }) => {
-      const t = `<b>${_fmtSec(s.a)}–${_fmtSec(s.b)}</b>` + (labs.length ? ` <span>${labs.slice(0, 2).join(' ／ ').replace(/&/g, '&amp;').replace(/</g, '&lt;')}${labs.length > 2 ? ` ほか${labs.length - 2}件` : ''}</span>` : '');
-      if (Number(a.dataset.sec) !== s.a || Number(a.dataset.end) !== s.b || a.innerHTML !== t) { a.dataset.sec = s.a; a.dataset.end = s.b; a.innerHTML = t; ch = true; }
-    }));
-    if (ch && fpOk) bk.setAttribute('data-opus-fp', _opusFp(bk));
+    groups.forEach(g => {
+      const out = [];
+      g.sort((p, q) => p.a - q.a || p.b - q.b).forEach(x => { const l = out[out.length - 1]; if (l && x.a - l.b <= 10 && Math.max(l.b, x.b) - l.a <= 120) { l.b = Math.max(l.b, x.b); l.xs.push(x); } else out.push({ a: x.a, b: x.b, xs: [x] }); });
+      out.filter(c => c.xs.length > 1).forEach(c => {
+        const labs = []; c.xs.forEach(x => { const t = (x.el.querySelector('span')?.textContent || '').trim(); if (t && !labs.includes(t)) labs.push(t); });
+        const one = c.xs.reduce((p, q) => q.i < p.i ? q : p).el;
+        c.xs.forEach(x => { if (x.el !== one) drop(x.el); });
+        one.dataset.sec = c.a; one.dataset.end = c.b; ch = true;
+        one.innerHTML = `<b>${_fmtSec(c.a)}–${_fmtSec(c.b)}</b>` + (labs.length ? ` <span>${labs.slice(0, 2).join(' ／ ').replace(/&/g, '&amp;').replace(/</g, '&lt;')}${labs.length > 2 ? ` ほか${labs.length - 2}件` : ''}</span>` : '');
+      });
+    });
+    const els = all().filter(rng), kept = _opusUniqLoops(els.map(el => Object.assign(rng(el), { keep: el.hasAttribute('data-op-ed') })));
+    els.forEach((el, i) => { if (!kept.has(i)) drop(el); });
+    const now = new Set(all().map(el => el.dataset.sec + '_' + el.dataset.end));
+    [...bk.querySelectorAll(':scope > .op-chips a.op-chip.ts-loop[data-sec][data-end]:not([data-op-ed])')].forEach(el => { if (now.has(el.dataset.sec + '_' + el.dataset.end)) drop(el); });
+    if (ch) { any = true; if (fpOk) bk.setAttribute('data-opus-fp', _opusFp(bk)); }
   });
-  return ch;
+  return any;
 }
 // パートの最後にまとまっているループのリンクを、その場面を説明している段落のすぐ後ろへ移す（v53.323・オーナー「文章の塊のあとにループの塊、
 // これじゃあつながりがわかんねーじゃん。説明のあとに対応する動画のリンク」「オーダーノートも同じ仕様にしろ」）。
@@ -10879,7 +10913,7 @@ function _opusPlaceLoops(root) {
   let any = false;
   const blocks = root.matches && root.matches('.op-note') ? [root] : [...root.querySelectorAll('.op-note')];
   blocks.forEach(bk => {
-    if (bk.classList.contains('op-theme')) return;
+    if (bk.classList.contains('op-theme') || bk.dataset.opForm === 'scene') return;
     const fpOk = bk.dataset.opusFp && bk.dataset.opusFp === _opusFp(bk);
     let ch = false;
     bk.querySelectorAll(':scope > .op-sec:not(.op-ng)').forEach(sec => {
@@ -10972,14 +11006,39 @@ function _opusNoteV2Html(pack, item, fid, opt) {
     + `<tbody>${t.rows.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const paras = s => String(s == null ? '' : s).split(/\n+/).map(t => t.trim()).filter(Boolean).map(t => `<div class="op-p">${mark(t)}</div>`).join('');
   const L = [];
-  // 1. 題  2. lead  3. who  4. runs
+  const secs0 = (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object');
+  const scene = n.form === 'scene' || secs0.some(s => 'chapter' in s || 'core' in s);   // 場面の形（下の 5a）
+  // 1. 題  2. lead  3. who  4. runs（場面の形では出さない＝同じループが場面にもある）
   L.push(`<div class="op-h1">📘 ${e(n.title || '解説ノート（Opus）')}</div>`);
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) { const w = String(n.who).replace(/^\s*この動画の立ち位置[：:]\s*/, ''); L.push(`<div class="op-who">この動画の立ち位置：${mark(w)}</div>`); }
-  if (Array.isArray(n.runs) && n.runs.length) L.push(chips(n.runs));
+  if (!scene && Array.isArray(n.runs) && n.runs.length) L.push(chips(n.runs));
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
+  // 5a. 場面の形（v53.343・頼み方の文が "form":"scene" を返させる・オーナー「この形で」「基本は時系列」2026-12-23）:
+  // 動画が主役・文は補完。動画の順に、1つの場面＝解説1つ＋ループ1つ。離れた所で同じ話をしていれば、最初の場面にループが2つ以上並ぶことがある。
+  // AI が順番を崩しても・同じ区間を2回返しても、ここで直す: 場面は始まりの時刻の順に並べる／中身の半分以上が前に出たループは出さない／
+  // 重なりが残れば後ろのループの始まりを前のループの終わりにそろえる。リンクには手で直した印と同じ data-op-ed を付ける＝前の版のアプリが開いても区間を広げない
+  if (scene) {
+    const secs = secs0.map((s, i) => {
+      const cs = (Array.isArray(s.clips) ? s.clips : []).filter(Array.isArray).map(c => { const r = _opusRange(c[0], c[1], dur); if (!r && _opusSec(c[0]) != null) dropped++; return r; }).filter(r => r && r.b != null && r.b > r.a).sort((p, q) => p.a - q.a);
+      const j = []; cs.forEach(c => { const l = j[j.length - 1]; if (l && c.a - l.b <= 10) l.b = Math.max(l.b, c.b); else j.push({ a: c.a, b: c.b }); });
+      return { s, cs: j, i };
+    });
+    // ループの無い場面は、shot の時刻、それも無ければ前の場面のすぐ後ろ
+    let at = 0; secs.forEach(x => { const sh = x.cs[0] ? x.cs[0].a : _opusSec(x.s.shot); x.at = sh == null ? at : sh; at = x.at; });
+    secs.sort((p, q) => p.at - q.at || p.i - q.i);
+    const flat = secs.flatMap(x => x.cs), kept = _opusUniqLoops(flat), ok = new Set(flat.filter((_, i) => kept.has(i)));
+    let end = 0; [...ok].sort((p, q) => p.a - q.a).forEach(c => { if (c.a < end) c.a = end; if (c.b <= c.a) ok.delete(c); else end = Math.max(end, c.b); });
+    const len = d => (d >= 60 ? Math.floor(d / 60) + '分' : '') + (d % 60 || d < 60 ? (d % 60) + '秒' : '');
+    let chap = '';
+    secs.forEach(({ s, cs }) => {
+      const c0 = String(s.chapter || '').trim(); if (c0 && c0 !== chap) { chap = c0; L.push(`<div class="op-ch">${e(c0)}</div>`); }
+      const sh = _opusRange(s.shot, null, dur) || cs[0], lk = cs.filter(c => ok.has(c)).map(c => `<a class="ts-link ts-loop op-chip" contenteditable="false" data-op-ed="1" data-sec="${c.a}" data-end="${c.b}"><b>${_fmtSec(c.a)}–${_fmtSec(c.b)}</b> <i class="op-len">${len(c.b - c.a)}</i></a>`).join('');
+      L.push(`<div class="op-sec${s.core === true ? ' op-core' : ''}"${sh ? ` data-shot="${sh.a}"` : ''}><div class="op-h2">${e(s.name || '')}</div>${s.core === true ? '<div class="op-core-l">この動画の中心</div>' : ''}${paras(s.body)}${table(s.table)}${lk ? `<div class="op-chips">${lk}</div>` : ''}</div>`);
+    });
+  }
   // 5. パートごとに: name・body（段落のまま）・table・clips（全部）
-  (Array.isArray(n.sections) ? n.sections : []).forEach(s => {
+  if (!scene) (Array.isArray(n.sections) ? n.sections : []).forEach(s => {
     if (!s || typeof s !== 'object') return;
     // 場面写真は後から入れる（_opusShots・Drive の動画だけ）。どこから選ぶかの時刻を data-shot に持つ（動画の長さの外なら持たない）
     const sh = _opusRange(s.shot, null, dur);
@@ -10992,7 +11051,7 @@ function _opusNoteV2Html(pack, item, fid, opt) {
   });
   // 6. 講師が挙げた失敗（空なら見出しごと出さない）
   const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
-  if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => `<div class="op-ngl">${mark(x[0])}${chip(x[1], x[2])}</div>`).join('')}</div>`);
+  if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => `<div class="op-ngl">${mark(x[0])}${scene ? '' : chip(x[1], x[2])}</div>`).join('')}</div>`);
   // 7. 理解チェック（答えは開くと見える）
   const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
   if (cks.length) L.push(`<div class="op-sec"><div class="op-h2">理解チェック</div>${cks.map(q => `<details class="op-q"><summary>${mark(q[0])}</summary><div class="op-p">${mark(q[1] || '')}</div></details>`).join('')}</div>`);
@@ -11011,11 +11070,12 @@ function _opusNoteV2Html(pack, item, fid, opt) {
     item.sec != null ? `かかった時間 ${Number(item.sec) || 0}秒` : '',
     item.inChars ? `渡した文 ${Number(item.inChars)}文字・返事 ${Number(item.outChars) || 0}文字` : '',
     o.tplMatch === true ? '頼み方の文 prompts/ainote-opus.txt と一致' : o.tplMatch === false ? '頼み方の文 今の prompts/ainote-opus.txt と違う' : '',
+    item.parts > 1 ? `${Number(item.parts)}回に分けて作成` : '',
     item.truncated ? '返事が長さの上限で途中まで' : '',
     dropped ? `動画の長さの外などで出さなかった時刻 ${dropped}` : '',
   ].filter(Boolean).join('・');
   L.push(`<div class="op-ft">${ft}</div>`);
-  return `<div class="op-note" data-opus="${e(fid)}" data-opus-vid="${e(pack.vid || '')}" data-opus-r="${_opusRKey(item)}">${L.join('')}</div>`;
+  return `<div class="op-note" data-opus="${e(fid)}" data-opus-vid="${e(pack.vid || '')}" data-opus-r="${_opusRKey(item)}"${scene ? ' data-op-form="scene"' : ''}>${L.join('')}</div>`;
 }
 // 範囲の印（同じ動画でも範囲ごとに別のブロック。作り直しは同じ範囲のブロックだけ入れ替える）。印の無い前のブロックは動画全体
 const _opusRKey = it => `${Math.round(Number(it && it.a) || 0)}_${it && it.b != null ? Math.round(Number(it.b)) : 'end'}`;
@@ -11091,7 +11151,7 @@ function _opusLoopEdit(id, chip) {
   const fid = nEl.dataset.opus, chips = n => [...n.querySelectorAll('a.op-chip.ts-loop[data-sec][data-end]')];
   const j = chips(nEl).indexOf(chip); if (j < 0) return;
   const st = c => ({ sec: c.getAttribute('data-sec'), end: c.getAttribute('data-end'), html: c.innerHTML, ed: c.getAttribute('data-op-ed') });
-  const was = st(chip), name = (chip.querySelector('span')?.textContent || '').trim();
+  const was = st(chip), name = (chip.querySelector('span')?.textContent || chip.closest('.op-sec')?.querySelector('.op-h2')?.textContent || '').trim();
   const find = root => { const n = [...root.querySelectorAll('.op-note')].find(x => x.dataset.opus === fid && x.dataset.opusVid === id); return n ? chips(n)[j] || null : null; };
   const same = (c, x) => c && c.getAttribute('data-sec') === x.sec && c.getAttribute('data-end') === x.end && c.innerHTML === x.html;
   const apply = (from, to, msg) => {
@@ -11120,7 +11180,7 @@ function _opusLoopEdit(id, chip) {
   });
 }
 window.vpOpusLoopEdit = _opusLoopEdit;
-window._vpOpusKit = { merge: _opusMergeLoops, place: _opusPlaceLoops, html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld, v2: _opusNoteV2Html, put: _opusPutBlock, fp: _opusFp };   // 検査で使う
+window._vpOpusKit = { merge: _opusMergeLoops, place: _opusPlaceLoops, uniq: _opusUniqLoops, html: _opusMemoHtml, htmlV1: _opusMemoHtmlV1, shots: _opusShots, upgrade: _opusUpgradeOld, v2: _opusNoteV2Html, put: _opusPutBlock, fp: _opusFp };   // 検査で使う
 // 結果のファイル1つぶんを、メモ（v.memo）にどう入れるかを決める（v53.299 で切り出し。開いている動画も、開いていない動画の取り込みも同じ決まり）。
 // 書かない（返すだけ）: { how: 'add'|'insert'|'replace', kept, memo: 入れた後のメモ, tail: 'add' のとき最後に足した HTML }。入れるものが無ければ null。
 // 決まり: 今のメモは消さない・書き換えない。最後に足す／範囲の開始の順の位置に差し込む（v53.298）／同じ範囲で入れたときのままのブロックだけ入れ替える
@@ -11518,34 +11578,38 @@ window._opusThemeHtml = function (b) {
     const lp = looped(t.vid, r.a, r.b) || (o && looped(t.vid, r0.a, r0.b));
     return `<a class="op-chip${lp ? ' op-looped' : ''}" contenteditable="false" data-vid="${e(t.vid)}" data-sec="${r.a}" data-end="${r.b}" data-key="${e(key)}"${o ? ' data-op-ed="1"' : ''} onclick="event.stopPropagation();if(this.getBoundingClientRect().right-event.clientX<30)return window.vpOpusThemeMore(this);window.vpOpusThemeClip('${e(t.vid)}',${r.a},${r.b},this)"><b>${t.n}</b> <b>${_fmtSec(Math.round(r.a))}–${_fmtSec(Math.round(r.b))}</b>${lab ? ` <span>${e(lab)}</span>` : ''}</a>`;
   };
-  // 札は「講師が続けて説明・実演している場面」ごとに1つ（v53.321・2026-12-18 オーナー「なんでこんなに刻んでんだよ」「この刻みじゃ意味ねー。中身がない」）。
-  // 3段で作ると、抜き出した話1件ごとの区間がそのまま札になっていた。実物のノート（41本）で札420個・長さの中央値16秒・半分が15秒以下＝
-  // 講師が続けて話している1つの説明が、要点ごとに細かく切られていた。ノートの全部の区間（どのパートの区間も）を動画ごとに並べ、
-  // 間が10秒以内に続いているものを1つの場面にする（長さは2分＝区間の上限 v53.318 まで）。パートの札は、そのパートの区間を含む場面を出す。
-  // 同じ実物で: 札420個→218個・中央値16秒→約100秒・15秒以下は3個。描くときだけ・保存されたノートは変えない。終わりが始まりより前の区間は始まりだけで読む
+  // 札は、同じパートの中で講師が続けて話している所を1つにつなぐ（間が10秒以内・2分まで）。ほかのパートの区間には広げない。
+  // 同じループはノート全体で1回だけ（v53.343・オーナー「同じループを何度も何度も出すな」。v53.321 はノート全部の区間をつなぎ、
+  // どのパートの札もその大きな区間に書き換えていたので、同じループが何個も並んでいた）。描くときだけ・保存されたノートは変えない。終わりが始まりより前の区間は始まりだけで読む
   const _clipArr = c => { if (!Array.isArray(c)) return null; const k = String(c[0] == null ? '' : c[0]).replace(/[^\d]/g, ''), a = _opusSec(c[1]); if (a == null) return null; const b0 = _opusSec(c[2]); return { k, a, b: b0 != null && b0 > a ? b0 : a }; };
-  const scenes = new Map();
+  const sceneBy = new Map(), hide = new Set();   // パート（clips の配列・失敗は1行ずつ）→ そのパートの場面
   {
-    const by = new Map(), add = c => { const x = _clipArr(c); if (x) { if (!by.has(x.k)) by.set(x.k, []); by.get(x.k).push(x); } };
-    (Array.isArray(n.sections) ? n.sections : []).forEach(x => (x && Array.isArray(x.clips) ? x.clips : []).forEach(add));
-    (Array.isArray(n.pitfalls) ? n.pitfalls : []).forEach(x => Array.isArray(x) && add([x[1], x[2], x[3]]));
-    by.forEach((xs, k) => {
-      const out = [];
-      xs.sort((p, q) => p.a - q.a || p.b - q.b).forEach(x => {
-        const l = out[out.length - 1];
-        if (l && x.a - l.b <= 10 && Math.max(l.b, x.b) - l.a <= 120) l.b = Math.max(l.b, x.b); else out.push({ a: x.a, b: x.b });
+    const flat = [];
+    const add = (own, cs) => {
+      const by = new Map(); cs.forEach(c => { const x = _clipArr(c); if (x) { if (!by.has(x.k)) by.set(x.k, []); by.get(x.k).push(x); } });
+      const res = new Map();
+      by.forEach((xs, k) => {
+        const out = [];
+        xs.sort((p, q) => p.a - q.a || p.b - q.b).forEach(x => { const l = out[out.length - 1]; if (l && x.a - l.b <= 10 && Math.max(l.b, x.b) - l.a <= 120) l.b = Math.max(l.b, x.b); else out.push({ k, a: x.a, b: x.b }); });
+        res.set(k, out); flat.push(...out.filter(s => s.b > s.a));
       });
-      scenes.set(k, out);
-    });
+      sceneBy.set(own, res);
+    };
+    (Array.isArray(n.sections) ? n.sections : []).forEach(x => { if (x && Array.isArray(x.clips)) add(x.clips, x.clips); });
+    (Array.isArray(n.pitfalls) ? n.pitfalls : []).forEach(x => { if (Array.isArray(x)) add(x, [[x[1], x[2], x[3]]]); });
+    const edited = s => { const t = tr(s.k), o = t && ed[`${t.vid}|${s.a}|${s.b}`]; return !!o; };
+    const kept = _opusUniqLoops(flat.map(s => ({ a: s.a, b: s.b, k: s.k, keep: edited(s) })));
+    flat.forEach((s, i) => { if (!kept.has(i)) hide.add(s); });
   }
-  const sceneOf = x => (scenes.get(x.k) || []).find(s => x.a >= s.a && x.a <= s.b) || x;
+  const sceneOf = (x, own) => ((sceneBy.get(own) || new Map()).get(x.k) || []).find(s => x.a >= s.a && x.a <= s.b) || x;
   // pOf（あれば）: 札をどの段落の後ろに置くか（0 から・-1＝パートの最後）。同じ場面にまとめた札は、いちばん前の段落に置く
-  const joinClips = (arr, pOf) => {
+  const joinClips = (arr, pOf, own) => {
     const res = [], at = new Map(), pmin = (q, p) => p < 0 ? q : q < 0 ? p : Math.min(q, p);
     (Array.isArray(arr) ? arr : []).filter(Array.isArray).forEach(c => {
       const p = pOf ? pOf(c) : -1;
       const x = _clipArr(c); if (!x) { res.push({ raw: c, p }); return; }
-      const s = sceneOf(x), key = x.k + '|' + s.a + '|' + s.b, lab = String(c[3] || '').trim();
+      const s = sceneOf(x, own || arr); if (hide.has(s)) return;
+      const key = x.k + '|' + s.a + '|' + s.b, lab = String(c[3] || '').trim();
       if (!at.has(key)) { at.set(key, { k: x.k, a: s.a, b: s.b, labels: [], p }); res.push(at.get(key)); }
       const r = at.get(key); r.p = pmin(r.p, p); if (lab && !r.labels.includes(lab)) r.labels.push(lab);
     });
@@ -11594,7 +11658,7 @@ window._opusThemeHtml = function (b) {
     L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${ps.map((t, i) => `<div class="op-p">${mark(t)}</div>${at(i)}`).join('')}${table(x.table)}${at(-1)}</div>`);
   });
   const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
-  if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => { const c = joinClips([[x[1], x[2], x[3], '']])[0] || []; return `<div class="op-ngl">${mark(x[0])}${chip(c[0], c[1], c[2])}</div>`; }).join('')}</div>`);
+  if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => { const c = joinClips([[x[1], x[2], x[3], '']], null, x)[0]; return `<div class="op-ngl">${mark(x[0])}${c ? chip(c[0], c[1], c[2]) : ''}</div>`; }).join('')}</div>`);
   const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
   if (cks.length) L.push(`<div class="op-sec"><div class="op-h2">理解チェック</div>${cks.map(q => `<details class="op-q"><summary>${mark(q[0])}</summary><div class="op-p">${mark(q[1] || '')}</div></details>`).join('')}</div>`);
   const unk = (Array.isArray(n.unclear) ? n.unclear : []).filter(Array.isArray);

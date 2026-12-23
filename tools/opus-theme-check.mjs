@@ -191,7 +191,7 @@ if (process.env.SHOT) { const el = await pg.$('.op-note.op-theme'); if (el) awai
 ck('⑤ Notes でブロックが描ける（題・テーマ・動画の一覧・札・失敗・理解チェック）',
   rn.has && /テーマの題/.test(rn.txt) && /ラッソーの崩し/.test(rn.txt) && /1本目/.test(rn.txt) && rn.chips.length === 3 && /講師が挙げた失敗/.test(rn.txt) && /理解チェック/.test(rn.txt), rn);
 ck('⑤ 札を押すと（Notes の中では）その動画のその区間を、ノートを隠さずに開く（動画パネルは開かない）', rn.open.length === 0, rn.open);
-// ⑤b 札は講師が続けて話している場面ごとに1つ（v53.321・オーナー「なんでこんなに刻んでんだよ」「この刻みじゃ意味ねー。中身がない」）
+// ⑤b 同じループはノート全体で1回だけ・つなぐのは同じパートの中だけ（v53.343・オーナー「同じループを何度も何度も出すな」。前は v53.321 でノート全部の区間をつないでいた）
 const jc = await pg.evaluate(() => {
   const blk = { type: 'opus', fid: 'X', theme: 't', tracks: [{ n: 1, vid: 'v1', title: 'A' }, { n: 2, vid: 'v2', title: 'B' }], note: { title: 'T', sections: [
     { name: 'P1', body: 'x', clips: [['1', '1:00', '1:12', 'あ'], ['1', '1:40', '1:50', 'う'], ['2', '0:10', '0:20', 'え'], ['1', '5:00', '5:08', 'お']] },
@@ -200,8 +200,14 @@ const jc = await pg.evaluate(() => {
   const d = document.createElement('div'); d.innerHTML = window._opusThemeHtml(blk);
   return [...d.querySelectorAll('.op-sec')].map(s => [...s.querySelectorAll('a.op-chip')].map(a => a.textContent.trim()));
 });
-ck('⑤b 同じ動画で10秒以内に続く区間は、ほかのパートの区間も合わせて1つの場面（1:00–1:50）。パートの札はその場面・離れた区間と別の動画は別の札・終わりが前の区間は始まりだけ・失敗の札も場面',
-  JSON.stringify(jc) === JSON.stringify([['1 1:00–1:50 あ ／ う', '2 0:10–0:20 え', '1 5:00–5:08 お'], ['1 1:00–1:50 い', '1 9:00 か'], ['1 1:00–1:50']]), jc);
+ck('⑤b 同じパートの中で10秒以内に続く区間だけ1つにつなぐ・ほかのパートの区間には広げない・離れた区間と別の動画は別の札・終わりが前の区間は始まりだけ・前に出たループの中の失敗は札を出さない',
+  JSON.stringify(jc) === JSON.stringify([['1 1:00–1:12 あ', '1 1:40–1:50 う', '2 0:10–0:20 え', '1 5:00–5:08 お'], ['1 1:15–1:35 い', '1 9:00 か'], []]), jc);
+const jd = await pg.evaluate(() => {
+  const d = document.createElement('div'); d.innerHTML = window._opusThemeHtml({ type: 'opus', fid: 'X', theme: 't', tracks: [{ n: 1, vid: 'v1', title: 'A' }, { n: 2, vid: 'v2', title: 'B' }], note: { title: 'T', sections: [
+    { name: 'P1', body: 'x', clips: [['1', '1:00', '1:12', 'あ'], ['1', '1:15', '1:40', 'い']] }, { name: 'P2', body: 'y', clips: [['1', '1:00', '1:40', 'う'], ['2', '1:00', '1:40', 'え']] }] } });
+  return [...d.querySelectorAll('.op-sec')].map(s => [...s.querySelectorAll('a.op-chip')].map(a => a.textContent.trim()));
+});
+ck('⑤b 同じ動画の同じループは、2つ目のパートには出さない（別の動画の同じ時刻は別）', JSON.stringify(jd) === JSON.stringify([['1 1:00–1:40 あ ／ い'], ['2 1:00–1:40 え']]), jd);
 
 // ⑤c 札は、その場面を説明している段落のすぐ後ろ（v53.322・オーナー「説明のあとに対応する動画のリンク、にするべきだろ」「今後はそうやって出力されるようにしろ」）
 const pc5 = await pg.evaluate(() => {

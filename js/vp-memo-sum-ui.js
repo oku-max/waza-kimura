@@ -365,7 +365,7 @@
 
   // 解説のループのリンクの ⋯ のメニュー（v53.334・mock-opus-loop-edit.html。見た目は ⚙ のメニューと同じ .memo-fol-pop）
   function opLoopMenu(c) {
-    const id = cur.id, a = Number(c.dataset.sec), b = Number(c.dataset.end), name = (c.querySelector('span')?.textContent || '').trim();
+    const id = cur.id, a = Number(c.dataset.sec), b = Number(c.dataset.end), name = (c.querySelector('span')?.textContent || c.closest('.op-sec')?.querySelector('.op-h2')?.textContent || '').trim();
     loopMenu(c, { name, a, b,
       edit: () => window.vpOpusLoopEdit?.(id, c), add: () => window.wkDrillFromOpus?.(id, a, b, name) });
   }

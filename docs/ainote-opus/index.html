@@ -179,7 +179,7 @@ function usePack(p, from) {
   if (!p || p.kind !== 'waza-ainote-request') return false;
   // 新しく読み込んだら、前に作った解説は画面から消す（作ったものは Drive の結果ファイルと WAZA のメモに入っている）
   if (!busy) { notes = []; $('out').hidden = true; }
-  const list = Array.isArray(p.items) ? p.items.map(x => Object.assign({ kind: 'waza-ainote-request', at: p.at }, x, { prompt: x.prompt || p.prompt })) : [p];
+  const list = Array.isArray(p.items) ? p.items.map(x => Object.assign({ kind: 'waza-ainote-request', at: p.at }, x, { prompt: x.prompt || p.prompt, next: x.next || p.next })) : [p];
   const ts = list.map(trackOf).filter(Boolean);
   if (!ts.length) { msg('srcMsg', '字幕が入っていませんでした。', 'err'); return true; }
   T = ts; curI = -1; act(0);   // -1: 前のトラックの選び方を新しい一覧に書き戻さない
@@ -319,7 +319,7 @@ async function svLoad() {
   if (!items.length) { msg('srcMsg', '読めたトラックがありませんでした。' + (bad.length ? ' ' + bad.join('・') : ''), 'err'); svDraw(); return; }
   // 送った日時の代わりに、選んだトラックのいちばん新しい保存日時（同じ選び方・同じ保存なら同じ値＝途中の結果の続きから作れる）
   const at = items.map(x => String(x.savedAt || x.at || '')).sort().pop() || new Date().toISOString();
-  if (!usePack({ kind: 'waza-ainote-request', v: 3, at, prompt: PR.opus, items }, 'saved')) { msg('srcMsg', '読み込めませんでした。', 'err'); return; }
+  if (!usePack({ kind: 'waza-ainote-request', v: 3, at, prompt: PR.opus, next: PR.next, items }, 'saved')) { msg('srcMsg', '読み込めませんでした。', 'err'); return; }
   $('srcInfo').textContent = `Drive に保存したトラック ${items.length}本（いちばん新しい保存 ${svWhen(at)}）。字幕・ブックマーク・仕切りは、最後に WAZA から送ったときのものです。`;
   if (bad.length) msg('srcMsg', `${items.length}本を読み込みました。読めなかったもの: ${bad.join('・')}`, 'err');
   $('svBox').hidden = true;
@@ -341,6 +341,8 @@ claude.use('mcp').then(m => { mcp = m; if (m) readDrive(); else msg('srcMsg', '�
 // このページは文を書き換えない・要約しない・足さない。差し替えるのは {{roles}}・{{transcript}}・{{bookmarks}}（範囲のブックマークと仕切り）だけ。
 // 字幕は1行ごとの時刻つきで全文（WAZA が送った transcript そのまま）。講師の上下は映像から（Drive の動画）。取れなければ「不明」。
 // 呼び出しは1回（区切らない・段を分けない）。モデルは Opus・考える量は high。
+// 返事が時間の上限で途中で切れたときだけ、書けた所の続きから頼み、1つの解説につなぐ（v53.343・続きの頼み方は WAZA の prompts/ainote-opus-next.txt）。
+// 解説は動画の順なので、切れたままだと動画の後ろが丸ごと抜ける（2026-12-23 の18本のうち5本が切れていた）
 const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
 function rolesText(R) {
   if (!R || R.src !== 'video' || !Array.isArray(R.segments) || !R.segments.length) return '不明';
@@ -365,7 +367,21 @@ function rangeRoles(r) {
   return Object.assign({}, R, { segments: segs });
 }
 function prompt(r) { r = r || { a: 0, b: null }; return fill(P.prompt, rolesText(rangeRoles(r)), rangeTr(r), rangeBms(r)); }
-window.__opusKit = { fill, rolesText, prompt: r => prompt(r), parseJson: t => parseJson(t) };   // 検査で使う
+// 切れた返事から、最後まで書けている場面だけを残し、続きの始まり（字幕の行の時刻）を返す。続きが要らない・作れないときは null。
+// 最後の場面は、場面の最後の欄（clips の区間）まで書けていれば残し、書きかけなら続きで書き直す。場面の後の欄（unclear）まで届いていれば場面は全部書けている
+function cutAt(note, raw, r) {
+  if (note.form !== 'scene' || /"unclear"\s*:/.test(raw)) return null;
+  const endOf = x => pSec(((x && x.clips) || [])[0] && x.clips[0][1]);
+  const keep = endOf(note.sections[note.sections.length - 1]) != null ? note.sections.slice() : note.sections.slice(0, -1), ends = keep.map(endOf).filter(x => x != null);
+  if (!ends.length) return null;
+  const x = Math.max(...ends), c = cues.find(q => q.t >= x && inR(q.t, r));
+  return c && c.t > r.a ? { keep, from: c.t } : null;
+}
+function nextPrompt(r, from, done) {
+  const L = done.map(x => `${((x && x.clips) || []).map(c => `${c[0]}–${c[1]}`).join('・')}　${x.chapter ? x.chapter + '　' : ''}${x.name || ''}${x.core === true ? '（この動画の中心）' : ''}`).join('\n');
+  return prompt(Object.assign({}, r, { a: from })) + String(P.next).replace(/\{\{(from|done)\}\}/g, (_, k) => k === 'from' ? fmt(from) : L);
+}
+window.__opusKit = { fill, cutAt, nextPrompt, rolesText, prompt: r => prompt(r), parseJson: t => parseJson(t) };   // 検査で使う
 async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
 // ── 範囲（前と同じ窓: 仕切り／ブックマーク／時刻を指定／動画全体。隣り合うものは1つにつなぐ・範囲ごとに1回）──
 let mode = 'all', sel = { div: new Set(), bm: new Set() }, tm = { a: '0:00', b: '1:00' };
@@ -553,18 +569,35 @@ async function runRanges(rs, opt) {
     busyShow(`<span class="spin"></span>Opus が書いています ${esc(lab)}<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
     $('stop').onclick = () => ctl.abort();
     try {
-      const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
-        onText: ({ text }) => { got = text.length; if (!first) first = Date.now(); const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
-      const sec = Math.round((Date.now() - t0) / 1000);
+      const live = pre => ({ model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
+        onText: ({ text }) => { got = text.length; if (!first) first = Date.now(); const el = $('live'); if (el) el.textContent = `${pre}${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
+      const res = await sample(text, live(''));
       const note = parseJson(res.text);
+      // 途中で切れたら、続きを頼んでつなぐ。続きの始まりが進まない・続きが作れないときは、書けた所までを出す（切れた印は付いたまま）
+      let inC = text.length, outC = res.text.length, parts = 1, cut = !!res.truncated;
+      if (cut && note && Array.isArray(note.sections) && P.next) {
+        let part = note, raw = res.text, rg = r;
+        note.sections = note.sections.slice(); let done = [];
+        while (cut && parts < 9) {
+          const c = cutAt(part, raw, rg); if (!c) { if (/"unclear"\s*:/.test(raw)) cut = false; break; }
+          done = done.concat(c.keep); parts++;
+          const t2 = nextPrompt(r, c.from, done); inC += t2.length;
+          let r2 = null; try { r2 = await sample(t2, live(`続き（${parts}回目・${fmt(c.from)} から）`)); } catch (e2) { if (ctl.signal.aborted) throw e2; console.warn('[opusnote] 続きを作れませんでした', e2); }
+          const n2 = r2 && parseJson(r2.text);
+          if (!n2 || !Array.isArray(n2.sections)) { note.sections = done; break; }
+          n2.form = 'scene'; outC += r2.text.length; part = n2; raw = r2.text; rg = Object.assign({}, r, { a: c.from }); cut = !!r2.truncated;
+          note.sections = done.concat(n2.sections); note.unclear = (Array.isArray(note.unclear) ? note.unclear : []).concat(Array.isArray(n2.unclear) ? n2.unclear : []);
+        }
+      }
+      const sec = Math.round((Date.now() - t0) / 1000);
       if (!note || !Array.isArray(note.sections)) {   // 読めなければ保存しない（WAZA にも送らない）
         notes.push({ r, P, err: res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。WAZA には送っていません。' : '返事を JSON として読めませんでした。WAZA には送っていません。', info: why({ chars: res.text.length, trunc: !!res.truncated }), raw: res.text });
         mlogAdd(r, t0, first, { ok: false, chars: res.text.length, kind: res.truncated ? '途中で切れた印あり・JSON として読めない' : 'JSON として読めない' });
       } else {
         const it = { r, P, note, fmt: 2, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
-          sec, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha, dur: Number(P.dur) || 0 };
+          sec, at: new Date().toISOString(), inChars: inC, outChars: outC, truncated: cut, parts, tplSha, dur: Number(P.dur) || 0 };
         it.first = first ? Math.round((first - t0) / 1000) : null;
-        mlogAdd(r, t0, first, { ok: true, chars: res.text.length, trunc: !!res.truncated });
+        mlogAdd(r, t0, first, { ok: true, chars: outC, trunc: cut });
         notes.push(it); render();
         it.sent = await sendToWaza(it);
       }
@@ -606,7 +639,7 @@ async function wazaDir() {
 const safeId = x => String(x || '').replace(/[^\w-]/g, '_').slice(0, 120);
 async function sendToWaza(it) {
   if (!P || !P.vid || !mcp) return { ok: false, why: P && P.vid ? 'Drive に書けません' : 'WAZA から送った動画ではありません' };
-  const item = { a: it.r.a, b: it.r.b, label: it.r.label, fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha, dur: it.dur, note: it.note };
+  const item = { a: it.r.a, b: it.r.b, label: it.r.label, fmt: 2, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, parts: it.parts, tplSha: it.tplSha, dur: it.dur, note: it.note };
   const pack = { kind: 'waza-ainote-result', v: 2, at: it.at, vid: P.vid, title: P.title || '', dur: Number(P.dur) || 0, items: [item] };
   try {
     const args = { title: `WAZA_解説ノート結果_${safeId(P.vid)}_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };

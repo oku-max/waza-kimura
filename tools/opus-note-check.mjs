@@ -11,7 +11,7 @@
 //   ⑦ 札を押すとその区間をくり返す・もう一度で止まる
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
-setTimeout(() => { console.log('⏱ 90秒で打ち切り'); process.exit(3); }, 90000).unref?.();
+setTimeout(() => { console.log('⏱ 150秒で打ち切り'); process.exit(3); }, 150000).unref?.();
 const { execSync } = await import('child_process');
 let chromium;
 for (const c of ['playwright', path.join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'playwright', 'index.mjs')]) {
@@ -91,10 +91,10 @@ const NOTE = {
   unclear: [['0:05', 'ラスト', 'ラッソー'], ['2:10', '十四歩左足', '重要なのは左足'], ['9:00', '長さの外', '時刻は出さない'], ['冒頭', '時刻でない', 'そのまま出す']],
 };
 const RESP_BROKEN = JSON.stringify(NOTE).replace(/\]\]\}$/, ']}');   // 最後の閉じかっこを1つ落とす（崩れた返事）
-const runPage = async ({ packText, resp, act, fail, failAt, btn, oldText, oldTimes }) => {
+const runPage = async ({ packText, resp, seq, act, fail, failAt, btn, oldText, oldTimes }) => {
   const p2 = await ctx.newPage();
   p2.on('pageerror', e => errs.push('page: ' + String(e).split('\n')[0]));
-  await p2.addInitScript(({ packText, resp, fail, failAt, oldText, oldTimes }) => {
+  await p2.addInitScript(({ packText, resp, seq, fail, failAt, oldText, oldTimes }) => {
     window.__calls = []; window.__made = []; window.__tools = [];
     // download_file_content は base64 の中身を返す（resource の blob）。oldText があれば最初の oldTimes 回はそれ（古い中身）を返す
     const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
@@ -107,12 +107,13 @@ const runPage = async ({ packText, resp, act, fail, failAt, btn, oldText, oldTim
       throw { code: 'x' };
     } };
     const sample = async (input, opts) => { window.__calls.push({ input, opts: { model: opts.model, effort: opts.effort, modelTier: opts.modelTier, cache: opts.cache } });
+      if (seq) { const x = seq[Math.min(window.__calls.length, seq.length) - 1]; opts.onText && opts.onText({ text: x.text, delta: x.text }); return { text: x.text, truncated: !!x.cut, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; }
       opts.onText && opts.onText({ text: resp, delta: resp });
       if (failAt && window.__calls.length === failAt) throw { code: 'upstream_error', message: 'the connection was lost — try again', text: '' };
       if (fail) { await new Promise(r => setTimeout(r, 1100)); throw { code: fail, message: 'the connection was lost — try again', text: resp }; }
       return { text: resp, truncated: false, modelApplied: 'claude-opus-5-5', modelTierApplied: 'complex' }; };
     window.claude = { use: n => Promise.resolve(n === 'mcp' ? mcp : n === 'sample' ? sample : null) };
-  }, { packText, resp, fail, failAt: failAt || 0, oldText: oldText || '', oldTimes: oldTimes || 1 });
+  }, { packText, resp, seq: seq || null, fail, failAt: failAt || 0, oldText: oldText || '', oldTimes: oldTimes || 1 });
   await p2.goto(`http://localhost:${PORT}/docs/ainote-opus/index.html`, { waitUntil: 'domcontentloaded' });
   await p2.waitForFunction(() => document.getElementById('pickSc').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
   if (act) { await act(p2); await p2.waitForTimeout(100); }
@@ -478,20 +479,49 @@ const vis = await pg.evaluate(async ({ id, orig, resText }) => {
 ck('⑯ ドライブを読めないときは、理由（ドライブの返事）を左下の帯に出す', vis.a && /結果を読めませんでした/.test(vis.a.head || '') && /403/.test(vis.a.label || '') && /結果を読めませんでした/.test(vis.a.dock), vis.a);
 ck('⑯ メモに入力中で取り込めなかった結果は「取り込み待ち 1件・取り込む」と出し、押すと入って帯が消える', vis.typingSkip && vis.b && /取り込み待ち 1件/.test(vis.b.head || '') && vis.b.go === '取り込む' && vis.imported && vis.cleared, vis);
 ck('⑯ 認証が無いとき、この端末で最近送っていれば理由を出す（送っていなければ出さない）', vis.noSent && /認証が切れている/.test(vis.c || ''), { noSent: vis.noSent, c: vis.c });
-// ⑰ ループの札は講師が続けて話している場面ごとに1つ（v53.321・オーナー「ループが短過ぎでなんのことかわかんねーよ」「これまでつくったやつ全部直せ」）
+// ⑰ 同じループは1つのノートに1回だけ（v53.343・2026-12-23 オーナー「同じループを何度も何度も出すな。1回の解説で終わらせろ」）。
+// つなぐのは同じパートの中だけ（v53.321「ループが短過ぎ」はここで守る）。ほかのパートの区間には広げない
 const ml = await pg.evaluate(() => {
-  const K = window._vpOpusKit, c = (a, b, l) => `<a class="ts-link ts-loop op-chip" contenteditable="false" data-sec="${a}" data-end="${b}"><b>x</b> <span>${l}</span></a>`;
-  const mk = () => { const d = document.createElement('div');
-    d.innerHTML = `<div class="op-note" data-opus="F" data-opus-vid="V"><div class="op-chips">${c(34, 192, '1回目')}${c(50, 120, '2回目')}</div><div class="op-sec"><div class="op-h2">P</div><div class="op-p">本文</div><div class="op-chips">${c(60, 72, 'あ')}${c(75, 95, 'い')}${c(100, 110, 'う')}${c(300, 308, 'え')}</div></div><div class="op-sec"><div class="op-chips">${c(90, 99, 'お')}</div></div></div>`;
-    const bk = d.firstElementChild; bk.setAttribute('data-opus-fp', K.fp(bk)); return d; };
-  const d = mk(); const ch = K.merge(d); const bk = d.firstElementChild;
-  const out = { ch, chips: [...bk.querySelectorAll('.op-chips')].map(x => [...x.querySelectorAll('a')].map(a => a.dataset.sec + '-' + a.dataset.end + ' ' + a.textContent)), fpOk: bk.dataset.opusFp === K.fp(bk), again: K.merge(d), body: bk.querySelector('.op-p').textContent };
-  const d2 = mk(); d2.querySelector('.op-p').textContent = '手で直した'; K.merge(d2); out.handFp = d2.firstElementChild.dataset.opusFp === K.fp(d2.firstElementChild);
+  const K = window._vpOpusKit, c = (a, b, l, ed) => `<a class="ts-link ts-loop op-chip" contenteditable="false" data-sec="${a}" data-end="${b}"${ed ? ' data-op-ed="1"' : ''}><b>x</b> <span>${l}</span></a>`;
+  const mk = html => { const d = document.createElement('div'); d.innerHTML = `<div class="op-note" data-opus="F" data-opus-vid="V">${html}</div>`; const bk = d.firstElementChild; bk.setAttribute('data-opus-fp', K.fp(bk)); return d; };
+  const sec = x => `<div class="op-sec"><div class="op-h2">P</div><div class="op-p">本文</div>${x ? `<div class="op-chips">${x}</div>` : ''}</div>`;
+  const shape = d => [...d.querySelectorAll('.op-chips')].map(x => [...x.querySelectorAll('a')].map(a => a.dataset.sec + '-' + a.dataset.end + ' ' + a.textContent));
+  const run = html => { const d = mk(html), bk = d.firstElementChild, ch = K.merge(d); return { ch, s: shape(d), fpOk: bk.dataset.opusFp === K.fp(bk), again: K.merge(d), body: [...bk.querySelectorAll('.op-p')].map(p => p.textContent).join('/') }; };
+  const out = {
+    join: run(`<div class="op-chips">${c(34, 192, '1回目')}</div>` + sec(c(60, 72, 'あ') + c(75, 95, 'い') + c(100, 110, 'う') + c(300, 308, 'え')) + sec(c(120, 150, 'お'))),
+    // 前の版が全部のパートに同じ区間を書いてしまったノート（実物の 01_01 と同じ形）
+    dup: run(sec(c(9, 119, 'あ')) + sec(c(9, 119, 'い') + c(217, 337, 'か')) + sec(c(9, 119, 'う')) + sec(c(217, 337, 'き') + c(500, 520, 'く'))),
+    // 手で直したリンクは、同じ区間でも消さない・書き換えない
+    ed: run(sec(c(9, 119, 'あ')) + sec(c(9, 119, '手で直した', 1))),
+  };
+  const d2 = mk(sec(c(60, 72, 'あ') + c(75, 95, 'い'))); d2.querySelector('.op-p').textContent = '手で直した'; K.merge(d2); out.handFp = d2.firstElementChild.dataset.opusFp === K.fp(d2.firstElementChild);
+  out.uniq = [...K.uniq([{ a: 0, b: 60 }, { a: 10, b: 50 }, { a: 50, b: 100 }, { a: 0, b: 60, k: 'ほかの動画' }])];
   return out;
 });
-ck('⑰ 10秒以内に続く区間は、ほかのパートの区間も合わせて1つの場面（60–110）。同じ並びの札は1つ・名前は2つ＋ほか・離れた区間は別・実演の回の札は触らない・本文は変えない・二度目は何も変えない',
-  ml.ch && JSON.stringify(ml.chips) === JSON.stringify([['34-192 x 1回目', '50-120 x 2回目'], ['60-110 1:00–1:50 あ ／ い ほか1件', '300-308 5:00–5:08 え'], ['60-110 1:00–1:50 お']]) && ml.body === '本文' && ml.again === false, ml);
-ck('⑰ 手で直していないブロックは指紋も今の形（作り直しで入れ替わる）・手で直したブロックは指紋を変えない', ml.fpOk && ml.handFp === false, ml);
+ck('⑰ 同じパートの中で10秒以内に続く区間は1つにつなぐ（60–110・名前は2つ＋ほか）・ほかのパートの区間（120–150）には広げない・本文は変えない・二度目は何も変えない',
+  ml.join.ch && JSON.stringify(ml.join.s) === JSON.stringify([['34-192 x 1回目'], ['60-110 1:00–1:50 あ ／ い ほか1件', '300-308 x え'], ['120-150 x お']]) && ml.join.again === false && ml.join.body === '本文/本文', ml.join);
+ck('⑰ 同じループが何度も並んでいる前のノートは、開くと1回ずつになる（最初のパートに残す・解説の文は消さない・指紋も今の形）',
+  ml.dup.ch && JSON.stringify(ml.dup.s.map(x => x.map(y => y.split(' ')[0]))) === JSON.stringify([['9-119'], ['217-337'], ['500-520']]) && ml.dup.body === '本文/本文/本文/本文' && ml.dup.fpOk && ml.dup.again === false, ml.dup);
+ck('⑰ 手で直したリンクは残す（同じ区間の AI のリンクの方を消す）・手で直したブロックは指紋を変えない・半分以上重なるものを同じと見る・別の動画は別',
+  JSON.stringify(ml.ed.s) === JSON.stringify([['9-119 x 手で直した']]) && ml.handFp === false && JSON.stringify(ml.uniq.sort()) === '[0,2,3]', { ed: ml.ed, hand: ml.handFp, uniq: ml.uniq });
+// ⑰b 場面の形（v53.343・オーナー「この形で」「動画が主役なんだよ」「基本は時系列だよ」）: AI が順番を崩しても・同じ区間を何度返しても、時系列・1回ずつで出る
+const sc = await pg.evaluate(() => {
+  const K = window._vpOpusKit, d = document.createElement('div');
+  const S = (name, clips, x) => Object.assign({ chapter: '', name, core: false, shot: '', body: name + 'の解説。', clips }, x || {});
+  d.innerHTML = K.v2({ vid: 'V', dur: 600 }, { note: { form: 'scene', title: 't', lead: 'l', runs: [['0:10', '1:00', '1回目']], sections: [
+    S('三角絞め：足を組む', [['5:00', '5:40']], { chapter: '後半' }),
+    S('シザースイープ：崩す', [['0:10', '1:00'], ['7:00', '7:30']], { chapter: '前半', core: true }),
+    S('同じ区間をもう一度', [['0:12', '1:00']], { chapter: '前半' }),
+    S('オモプラータ：入る', [['0:55', '2:00']], { chapter: '前半', shot: '1:30' }),
+    S('ループなし', [['9:00', '99:00']], { chapter: '後半', shot: '5:50' })], pitfalls: [['失敗', '0:10', '1:00']], unclear: [['0:20', 'あ', 'い']] } }, 'F');
+  const bk = d.firstElementChild, before = d.innerHTML, m = K.merge(d), p = K.place(d);
+  const legacy = document.createElement('div'); legacy.innerHTML = K.v2({ vid: 'V', dur: 600 }, { note: { title: 't', sections: [{ name: 'A', body: 'x', clips: [['0:10', '0:30', 'n', '1']] }] } }, 'F');
+  return { heads: [...bk.querySelectorAll('.op-ch, .op-h2')].map(x => x.textContent), loops: [...bk.querySelectorAll('a.ts-loop')].map(a => a.dataset.sec + '-' + a.dataset.end + ' ' + a.textContent), ed: [...bk.querySelectorAll('a.ts-loop')].every(a => a.dataset.opEd === '1'),
+    core: [...bk.querySelectorAll('.op-core .op-h2')].map(x => x.textContent), shot: [...bk.querySelectorAll('.op-sec[data-shot]')].map(x => x.dataset.shot), form: bk.dataset.opForm, m, p, same: d.innerHTML === before, legacy: legacy.firstElementChild.dataset.opForm || '' };
+});
+ck('⑰b 場面の形: 時系列に並べ直す・章の名前は続きの場面に1回・同じ区間の2つ目を出さない・重なりは後ろの始まりをそろえる・別の回は足せる・開き直しても変わらない・前の形はそのまま',
+  JSON.stringify(sc.heads) === JSON.stringify(['前半', 'シザースイープ：崩す', '同じ区間をもう一度', 'オモプラータ：入る', '後半', '三角絞め：足を組む', 'ループなし', '講師が挙げた失敗', '字幕で聞き取れていなかった所'])
+  && JSON.stringify(sc.loops) === JSON.stringify(['10-60 0:10–1:00 50秒', '420-450 7:00–7:30 30秒', '60-120 1:00–2:00 1分', '300-340 5:00–5:40 40秒']) && sc.ed && JSON.stringify(sc.core) === '["シザースイープ：崩す"]' && sc.form === 'scene' && !sc.m && !sc.p && sc.same && sc.legacy === '', sc);
 // ⑱ ループのリンクは、その場面を説明している段落のすぐ後ろ（v53.323・オーナー「オーダーノートも同じ仕様にしろ。横断ノート」）
 const pl = await pg.evaluate(() => {
   const K = window._vpOpusKit;
@@ -509,6 +539,27 @@ const pl = await pg.evaluate(() => {
 });
 ck('⑱ ループのリンクは段落のすぐ後ろ: 新しい返事は段落の番号どおり／前に入ったものは言葉の重なりで移す・重ならないものはそのまま・本文は変えない・手で直していなければ指紋も今の形・二度目は何も変えない',
   JSON.stringify(pl.a) === JSON.stringify(['P [前] P [後ろ] T']) && pl.ch && JSON.stringify(pl.b) === JSON.stringify(['P [襟でスクート] P [シットアップガードへ] T [関係ない]']) && pl.fpOk && pl.again === false && pl.txt === '襟を掴んでスクートする。/足を外側に出してシットアップガードへ移る。', pl);
+// ⑲ 長い動画で返事が途中で切れたら、書けた所の続きから頼んで1つの解説につなぐ（v53.343・2026-12-23 の18本のうち5本が切れたまま入っていた＝時系列だと動画の後ろが丸ごと抜ける）
+{
+  const NEXT = fs.readFileSync(path.join(ROOT, 'prompts/ainote-opus-next.txt'), 'utf8');
+  ck('⑲ WAZA は続きの頼み方の文（prompts/ainote-opus-next.txt）も依頼に入れる', pack.next === NEXT, (pack.next || '').length);
+  const tr = [...Array(20)].map((_, i) => `[${i}:00] ${i}行目`).join('\n');
+  const S = (name, a, b, x) => Object.assign({ chapter: '章', name, core: false, shot: '', body: name + 'の解説', clips: [[a, b]] }, x || {});
+  const head = '{"form":"scene","title":"長い動画","lead":"l","who":"","sections":[';
+  const r1 = head + [S('一', '0:00', '2:00', { core: true }), S('二', '2:00', '4:00')].map(x => JSON.stringify(x)).join(',') + ',{"chapter":"章","name":"書きかけの三","core":false,"body":"ここで切れ';
+  const r2 = '{"form":"scene","title":"","lead":"","who":"","sections":[' + [S('三', '4:00', '7:00'), S('四', '7:00', '9:00')].map(x => JSON.stringify(x)).join(',') + ',{"chapter":"章","name":"書きかけの五"';
+  const r3 = JSON.stringify({ form: 'scene', title: '', lead: '', who: '', sections: [S('五', '9:00', '12:00')], unclear: [['9:00', 'あ', 'い']] });
+  const lp = Object.assign({}, pack, { transcript: tr, dur: 1200 });
+  const z = await runPage({ packText: JSON.stringify(lp), resp: '', seq: [{ text: r1, cut: true }, { text: r2, cut: true }, { text: r3 }] });
+  const it = z.made.length === 1 ? JSON.parse(z.made[0].textContent).items[0] : null, c2 = (z.calls[1] || {}).input || '', c3 = (z.calls[2] || {}).input || '';
+  ck('⑲ 切れたら続きから頼み、結果は1つ（場面 一〜五・書きかけの場面は書き直す・切れた印なし・3回に分けた印）', z.calls.length === 3 && it && it.note.sections.map(x => x.name).join('') === '一二三四五' && it.note.title === '長い動画' && it.truncated === false && it.parts === 3 && it.note.unclear.length === 1 && it.a === 0 && it.b === null, { calls: z.calls.length, made: z.made.length, names: it && it.note.sections.map(x => x.name), it: it && { t: it.truncated, p: it.parts } });
+  ck('⑲ 続きに渡すのは続きの字幕だけ・前に書いた場面の題と区間・同じ頼み方の文', c2.startsWith(P0) && c2.includes('[4:00] 4行目') && !c2.includes('[3:00] 3行目') && c2.includes('4:00 より前の解説はもう書いて') && c2.includes('0:00–2:00　章　一（この動画の中心）\n2:00–4:00　章　二') && !c2.includes('書きかけの三') && c3.includes('[9:00] 9行目') && !c3.includes('[8:00] 8行目') && c3.includes('7:00–9:00　章　四') && !/\{\{(from|done)\}\}/.test(c2), c2.slice(-500));
+  const y = await runPage({ packText: JSON.stringify(lp), resp: '', seq: [{ text: r1, cut: true }, { text: 'だめ', cut: true }] });
+  const iy = y.made.length ? JSON.parse(y.made[0].textContent).items[0] : null;
+  ck('⑲ 続きを作れなかったら、書き終えた場面までを切れた印つきで残す（くり返し頼み続けない）', y.calls.length === 2 && iy && iy.note.sections.map(x => x.name).join('') === '一二' && iy.truncated === true, { n: y.calls.length, iy: iy && iy.note.sections.length });
+  const w = await runPage({ packText: JSON.stringify(Object.assign({}, lp, { next: undefined })), resp: '', seq: [{ text: r1, cut: true }] });
+  ck('⑲ 続きの文が無い前の依頼は、今までどおり1回だけ', w.calls.length === 1 && w.made.length === 1, w.calls.length);
+}
 ck('ページの読み込み・操作でエラーが出ない', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `\n✗ ${fail}件` : '\n✓ すべて通りました');

@@ -1973,6 +1973,10 @@ html.wk-ai-line .vpanel{top:var(--wk-ai-line);}
 .op-note .op-p{margin:6px 0}
 .op-note .op-sec{padding:14px 0 4px;margin-top:12px;border-top:1px solid var(--border)}
 .op-note .op-h2{font-size:1.12em;font-weight:800;line-height:1.35;margin:0 0 6px}
+.op-note .op-ch{font-size:.86em;font-weight:700;color:var(--text2);margin:22px 0 0}
+.op-note .op-core{border-left:3px solid #e0a04a;padding-left:10px}
+.op-note .op-core-l{font-size:.82em;font-weight:700;color:#c47f1e;margin:0 0 4px}
+.op-note .op-len{font-style:normal;font-weight:400;color:var(--text2);font-size:.92em}
 .op-note .op-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 #vpanelInner .op-note a.ts-link.op-chip{display:inline-flex;align-items:center;gap:5px;white-space:normal;text-align:left;min-height:32px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);font-size:.88em;font-weight:700;font-variant-numeric:tabular-nums}
 #vpanelInner .op-note a.ts-link.op-chip::before{content:"";flex:none;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
