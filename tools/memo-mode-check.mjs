@@ -39,11 +39,11 @@ pg.on('dialog', d => d.accept().catch(() => {}));
 await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
 let fail = 0; const ck = (n, ok, d) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (!ok && d !== undefined ? '  → ' + JSON.stringify(d).slice(0, 400) : '')); if (!ok) fail++; };
 const SHOT = process.env.SHOT; const shot = async n => { if (SHOT) await pg.screenshot({ path: path.join(SHOT, n + '.png') }); };
-//   ① 開いたときは閲覧モード: 欄は編集できない（contenteditable=false）・書式の道具は出ない・ボタンは「✎ 編集」
+//   ① 開いたときは閲覧モード: 欄は編集できない（contenteditable=false）・書式の道具は出ない・ボタンは「▾ 閲覧」（押すとメニューで 閲覧・編集・装飾 を選ぶ・v53.348）
 //   ② 閲覧モードで欄を押して打っても、v.memo は1文字も変わらず、欄にも入らない（キーボードの入力先にならない）
 //   ③ 閲覧モードでも ▶時刻 は押せて飛ぶ・要約の見出しの開閉が付く
 //   ④ 閲覧モードで保存（vpSaveMemo）が呼ばれても、メモを空や別物で上書きしない（中身はそのまま）
-//   ⑤ 「✎ 編集」で編集できる・道具が出る・打った字が v.memo に入る。「✔ 完了」で保存して閲覧モードに戻る
+//   ⑤ メニューの「編集」で編集できる・道具が出る・打った字が v.memo に入る。「閲覧」で保存して閲覧モードに戻る
 //   ⑥ ⏱ を押すと編集モードになり、時刻が入る
 //   ⑦ パネルを閉じて開き直す・ほかの動画を開くと閲覧モードから
 const MEMO = '<div class="memo-sum-t">題</div><div class="memo-sum-ch">見出し<a class="ts-link" data-sec="65">▶ 1:05</a></div><div class="memo-sum-it">行</div>本文のメモ';
@@ -58,8 +58,13 @@ await pg.waitForSelector('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(5
 const st = () => pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA'), tb = el.closest('.vp-row').querySelector('.vp-memo-toolbar');
   return { ce: el.getAttribute('contenteditable'), edit: el.isContentEditable, tb: tb ? getComputedStyle(tb).display : 'none', btn: document.getElementById('vp-memo-edit-AAAAAAAAAAA')?.textContent,
     memo: window.videos[0].memo, html: el.innerHTML, focused: document.activeElement === el }; });
+// v53.348: ボタンは今のモードの名前。押すと「▾ 表示」と同じメニュー（#vp-memo-mode-pop）で選ぶ
+const pick = async m => { await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForSelector('#vp-memo-mode-pop'); 
+  const mn = await pg.evaluate(() => { const p = document.getElementById('vp-memo-mode-pop'); return { cls: p.className, items: [...p.querySelectorAll('button[data-m]')].map(b => b.dataset.m + (b.classList.contains('on') ? '*' : '')) }; });
+  await pg.click(`#vp-memo-mode-pop button[data-m="${m}"]`); await pg.waitForTimeout(200);
+  const gone = await pg.evaluate(() => !document.getElementById('vp-memo-mode-pop')); return { mn, gone }; };
 let s = await st();
-ck('① 開いたときは閲覧モード（編集できない・書式の道具なし・「✎ 編集」）', s.ce === 'false' && !s.edit && s.tb === 'none' && s.btn === '✎ 編集', s);
+ck('① 開いたときは閲覧モード（編集できない・書式の道具なし・「✎ 編集」）', s.ce === 'false' && !s.edit && s.tb === 'none' && s.btn === '▾ 閲覧', s);
 await pg.click('#vp-memo-AAAAAAAAAAA', { position: { x: 30, y: 60 } }); await pg.keyboard.type('XYZ'); await pg.waitForTimeout(900);
 s = await st();
 ck('② 閲覧モードで押して打っても、メモも欄も変わらない', s.memo === MEMO && !/XYZ/.test(s.html) && !s.focused, s);
@@ -69,15 +74,17 @@ const sumUi = await pg.evaluate(() => document.getElementById('vp-memo-AAAAAAAAA
 ck('③ 閲覧モードでも ▶時刻 は押せる・要約の見出しの開閉が付く', seek.has && seek.hasClick && sumUi, { seek, sumUi });
 const s4 = await pg.evaluate(() => { window.vpSaveMemo('AAAAAAAAAAA'); const v = window.videos[0].memo; return { v, html: document.getElementById('vp-memo-AAAAAAAAAAA').innerHTML.trim() }; });
 ck('④ 閲覧モードで保存が呼ばれても、欄の中身そのまま（空や別物で上書きしない）', s4.v === s4.html && /本文のメモ/.test(s4.v) && /memo-sum-t/.test(s4.v) && /data-sec="65"/.test(s4.v), s4);
-await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);
+const p5 = await pick('edit');
 s = await st();
-const ok5a = s.ce === 'true' && s.edit && s.tb !== 'none' && s.btn === '🖍 装飾へ';
+ck('⑨ モードのボタンは「▾ 表示」と同じメニュー（閲覧・編集・装飾・今のものに印・選ぶと閉じる）（v53.348）',
+  p5.mn.cls === 'memo-fol-pop' && p5.mn.items.join() === 'view*,edit,deco' && p5.gone, p5);
+const ok5a = s.ce === 'true' && s.edit && s.tb !== 'none' && s.btn === '▾ 編集';
 await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('Control+End'); await pg.keyboard.type('追記');
-await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);   // 編集 → 装飾（v53.341）
+const p8 = await pick('deco');   // 編集 → 装飾（v53.341）
 s = await st();
 const d8 = await pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA');
   return { im: el.getAttribute('inputmode'), deco: el.classList.contains('vp-memo-deco'), focused: document.activeElement === el }; });
-const ok8a = /追記/.test(s.memo) && s.ce === 'true' && s.tb !== 'none' && s.btn === '✔ 完了' && d8.im === 'none' && d8.deco && !d8.focused;
+const ok8a = /追記/.test(s.memo) && s.ce === 'true' && s.tb !== 'none' && s.btn === '▾ 装飾' && p8.mn.items.join() === 'view,edit*,deco' && d8.im === 'none' && d8.deco && !d8.focused;
 const before8 = s.memo;
 await pg.click('#vp-memo-AAAAAAAAAAA'); await pg.keyboard.press('Control+End'); await pg.keyboard.type('打てない'); await pg.keyboard.press('Backspace'); await pg.keyboard.press('Backspace');
 await pg.evaluate(() => { const el = document.getElementById('vp-memo-AAAAAAAAAAA'); el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })); });
@@ -89,14 +96,14 @@ const m8 = await pg.evaluate(() => window.videos[0].memo);
 const beforeTxt = (() => { const d = before8.replace(/<[^>]+>/g, ''); return d; })();
 ck('⑧ 装飾モード: キーボードを出さない（inputmode=none）・打つ／消す／貼るは入らない・選んで下線は付いて保存される・文字は1文字も同じ（v53.341）',
   ok8a && !/打てない/.test(t8) && /追記/.test(t8) && /<u>本文<\/u>|text-decoration[^"]*underline[^>]*>本文/.test(m8) && m8.replace(/<[^>]+>/g, '') === beforeTxt, { ok8a, d8, t8, m8: m8.slice(0, 300) });
-await pg.click('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(200);   // 装飾 → 閲覧
+const p9 = await pick('view');   // 装飾 → 閲覧
 s = await st();
 const im9 = await pg.evaluate(() => document.getElementById('vp-memo-AAAAAAAAAAA').getAttribute('inputmode'));
-ck('⑤ 「✎ 編集」で書ける・道具が出る。「🖍 装飾へ」→「✔ 完了」で保存して閲覧モードに戻る', ok5a && /追記/.test(s.memo) && /本文/.test(s.memo) && /memo-sum-t/.test(s.memo) && s.ce === 'false' && s.tb === 'none' && s.btn === '✎ 編集' && im9 === null, { ok5a, s, im9 });
+ck('⑤ メニューの「編集」で書ける・道具が出る。「装飾」→「閲覧」で保存して閲覧モードに戻る', ok5a && /追記/.test(s.memo) && /本文/.test(s.memo) && /memo-sum-t/.test(s.memo) && s.ce === 'false' && s.tb === 'none' && s.btn === '▾ 閲覧' && p9.mn.items.join() === 'view,edit,deco*' && im9 === null, { ok5a, s, im9, p9 });
 await pg.evaluate(() => { window._vpTestTime = 125; });
 const s6 = await pg.evaluate(() => { window.vpMemoDeco('AAAAAAAAAAA'); window.vpMemoInsertTs('AAAAAAAAAAA'); const el = document.getElementById('vp-memo-AAAAAAAAAAA');
   return { ce: el.getAttribute('contenteditable'), im: el.getAttribute('inputmode'), btn: document.getElementById('vp-memo-edit-AAAAAAAAAAA')?.textContent }; });
-ck('⑥ ⏱ を押すと編集モードになる（装飾モードからでも・キーボードが出る形に戻る）', s6.ce === 'true' && s6.im === null && s6.btn === '🖍 装飾へ', s6);
+ck('⑥ ⏱ を押すと編集モードになる（装飾モードからでも・キーボードが出る形に戻る）', s6.ce === 'true' && s6.im === null && s6.btn === '▾ 編集', s6);
 await pg.evaluate(() => { window.closeVPanel(); window.openVPanel('AAAAAAAAAAA'); }); await pg.waitForSelector('#vp-memo-edit-AAAAAAAAAAA'); await pg.waitForTimeout(400);
 const s7a = (await st()).ce;
 await pg.evaluate(() => { window.vpMemoEdit('AAAAAAAAAAA', true); window.openVPanel('BBBBBBBBBBB'); }); await pg.waitForSelector('#vp-memo-edit-BBBBBBBBBBB'); await pg.waitForTimeout(400);

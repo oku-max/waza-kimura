@@ -9021,11 +9021,46 @@ let _memoEditId = null;
 // 装飾モード（v53.341・オーナー決定「閲覧 → 編集 → 装飾 をボタン1つで回す」）: 書き換えられる欄のまま、
 // キーボードを出さない（inputmode="none"）。文字を長押しで選んで、道具で色・線を付けるだけ。文字を打つ・消すは止める。
 let _memoDecoId = null;
-const _memoBtnLbl = id => _memoEditId !== id ? ['✎ 編集', 'メモを編集する'] : _memoDecoId === id ? ['✔ 完了', '装飾を終える'] : ['🖍 装飾へ', 'キーボードを出さずに色や線を付ける'];
+// ボタンは今のモードの名前（▾ 閲覧／編集／装飾）。押すと「▾ 表示」と同じ小さなメニュー（.memo-fol-pop）で選ぶ（v53.348・オーナー「装飾、編集、閲覧の切り替えがわかりにくい。表示、とおなじにして」）。
+// 前（v53.341）は押すたびに 閲覧 → 編集 → 装飾 と回り、文字が「次にすること（✎ 編集・🖍 装飾へ・✔ 完了）」だったので、今どのモードかが分からなかった。
+const _memoModeOf = id => _memoEditId !== id ? 'view' : _memoDecoId === id ? 'deco' : 'edit';
+const _MEMO_MODES = [
+  ['view', '閲覧', '読むだけ。押しても書き換わらない'],
+  ['edit', '編集', '文字を打つ・直す（キーボードが出る）'],
+  ['deco', '装飾', 'キーボードを出さずに、文字を選んで色や線だけ付ける'],
+];
+const _memoBtnLbl = id => { const m = _MEMO_MODES.find(x => x[0] === _memoModeOf(id)); return ['▾ ' + m[1], 'メモのモードを選ぶ（閲覧・編集・装飾）']; };
 function _memoEditBtn(id) {
   const on = _memoEditId === id, [t, ti] = _memoBtnLbl(id);
-  return `<button id="vp-memo-edit-${id}" class="vp-memo-edit-btn${on ? ' on' : ''}${_memoDecoId === id ? ' deco' : ''}" onclick="vpMemoEditToggle('${id}')" title="${ti}">${t}</button>`;
+  return `<button id="vp-memo-edit-${id}" class="vp-memo-edit-btn${on ? ' on' : ''}${_memoDecoId === id ? ' deco' : ''}" onclick="event.stopPropagation();vpMemoModeMenu('${id}', this)" title="${ti}">${t}</button>`;
 }
+let _memoModePop = null;
+function _memoModePopClose() { if (_memoModePop) { _memoModePop.el.remove(); document.removeEventListener('pointerdown', _memoModePop.off, true); _memoModePop = null; } }
+window.vpMemoModeSet = function (id, m) {
+  if (m === 'view') window.vpMemoEdit(id, false);
+  else if (m === 'edit') { if (_memoEditId === id && _memoDecoId === id) { _memoDecoId = null; _memoModeApply(id); } else window.vpMemoEdit(id, true); }
+  else if (m === 'deco' && _memoDecoId !== id) window.vpMemoDeco(id);
+};
+window.vpMemoModeMenu = function (id, btn) {
+  if (_memoModePop) { _memoModePopClose(); return; }
+  const el = document.createElement('div');
+  el.id = 'vp-memo-mode-pop'; el.className = 'memo-fol-pop';
+  const draw = () => { const cm = _memoModeOf(id); el.innerHTML = '<div class="mfp-q">モード</div><div class="mfp-list">' + _MEMO_MODES.map(([m, t, d]) => `<button type="button" data-m="${m}" class="${cm === m ? 'on' : ''}">${t}<small>${d}</small></button>`).join('') + '</div>'; };
+  draw(); document.body.appendChild(el);
+  _memoModePop = { el };
+  const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 「▾ 表示」と同じ置き方（表示の大きさで割り戻す）
+  const vw = window.innerWidth / k, vh = window.innerHeight / k;
+  el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+  let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+  el.style.top = top + 'px'; el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+  el.addEventListener('pointerdown', e => e.preventDefault());   // 押してもメモのカーソル・選んだ文字を外さない
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]'); if (!b) return;
+    e.stopPropagation(); window.vpMemoModeSet(id, b.dataset.m); _memoModePopClose();
+  });
+  _memoModePop.off = e => { if (!e.target.closest('#vp-memo-mode-pop') && !e.target.closest('#vp-memo-edit-' + id)) _memoModePopClose(); };
+  setTimeout(() => _memoModePop && document.addEventListener('pointerdown', _memoModePop.off, true), 0);
+};
 function _memoDecoGuard(e) {   // 装飾モードの間は文字を打つ・消す・貼る・落とすを止める（色・線と元に戻すは通す）
   const el = e.currentTarget; if (!el || !el.classList.contains('vp-memo-deco')) return;
   const t = e.inputType || '';
@@ -9063,7 +9098,7 @@ window.vpMemoDeco = function (id) {
   _memoModeApply(id);
   window.toast?.('🖍 装飾モード：文字を長押しして選び、道具で色や線を付けます（キーボードは出ません）');
 };
-// 閲覧 → 編集 → 装飾 → 閲覧
+// 前の回す形の窓口（呼ぶ所が残っても壊れないよう残す）: 閲覧 → 編集 → 装飾 → 閲覧
 window.vpMemoEditToggle = id => _memoEditId !== id ? window.vpMemoEdit(id, true) : _memoDecoId !== id ? window.vpMemoDeco(id) : window.vpMemoEdit(id, false);
 window.vpMemoEditing = id => _memoEditId === id;
 function _initMemoEditor(id, memo) {
