@@ -3495,6 +3495,29 @@ window._notesOpusLoopSet = function(noteId, fid, key, val, expect) {
   if (_activeId === noteId) _renderNote(noteId);
   return true;
 };
+// テーマの解説ノートを作り直したものに入れ替える（v53.346・オーナー「この形で今までのノートも全部直して」「テーマもおなじように」）。
+// 【データ】変えるのは、前の結果（fid が oldFids のどれか）が入っているブロック1つずつと、名前が自動で付いた題のままのときの名前だけ。
+//   ノートのほかのブロック・フォルダ・タグ・並びは変えない。ループの区間を手で直してあるブロック（loopEd）は入れ替えない（edited に数える）。
+//   前の結果が入っているノートが無ければ何もしない（消したノートを戻さない）。
+// 返り値 { done: [{ id, name, undo() }], edited }。undo は、今も入れ替えたときのままのブロックだけを前の中身に戻す
+window._notesOpusReplace = function(oldFids, block, name) {
+  const cp = x => JSON.parse(JSON.stringify(x)), done = []; let edited = 0;
+  const autoName = b => String((b.note && b.note.title) || b.theme || 'テーマの解説ノート').slice(0, 200);
+  for (const n of [..._root, ..._data.flatMap(c => c.notes || [])]) {
+    const i = (n.blocks || []).findIndex(b => b && b.type === 'opus' && b.fid && oldFids.includes(b.fid)); if (i < 0) continue;
+    const old = n.blocks[i]; if (old.loopEd && Object.keys(old.loopEd).length) { edited++; continue; }
+    const nb = cp(block), nbS = JSON.stringify(nb), was = n.name, now = String(name || autoName(nb)).slice(0, 200), nm = was === autoName(old);
+    n.blocks[i] = nb; if (nm) n.name = now; n.updatedAt = Date.now();
+    const id = n.id;
+    done.push({ id, name: n.name, undo: () => {
+      const f = _findNote(id), k = f ? (f.note.blocks || []).findIndex(b => b && b.type === 'opus' && b.fid === nb.fid) : -1;
+      if (k < 0 || JSON.stringify(f.note.blocks[k]) !== nbS) return false;
+      f.note.blocks[k] = old; if (nm && f.note.name === now) f.note.name = was; f.note.updatedAt = Date.now();
+      _save(); _renderSb(); if (_activeId === id) _renderNote(id); return true; } });
+  }
+  if (done.length) { _save(); _renderSb(); _renderRecent(); if (done.some(d => d.id === _activeId)) _renderNote(_activeId); }
+  return { done, edited };
+};
 window._notesRerenderNote = function(noteId) {
   if (_findNote(noteId)) _renderNote(noteId);
 };

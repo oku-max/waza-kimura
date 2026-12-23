@@ -1974,6 +1974,9 @@ html.wk-ai-line .vpanel{top:var(--wk-ai-line);}
 .op-note .op-sec{padding:14px 0 4px;margin-top:12px;border-top:1px solid var(--border)}
 .op-note .op-h2{font-size:1.12em;font-weight:800;line-height:1.35;margin:0 0 6px}
 .op-note .op-ch{font-size:.86em;font-weight:700;color:var(--text2);margin:22px 0 0}
+.op-note .op-part{font-size:1.18em;font-weight:800;color:var(--text);margin:30px 0 0;padding-bottom:5px;border-bottom:2px solid var(--border)}
+.op-note .op-more-l{font-size:.8em;color:var(--text2);margin:6px 0 -3px}
+.op-note .op-trks summary{font-size:.9em}
 .op-note .op-core{border-left:3px solid #e0a04a;padding-left:10px}
 .op-note .op-core-l{font-size:.82em;font-weight:700;color:#c47f1e;margin:0 0 4px}
 .op-note .op-len{font-style:normal;font-weight:400;color:var(--text2);font-size:.92em}

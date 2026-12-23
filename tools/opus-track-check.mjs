@@ -129,7 +129,7 @@ const IDX = await pg.evaluate(() => window.__D.files['WAZA_解説ノート読み
 const TRK = await pg.evaluate(() => window.__D.files['WAZA_解説ノート読み込み_gd-VID1.json'].text);
 const idxObj = JSON.parse(IDX); const TRKID = idxObj.items[G].fid;
 // テーマの頼み方の文も入った一覧（テーマで送ったときと同じ形）
-const THEME = { theme: fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme.txt'), 'utf8'), pick: fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-pick.txt'), 'utf8'),
+const THEME = { pick: fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-pick.txt'), 'utf8'),
   outline: fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-outline.txt'), 'utf8'), write: fs.readFileSync(path.join(ROOT, 'prompts/ainote-theme-write.txt'), 'utf8') };
 const idxTheme = JSON.stringify(Object.assign({}, idxObj, { prompts: Object.assign({}, idxObj.prompts, THEME), items: { [G]: idxObj.items[G] } }));
 const NOTE = JSON.stringify({ title: '題', lead: '説明', sections: [{ name: 'パート', body: '本文', clips: [['0:01', '0:04', '札']] }] });

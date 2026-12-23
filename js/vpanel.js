@@ -10539,8 +10539,8 @@ window.vpOpusNoteSend = async function (id) {
 // 字幕が無い動画は makeSub のとき、字幕の一括生成と同じ呼び方（vpGenSubtitle・対話なし・既存の字幕には触らない）で作ってから読む。
 // 【データ】書くのは依頼のファイル（と字幕を作ったときの字幕ファイル）だけ。動画・メモ・ブックマークには書かない。
 // テーマで解説ノート（v53.312・オーナー「トラック横断で1つの解説ノートを作る機能」「ユーザーが解説のテーマを作るから、それに沿った内容を」）:
-// o.theme のときは同じ1本ずつの中身（_opusPackOf）を、別の依頼のファイル（OPUS_THEME_FILE）に { kind:'waza-ainote-theme-request', v:1, prompt, items } で書く。
-// 頼み方の文は prompts/ainote-theme.txt（{{theme}} と {{videos}} を差し込む）。テーマはページで書く。ページは別のアーティファクト（OPUS_THEME_URL）
+// o.theme のときは同じ1本ずつの中身（_opusPackOf）を、別の依頼のファイル（OPUS_THEME_FILE）に { kind:'waza-ainote-theme-request', v:2, pick, outline, write, items } で書く。
+// 頼み方の文は3つ（v53.346・場面の形）: prompts/ainote-theme-pick.txt（場面を選んで解説を書く）・ainote-theme-outline.txt（まとまりに分ける）・ainote-theme-write.txt（違う動画の同じ話をまとめる）。テーマはページで書く。ページは別のアーティファクト（OPUS_THEME_URL）
 const OPUS_THEME_FILE = 'WAZA_解説ノートテーマ依頼.json';
 const OPUS_THEME_URL = 'https://claude.ai/artifact/KT6GyvFpnBUVo63Q1hamQ5';
 window.vpOpusNoteSendBulk = async function (ids, o) {
@@ -10548,12 +10548,11 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   const step = o.onStep || (() => {});
   if (!window._vpAiKit?.isOwner?.()) return { ok: false, error: 'この機能はオーナーだけです' };
   const gdToken = window.getDriveTokenIfAvailable?.() || null;
-  const TH = !!o.theme, tplName = TH ? 'ainote-theme.txt' : 'ainote-opus.txt', keys = TH ? ['{{theme}}', '{{videos}}'] : ['{{roles}}', '{{transcript}}'];
+  const TH = !!o.theme, tplName = TH ? 'ainote-theme-pick.txt' : 'ainote-opus.txt', keys = TH ? ['{{theme}}', '{{videos}}'] : ['{{roles}}', '{{transcript}}'];
   let promptTpl = '';
   try { const pr = await fetch('/prompts/' + tplName, { cache: 'no-store' }); if (pr.ok) promptTpl = await pr.text(); } catch (_) {}
   if (!promptTpl || !keys.every(k => promptTpl.includes(k))) return { ok: false, error: `頼み方の文（prompts/${tplName}）を読めませんでした。再読み込みしてからもう一度押してください` };
-  // テーマ: 字幕が多いとき、ページは段に分けて作る（① 組ごとに抜き出す prompts/ainote-theme-pick.txt・② 骨組み ainote-theme-outline.txt・③ パートごとの本文 ainote-theme-write.txt）。v53.320
-  // 1回で頼むと、41本（約81,000文字）で Opus が1文字も書かないうちに終わった（2026-12-18・empty_completion・275秒）。読めなければ入れない（ページは1回で頼む）
+  // テーマ: ページは3段で作る。3つの文がそろわなければ送らない（ページは場面の形の文でなければ作らない）
   const more = {};
   if (TH) {
     for (const [k, f] of [['pick', 'ainote-theme-pick.txt'], ['outline', 'ainote-theme-outline.txt'], ['write', 'ainote-theme-write.txt']]) {
@@ -10589,14 +10588,14 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
   }
   if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
   const nextTpl = TH ? '' : await _opusNextTpl();
-  const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 1, at: new Date().toISOString(), prompt: promptTpl, pick: more.pick, outline: more.outline, write: more.write, items }
+  const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 2, at: new Date().toISOString(), pick: more.pick, outline: more.outline, write: more.write, items }
     : { kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, next: nextTpl || undefined, items });
   const fname = TH ? OPUS_THEME_FILE : OPUS_NOTE_FILE;
   let how = '';
   if (gdToken) {
     try { const existingId = await _opusNoteFileId(gdToken, fname); await _driveUploadText(gdToken, { name: fname, parentId: await _opusDirOf(gdToken), text, existingId }); how = 'drive'; _opusTidySoon(); }
     catch (e) { console.warn('[opusnote] Drive に書けませんでした', e); }
-    try { await _opusIndexPut(gdToken, metas, TH ? { theme: promptTpl, pick: more.pick, outline: more.outline, write: more.write } : { opus: promptTpl, next: nextTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
+    try { await _opusIndexPut(gdToken, metas, TH ? { pick: more.pick, outline: more.outline, write: more.write } : { opus: promptTpl, next: nextTpl }); } catch (e) { console.warn('[opusnote] 読み込みの一覧に書けませんでした', e); }
   }
   if (!how) { try { await navigator.clipboard.writeText(text); how = 'clip'; } catch (_) {} }
   if (!how) return { ok: false, error: '送れませんでした（Drive にもクリップボードにも書けませんでした）', skipped, cost, made };
@@ -11480,7 +11479,12 @@ document.addEventListener('visibilitychange', () => {
 //   クラウドのノートを読み終えるまで入れない（_wkNotesReady）。同じファイルのブロックがもうあれば入れない（ブロックの fid）。
 //   ファイルの名前に「取込済_」を付けるのは、ノートをクラウドに保存できてから（v53.306 と同じ守り。保存できなければ次にもう一度入れる）。
 //   前の版のアプリは type:'opus' のブロックを描かないだけで、ノートを保存しても消さない（ブロックはそのまま持ち回る）。
+//   作り直しの結果には、入れ替える前の結果の fid が replaces（配列）に書いてある（v53.346）。そのブロックが入っているノートがあれば、
+//   新しいノートを足さずにそのブロックだけを入れ替える（notes.js の _notesOpusReplace・元に戻せる）。手でループを直してあれば入れ替えずに新しいノートを足す。
+//   どのノートにも無ければ（消したノート）入れない
 const OPUS_THEME_PREFIX = 'WAZA_解説ノートテーマ結果_';
+// 場面の形（form:'scene'）の結果の名前（v53.346）。場面の形を描けない前の版が開きっぱなしでも拾わないように、別の名前で置く（OPUS_SCENE_PREFIX と同じ考え方）
+const OPUS_THEME_SCENE_PREFIX = 'WAZA_解説ノートテーマ場面_';
 let _opusThemeBusy = false;
 function _opusThemeHas(fid) {
   const all = [...(window._notesGetRoot?.() || []), ...((window._notesGetData?.() || []).flatMap(f => f.notes || []))];
@@ -11494,15 +11498,15 @@ window.vpOpusThemeImportAll = async function () {
   try {
     const H = { Authorization: `Bearer ${token}` };
     // 「取込済_」は検索で外し、100件を超えたら続きのページも読む（v53.309 の解説ノート（Opus）の取り込みと同じ）
-    const q = encodeURIComponent(`name contains '${OPUS_THEME_PREFIX}' and not name contains '取込済_' and trashed=false`);
+    const q = encodeURIComponent(`(name contains '${OPUS_THEME_PREFIX}' or name contains '${OPUS_THEME_SCENE_PREFIX}') and not name contains '取込済_' and trashed=false`);
     let all = [], tok = '';
     for (let pg = 0; pg < 20; pg++) {
       const res = await _opusDriveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=100&orderBy=modifiedTime` + (tok ? `&pageToken=${encodeURIComponent(tok)}` : ''), H);
       if (!res.ok) { _opusErr('テーマの解説ノートを読めませんでした', _opusDriveWhy(res.status)); return { ok: false, error: 'Drive ' + res.status }; }
       const d = await res.json(); all = all.concat(d.files || []); tok = d.nextPageToken || ''; if (!tok) break;
     }
-    const files = all.filter(f => String(f.name || '').startsWith(OPUS_THEME_PREFIX));
-    const added = [], renames = []; let failed = 0;
+    const files = all.filter(f => String(f.name || '').startsWith(OPUS_THEME_PREFIX) || String(f.name || '').startsWith(OPUS_THEME_SCENE_PREFIX));
+    const added = [], swapped = [], renames = []; let failed = 0, kept = 0;
     for (const f of files) {
       if (_opusThemeHas(f.id)) continue;   // 入れてある（保存の後で名前を変えられなかった分）
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`, { headers: H });
@@ -11513,21 +11517,34 @@ window.vpOpusThemeImportAll = async function () {
       const block = { type: 'opus', fid: f.id, theme: String(pack.theme || ''), tracks: pack.tracks.map(t => ({ n: Number(t.n) || 0, vid: String(t.vid || ''), title: String(t.title || ''), dur: Number(t.dur) || 0, ranges: Array.isArray(t.ranges) ? t.ranges : [] })),
         note: it.note, model: it.model || '', effort: it.effort || '', sec: Number(it.sec) || 0, at: it.at || pack.at || '', inChars: Number(it.inChars) || 0, outChars: Number(it.outChars) || 0, truncated: !!it.truncated, tplSha: it.tplSha || '' };
       const name = String(it.note.title || pack.theme || 'テーマの解説ノート').slice(0, 200);
+      const rep = (Array.isArray(pack.replaces) ? pack.replaces : []).map(String).filter(Boolean);
+      if (rep.length) {
+        const r2 = window._notesOpusReplace?.(rep, block, name); if (!r2) { failed++; continue; }
+        swapped.push(...r2.done); kept += r2.edited;
+        if (r2.done.length || !r2.edited) { renames.push({ fid: f.id, name: f.name }); continue; }   // 入れ替えた・もう消したノート（戻さない）
+      }
       const id = window._notesCreateNote?.({ name, blocks: [block] });
       if (!id) { failed++; continue; }
       added.push({ id, name }); renames.push({ fid: f.id, name: f.name });
     }
-    if (added.length) {
-      const ok = window._notesSaveNow ? await window._notesSaveNow() : false;
+    if (renames.length) {
+      const ok = !added.length && !swapped.length ? true : window._notesSaveNow ? await window._notesSaveNow() : false;
       if (ok) for (const j of renames) fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(j.fid)}?fields=id`, { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ name: '取込済_' + j.name }) }).catch(() => {});
       else console.warn('[opustheme] ノートを保存できなかったので、結果のファイルの名前は変えません（次にまた入れます）');
-      const head = added.length === 1 ? `テーマの解説ノート「${added[0].name}」を Notes に入れました` : `テーマの解説ノートを${added.length}つ Notes に入れました`;
+      if (swapped.length) {
+        const m = `テーマの解説ノートを${swapped.length}つ、新しい形に入れ替えました`;
+        const undo = () => { const n = swapped.map(d => d.undo()).filter(Boolean).length; window.toast?.(n ? `テーマの解説ノートを${n}つ、前の形に戻しました` : '元に戻せませんでした（その後に変わっています）', 5000); };
+        if (window.wkAiJobs) window.wkAiJobs.set('opusph', { phase: 'done', head: m, label: '', title: '', go: '元に戻す', goOnly: true, onGo: undo, ttl: 60000 });
+        else window.toast?.('🧩 ' + m, 8000);
+      }
+      if (kept) window.toast?.(`テーマの解説ノート${kept}つは、ループを手で直してあるので残し、新しい形のものを別のノートで入れました`, 9000);
+      const head = !added.length ? '' : added.length === 1 ? `テーマの解説ノート「${added[0].name}」を Notes に入れました` : `テーマの解説ノートを${added.length}つ Notes に入れました`;
       const open = () => window._notesOpenNote?.(added[added.length - 1].id);
-      if (window.wkAiJobs) window.wkAiJobs.set('opus', { phase: 'done', head, label: '', title: '', go: '開く', goOnly: true, onGo: open, ttl: 30000 });
-      else window.toast?.('🧩 ' + head, 8000);
+      if (head && window.wkAiJobs) window.wkAiJobs.set('opus', { phase: 'done', head, label: '', title: '', go: '開く', goOnly: true, onGo: open, ttl: 30000 });
+      else if (head) window.toast?.('🧩 ' + head, 8000);
     }
     if (failed) window.toast?.(`🧩 テーマの解説ノートの結果のファイルを${failed}件読めませんでした`, 8000);
-    return { ok: true, added: added.length, failed };
+    return { ok: true, added: added.length, swapped: swapped.length, failed };
   } catch (e) { console.warn('[opustheme] 取り込めませんでした', e); return { ok: false, error: e?.message || String(e) }; }
   finally { _opusThemeBusy = false; _opusTidySoon(); }
 };
@@ -11537,8 +11554,9 @@ window.vpOpusThemeImportAll = async function () {
 // ノートの中の目次（.op-toc）は描かない。押すとブックマークの ⚙ と同じ小さなメニュー（.memo-fol-pop）でパートの一覧・いま読んでいるパートに印。
 // 選ぶとそのパートへ飛んで閉じる。読むだけ・ノートの中身には書かない
 const _opTocNote = () => document.querySelector('#notesContent .op-note.op-theme');
-const _opTocSecs = note => [...note.querySelectorAll(':scope > .op-sec')];
-const _opTocName = s => (s.querySelector('.op-h2')?.textContent || '').replace(/\s+/g, ' ').trim();
+// 場面の形のノート（v53.346）は、まとまりの見出し（.op-part・.op-ch）も目次に出す
+const _opTocSecs = note => [...note.querySelectorAll(':scope > .op-part, :scope > .op-ch, :scope > .op-sec')];
+const _opTocName = s => ((s.matches('.op-sec') ? s.querySelector('.op-h2') : s)?.textContent || '').replace(/\s+/g, ' ').trim();
 function _opTocCur(note) {
   const sc = note.closest('.notes-content'); const lim = (sc ? sc.getBoundingClientRect().top : 0) + 60;
   let cur = -1; _opTocSecs(note).forEach((s, i) => { if (s.getBoundingClientRect().top <= lim) cur = i; }); return cur;
@@ -11554,10 +11572,10 @@ window.wkOpTocMenu = function (btn) {
   let pop = document.getElementById('note-toc-pop');
   if (pop) { pop.remove(); return; }
   const note = _opTocNote(); if (!note) return;
-  const secs = _opTocSecs(note), cur = _opTocCur(note);
+  const secs = _opTocSecs(note), cur = _opTocCur(note), scn = secs.some(x => !x.matches('.op-sec'));
   const e = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   pop = document.createElement('div'); pop.id = 'note-toc-pop'; pop.className = 'memo-fol-pop';
-  pop.innerHTML = `<div class="mfp-q">目次</div><div class="mfp-list">${secs.map((s, i) => `<button type="button" data-toc="${i}" class="${i === cur ? 'on' : ''}">${e(_opTocName(s))}</button>`).join('')}</div>`;
+  pop.innerHTML = `<div class="mfp-q">目次</div><div class="mfp-list">${secs.map((s, i) => `<button type="button" data-toc="${i}" class="${[i === cur ? 'on' : '', !scn ? '' : s.matches('.op-part') ? 'toc-p' : s.matches('.op-ch') ? 'toc-c' : 'toc-s'].filter(Boolean).join(' ')}">${e(_opTocName(s))}</button>`).join('')}</div>`;
   pop.addEventListener('click', ev => { const b = ev.target.closest('[data-toc]'); if (b) window.wkOpTocGo(Number(b.dataset.toc)); });
   document.body.appendChild(pop);
   const k = window.wkZoomK ? window.wkZoomK() : 1, r = btn.getBoundingClientRect();
@@ -11578,7 +11596,8 @@ window._opusThemeHtml = function (b) {
   const ed = b && b.loopEd && typeof b.loopEd === 'object' ? b.loopEd : {};
   const dl = (window.wkDrills?.list?.() || []);
   const looped = (vid, a, b2) => dl.some(d => d && d.vid === vid && ((Math.abs(Number(d.srcA) - a) < 0.05 && Math.abs(Number(d.srcB) - b2) < 0.05) || (Math.abs(d.a - a) < 0.5 && Math.abs(d.b - b2) < 0.5)));
-  const chip = (k, a, bb, label) => {
+  const len = d => { d = Math.round(d); return (d >= 60 ? Math.floor(d / 60) + '分' : '') + (d % 60 || d < 60 ? (d % 60) + '秒' : ''); };
+  const chip = (k, a, bb, label, withLen) => {
     const t = tr(k), r0 = t ? _opusRange(a, bb, t.dur) : null;
     if (!r0) { if (_opusSec(a) != null) dropped++; return ''; }
     const loop = r0.b != null && r0.b > r0.a;
@@ -11586,7 +11605,7 @@ window._opusThemeHtml = function (b) {
     const key = `${t.vid}|${r0.a}|${r0.b}`, o = ed[key] && Number(ed[key].b) > Number(ed[key].a) ? ed[key] : null;
     const r = o ? { a: Number(o.a), b: Number(o.b) } : r0, lab = o && o.t != null ? String(o.t) : label;
     const lp = looped(t.vid, r.a, r.b) || (o && looped(t.vid, r0.a, r0.b));
-    return `<a class="op-chip${lp ? ' op-looped' : ''}" contenteditable="false" data-vid="${e(t.vid)}" data-sec="${r.a}" data-end="${r.b}" data-key="${e(key)}"${o ? ' data-op-ed="1"' : ''} onclick="event.stopPropagation();if(this.getBoundingClientRect().right-event.clientX<30)return window.vpOpusThemeMore(this);window.vpOpusThemeClip('${e(t.vid)}',${r.a},${r.b},this)"><b>${t.n}</b> <b>${_fmtSec(Math.round(r.a))}–${_fmtSec(Math.round(r.b))}</b>${lab ? ` <span>${e(lab)}</span>` : ''}</a>`;
+    return `<a class="op-chip${lp ? ' op-looped' : ''}" contenteditable="false" data-vid="${e(t.vid)}" data-sec="${r.a}" data-end="${r.b}" data-key="${e(key)}"${o ? ' data-op-ed="1"' : ''} onclick="event.stopPropagation();if(this.getBoundingClientRect().right-event.clientX<30)return window.vpOpusThemeMore(this);window.vpOpusThemeClip('${e(t.vid)}',${r.a},${r.b},this)"><b>${t.n}</b> <b>${_fmtSec(Math.round(r.a))}–${_fmtSec(Math.round(r.b))}</b>${withLen ? ` <i class="op-len">${len(r.b - r.a)}</i>` : ''}${lab ? ` <span>${e(lab)}</span>` : ''}</a>`;
   };
   // 札は、同じパートの中で講師が続けて話している所を1つにつなぐ（間が10秒以内・2分まで）。ほかのパートの区間には広げない。
   // 同じループはノート全体で1回だけ（v53.343・オーナー「同じループを何度も何度も出すな」。v53.321 はノート全部の区間をつなぎ、
@@ -11656,20 +11675,50 @@ window._opusThemeHtml = function (b) {
   if (b.theme) L.push(`<div class="op-legend">テーマ：${e(b.theme)}</div>`);
   // 札を押したときの動画の見せ方（v53.314・オーナー「設定はノートのヘッダーにも置いて」）。Settings ＞ 再生設定 と同じ値（この端末だけ）
   // 動画の見せ方の切り替えは Notes の上の帯（#nVideoViewBtn・v53.317）。v53.314 はここ（ノートの中）に置いていた
-  if (tracks.length) L.push(`<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null,this)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`);
+  const scene = n.form === 'scene';   // 場面の形（下）。使った動画の一覧は閉じておく（どの動画かはループの横に出る）
+  const trk = !tracks.length ? '' : `<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null,this)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`;
+  if (trk) L.push(scene ? `<details class="op-q op-trks"><summary>使った動画 ${tracks.length}本</summary>${trk}</details>` : trk);
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);
   // 目次は Notes の上の帯（#nTocBtn・v53.327）。ノートの中には描かない
-  (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
+  // 場面の形（v53.346・オーナー「テーマもおなじように」＝メモの解説ノートと同じ: 1つの場面＝解説1つ＋ループ1つ・題に技の名前・動画の順）。
+  // AI やページが順番を崩しても・同じ区間を2回返しても、ここで直す（保存は変えない）:
+  //   part（いちばん大きな区切り）は書いてある順・まとまり（chapter）は先に出てくる順・まとまりの中は動画の番号 → 時刻の順／
+  //   ノート全体で、中身の半分以上が前に出たループは出さない／同じ動画で重なりが残れば、後ろのループの始まりを前のループの終わりにそろえる。
+  //   違う動画で同じ話をしている場面は1つの解説にまとめてあり、2つ目からのループは「ほかの所の同じ話」の下に並べる
+  if (scene) {
+    const nv = k => { const t = tr(k); return t ? Number(t.n) || 0 : 0; };
+    const its = (Array.isArray(n.sections) ? n.sections : []).filter(x => x && typeof x === 'object').map((x, i) => {
+      const by = new Map(); (Array.isArray(x.clips) ? x.clips : []).filter(Array.isArray).forEach(c => { const t = tr(c[0]), r = t ? _opusRange(c[1], c[2], t.dur) : null;
+        if (!r) { if (_opusSec(c[1]) != null) dropped++; return; } if (r.b != null && r.b > r.a) { if (!by.has(nv(c[0]))) by.set(nv(c[0]), []); by.get(nv(c[0])).push({ k: nv(c[0]), a: r.a, b: r.b }); } });
+      const cs = []; [...by.keys()].sort((p, q) => p - q).forEach(k => { const j = []; by.get(k).sort((p, q) => p.a - q.a).forEach(c => { const l = j[j.length - 1]; if (l && c.a - l.b <= 10) l.b = Math.max(l.b, c.b); else j.push(c); }); cs.push(...j); });
+      return { x, i, cs, part: String(x.part || '').trim(), ch: String(x.chapter || '').trim() };
+    });
+    let at = 0; its.forEach(y => { y.at = y.cs[0] ? y.cs[0].k * 1e6 + y.cs[0].a : at; at = y.at; });   // ループの無い場面は、前の場面のすぐ後ろ
+    const parts = [...new Set(its.map(y => y.part))], first = new Map();
+    its.forEach(y => { const k = y.part + '\n' + y.ch; first.set(k, Math.min(first.has(k) ? first.get(k) : Infinity, y.at)); });
+    its.sort((p, q) => parts.indexOf(p.part) - parts.indexOf(q.part) || first.get(p.part + '\n' + p.ch) - first.get(q.part + '\n' + q.ch) || (p.ch === q.ch ? 0 : p.ch < q.ch ? -1 : 1) || p.at - q.at || p.i - q.i);
+    const flat = its.flatMap(y => y.cs), kept = _opusUniqLoops(flat), ok = new Set(flat.filter((_, i) => kept.has(i))), end = new Map();
+    [...ok].sort((p, q) => p.a - q.a).forEach(c => { const e0 = end.get(c.k) || 0; if (c.a < e0) c.a = e0; if (c.b <= c.a) ok.delete(c); else end.set(c.k, c.b); });
+    let part = '', ch = '';
+    its.forEach(({ x, cs, part: p, ch: c }) => {
+      if (p && p !== part) { L.push(`<div class="op-part">${e(p)}</div>`); ch = ''; }
+      if (c && c !== ch) L.push(`<div class="op-ch">${e(c)}</div>`);
+      part = p; ch = c;
+      const lk = cs.filter(z => ok.has(z)).map(z => chip(z.k, _fmtSec(z.a), _fmtSec(z.b), (tr(z.k) || {}).title || '', true));
+      L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${paras(x.body)}${table(x.table)}${lk.length ? `<div class="op-chips">${lk[0]}</div>` : ''}${lk.length > 1 ? `<div class="op-more-l">ほかの所の同じ話</div><div class="op-chips">${lk.slice(1).join('')}</div>` : ''}</div>`);
+    });
+  }
+  if (!scene) (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
     if (!x || typeof x !== 'object') return;
     const ps = String(x.body == null ? '' : x.body).split(/\n+/).map(t => t.trim()).filter(Boolean);
     const cs = joinClips(x.clips, paraOf(ps)), at = i => { const h = cs.filter(c => c[4] === i).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="op-chips">${h}</div>` : ''; };
     L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${ps.map((t, i) => `<div class="op-p">${mark(t)}</div>${at(i)}`).join('')}${table(x.table)}${at(-1)}</div>`);
   });
-  const pits = (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
+  const pits = (!scene && Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
   if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => { const c = joinClips([[x[1], x[2], x[3], '']], null, x)[0]; return `<div class="op-ngl">${mark(x[0])}${c ? chip(c[0], c[1], c[2]) : ''}</div>`; }).join('')}</div>`);
-  const cks = (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
+  const cks = (!scene && Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
   if (cks.length) L.push(`<div class="op-sec"><div class="op-h2">理解チェック</div>${cks.map(q => `<details class="op-q"><summary>${mark(q[0])}</summary><div class="op-p">${mark(q[1] || '')}</div></details>`).join('')}</div>`);
   const unk = (Array.isArray(n.unclear) ? n.unclear : []).filter(Array.isArray);
   if (unk.length) L.push(`<div class="op-sec"><div class="op-h2">字幕で聞き取れていなかった所</div><div class="op-tblw"><table class="memo-tbl op-tbl op-unk"><thead><tr><th>動画・時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unk.map(u => { const c = chip(u[0], u[1], null); return `<tr><td>${c || e((u[0] || '') + ' ' + (u[1] || ''))}</td><td>${e(u[2] || '')}</td><td>${mark(u[3] || '')}</td></tr>`; }).join('')}</tbody></table></div></div>`);

@@ -99,6 +99,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 .an-why .an-p{margin:0 0 .7em}.an-why .an-p:last-child{margin-bottom:0}
 .theme{width:100%;min-height:76px;font:14px/1.6 inherit;font-family:inherit;color:var(--text);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px 10px;font-size:16px}
 .chip b.vn{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;border-radius:50%;background:var(--blue);color:var(--surface);font-size:11px}
+.an-part{font-size:17px;font-weight:800;margin:26px 0 0;padding-bottom:5px;border-bottom:2px solid var(--border)}.an-ch{font-size:13.5px;font-weight:700;color:var(--text2);margin:20px 0 0}.an-more{font-size:12px;color:var(--text2);margin:6px 0 0}
 .an-vids{margin:0 0 10px;padding-left:1.4em;font-size:12.5px}.an-vids li{margin:2px 0}
 .sv{margin-top:8px;border:1px solid var(--border);border-radius:9px;padding:8px 10px}
 .sv input[type=search]{width:100%;box-sizing:border-box;padding:7px 9px;border:1.5px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:16px}
@@ -127,7 +128,7 @@ details.an-q{border:1px solid var(--border);border-radius:8px;padding:6px 10px;m
 </section>
 
 <section id="pick" class="card" hidden>
-  <div class="hd"><b>テーマと範囲</b><small>テーマと、選んだ範囲の字幕（1行ごとの時刻つき）・講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-theme.txt）に入れて、Opus に頼みます。全部のトラックをまたいで1つのノートになります。字幕が多いときは、組に分けてテーマに関係する話を抜き出してから、1つにまとめます（自動で続けて頼みます）。</small></div>
+  <div class="hd"><b>テーマと範囲</b><small>テーマと、選んだ範囲の字幕（1行ごとの時刻つき）・講師の上下を、決まった頼み方の文（WAZA の prompts/ainote-theme-….txt）に入れて、Opus に頼みます。できるノートは、1つの場面に解説1つとループ1つ・動画の順です。違う動画で同じ話をしている所は1つにまとめます。</small></div>
   <div class="sc">
     <div class="lb">テーマ</div>
     <textarea id="theme" class="theme" placeholder="例: デラヒーバガードで相手の後ろの足を崩す方法"></textarea>
@@ -152,7 +153,7 @@ const FILE = 'WAZA_解説ノートテーマ依頼.json';
 
 // ── 送られた動画（WAZA の vpOpusThemeSend が書いた1ファイル: { kind:'waza-ainote-theme-request', v:1, prompt, items:[1本ずつ] }）──
 // 1本ずつの中身は「解説ノート（Opus）」の一括と同じ（字幕は1行ずつ・講師の上下・ブックマーク・仕切り）
-let TPL = '', PICK = '', OUTLINE = '', WRITE = '', ST = null, SAVED = null, REQ_AT = '', T = [], curI = 0, P = null, cues = [];
+let PICK = '', OUTLINE = '', WRITE = '', ST = null, SAVED = null, REQ_AT = '', T = [], curI = 0, P = null, cues = [];
 let mode = 'all', sel = { div: new Set(), bm: new Set() }, tm = { a: '0:00', b: '1:00' };
 function act(i) { if (T[curI]) { T[curI].mode = mode; } curI = i; const t = T[i]; P = t.P; cues = t.cues; mode = t.mode; sel = t.sel; tm = t.tm; }
 function cuesOfTranscript(text) {
@@ -163,11 +164,14 @@ function trackOf(p) {
   p.bookmarks = p.bookmarks || []; p.dividers = p.dividers || [];
   return { P: p, cues: c, mode: 'all', sel: { div: new Set(), bm: new Set() }, tm: { a: '0:00', b: fmt(Math.min(Number(p.dur) || 60, 60)) } };
 }
-const okTpl = () => !!(TPL && TPL.includes('{{theme}}') && TPL.includes('{{videos}}'));
+// 頼み方の文3つ（WAZA の prompts/ainote-theme-pick.txt・-outline.txt・-write.txt）。v53.345 までの文（場面の形でない）は使わない
+const tplOk = (p, o, w) => { p = String(p || ''); o = String(o || ''); w = String(w || ''); return p.includes('"scenes"') && p.includes('{{theme}}') && p.includes('{{videos}}') && o.includes('"chapter"') && o.includes('{{videos}}') && w.includes('"merge"') && w.includes('{{videos}}') && w.includes('{{name}}'); };
+const okTpl = () => tplOk(PICK, OUTLINE, WRITE);
+const NO_TPL = '頼み方の文が古い形か、入っていません。WAZA を再読み込みしてから、もう一度送ってください。';
 function usePack(p, from) {
   if (!p || p.kind !== 'waza-ainote-theme-request' || !Array.isArray(p.items)) return false;
   if (!busy) { $('out').hidden = true; }
-  TPL = String(p.prompt || ''); PICK = String(p.pick || ''); OUTLINE = String(p.outline || ''); WRITE = String(p.write || ''); ST = null; SAVED = null; REQ_AT = String(p.at || '');
+  PICK = String(p.pick || ''); OUTLINE = String(p.outline || ''); WRITE = String(p.write || ''); ST = null; SAVED = null; REQ_AT = String(p.at || '');
   const ts = p.items.map(trackOf).filter(Boolean);
   if (!ts.length) { msg('srcMsg', '字幕が入っていませんでした。', 'err'); return true; }
   T = ts; curI = -1; act(0);
@@ -263,7 +267,7 @@ async function svOpen() {
 }
 async function svLoad() {
   const PR = (SV && SV.prompts) || {};
-  if (!PR.theme) { msg('srcMsg', 'テーマの頼み方の文がまだ保存されていません。WAZA から1回「テーマで解説ノート」で送ると保存されます。', 'err'); return; }
+  if (!PR.pick) { msg('srcMsg', 'テーマの頼み方の文がまだ保存されていません。WAZA から1回「テーマで解説ノート」で送ると保存されます。', 'err'); return; }
   const ids = [...svSel]; if (!ids.length) return;
   $('svGo') && ($('svGo').disabled = true);
   const items = [], bad = [];
@@ -276,7 +280,7 @@ async function svLoad() {
   if (!items.length) { msg('srcMsg', '読めたトラックがありませんでした。' + (bad.length ? ' ' + bad.join('・') : ''), 'err'); svDraw(); return; }
   // 送った日時の代わりに、選んだトラックのいちばん新しい保存日時（同じ選び方・同じ保存なら同じ値＝途中の結果の続きから作れる）
   const at = items.map(x => String(x.savedAt || x.at || '')).sort().pop() || new Date().toISOString();
-  if (!usePack({ kind: 'waza-ainote-theme-request', v: 1, at, prompt: PR.theme, pick: PR.pick || '', outline: PR.outline || '', write: PR.write || '', items }, 'saved')) { msg('srcMsg', '読み込めませんでした。', 'err'); return; }
+  if (!usePack({ kind: 'waza-ainote-theme-request', v: 2, at, pick: PR.pick || '', outline: PR.outline || '', write: PR.write || '', items }, 'saved')) { msg('srcMsg', '読み込めませんでした。', 'err'); return; }
   $('srcInfo').textContent = `Drive に保存したトラック ${items.length}本（いちばん新しい保存 ${svWhen(at)}）。字幕・ブックマーク・仕切りは、最後に WAZA から送ったときのものです。`;
   if (bad.length) msg('srcMsg', `${items.length}本を読み込みました。読めなかったもの: ${bad.join('・')}`, 'err');
   $('svBox').hidden = true;
@@ -325,7 +329,7 @@ function draw() {
   act(sv);
   $('pickSc').innerHTML = `<div class="mall"><small>全部のトラックにまとめて入れる（あとで行ごとに直せます）</small><div><button type="button" class="btn" data-all="all">全部「動画全体」</button><button type="button" class="btn" data-all="div">仕切りがある動画は仕切りを全部</button><button type="button" class="btn" data-all="bm">ブックマークがある動画はブックマークを全部</button><button type="button" class="btn" data-all="none">全部外す</button></div></div>
     <div class="list"><table class="mtab">${rows.join('')}</table></div>
-    <small class="msg">頼み方の文: WAZA の prompts/ainote-theme.txt（${TPL.length}文字）をそのまま使います。仕切り・ブックマークの隣り合うものは1つの範囲につなぎます。</small>`;
+    <small class="msg">頼み方の文: WAZA の prompts/ainote-theme-pick.txt・ainote-theme-outline.txt・ainote-theme-write.txt（合わせて ${PICK.length + OUTLINE.length + WRITE.length}文字）をそのまま使います。仕切り・ブックマークの隣り合うものは1つの範囲につなぎます。</small>`;
   $('pickSc').classList.toggle('trk-busy', !!busy);
   sumDraw();
 }
@@ -338,15 +342,11 @@ function setAll(m) {
   act(sv); draw();
 }
 function sumDraw() {
-  if (!okTpl()) return;
-  const u = usedTracks(), th = $('theme').value.trim(), isBig = !!(u.length && big(u)), two = isBig && okMulti(), nb = two ? makeBatches(u).length : 0;
-  const tooBig = u.length && !two && new TextEncoder().encode(prompt()).length > 262144, noTpl = isBig && !two;
-  $('sum').innerHTML = (u.length ? `<span>${u.length}本のトラック・${u.reduce((n, x) => n + x.rs.length, 0)}個の範囲から1つのノート</span><small>${two ? `字幕が多いので分けて作ります: ① ${nb}組に分けてテーマに関係する話を抜き出す → ② ノートの骨組みを決める → ③ パートごとに本文を書く（Opus に何回も頼みます・自動で続けます・途中で止まっても済んだ所から続けられます）` : 'Opus に1回だけ頼みます'}</small>` : '<span>範囲を選んでください</span>')
+  const u = usedTracks(), th = $('theme').value.trim(), no = !okTpl(), nb = u.length ? makeBatches(u).length : 0;
+  $('sum').innerHTML = (u.length ? `<span>${u.length}本のトラック・${u.reduce((n, x) => n + x.rs.length, 0)}個の範囲から1つのノート</span><small>① 字幕を${nb}組に分け、テーマに関係する場面を選んで解説を書く → ② 技・小さなテーマごとのまとまりに分ける → ③ 違う動画で同じ話をしている場面を1つにまとめる（Opus に何回か頼みます・自動で続けます・途中で止まっても済んだ所から続けられます）</small>` : '<span>範囲を選んでください</span>')
     + (!th ? '<small style="color:var(--red)">テーマを書いてください</small>' : '')
-    + (noTpl ? '<small style="color:var(--red)">字幕が多いので分けて作る必要がありますが、分け方の頼み方の文がありません。WAZA を再読み込みしてから、もう一度送ってください。</small>' : '')
-    + (tooBig && !noTpl ? '<small style="color:var(--red)">字幕が長すぎて、1回で Claude に渡せる大きさ（256KB）を超えています。範囲を狭めてください。</small>' : '');
-  const big_ = tooBig || noTpl;
-  $('go').disabled = !u.length || !th || busy || !!big_;
+    + (no ? `<small style="color:var(--red)">${NO_TPL}</small>` : '');
+  $('go').disabled = !u.length || !th || busy || no;
 }
 $('theme').addEventListener('input', sumDraw);
 $('pickSc').addEventListener('click', e => {
@@ -359,7 +359,7 @@ $('pickSc').addEventListener('input', e => {   // 打っている間は作り直
   act(+i.dataset.i); tm[i.dataset.tm] = i.value; const ds = descOf(), el = $('mds' + i.dataset.i); if (el) { el.textContent = ds.s; el.className = 'mt-s' + (ds.no ? ' no' : ''); } sumDraw();
 });
 
-// ── 頼み方の文（WAZA の prompts/ainote-theme.txt）。差し替えるのは {{theme}} と {{videos}} の2か所だけ（1回で・差し込んだ中身の中の {{…}} は差し替えない）──
+// ── 頼み方の文に差し込むもの。差し替えるのは {{theme}}・{{videos}}・{{roles}}・{{name}} だけ（1回で・差し込んだ中身の中の {{…}} は差し替えない）──
 const POS = { top: '上（トップ）', bottom: '下（ボトム）', standing: '二人とも立っている', none: '技を見せていない', unsure: '映像から決められない' };
 const inR = (t, r) => t >= r.a && (r.b == null || t < r.b);
 function rolesText(R, rs) {
@@ -381,16 +381,18 @@ function videosText(u) {
     return `【動画${x.n}】${x.P.title || '（名前なし）'}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマークと仕切り：\n${bmsText(x)}\n字幕：\n${tr}`;
   }).join('\n\n');
 }
-// ── 字幕が多いときは段に分けて作る（v53.320）──
-// 1回で頼むと、41本・約81,000文字で Opus が1文字も書かないうちに終わった（2026-12-18・empty_completion・275秒）。
-// v53.319 の2段（抜き出し → 全部を1回でまとめる）も、まとめに 59,390文字を渡して同じく終わった（250秒）。
-// いまはどの1回にも LIMIT 文字までしか渡さない:
-// ① 抜き出し: 字幕を LIMIT 文字ずつの組に分け、組ごとにテーマに関係する話を抜き出す（prompts/ainote-theme-pick.txt）
-// ② 骨組み: 抜き出した1件ずつの見出しだけを渡し、題・説明・パートの分け方と並びを決める（prompts/ainote-theme-outline.txt）。
-//    見出しも LIMIT を超えたら、組ごとに骨組みを作り、できたパートの名前をもう一度骨組みにかける（何段でも）
-// ③ 本文: パートごとに、そのパートの話の中身だけを渡して書く（prompts/ainote-theme-write.txt）
-// 字幕の合計が LIMIT 以下なら今までどおり1回で頼む
-const LIMIT = 15000, POOL = 3;
+// ── 作り方（v53.346・2026-12-23 オーナー「テーマもおなじように」＝「解説ノート（Opus）」と同じ形にする）──
+// できるノートの形は1本の解説ノートと同じ: 1つの場面＝解説1つ＋ループ1つ・題は技の名前から・動画の順（番号 → 時刻）。同じループは2回出さない。
+// 前の形（パートごとに本文を書き、そのパートに区間の札を何十個も並べる）は、41本で40パート・札420個になり、同じ説明と同じループが何度も出ていた。
+// どの1回にも LIMIT 文字までしか渡さない（41本・約81,000文字を1回で頼むと、1文字も書かないうちに終わった・2026-12-18）:
+// ① 場面: 字幕を LIMIT 文字ずつの組に分け、組ごとに、テーマに関係する所を場面として選んで解説を書く（prompts/ainote-theme-pick.txt）。
+//    返事が途中で切れたら、書き終えた場面は残し、その続きの行から頼み直す。1文字も書かないで終わったら、半分に分けて頼み直す
+// ② まとまり: 場面の題だけを渡し、題・説明と、場面をどのまとまり（chapter）に入れるかを決める（prompts/ainote-theme-outline.txt）。
+//    題も LIMIT を超えたら、組ごとに決め、できたまとまりの名前をもう一度かける（何段でも）
+// ③ 同じ話をまとめる: まとまりごとに、違う動画で同じ話をしている場面があれば1つの解説に書き直す（prompts/ainote-theme-write.txt）。
+//    ループは元の場面のものを並べる。無ければそのまま
+// 並びはコードが決める（AI には任せない）: まとまりは先に出てくる順・まとまりの中は動画の番号 → 時刻の順
+const LIMIT = 15000, POOL = 3, GUARD = 14;
 function headOf(x, more) { return `【動画${x.n}】${x.P.title || '（名前なし）'}${more ? '（続き）' : ''}\n講師の上下（映像から）：\n${rolesText(x.P.roles, x.rs)}\nブックマークと仕切り：\n${bmsText(x)}\n字幕：\n`; }
 function linesOf(x) {
   const whole = x.rs.length === 1 && x.rs[0].a === 0 && x.rs[0].b == null;
@@ -417,22 +419,61 @@ function makeBatches(u) {
   if (cur) out.push(cur);
   return out;
 }
-const okMulti = () => !!(PICK && OUTLINE && WRITE && PICK.includes('{{videos}}') && OUTLINE.includes('{{videos}}') && WRITE.includes('{{videos}}') && WRITE.includes('{{name}}'));
-const big = u => videosText(u).length > LIMIT;
-const multi = u => big(u) && okMulti();
-const KINDS = ['要点', '手順', '理由', '失敗', '練習'];
-// ①の返事を読む: points は [動画の番号, 開始, 終了, kind, head, text]（v53.319 の形 [番号, 開始, 終了, kind, text] も読む）。
-// 番号はこの組に入れた動画だけ・時刻が読めないものは捨てる
-function pickOf(o, ns) {
-  if (!o || !Array.isArray(o.points)) return null;
-  const num = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
-  const points = o.points.filter(Array.isArray).map(p => { const six = p.length >= 6, text = String((six ? p[5] : p[4]) || '').trim();
-    return { n: num(p[0]), a: pSec(p[1]), b: pSec(p[2]), kind: KINDS.includes(String(p[3] || '').trim()) ? String(p[3]).trim() : '要点', head: String((six ? p[4] : '') || '').trim() || text.slice(0, 20), text }; })
-    .filter(p => ns.has(p.n) && p.a != null && p.text);
-  const unclear = (Array.isArray(o.unclear) ? o.unclear : []).filter(Array.isArray).map(q => [num(q[0]), String(q[1] || ''), String(q[2] || ''), String(q[3] || '')]).filter(q => ns.has(q[0]) && (q[2] || q[3]));
-  return { points, unclear };
+const cellsOf0 = r => Array.isArray(r) ? r : r && Array.isArray(r.c) ? r.c : [];
+const tblOf = t => t && Array.isArray(t.rows) && t.rows.some(r => cellsOf0(r).some(c => String(c || '').trim())) ? t : null;
+const numOf = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
+// 題に技の名前が必ず入るようにする（オーナー「タイトルに技の名前を必ず入れる」）。AI が題に入れ忘れたら、tech に書いた技の名前を頭に付ける
+const sq = t => String(t || '').replace(/[\s・ー\-]/g, '').toLowerCase();
+function nameOf(techs, name) {
+  const T1 = techs.map(t => String(t || '').trim()).filter(Boolean), nm = String(name || '').trim();
+  if (!T1.length) return nm;
+  if (!nm) return T1[0];
+  return T1.some(t => t.split(/[・、,／\/]/).map(sq).filter(Boolean).some(p => sq(nm).includes(p))) ? nm : `${T1[0]}：${nm}`;
 }
-const span = p => `${fmt(p.a)}〜${p.b != null && p.b > p.a ? fmt(p.b) : fmt(p.a)}`;
+// ①の返事の1場面を読む。番号はこの組に入れた動画だけ・時刻が読めないもの・解説の無いものは捨てる
+function sceneIn(s, ns) {
+  if (!s || typeof s !== 'object') return null;
+  const n = numOf(s.v), a = pSec(s.a), b = pSec(s.b), body = String(s.body || '').trim(), tech = String(s.tech || '').trim();
+  if (!ns.has(n) || a == null || !body) return null;
+  return { n, a, b: b != null && b > a ? b : a + 60, tech, name: nameOf([tech], s.name) || body.slice(0, 20), body, table: tblOf(s.table) };
+}
+function scenesOf(o, ns) {
+  if (!o || !Array.isArray(o.scenes)) return null;
+  return { scenes: o.scenes.map(s => sceneIn(s, ns)).filter(Boolean),
+    unclear: (Array.isArray(o.unclear) ? o.unclear : []).filter(Array.isArray).map(q => [numOf(q[0]), String(q[1] || ''), String(q[2] || ''), String(q[3] || '')]).filter(q => ns.has(q[0]) && (q[2] || q[3])) };
+}
+// 途中で切れた返事から、書き終えた場面だけを取り出す（書きかけの最後の1つは捨てる＝続きで書き直す）
+function closedScenes(raw) {
+  raw = String(raw || ''); const i = raw.indexOf('"scenes"'), p = i < 0 ? -1 : raw.indexOf('[', i), out = [];
+  if (p < 0) return out;
+  let depth = 0, st = -1, str = false, bs = false;
+  for (let k = p + 1; k < raw.length; k++) {
+    const c = raw[k];
+    if (str) { if (bs) bs = false; else if (c === '\\') bs = true; else if (c === '"') str = false; continue; }
+    if (c === '"') str = true;
+    else if (c === '{' || c === '[') { if (!depth) st = k; depth++; }
+    else if (c === '}' || c === ']') { if (!depth) break; if (!--depth && st >= 0) { try { out.push(JSON.parse(raw.slice(st, k + 1))); } catch (_) {} st = -1; } }
+  }
+  return out;
+}
+// 組の文を動画ごとのかたまりに分ける・戻す（headOf と blocksOf が作った形）
+const splitBlocks = text => String(text).split(/\n\n(?=【動画\d+】)/).map(b => { const k = b.indexOf('\n字幕：\n'), head = b.slice(0, k + 5), m = b.match(/^【動画(\d+)】/); return { n: m ? m[1] : '', head, lines: b.slice(k + 5).split('\n').filter(l => l.trim()) }; });
+const joinBlocks = bs => bs.filter(b => b.lines.some(l => /^\[/.test(l))).map(b => b.head + b.lines.join('\n') + '\n').join('\n\n');
+const contHead = h => /^【動画\d+】[^\n]*（続き）/.test(h) ? h : h.replace(/^([^\n]*)/, '$1（続き）');
+// 動画 n の t 秒より後ろだけを残した文（n より前に並んでいる動画は済んでいる）。残りが無ければ ''
+function restText(text, n, t) {
+  const bs = splitBlocks(text), at = bs.findIndex(b => b.n === String(n)); if (at < 0) return text;
+  const rest = bs.slice(at).map(b => b.n !== String(n) ? b : { n: b.n, head: contHead(b.head), lines: b.lines.filter(l => { const m = l.match(/^\[([^\]]+)\]/), s = m ? pSec(m[1]) : null; return s == null || s >= t; }) });
+  return joinBlocks(rest);
+}
+// 半分に分ける（動画の切れ目・1本だけなら字幕の行の切れ目）。分けられなければ null
+function halves(text) {
+  const bs = splitBlocks(text);
+  if (bs.length > 1) { const half = text.length / 2; let k = 1, len = bs[0].lines.join('\n').length; while (k < bs.length - 1 && len < half) len += bs[k++].lines.join('\n').length; return [joinBlocks(bs.slice(0, k)), joinBlocks(bs.slice(k))].filter(Boolean); }
+  const b = bs[0]; if (!b || b.lines.length < 8) return null; const m = Math.floor(b.lines.length / 2);
+  return [joinBlocks([{ n: b.n, head: b.head, lines: b.lines.slice(0, m) }]), joinBlocks([{ n: b.n, head: contHead(b.head), lines: b.lines.slice(m) }])];
+}
+const span = p => `${fmt(p.a)}〜${fmt(p.b)}`;
 // 講師の上下を動画ごとに1行（範囲の中でいちばん長いもの）
 function roleLine(x) {
   const R = x.P.roles; if (!R || R.src !== 'video' || !Array.isArray(R.segments)) return '不明';
@@ -442,59 +483,66 @@ function roleLine(x) {
   return k ? `講師＝${POS[k] || k}が多い` : '不明';
 }
 const rolesAll = u => u.map(x => `動画${x.n}: ${roleLine(x)}`).join('\n');
-// ①の結果を1件ずつに番号を付けて並べる（動画の番号順・時刻順・同じものは1つ）
-function allPoints(batches) {
-  const seen = new Set();
-  return batches.flatMap(b => (b.res && b.res.points) || []).sort((p, q) => (+p.n - +q.n) || (p.a - q.a))
-    .filter(p => { const k = p.n + '|' + p.a + '|' + p.text; if (seen.has(k)) return false; seen.add(k); return true; })
-    .map((p, i) => Object.assign({ id: 'P' + (i + 1) }, p));
+const posOf = s => (+s.n) * 1e6 + s.a;   // 動画の番号 → 時刻
+// ①の結果に番号を付けて並べる（動画の番号順・時刻順。ほとんど同じ区間の2つ目は捨てる）
+function allScenes(batches) {
+  const out = [];
+  batches.flatMap(b => (b.res && b.res.scenes) || []).sort((p, q) => posOf(p) - posOf(q)).forEach(s => {
+    if (out.some(o => o.n === s.n && Math.min(o.b, s.b) - Math.max(o.a, s.a) >= 0.8 * (s.b - s.a))) return;
+    out.push(s); });
+  return out.map((s, i) => Object.assign({}, s, { id: 'S' + (i + 1) }));
 }
-const itemLine = p => `${p.id} 動画${p.n} [${span(p)}]（${p.kind}）${p.head}`;
+const itemLine = s => `${s.id} 動画${s.n} [${span(s)}] ${s.name}`;
 function chunkLines(items, line) {
   const out = []; let cur = [], len = 0;
   for (const it of items) { const l = line(it).length + 1; if (cur.length && len + l > LIMIT) { out.push(cur); cur = []; len = 0; } cur.push(it); len += l; }
   if (cur.length) out.push(cur);
   return out;
 }
-// ②の返事を読む: どの項目もどれか1つのパートに入れる（入っていない項目は「そのほかの話」へ・2回目からは捨てる）
+// ②の返事を読む: どの場面もどれか1つのまとまりに入れる（入っていない場面は「そのほかの話」へ・2回目からは捨てる・同じ名前のまとまりは1つに）
 function outlineOf(o, ids) {
   if (!o || !Array.isArray(o.sections)) return null;
+  const known = new Set(ids), used = new Set(), by = new Map(), secs = [];
+  const put = (part, chapter, items) => { if (!items.length) return; const k = part + '\n' + chapter; if (!by.has(k)) { by.set(k, { part, chapter, items: [] }); secs.push(by.get(k)); } by.get(k).items.push(...items); };
+  o.sections.filter(s => s && typeof s === 'object').forEach(s => put(String(s.part || '').trim(), String(s.chapter || s.name || '').trim(),
+    (Array.isArray(s.items) ? s.items : []).map(x => String(x || '').trim().toUpperCase()).filter(x => known.has(x) && !used.has(x) && used.add(x))));
+  put('', 'そのほかの話', ids.filter(x => !used.has(x)));
+  return secs.length ? { title: String(o.title || ''), lead: String(o.lead || ''), who: String(o.who || ''), sections: secs } : null;
+}
+// まとまりの並び: part は書いてある順・その中は、先に出てくる場面の順。まとまりの中は動画の番号 → 時刻の順
+function orderSecs(secs, SM) {
+  const parts = []; secs.forEach(s => { if (!parts.includes(s.part)) parts.push(s.part); });
+  return secs.map(s => ({ part: s.part, chapter: s.chapter, items: s.items.filter(id => SM.has(id)).sort((p, q) => posOf(SM.get(p)) - posOf(SM.get(q))) })).filter(s => s.items.length)
+    .sort((p, q) => parts.indexOf(p.part) - parts.indexOf(q.part) || posOf(SM.get(p.items[0])) - posOf(SM.get(q.items[0])));
+}
+// ③に渡す1つのまとまり。2本以上の動画の場面が入っているまとまりだけ（1本の中の同じ話は①で1つになっている）。LIMIT を超えたら順に分ける
+const sceneText = s => `${s.id}【動画${s.n}】[${span(s)}] ${s.name}\n${s.body}${s.table ? '\n表：' + [s.table.cols || [], ...s.table.rows].map(r => cellsOf0(r).join('｜')).join(' ／ ') : ''}`;
+function mergeJobs(secs, SM) {
+  return secs.flatMap(sec => { const ss = sec.items.map(id => SM.get(id)); if (new Set(ss.map(s => s.n)).size < 2) return [];
+    return chunkLines(ss, s => sceneText(s) + '\n').filter(g => g.length > 1).map(g => ({ name: sec.chapter, ids: g.map(s => s.id), text: g.map(sceneText).join('\n\n') })); });
+}
+// ③の返事を読む: まとめるのは渡した場面だけ・1つの場面は1回だけ・本文が無いまとめは捨てる（元の場面のまま残る）
+function mergesOf(o, ids, SM) {
+  if (!o || !Array.isArray(o.merge)) return null;
   const known = new Set(ids), used = new Set();
-  const secs = o.sections.filter(s => s && typeof s === 'object').map(s => ({ name: String(s.name || '').trim(),
-    items: (Array.isArray(s.items) ? s.items : []).map(x => String(x || '').trim().toUpperCase()).filter(x => known.has(x) && !used.has(x) && used.add(x)) })).filter(s => s.items.length);
-  const rest = ids.filter(x => !used.has(x));
-  if (rest.length) secs.push({ name: 'そのほかの話', items: rest, rest: true });
-  if (!secs.length) return null;
-  secs.forEach((s, i) => { if (!s.name) s.name = 'パート' + (i + 1); });
-  return { title: String(o.title || ''), lead: String(o.lead || ''), who: String(o.who || ''), sections: secs };
+  return o.merge.filter(m => m && typeof m === 'object' && String(m.body || '').trim()).map(m => {
+    const xs = [...new Set((Array.isArray(m.ids) ? m.ids : []).map(x => String(x || '').trim().toUpperCase()))].filter(x => known.has(x) && !used.has(x)); if (xs.length < 2) return null;
+    xs.forEach(x => used.add(x));
+    return { ids: xs, name: nameOf(xs.map(x => SM.get(x).tech), m.name) || SM.get(xs[0]).name, body: String(m.body).trim(), table: tblOf(m.table) };
+  }).filter(Boolean);
 }
-// ③に渡す1パートぶんの話（動画ごと）。LIMIT を超えるパートは話の順に分けて、別々に書く
-function writeParts(sec, P, u) {
-  const byN = new Map(u.map(x => [String(x.n), x]));
-  const pts = sec.items.map(id => P.get(id)).filter(Boolean).sort((p, q) => (+p.n - +q.n) || (p.a - q.a));
-  const textOf = ps => [...new Set(ps.map(p => p.n))].map(n => { const x = byN.get(n);
-    return `【動画${n}】${x ? x.P.title || '（名前なし）' : ''}\n講師の上下：${x ? roleLine(x) : '不明'}\n${ps.filter(p => p.n === n).map(p => `[${span(p)}]（${p.kind}）${p.text}`).join('\n')}`; }).join('\n\n');
-  const out = []; let cur = [];
-  for (const p of pts) { if (cur.length && textOf(cur.concat(p)).length > LIMIT) { out.push(cur); cur = []; } cur.push(p); }
-  if (cur.length) out.push(cur);
-  return out.map((ps, k) => ({ name: out.length > 1 ? `${sec.name}（${k + 1}）` : sec.name, pts: ps, text: textOf(ps) }));
-}
-// ③の返事を読む。区間は渡した話の区間だけ（新しい時刻は使わない）。使える区間が無ければ話の区間をそのまま札にする
-function writeOf(o, pts) {
-  if (!o || typeof o !== 'object' || !String(o.body || '').trim()) return null;
-  const num = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
-  const near = (n, a) => pts.find(p => p.n === n && Math.abs(p.a - a) <= 2);
-  const seen = new Set();
-  let clips = (Array.isArray(o.clips) ? o.clips : []).filter(Array.isArray).map(c => { const n = num(c[0]), a = pSec(c[1]), p = a == null ? null : near(n, a);
-    return p ? [p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '', String(c[3] || '').trim() || p.head].concat(/^\d+$/.test(num(c[4])) ? [num(c[4])] : []) : null; }).filter(c => c && !seen.has(c[0] + '|' + c[1]) && seen.add(c[0] + '|' + c[1]));
-  if (!clips.length) clips = pts.map(p => [p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '', p.head]);
-  const ck = Array.isArray(o.check) ? (Array.isArray(o.check[0]) ? o.check[0] : o.check) : null;
-  const t = o.table && Array.isArray(o.table.rows) && o.table.rows.some(r => cellsOf(r).some(c => String(c || '').trim())) ? o.table : null;
-  return { body: String(o.body), table: t, clips, check: ck && String(ck[0] || '').trim() ? [String(ck[0]), String(ck[1] || '')] : null };
+// 場面を並べて、ノートの sections にする（まとめた解説は、最初の場面の所に置き、元の場面のループを全部並べる）
+function sectionsOf(secs, merges, SM) {
+  return secs.flatMap(sec => {
+    const inM = new Map(); merges.forEach(m => m.ids.forEach(id => inM.set(id, m))); const done = new Set();
+    return sec.items.map(id => { const s = SM.get(id), m = inM.get(id);
+      if (!m) return { part: sec.part, chapter: sec.chapter, name: s.name, body: s.body, table: s.table, clips: [[s.n, fmt(s.a), fmt(s.b)]] };
+      if (done.has(m)) return null; done.add(m);
+      return { part: sec.part, chapter: sec.chapter, name: m.name, body: m.body, table: m.table, clips: m.ids.map(x => SM.get(x)).sort((p, q) => posOf(p) - posOf(q)).map(x => [x.n, fmt(x.a), fmt(x.b)]) }; }).filter(Boolean);
+  });
 }
 function fill(tpl, vals) { return String(tpl).replace(/\{\{(theme|videos|roles|name)\}\}/g, (m, k) => vals[k] != null ? vals[k] : m); }
-function prompt() { return fill(TPL, { theme: $('theme').value.trim(), videos: videosText(usedTracks()) }); }
-window.__themeKit = { fill, prompt: () => prompt(), parseJson: t => parseJson(t) };   // 検査で使う
+window.__themeKit = { fill, parseJson: t => parseJson(t), closedScenes, restText, halves, scenesOf, nameOf, orderSecs };   // 検査で使う
 async function sha(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } }
 // 返事の JSON を読む（「解説ノート（Opus）」のページと同じ: 崩れていたら、かっこの対応だけ直して読み直す）
 function jsonBalance(t) {
@@ -532,45 +580,15 @@ function errText(e, aborted) {
 }
 const OPTS = () => ({ model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 段に分けて作る。済んだ段の結果は ST に残し、ドライブにも書く（ページを開き直しても、同じテーマ・同じ範囲なら続きから）
 async function run() {
   const u = usedTracks(), theme = $('theme').value.trim();
   if (busy || !u.length || !theme) return;
   if (!sample) { busyShow('<b>このページからは Claude に頼めません（claude.ai で開いてください）。</b>'); return; }
-  if (multi(u)) return run2(u, theme);
-  if (big(u)) { busyShow('<b>字幕が多いので分けて作りますが、分け方の頼み方の文がありません。WAZA を再読み込みしてから、もう一度送ってください。</b>'); return; }
-  const text = prompt(), tplSha = await sha(TPL), t0 = Date.now();
-  busy = true; made = null; $('out').hidden = true; draw();
-  ctl = new AbortController();
-  let got = 0, first = 0;
-  const why = x => `経過 ${Math.round((Date.now() - t0) / 1000)}秒・届いていた文字 ${x && x.chars != null ? x.chars : got}文字・書き始め ${first ? Math.round((first - t0) / 1000) + '秒後' : '書き始める前'}・渡した文 ${text.length}文字${x && x.kind ? '・エラーの種類 ' + x.kind : ''}${x && x.msg ? '（' + x.msg + '）' : ''}`;
-  busyShow(`<span class="spin"></span>Opus が書いています（${u.length}本のトラック）<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
-  $('stop').onclick = () => ctl.abort();
-  try {
-    const res = await sample(text, { model: 'claude-opus-5-5', modelTier: 'complex', effort: 'high', signal: ctl.signal, cache: false,
-      onText: ({ text }) => { got = text.length; if (!first) first = Date.now(); const el = $('live'); if (el) el.textContent = `${text.length}文字・${Math.round((Date.now() - t0) / 1000)}秒\n` + (text.length > 400 ? '…' + text.slice(-400) : text); } });
-    const note = parseJson(res.text);
-    if (!note || !Array.isArray(note.sections)) {   // 読めなければ WAZA に送らない
-      made = { err: (res.truncated ? '返事が長さの上限で途中で切れ、読めませんでした。' : '返事を JSON として読めませんでした。') + 'WAZA には送っていません。', info: why({ chars: res.text.length }), raw: res.text };
-    } else {
-      const tracks = u.map(x => ({ n: x.n, vid: x.P.vid, title: x.P.title || '', dur: Number(x.P.dur) || 0, ranges: x.rs.map(r => ({ a: r.a, b: r.b, label: r.label })) }));
-      made = { theme, tracks, note, model: res.modelApplied || ('Opus 以外（' + (res.modelTierApplied || '不明') + '）'), tier: res.modelTierApplied || '', effort: 'high',
-        sec: Math.round((Date.now() - t0) / 1000), first: first ? Math.round((first - t0) / 1000) : null, at: new Date().toISOString(), inChars: text.length, outChars: res.text.length, truncated: !!res.truncated, tplSha };
-      render();
-      made.sent = await sendToWaza(made);
-    }
-  } catch (e) {
-    const c = e && e.code;
-    made = { err: errText(e, ctl.signal.aborted) + (ctl.signal.aborted ? '' : 'もう一度押してください。'),
-      info: why({ chars: Math.max(got, (e && typeof e.text === 'string') ? e.text.length : 0), kind: c || '不明', msg: e && e.message ? String(e.message).slice(0, 200) : '' }), raw: e && typeof e.text === 'string' ? e.text : '' };
-    console.warn('[opustheme] 失敗:', made.info, e);
-  }
-  busy = false; busyShow(''); draw(); render();
-}
-// 段に分けて作る。済んだ段の結果は ST に残し、ドライブにも書く（ページを開き直しても、同じテーマ・同じ範囲なら続きから）
-async function run2(u, theme) {
-  const vt = videosText(u), key = (await sha(theme + '\n' + vt)) || (theme + vt.length);
+  if (!okTpl()) { busyShow(`<b>${NO_TPL}</b>`); return; }
+  const key = (await sha(['scene', PICK, theme, videosText(u)].join('\n'))) || ('scene' + theme + videosText(u).length);
   if (!ST || ST.key !== key) ST = SAVED && SAVED.key === key ? restoreST(SAVED, u) : null;
-  if (!ST) ST = { key, batches: makeBatches(u).map((text, i) => ({ i, text, ns: new Set([...text.matchAll(/^【動画(\d+)】/gm)].map(m => m[1])), res: null, err: null, chars: null })), outline: null, parts: null, steps: [], t0: Date.now() };
+  if (!ST) ST = { key, batches: makeBatches(u).map((text, i) => newBatch(text, i)), outline: null, jobs: null, steps: [], t0: Date.now() };
   const t1 = Date.now(), N = ST.batches.length;
   busy = true; made = null; $('out').hidden = true; draw();
   ctl = new AbortController();
@@ -579,20 +597,21 @@ async function run2(u, theme) {
     const el = $('live'); if (!el) return;
     el.textContent = `経過 ${Math.round((Date.now() - t1) / 1000)}秒\n` + [...live.jobs.entries()].map(([k, c]) => `${k}: ${c ? c + '文字' : '書き始める前'}`).join(' ／ ');
     const h = $('stage'); if (!h) return;
-    h.textContent = live.stage === 'pick' ? `① テーマに関係する話を抜き出しています（${ST.batches.filter(b => b.res).length} / ${N} 組）`
-      : live.stage === 'outline' ? '② ノートの骨組み（パートの分け方と並び）を決めています'
-      : `③ パートごとに本文を書いています（${ST.parts.filter(p => p.res).length} / ${ST.parts.length}）`;
+    h.textContent = live.stage === 'pick' ? `① 場面を選んで解説を書いています（${ST.batches.filter(b => b.res).length} / ${N} 組・${ST.batches.reduce((n, b) => n + (b.res ? b.res.scenes.length : b.acc.length), 0)}場面）`
+      : live.stage === 'outline' ? '② 場面をまとまりに分けています'
+      : `③ 違う動画で同じ話をしている場面を、1つにまとめています（${ST.jobs.filter(p => p.res).length} / ${ST.jobs.length}）`;
   };
   busyShow(`<span class="spin"></span><span id="stage"></span>（${u.length}本のトラック）<button class="btn" id="stop" type="button">やめる</button><small id="live"></small>`);
   $('stop').onclick = () => ctl.abort();
   show(); const tick = setInterval(show, 1000);
-  // 1回頼む（失敗したら1回だけ頼み直す）。読めた中身を返す・読めなければ err を残して null
-  const ask = async (label, text, read, holder) => {
+  // 1回頼む（失敗したら1回だけ頼み直す。1文字も書かずに終わったときは、同じ量では通らないので頼み直さない）。読めた中身を返す・読めなければ err を残して null。
+  // cut があれば、途中で切れた返事から書き終えた分を読む
+  const ask = async (label, text, read, holder, cut) => {
     for (let k = 0; k < 2 && !ctl.signal.aborted; k++) {
       const s0 = Date.now(); live.jobs.set(label, 0); holder.err = null; let got = 0;
       try {
         const res = await sample(text, Object.assign(OPTS(), { onText: ({ text }) => { got = text.length; live.jobs.set(label, got); } }));
-        const r = read(parseJson(res.text));
+        const r = res.truncated && cut ? cut(res.text) : read(parseJson(res.text));
         ST.steps.push({ kind: label, sec: Math.round((Date.now() - s0) / 1000), inChars: text.length, outChars: res.text.length, ok: !!r });
         live.jobs.delete(label);
         if (r) return r;
@@ -601,6 +620,7 @@ async function run2(u, theme) {
         ST.steps.push({ kind: label, sec: Math.round((Date.now() - s0) / 1000), inChars: text.length, outChars: got, ok: false });
         live.jobs.delete(label);
         holder.err = { msg: errText(e, ctl.signal.aborted), kind: (e && e.code) || '不明', sec: Math.round((Date.now() - s0) / 1000), chars: got, raw: e && typeof e.text === 'string' ? e.text : '' };
+        if (e && e.code === 'empty_completion' && cut) return null;
         if (!ctl.signal.aborted && k === 0) await sleep(e && e.code === 'rate_limited' ? 30000 : 3000);
       }
     }
@@ -611,77 +631,94 @@ async function run2(u, theme) {
   const stop = async (err, info, raw) => { clearInterval(tick); made = { err, info, raw, retry: true }; await saveST(); busy = false; busyShow(''); draw(); render(); };
   const AB = () => ctl.signal.aborted ? 'やめました。もう一度「ノートを作る」を押すと、済んだ所は頼み直さずに続きから作ります。' : null;
 
-  // ① 抜き出し
-  await pool(ST.batches.filter(b => !b.res), async b => { const r = await ask(`組${b.i + 1}`, fill(PICK, { theme, videos: b.text }), o => pickOf(o, b.ns), b); if (r) b.res = r; });
+  // ① 場面。b.q は、この組でまだ書いていない文（切れた続き・半分に分けたもの）。b.acc は書き終えた場面
+  await pool(ST.batches.filter(b => !b.res), async b => {
+    while (b.q.length && !ctl.signal.aborted) {
+      const text = b.q[0];
+      if (b.asks >= GUARD) { b.err = { msg: `${GUARD}回に分けても書き終わりませんでした。` }; b.asks = 0; return; }
+      b.asks++;
+      const r = await ask(`組${b.i + 1}`, fill(PICK, { theme, videos: text }), o => scenesOf(o, b.ns), b,
+        raw => { const ss = closedScenes(raw).map(s => sceneIn(s, b.ns)).filter(Boolean); return ss.length ? { scenes: ss, unclear: [], cut: true } : null; });
+      if (ctl.signal.aborted) return;
+      if (!r) { const h = b.err && b.err.kind === 'rate_limited' ? null : text.length > 2500 && halves(text); if (!h) return; b.q.splice(0, 1, ...h); continue; }
+      b.acc.push(...r.scenes); b.unc.push(...r.unclear);
+      if (!r.cut) { b.q.shift(); continue; }
+      // 続き: 書き終えた最後の場面（組の中の並びで一番後ろ）の終わりから
+      const bs = splitBlocks(text).map(x => x.n), l = r.scenes.reduce((p, s) => !p || bs.indexOf(s.n) > bs.indexOf(p.n) || (s.n === p.n && s.b > p.b) ? s : p, null);
+      const rest = restText(text, l.n, l.b);
+      b.q.splice(0, 1, ...(rest && rest.length < text.length ? [rest] : []));
+    }
+    if (!b.q.length) { b.res = { scenes: b.acc, unclear: b.unc }; b.err = null; await saveST(); }
+  });
   if (AB()) return stop(AB());
   const bf = ST.batches.filter(b => !b.res);
-  if (bf.length) return stop(`① ${N}組のうち${bf.length}組で、テーマに関係する話を抜き出せませんでした。済んだ${N - bf.length}組は残っています。`,
+  if (bf.length) return stop(`① ${N}組のうち${bf.length}組で、場面を書けませんでした。済んだ${N - bf.length}組は残っています。`,
     bf.map(b => errLine(`組${b.i + 1}（${[...b.ns].map(n => '動画' + n).join('・')}）`, b)).join('\n'), bf.map(b => b.err && b.err.raw).filter(Boolean).join('\n\n---\n\n'));
-  await saveST();
-  const pts = allPoints(ST.batches), PM = new Map(pts.map(p => [p.id, p]));
-  if (!pts.length) return stop('① どの動画からも、テーマに関係する話が見つかりませんでした。テーマか範囲を変えてください。');
+  const all = allScenes(ST.batches), SM = new Map(all.map(s => [s.id, s]));
+  if (!all.length) return stop('① どの動画からも、テーマに関係する話が見つかりませんでした。テーマか範囲を変えてください。');
 
-  // ② 骨組み（見出しが LIMIT を超えたら組ごとに作り、パートの名前をもう一度かける）
+  // ② まとまり（題が LIMIT を超えたら組ごとに決め、できたまとまりの名前をもう一度かける）
   live.stage = 'outline'; show();
   if (!ST.outline) {
     const roles = rolesAll(u);
     const level = async (items, line, depth) => {
       const groups = chunkLines(items, line);
-      if (groups.length === 1) { const h = {}; const r = await ask(depth ? `骨組み（まとめ）` : '骨組み', fill(OUTLINE, { theme, roles, videos: items.map(line).join('\n') }), o => outlineOf(o, items.map(x => x.id)), h); return r || { fail: h }; }
+      if (groups.length === 1) { const h = {}; const r = await ask(depth ? 'まとまり（全体）' : 'まとまり', fill(OUTLINE, { theme, roles, videos: items.map(line).join('\n') }), o => outlineOf(o, items.map(x => x.id)), h); return r || { fail: h }; }
       const subs = new Array(groups.length), hs = groups.map(() => ({}));
-      await pool(groups.map((g, i) => i), async i => { subs[i] = await ask(`骨組み${depth + 1}-${i + 1}`, fill(OUTLINE, { theme, roles, videos: groups[i].map(line).join('\n') }), o => outlineOf(o, groups[i].map(x => x.id)), hs[i]); });
+      await pool(groups.map((g, i) => i), async i => { subs[i] = await ask(`まとまり${depth + 1}-${i + 1}`, fill(OUTLINE, { theme, roles, videos: groups[i].map(line).join('\n') }), o => outlineOf(o, groups[i].map(x => x.id)), hs[i]); });
       const bad = hs.find((h, i) => !subs[i]); if (bad) return { fail: bad };
-      let gi = 0; const G = subs.flatMap(s => s.sections.map(sec => ({ id: 'G' + (++gi), name: sec.name, members: sec.items })));
-      const top = await level(G, g => `${g.id} （${g.members.length}件のまとまり）${g.name}`, depth + 1);
+      let gi = 0; const G = subs.flatMap(s => s.sections.map(sec => ({ id: 'G' + (++gi), name: (sec.part ? sec.part + '／' : '') + sec.chapter, members: sec.items })));
+      const top = await level(G, g => `${g.id} （${g.members.length}場面のまとまり）${g.name}`, depth + 1);
       if (top.fail) return top;
       const GM = new Map(G.map(g => [g.id, g]));
-      top.sections = top.sections.map(s => ({ name: s.name, items: s.items.flatMap(id => (GM.get(id) || { members: [] }).members) })).filter(s => s.items.length);
+      top.sections = top.sections.map(s => ({ part: s.part, chapter: s.chapter, items: s.items.flatMap(id => (GM.get(id) || { members: [] }).members) })).filter(s => s.items.length);
       return top;
     };
-    const o = await level(pts, itemLine, 0);
+    const o = await level(all, itemLine, 0);
     if (AB()) return stop(AB());
-    if (o.fail) return stop('② ノートの骨組み（パートの分け方と並び）を決められませんでした。①の抜き出しは残っています。', errLine('骨組み', o.fail), o.fail.err && o.fail.err.raw);
-    ST.outline = o; ST.parts = null; await saveST();
+    if (o.fail) return stop('② 場面をまとまりに分けられませんでした。①の場面は残っています。', errLine('まとまり', o.fail), o.fail.err && o.fail.err.raw);
+    ST.outline = o; ST.jobs = null; await saveST();
   }
+  const secs = orderSecs(ST.outline.sections, SM);
 
-  // ③ パートごとに本文
+  // ③ 違う動画で同じ話をしている場面を1つにまとめる
   live.stage = 'write';
-  if (!ST.parts) ST.parts = ST.outline.sections.flatMap(s => writeParts(s, PM, u)).map((p, i) => Object.assign({ i, res: null, err: null }, p));
+  if (!ST.jobs) ST.jobs = mergeJobs(secs, SM).map((p, i) => Object.assign({ i, res: null, err: null }, p));
   show();
-  await pool(ST.parts.filter(p => !p.res), async p => { const r = await ask(`パート${p.i + 1}`, fill(WRITE, { theme, name: p.name, videos: p.text }), o => writeOf(o, p.pts), p); if (r) { p.res = r; await saveST(); } });
+  await pool(ST.jobs.filter(p => !p.res), async p => { const r = await ask(`まとめ${p.i + 1}`, fill(WRITE, { theme, name: p.name, videos: p.text }), o => mergesOf(o, p.ids, SM), p); if (r) { p.res = r; await saveST(); } });
   if (AB()) return stop(AB());
-  const pf = ST.parts.filter(p => !p.res);
-  if (pf.length) return stop(`③ ${ST.parts.length}パートのうち${pf.length}パートの本文を書けませんでした。済んだ所は残っています。`,
-    pf.map(p => errLine(`パート${p.i + 1}「${p.name}」`, p)).join('\n'), pf.map(p => p.err && p.err.raw).filter(Boolean).join('\n\n---\n\n'));
+  const pf = ST.jobs.filter(p => !p.res);
+  if (pf.length) return stop(`③ ${ST.jobs.length}個のまとまりのうち${pf.length}個で、同じ話をまとめられませんでした。済んだ所は残っています。`,
+    pf.map(p => errLine(`まとまり「${p.name}」`, p)).join('\n'), pf.map(p => p.err && p.err.raw).filter(Boolean).join('\n\n---\n\n'));
 
-  // 組み立てる。失敗の一覧は①の「失敗」の項目そのまま・字幕で読めなかった所も①が書いたもの（どちらも AI に書き直させない）
-  const seen = new Set();
-  const note = { title: ST.outline.title, lead: ST.outline.lead, who: ST.outline.who,
-    sections: ST.parts.map(p => ({ name: p.name, body: p.res.body, table: p.res.table, clips: p.res.clips })),
-    pitfalls: pts.filter(p => p.kind === '失敗').map(p => [p.text, p.n, fmt(p.a), p.b != null && p.b > p.a ? fmt(p.b) : '']),
-    check: ST.parts.map(p => p.res.check).filter(Boolean).slice(0, 3),
+  // 組み立てる。字幕で読めなかった所は①が書いたもの（AI に書き直させない）
+  const seen = new Set(), merges = ST.jobs.flatMap(p => p.res);
+  const note = { form: 'scene', title: ST.outline.title, lead: ST.outline.lead, who: ST.outline.who, sections: sectionsOf(secs, merges, SM),
     unclear: ST.batches.flatMap(b => b.res.unclear).filter(q => { const k = q.join('|'); if (seen.has(k)) return false; seen.add(k); return true; }) };
   const tracks = u.map(x => ({ n: x.n, vid: x.P.vid, title: x.P.title || '', dur: Number(x.P.dur) || 0, ranges: x.rs.map(r => ({ a: r.a, b: r.b, label: r.label })) }));
   clearInterval(tick);
   made = { theme, tracks, note, model: 'claude-opus-5-5', tier: 'complex', effort: 'high',
-    sec: Math.round((Date.now() - ST.t0) / 1000), first: null, at: new Date().toISOString(),
+    sec: Math.round((Date.now() - ST.t0) / 1000), at: new Date().toISOString(),
     inChars: ST.steps.reduce((n, s) => n + (s.inChars || 0), 0), outChars: ST.steps.reduce((n, s) => n + (s.outChars || 0), 0), truncated: false,
-    tplSha: [await sha(PICK), await sha(OUTLINE), await sha(WRITE)].join('+'), multi: { batches: N, points: pts.length, parts: ST.parts.length, calls: ST.steps.length } };
+    tplSha: [await sha(PICK), await sha(OUTLINE), await sha(WRITE)].join('+'), multi: { batches: N, scenes: all.length, chapters: secs.length, merged: merges.reduce((n, m) => n + m.ids.length, 0), into: merges.length, calls: ST.steps.length } };
   ST = null; SAVED = null;
   render();
   made.sent = await sendToWaza(made);
   busy = false; busyShow(''); draw(); render();
 }
-// 途中の結果をドライブのフォルダ「WAZA_解説ノート」に書く（書けなくても作るのは止めない）。依頼の送信時刻（REQ_AT）が同じものだけ読み戻す
+const nsOf = text => new Set([...text.matchAll(/^【動画(\d+)】/gm)].map(m => m[1]));
+const newBatch = (text, i, res) => ({ i, text, ns: nsOf(text), res: res || null, err: null, q: res ? [] : [text], acc: [], unc: [], asks: 0 });
+// 途中の結果をドライブのフォルダ「WAZA_解説ノート」に書く（書けなくても作るのは止めない）。依頼の送信時刻（REQ_AT）が同じものだけ読み戻す。
+// v:2＝場面の形（v53.345 までの途中の結果 v:1 は形が違うので使わない）
 function restoreST(s, u) {
-  const b = makeBatches(u); if (!Array.isArray(s.batches) || s.batches.length !== b.length) return null;
-  return { key: s.key, batches: b.map((text, i) => ({ i, text, ns: new Set([...text.matchAll(/^【動画(\d+)】/gm)].map(m => m[1])), res: s.batches[i] || null, err: null, chars: null })),
-    outline: s.outline || null, parts: s.parts ? s.parts.map((p, i) => Object.assign({ i, err: null }, p)) : null, steps: [], t0: Date.now() };
+  const b = makeBatches(u); if (s.v !== 2 || !Array.isArray(s.batches) || s.batches.length !== b.length) return null;
+  return { key: s.key, batches: b.map((text, i) => newBatch(text, i, s.batches[i])),
+    outline: s.outline || null, jobs: s.jobs ? s.jobs.map((p, i) => Object.assign({ i, err: null }, p)) : null, steps: [], t0: Date.now() };
 }
 async function saveST() {
   if (!mcp || !ST || !REQ_AT) return;
-  const pack = { kind: 'waza-ainote-theme-progress', v: 1, req: REQ_AT, key: ST.key, at: new Date().toISOString(),
-    batches: ST.batches.map(b => b.res), outline: ST.outline, parts: ST.parts && ST.parts.map(p => ({ name: p.name, pts: p.pts, text: p.text, res: p.res })) };
+  const pack = { kind: 'waza-ainote-theme-progress', v: 2, req: REQ_AT, key: ST.key, at: new Date().toISOString(),
+    batches: ST.batches.map(b => b.res), outline: ST.outline, jobs: ST.jobs && ST.jobs.map(p => ({ name: p.name, ids: p.ids, text: p.text, res: p.res })) };
   SAVED = pack;
   try { const args = { title: `WAZA_解説ノートテーマ途中_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
     const dir = await wazaDir(); await mcp.callTool('Google Drive', 'create_file', dir ? Object.assign({ parentId: dir }, args) : args);
@@ -694,23 +731,25 @@ async function readSaved() {
     const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
     for (const f of (p.files || []).slice(0, 5)) {
       const s = parsePack(dlText(await mcp.callTool('Google Drive', 'download_file_content', { fileId: f.id })));
-      if (s && s.kind === 'waza-ainote-theme-progress' && s.req === REQ_AT) { SAVED = s; const n = (s.batches || []).filter(Boolean).length;
-        msg('srcMsg', `前に途中まで作った結果があります（抜き出し ${n}組${s.outline ? '・骨組み' : ''}${s.parts ? '・本文 ' + s.parts.filter(x => x.res).length + '/' + s.parts.length : ''}）。同じテーマ・同じ範囲で「ノートを作る」を押すと、続きから作ります。`, 'good'); return; }
+      if (s && s.kind === 'waza-ainote-theme-progress' && s.v === 2 && s.req === REQ_AT) { SAVED = s; const n = (s.batches || []).filter(Boolean).length;
+        msg('srcMsg', `前に途中まで作った結果があります（場面 ${n}組${s.outline ? '・まとまり' : ''}${s.jobs ? '・同じ話のまとめ ' + s.jobs.filter(x => x.res).length + '/' + s.jobs.length : ''}）。同じテーマ・同じ範囲で「ノートを作る」を押すと、続きから作ります。`, 'good'); return; }
     }
   } catch (e) { console.warn('[opustheme] 途中の結果を読めませんでした', e); }
 }
-// 頼み方の文が依頼に入っていないとき（v53.319 までの WAZA が送った依頼）は、ドライブの「WAZA_解説ノートテーマ頼み方.json」を使う
+// 頼み方の文が今の形でないとき（v53.345 までの WAZA が送った依頼・保存した頼み方）は、ドライブの「WAZA_解説ノートテーマ頼み方.json」を使う
 async function readPrompts() {
-  if (!mcp || (OUTLINE && WRITE)) return;
+  if (!mcp || okTpl()) return;
   try {
     const r = await mcp.callTool('Google Drive', 'search_files', { query: `title = 'WAZA_解説ノートテーマ頼み方.json' and trashed = false`, excludeContentSnippets: true, pageSize: 5, orderBy: 'modifiedTime desc' });
     const p = r.payload && typeof r.payload === 'object' ? r.payload : (() => { try { return JSON.parse(textOf(r)); } catch (_) { return {}; } })();
-    const f = (p.files || [])[0]; if (!f) return;
-    const s = parsePack(dlText(await mcp.callTool('Google Drive', 'download_file_content', { fileId: f.id })));
-    if (s && s.kind === 'waza-ainote-theme-prompts' && s.outline && s.write && s.pick) { PICK = String(s.pick); OUTLINE = String(s.outline); WRITE = String(s.write); draw(); }
+    for (const f of (p.files || [])) {
+      const s = parsePack(dlText(await mcp.callTool('Google Drive', 'download_file_content', { fileId: f.id })));
+      if (s && s.kind === 'waza-ainote-theme-prompts' && tplOk(s.pick, s.outline, s.write)) { PICK = String(s.pick); OUTLINE = String(s.outline); WRITE = String(s.write); draw(); return; }
+    }
   } catch (e) { console.warn('[opustheme] 頼み方の文を読めませんでした', e); }
 }
-// できたノートを Google ドライブのマイドライブ直下のフォルダ「WAZA_解説ノート」に「WAZA_解説ノートテーマ結果_<時刻>.json」として書く。
+// できたノートを Google ドライブのマイドライブ直下のフォルダ「WAZA_解説ノート」に「WAZA_解説ノートテーマ場面_<時刻>.json」として書く
+// （場面の形を描けない v53.345 までの WAZA が拾わないように、前の「結果_」とは別の名前）。
 // フォルダは WAZA が依頼を送るときに作る（2026-12-18 オーナー「解説メモの保存場所、ここじゃこまる」）。見つからない・書けないときは今までどおり直下に書く（WAZA が取り込んだ後でフォルダへ移す）
 let WDIR = '';
 async function wazaDir() {
@@ -728,7 +767,7 @@ async function sendToWaza(it) {
   const pack = { kind: 'waza-ainote-theme-result', v: 1, at: it.at, theme: it.theme, tracks: it.tracks,
     item: { note: it.note, model: it.model, tier: it.tier, effort: it.effort, sec: it.sec, at: it.at, inChars: it.inChars, outChars: it.outChars, truncated: it.truncated, tplSha: it.tplSha } };
   try {
-    const args = { title: `WAZA_解説ノートテーマ結果_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
+    const args = { title: `WAZA_解説ノートテーマ場面_${Date.now()}.json`, textContent: JSON.stringify(pack), contentMimeType: 'text/plain', disableConversionToGoogleType: true };
     const dir = await wazaDir();
     if (dir) { try { await mcp.callTool('Google Drive', 'create_file', Object.assign({ parentId: dir }, args)); return { ok: true }; } catch (e) { console.warn('フォルダに書けなかったので直下に書きます', e); } }
     await mcp.callTool('Google Drive', 'create_file', args);
@@ -745,24 +784,25 @@ function rng(n, a, b) {
   if (d && x > d) return null; if (y != null && (y < x || (d && y > d))) return null;
   return { n: tr.n, a: x, b: y };
 }
-const chip = (n, a, b, label) => { const r = rng(n, a, b); return r ? `<span class="chip"><b class="vn">${r.n}</b>${fmt(r.a)}${r.b != null && r.b > r.a ? '–' + fmt(r.b) : ''}${label ? `<small>${esc(label)}</small>` : ''}</span>` : ''; };
-const chips = arr => { const h = (Array.isArray(arr) ? arr : []).filter(Array.isArray).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="chips">${h}</div>` : ''; };
 const rich = t => esc(t).replace(/\{\{([\s\S]+?)\}\}/g, '<span class="an-add">$1</span>').replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>');
 const bodyHTML = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(p => `<p class="an-p">${rich(p)}</p>`).join('');
 const plainText = t => String(t || '').replace(/\{\{([\s\S]+?)\}\}/g, '$1').replace(/\*\*([\s\S]+?)\*\*/g, '$1');
 const cellsOf = r => Array.isArray(r) ? r : r && Array.isArray(r.c) ? r.c : [];
 const tableHTML = t => t && Array.isArray(t.rows) && t.rows.length ? `<table class="an-tb">${Array.isArray(t.cols) && t.cols.some(c => String(c || '').trim()) ? `<thead><tr>${t.cols.map(c => `<th>${rich(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${t.rows.map(r => `<tr>${cellsOf(r).map(c => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
-const pitsOf = n => (Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
-const cksOf = n => (Array.isArray(n.check) ? n.check : []).map(q => Array.isArray(q) ? q : q && typeof q === 'object' ? [q.q, q.a] : null).filter(q => q && String(q[0] || '').trim());
 const unkOf = n => (Array.isArray(n.unclear) ? n.unclear : []).filter(Array.isArray);
+// 動画の題はループの横に出す（どの動画のループか、番号だけでは分からないため）
+const lenOf = d => (d >= 60 ? Math.floor(d / 60) + '分' : '') + (d % 60 || d < 60 ? (d % 60) + '秒' : '');
+const loops = cs => { const seen = new Set(), xs = (Array.isArray(cs) ? cs : []).filter(Array.isArray).map(c => rng(c[0], c[1], c[2])).filter(r => r && r.b != null && r.b > r.a && !seen.has(r.n + '|' + r.a) && seen.add(r.n + '|' + r.a));
+  const one = r => { const t = made.tracks.find(x => x.n === r.n); return `<span class="chip"><b class="vn">${r.n}</b>${fmt(r.a)}–${fmt(r.b)}<small>${lenOf(r.b - r.a)}・${esc(t ? t.title : '')}</small></span>`; };
+  return xs.length ? `<div class="chips">${one(xs[0])}</div>${xs.length > 1 ? `<div class="an-more">ほかの所の同じ話</div><div class="chips">${xs.slice(1).map(one).join('')}</div>` : ''}` : ''; };
+const secsOf = n => (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object');
 function noteHTML(n) {
-  return `<h3>${esc(n.title || '')}</h3><p class="an-note">テーマ：${esc(made.theme)}</p><ol class="an-vids">${made.tracks.map(t => `<li>${esc(t.title)}</li>`).join('')}</ol>`
+  let part = '', ch = '';
+  return `<h3>${esc(n.title || '')}</h3><p class="an-note">テーマ：${esc(made.theme)}</p><details class="more"><summary>使った動画 ${made.tracks.length}本</summary><ol class="an-vids">${made.tracks.map(t => `<li>${esc(t.title)}</li>`).join('')}</ol></details>`
     + (n.lead ? `<div class="an-ld">${bodyHTML(n.lead)}</div>` : '') + (n.who ? `<div class="an-who">立ち位置：${rich(n.who)}</div>` : '')
-    + (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n)) ? '<p class="an-note"><span class="an-add">点線の下線</span>は、講師が言っていない AI の補足です。</p>' : '')
-    + (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object').map(s => `<div class="an-sec"><h4 class="st">${esc(s.name || '')}</h4><div class="an-body">${bodyHTML(s.body)}</div>${tableHTML(s.table)}${chips(s.clips)}</div>`).join('')
-    + (pitsOf(n).length ? `<div class="an-sec an-ngbox"><h4 class="st">講師が挙げた失敗</h4>${pitsOf(n).map(x => `<div class="an-ngl"><span>${rich(x[0])}</span>${chip(x[1], x[2], x[3])}</div>`).join('')}</div>` : '')
-    + (cksOf(n).length ? `<div class="an-sec"><h4 class="st">理解チェック</h4>${cksOf(n).map(q => `<details class="an-q"><summary>${rich(q[0])}</summary><p>${rich(q[1] || '')}</p></details>`).join('')}</div>` : '')
-    + (unkOf(n).length ? `<div class="an-sec"><h4 class="st">字幕で聞き取れていなかった所</h4><table class="an-tb"><thead><tr><th>動画・時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unkOf(n).map(u => `<tr><td>${esc((u[0] || '') + ' ' + (u[1] || ''))}</td><td>${esc(u[2] || '')}</td><td>${rich(u[3] || '')}</td></tr>`).join('')}</tbody></table></div>` : '');
+    + secsOf(n).map(s => { const p = String(s.part || ''), c = String(s.chapter || ''), hp = p && p !== part ? `<div class="an-part">${esc(p)}</div>` : '', hc = c && (c !== ch || hp) ? `<div class="an-ch">${esc(c)}</div>` : ''; part = p; ch = c;
+      return `${hp}${hc}<div class="an-sec"><h4 class="st">${esc(s.name || '')}</h4><div class="an-body">${bodyHTML(s.body)}</div>${tableHTML(s.table)}${loops(s.clips)}</div>`; }).join('')
+    + (unkOf(n).length ? `<details class="more"><summary>字幕で聞き取れていなかった所 ${unkOf(n).length}件</summary><table class="an-tb"><thead><tr><th>動画・時刻</th><th>字幕の言葉</th><th>どう読んだか</th></tr></thead><tbody>${unkOf(n).map(u => `<tr><td>${esc((u[0] || '') + ' ' + (u[1] || ''))}</td><td>${esc(u[2] || '')}</td><td>${rich(u[3] || '')}</td></tr>`).join('')}</tbody></table></details>` : '');
 }
 function render() {
   if (!made) { $('out').hidden = true; return; }
@@ -773,18 +813,19 @@ function render() {
     return;
   }
   $('out').innerHTML = `<div class="bar"><button id="cp" class="btn go" type="button">テキストでコピー</button><p id="cpMsg" class="msg"></p></div><div class="an">${noteHTML(made.note)}`
-    + `<div class="an-ft">${made.multi ? `分けて作成（① 抜き出し ${made.multi.batches}組・${made.multi.points}件 → ② 骨組み → ③ 本文 ${made.multi.parts}パート・Opus に${made.multi.calls}回）・` : ''}モデル ${esc(made.model)}・考える量 high・${made.first != null ? '書き始め ' + made.first + '秒後・' : ''}全体 ${made.sec}秒・渡した文 ${made.inChars}文字・返事 ${made.outChars}文字・料金は Claude のプランの使用量に含まれます（トークン数・料金はページから分かりません）${made.truncated ? '・<b style="color:var(--red)">返事が長さの上限で途中まで</b>' : ''}${made.sent ? (made.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（WAZA を開く・WAZA に戻ると Notes に新しいノートとして入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(made.sent.why)}）</b>`) : ''}</div></div>`;
+    + `<div class="an-ft">${made.multi.scenes}場面・${made.multi.chapters}個のまとまり${made.multi.into ? `・同じ話の${made.multi.merged}場面を${made.multi.into}つにまとめました` : ''}（字幕${made.multi.batches}組・Opus に${made.multi.calls}回）・モデル ${esc(made.model)}・考える量 high・全体 ${made.sec}秒・渡した文 ${made.inChars}文字・返事 ${made.outChars}文字・料金は Claude のプランの使用量に含まれます（トークン数・料金はページから分かりません）${made.sent ? (made.sent.ok ? '・<b style="color:var(--green)">WAZA へ送りました（WAZA を開く・WAZA に戻ると Notes に新しいノートとして入ります）</b>' : `・<b style="color:var(--red)">WAZA へ送れませんでした（${esc(made.sent.why)}）</b>`) : ''}</div></div>`;
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(plain(made.note)); msg('cpMsg', 'コピーしました。', 'good'); } catch (_) { msg('cpMsg', 'コピーできませんでした。', 'err'); } };
 }
 function plain(n) {
   const sp = (k, a, b) => { const r = rng(k, a, b); return r ? `動画${r.n} ` + fmt(r.a) + (r.b != null && r.b > r.a ? '–' + fmt(r.b) : '') : ''; };
   const L = [`■ ${n.title || ''}`, `テーマ：${made.theme}`, ...made.tracks.map(t => `動画${t.n}：${t.title}`), '', plainText(n.lead || '')];
   if (n.who) L.push('立ち位置：' + plainText(n.who));
-  (n.sections || []).forEach(s => { if (!s) return; L.push('', `【${s.name || ''}】`, plainText(s.body || ''));
-    if (s.table && Array.isArray(s.table.rows)) [s.table.cols || [], ...s.table.rows].forEach(r => { const c = cellsOf(r); if (c.some(x => String(x || '').trim())) L.push(c.map(plainText).join('｜')); });
-    (s.clips || []).forEach(x => Array.isArray(x) && sp(x[0], x[1], x[2]) && L.push(`▶ ${sp(x[0], x[1], x[2])} ${x[3] || ''}`)); });
-  const pits = pitsOf(n); if (pits.length) { L.push('', '【講師が挙げた失敗】'); pits.forEach(x => L.push('✕ ' + plainText(x[0]) + (sp(x[1], x[2], x[3]) ? `（${sp(x[1], x[2], x[3])}）` : ''))); }
-  const cks = cksOf(n); if (cks.length) { L.push('', '【理解チェック】'); cks.forEach(q => L.push(`Q. ${plainText(q[0])}`, `A. ${plainText(q[1] || '')}`)); }
+  let part = '', ch = '';
+  secsOf(n).forEach(s => { const p = String(s.part || ''), c = String(s.chapter || '');
+    if (p && p !== part) { L.push('', `■■ ${p}`); ch = ''; } if (c && c !== ch) L.push('', `■ ${c}`); part = p; ch = c;
+    L.push('', `【${s.name || ''}】`, plainText(s.body || ''));
+    if (s.table && Array.isArray(s.table.rows)) [s.table.cols || [], ...s.table.rows].forEach(r => { const x = cellsOf(r); if (x.some(y => String(y || '').trim())) L.push(x.map(plainText).join('｜')); });
+    (s.clips || []).forEach(x => Array.isArray(x) && sp(x[0], x[1], x[2]) && L.push(`▶ ${sp(x[0], x[1], x[2])}`)); });
   return L.join('\n');
 }
 }
