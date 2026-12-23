@@ -796,9 +796,14 @@ const loops = cs => { const seen = new Set(), xs = (Array.isArray(cs) ? cs : [])
   const one = r => { const t = made.tracks.find(x => x.n === r.n); return `<span class="chip"><b class="vn">${r.n}</b>${fmt(r.a)}–${fmt(r.b)}<small>${lenOf(r.b - r.a)}・${esc(t ? t.title : '')}</small></span>`; };
   return xs.length ? `<div class="chips">${one(xs[0])}</div>${xs.length > 1 ? `<div class="an-more">ほかの所の同じ話</div><div class="chips">${xs.slice(1).map(one).join('')}</div>` : ''}` : ''; };
 const secsOf = n => (Array.isArray(n.sections) ? n.sections : []).filter(s => s && typeof s === 'object');
+// 使った動画の本数は、ループが出ている動画で数える（WAZA の Notes の表示と同じ）
+function trkSum(n, tracks) {
+  const u = new Set((n.sections || []).flatMap(s => (s.clips || []).map(c => String(c[0])))), k = tracks.filter(t => u.has(String(t.n))).length;
+  return k && k < tracks.length ? `使った動画 ${k}本（読んだ ${tracks.length}本のうち。残りにはテーマに合う場面がありませんでした）` : `使った動画 ${tracks.length}本`;
+}
 function noteHTML(n) {
   let part = '', ch = '';
-  return `<h3>${esc(n.title || '')}</h3><p class="an-note">テーマ：${esc(made.theme)}</p><details class="more"><summary>使った動画 ${made.tracks.length}本</summary><ol class="an-vids">${made.tracks.map(t => `<li>${esc(t.title)}</li>`).join('')}</ol></details>`
+  return `<h3>${esc(n.title || '')}</h3><p class="an-note">テーマ：${esc(made.theme)}</p><details class="more"><summary>${trkSum(n, made.tracks)}</summary><ol class="an-vids">${made.tracks.map(t => `<li>${esc(t.title)}</li>`).join('')}</ol></details>`
     + (n.lead ? `<div class="an-ld">${bodyHTML(n.lead)}</div>` : '') + (n.who ? `<div class="an-who">立ち位置：${rich(n.who)}</div>` : '')
     + secsOf(n).map(s => { const p = String(s.part || ''), c = String(s.chapter || ''), hp = p && p !== part ? `<div class="an-part">${esc(p)}</div>` : '', hc = c && (c !== ch || hp) ? `<div class="an-ch">${esc(c)}</div>` : ''; part = p; ch = c;
       return `${hp}${hc}<div class="an-sec"><h4 class="st">${esc(s.name || '')}</h4><div class="an-body">${bodyHTML(s.body)}</div>${tableHTML(s.table)}${loops(s.clips)}</div>`; }).join('')

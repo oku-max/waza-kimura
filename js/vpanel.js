@@ -11585,6 +11585,11 @@ window.wkOpTocMenu = function (btn) {
   pop.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!pop.contains(ev.target) && !btn.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
 };
+// 使った動画の本数は、ループが出ている動画で数える（読んだだけで、テーマに合う場面が無かった動画は「使った」に入れない）
+function _opTrkSum(n, tracks) {
+  const u = new Set((n.sections || []).flatMap(s => (s.clips || []).map(c => String(c[0])))), k = tracks.filter(t => u.has(String(t.n))).length;
+  return k && k < tracks.length ? `使った動画 ${k}本（読んだ ${tracks.length}本のうち。残りにはテーマに合う場面がありませんでした）` : `使った動画 ${tracks.length}本`;
+}
 window._opusThemeHtml = function (b) {
   const e = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const n = (b && b.note) || {}, tracks = Array.isArray(b && b.tracks) ? b.tracks : [];
@@ -11677,7 +11682,7 @@ window._opusThemeHtml = function (b) {
   // 動画の見せ方の切り替えは Notes の上の帯（#nVideoViewBtn・v53.317）。v53.314 はここ（ノートの中）に置いていた
   const scene = n.form === 'scene';   // 場面の形（下）。使った動画の一覧は閉じておく（どの動画かはループの横に出る）
   const trk = !tracks.length ? '' : `<div class="op-who">${tracks.map(t => `<div><b>${t.n}</b> <a class="op-trk" onclick="event.stopPropagation();window.vpOpusThemeClip('${e(t.vid)}',${Number((t.ranges && t.ranges[0] && t.ranges[0].a) || 0)},null,this)">${e(t.title || t.vid)}</a>${(t.ranges || []).some(r => !(r.a === 0 && r.b == null)) ? ` <span style="color:var(--text3)">（${(t.ranges || []).map(r => e(r.label || '')).join('、')}）</span>` : ''}</div>`).join('')}</div>`;
-  if (trk) L.push(scene ? `<details class="op-q op-trks"><summary>使った動画 ${tracks.length}本</summary>${trk}</details>` : trk);
+  if (trk) L.push(scene ? `<details class="op-q op-trks"><summary>${_opTrkSum(n, tracks)}</summary>${trk}</details>` : trk);
   if (n.lead) L.push(`<div class="op-lead">${paras(n.lead)}</div>`);
   if (n.who) L.push(`<div class="op-who">立ち位置：${mark(n.who)}</div>`);
   if (/\{\{[\s\S]+?\}\}/.test(JSON.stringify(n))) L.push(`<div class="op-legend"><span class="memo-add">点線の下線</span>は、講師が言っていない AI の補足です。</div>`);

@@ -47,7 +47,7 @@ pg.on('pageerror', e => { const s = String(e); if (!/firebase|gstatic|YT is not|
 await pg.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
 await pg.waitForFunction(() => window.videos && window.vpOpusThemeImportAll && window._notesCreateNote && window._notesOpusReplace, null, { timeout: 15000 });
 const A = 'AAAAAAAAAAA', B = 'BBBBBBBBBBB';
-const tracks = [{ n: 1, vid: A, title: '1本目の動画', dur: 600, ranges: [] }, { n: 2, vid: B, title: '2本目の動画', dur: 600, ranges: [] }];
+const tracks = [{ n: 1, vid: A, title: '1本目の動画', dur: 600, ranges: [] }, { n: 2, vid: B, title: '2本目の動画', dur: 600, ranges: [] }, { n: 3, vid: 'CCCCCCCCCCC', title: '読んだだけの動画', dur: 600, ranges: [] }];
 const sec = (part, chapter, name, clips, x) => Object.assign({ part, chapter, name, body: name + 'の解説の一段落目。\n二段落目。', table: null, clips }, x || {});
 // 順番はばらばら・同じ区間が2回・少し重なる区間・動画の長さの外・違う動画の同じ話（clips 2つ）
 const NOTE = { form: 'scene', title: '新しい題', lead: '説明', who: '講師は下', sections: [
@@ -120,6 +120,7 @@ const over = rg.some((p, i) => rg.some((q, j) => j > i && p && q && p[0] === q[0
 ck('① 同じループは2回出ない・同じ動画のループは重ならない・長さと動画の名前が付く', rg.every(Boolean) && rg.length === 6 && new Set(rg.map(String)).size === 6 && !over && rg.some(r => String(r) === '1,210,270') && /1本目の動画/.test(v.loops[0][1]) && /1分/.test(v.loops[0][1]), v.loops);
 ck('① 1つの場面にループ1つ・違う動画の同じ話だけ「ほかの所の同じ話」の下に2つ目', JSON.stringify(v.per) === JSON.stringify([2, 1, 0, 0, 1, 1, 1]) && v.more.join('') === '1000000', { per: v.per, more: v.more });
 ck('① 失敗の一覧・理解チェックは出さない（場面の形では解説の中に書く）', !/出さない失敗|出さない問い/.test(v.txt));
+ck('① 使った動画の本数はループが出ている動画だけ（読んだだけの動画は数えない）', /使った動画 2本（読んだ 3本のうち/.test(v.txt), v.txt.slice(0, 200));
 await pg.evaluate(({ id, k }) => { const f = window._notesGetRoot().find(n => n.id === id); f.blocks[0].loopEd = { [k]: { a: 70, b: 95, at: 1 } }; window._notesRerenderNote(id); }, { id: nid, k: `${A}|60|120` }); await pg.waitForTimeout(150);
 const v3 = await read(); ck('③ 手で直した区間がそのまま出る', /1:10–1:35/.test(v3.loops[0][1]), v3.loops[0]);
 const hit = await pg.evaluate(() => { let got = null; const o = window.vpOpusThemeClip; window.vpOpusThemeClip = (...a) => { got = a.slice(0, 3); return false; }; const a = document.querySelectorAll('.op-note.op-theme a.op-chip')[2]; const r = a.getBoundingClientRect(); a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 5 })); window.vpOpusThemeClip = o; return got; });
