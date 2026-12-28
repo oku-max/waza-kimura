@@ -38,7 +38,7 @@
   function mode() {
     const inner = $('vpanelInner');
     if (!inner || !$('vpanel')?.classList.contains('open') || !window.openVPanelId) return null;
-    if (inner.matches('.vp-memo-focus,.vp-note-focus')) return null;
+    if (inner.matches('.vp-note-focus')) return null;
     if (window.innerHeight > window.innerWidth) return 'one';
     return window.innerHeight > 500 ? 'both' : 'one';   // 500 以下の横向きは動画の下に場所が無い
   }

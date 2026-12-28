@@ -162,13 +162,6 @@ for (const [vw, vh] of SIZES) {
   const dr = await pg.evaluate(() => { const d = document.querySelector('.vp-drawer'); if (!d || !d.getClientRects().length) return null; const r = d.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
   ck('⑪ 操作タブの ⚙ で引き出しが画面の中に出る', dr && dr.l >= -1 && dr.t >= -1 && dr.r <= dr.w + 1 && dr.b <= dr.h + 1, dr);
   await pg.evaluate(() => window.wkVpDrawerClose?.()); await wait(300);
-  // メモを大きく → 戻る
-  await tab(pg, 'メモ'); await wait(300);
-  await pg.locator('[id^="vp-memo-full-"]').tap(); await wait(500);
-  const s7 = await state(pg);
-  await pg.locator('[id^="vp-memo-full-"]').tap(); await wait(600);
-  const s8 = await state(pg);
-  ck('⑫ メモを大きく → 閉じる で、下の欄が左にある今の画面に戻る', !s7.big && !s8.big && s8.where === 'vpanel-left-col' && !s8.skipHidden.length && s8.on === 'メモ', [s7, s8]);
   // 縦にする → 横に戻す
   await drag(P, 500);
   await pg.setViewportSize({ width: vh, height: vw }); await wait(900);

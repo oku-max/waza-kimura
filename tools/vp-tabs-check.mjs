@@ -7,7 +7,7 @@
 //   ④ 別の動画を開く・閉じるで前の欄が残らない・選んだタブは覚えている
 //   ⑤ 縦向き（スマホ）・背の低い横向きは1列のタブ
 //   ⑥ 欄ごとの開閉（＋／−）は無い（前に畳んだ記録があっても開いて出る）
-//   ⑦ メモを大きく の間はタブを外して今までの形
+//   ⑦ メモの ⛶（大きくする）は無い（v53.353）
 //   ⑧ メモに何か入れる操作（⚙ の「メモに時刻」など）は、メモが出ていなければ出す
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
@@ -58,7 +58,7 @@ await pg.evaluate((MEMO) => {
   window._vpFilteredList = window.videos.slice();
   window.openVPanel('AAAAAAAAAAA');
 }, MEMO);
-await pg.waitForSelector('#vp-memo-full-AAAAAAAAAAA', { state: 'attached' });
+await pg.waitForSelector('#vp-memo-AAAAAAAAAAA', { state: 'attached' });
 await pg.waitForTimeout(900);
 const A = 'AAAAAAAAAAA';
 // それぞれの欄が「どこに」「見えているか」
@@ -116,11 +116,8 @@ await pg.evaluate(A => window.vpMemoInsertTs(A), A); await pg.waitForTimeout(250
 ck('メモが出ていなければ右に出す', s.memo === 'right' && s.bm === 'left', s);
 await pg.evaluate(A => window.vpMemoEdit(A, false), A);
 
-console.log('⑦ メモを大きく');
-await pg.click('#vp-memo-full-' + A); await pg.waitForTimeout(300); s = await S(); await shot('t-focus');
-ck('タブを外してメモだけ', s.L === '' && s.R === '' && s.memo === 'right' && s.bm === 'hidden', s);
-await pg.click('#vp-memo-full-' + A); await pg.waitForTimeout(300); s = await S();
-ck('閉じるとタブに戻る', s.R === 'next -bm *memo info' && s.bm === 'left', s);
+console.log('⑦ メモの ⛶ は無い');
+ck('メモの見出しに ⛶ は無い', await pg.evaluate(() => !document.querySelector('[id^="vp-memo-full-"]') && !window.vpMemoFocusToggle));
 
 console.log('④ 開き直し');
 await tap('r', 'info');
