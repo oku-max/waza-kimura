@@ -32,7 +32,10 @@
   .ttl small{display:block;font-size:10px;color:#9a978f;margin-top:2px;white-space:nowrap;overflow:hidden}
   .ic{width:28px;height:28px;flex-shrink:0;font-size:12px;font-weight:700}
   .loop{font-size:7.5px;letter-spacing:0}
-  .fold{height:28px;padding:0 6px;font-size:10px;font-weight:700;flex-shrink:0;border-color:#d9b36c;color:#e9c887}
+  #grip{position:absolute;top:0;bottom:0;width:26px;touch-action:none;cursor:col-resize;z-index:5}
+  #grip::after{content:'';position:absolute;left:10px;top:0;bottom:0;width:5px}
+  #grip.drag::after{background:#d9b36c}
+  body{user-select:none;-webkit-user-select:none}
   #skiprow{display:flex;gap:3px;padding:6px 8px;align-items:stretch}
   #skiprow .k{flex:1;height:28px;font-size:11px;font-weight:800;min-width:0}
   #skiprow .nav{flex:.95}
@@ -63,7 +66,7 @@
 </style>
 </head>
 <body>
-<div id="note">スマホを横向きにすると実物の大きさで見られます。下は横向きの画面を縮めたものです。</div>
+<div id="note">真ん中の灰色の線を右に引くと、動画が大きくなります。左に戻すと元の画面です。<br>スマホを横向きにすると実物の大きさで見られます。下は横向きの画面を縮めたものです。</div>
 <div id="frame">
   <div id="left">
     <div id="video"><div id="screen"><i></i><b>サンプル動画</b><span class="t">0:09</span></div></div>
@@ -72,7 +75,6 @@
         <button class="k bk">←Back</button>
         <div class="ttl"><div>02.サンプル動画の題名</div><small><span class="t">0:09</span> / 3:29　講師サンプル</small></div>
         <span class="btns" style="display:contents"></span>
-        <button class="k fold" id="fold">︿ 畳む</button>
       </div>
       <div id="skiprow"></div>
     </div>
@@ -89,7 +91,6 @@
       <div class="row">
         <button class="k bk">←Back</button>
         <div class="ttl"><div>02.サンプル動画の題名</div><small><span class="t">0:09</span> / 3:29</small></div>
-        <button class="k fold" id="unfold">﹀ 戻す</button>
       </div>
       <div class="grid btns"></div>
       <div id="skips"></div>
@@ -112,6 +113,7 @@
     </div>
     <div class="pane" id="info"><div><span class="chip">ボトム</span><span class="chip">ドリル</span></div></div>
   </div>
+  <div id="grip" title="ドラッグで幅を調整"></div>
 </div>
 <script>
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -134,33 +136,48 @@
   $('#skips').innerHTML = '<button class="k">⏮</button><button class="k">⏭</button>' + [3, 10, 30, 60].map(s => {
     const n = s === 60 ? '1m' : s + 's'; return sk(-s, '◀ ' + n) + sk(s, n + ' ▶'); }).join('');
 
-  const frame = $('#frame'), left = $('#left'), note = $('#note');
-  // スマホの横向きならそのまま全画面。それ以外（縦向き・PC）は横向きの画面を縮めて見せる
-  function fit() {
-    const phone = innerWidth > innerHeight && innerHeight <= 520;
-    document.body.classList.toggle('framed', !phone);
-    if (phone) { frame.style.transform = ''; frame.style.top = '0'; frame.style.left = '0'; }
-    else {
-      const k = Math.min(1.3, (innerWidth - 20) / 866);
-      frame.style.transform = `scale(${k})`;
-      frame.style.left = Math.max(10, (innerWidth - 866 * k) / 2) + 'px';
-      frame.style.top = note.offsetHeight + 8 + 'px';
-    }
-    const w = frame.clientWidth, h = frame.clientHeight, big = document.body.classList.contains('big');
-    $('#under').style.display = big ? 'none' : '';
-    // 大きく: 高さいっぱい（右は 236 以上残す）。デフォルト: 画像と同じ割合（左 6 割）
-    left.style.width = (big ? Math.min(Math.round(h * 16 / 9), w - 236) : Math.round(w * 0.596)) + 'px';
-  }
-  addEventListener('resize', fit); fit();
-
-  let last = 'memo';
+  const frame = $('#frame'), left = $('#left'), note = $('#note'), grip = $('#grip');
+  let wanted = null, scale = 1, last = 'memo';   // wanted: ドラッグで決めた左の幅（null なら今の画面と同じ割合）
   function show(p) {
     $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
     $$('.pane').forEach(e => e.classList.toggle('on', e.id === p));
   }
+  // 線の位置から決める。今の画面より右へ引くと下の2段が入らなくなるので、隠して「操作」タブに出す
+  function layout() {
+    const w = frame.clientWidth, h = frame.clientHeight, def = Math.round(w * 0.596);
+    const max = Math.min(Math.round(h * 16 / 9), w - 236);   // 高さいっぱい・右は 236 以上残す
+    const lw = Math.max(def, Math.min(max, wanted ?? def));   // 左に戻すと今の画面で止まる
+    const big = lw > def + 12, was = document.body.classList.contains('big');
+    left.style.width = lw + 'px';
+    grip.style.left = (lw - 10) + 'px';
+    $('#under').style.display = big ? 'none' : '';
+    if (big === was) return;
+    document.body.classList.toggle('big', big);
+    const cur = $('#tabs button.on').dataset.p;
+    if (big) { last = cur; show('player'); }
+    else if (cur === 'player') show(last);
+  }
+  // スマホの横向きならそのまま全画面。それ以外（縦向き・PC）は横向きの画面を縮めて見せる
+  function fit() {
+    const phone = innerWidth > innerHeight && innerHeight <= 520;
+    document.body.classList.toggle('framed', !phone);
+    scale = 1;
+    if (phone) { frame.style.transform = ''; frame.style.top = '0'; frame.style.left = '0'; }
+    else {
+      scale = Math.min(1.3, (innerWidth - 20) / 866);
+      frame.style.transform = `scale(${scale})`;
+      frame.style.left = Math.max(10, (innerWidth - 866 * scale) / 2) + 'px';
+      frame.style.top = note.offsetHeight + 8 + 'px';
+    }
+    layout();
+  }
+  addEventListener('resize', () => { wanted = null; fit(); }); fit();
+
+  let from = null;
+  grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); from = { x: e.clientX, w: left.offsetWidth }; grip.classList.add('drag'); };
+  grip.onpointermove = e => { if (!from) return; wanted = from.w + (e.clientX - from.x) / scale; layout(); };
+  grip.onpointerup = grip.onpointercancel = () => { from = null; grip.classList.remove('drag'); };
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.p); };
-  $('#fold').onclick = () => { last = $('#tabs button.on').dataset.p; document.body.classList.add('big'); show('player'); fit(); };
-  $('#unfold').onclick = () => { document.body.classList.remove('big'); show(last); fit(); };
   let t = 9;
   frame.addEventListener('click', e => {
     const s = +e.target.closest('[data-s]')?.dataset.s; if (!s) return;
