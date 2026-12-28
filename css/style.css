@@ -2533,3 +2533,12 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 @media (orientation:landscape) and (max-height:500px){
   #vpanelInner:not(.is-portrait) #vpanel-left-col > #vpanel-blur-area{display:none !important;}
 }
+
+/* 縦向き: 動画の下の線を上下に引いて、動画と下の欄の割合を変える（v53.354・vpanel.js）。
+   幅はそのままで高さの上限だけを決める＝上限が元の高さより大きければ今までと同じ */
+#vpanel-row-resizer{display:none}
+#vpanelInner.is-portrait #vpanel-row-resizer{display:flex;flex-shrink:0;height:16px;align-items:center;justify-content:center;background:var(--surface);cursor:row-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+#vpanel-row-resizer::after{content:'';width:44px;height:4px;border-radius:2px;background:var(--text3);opacity:.6}
+#vpanelInner.vp-vdrag #vpanel-row-resizer::after{background:var(--accent);opacity:1}
+#vpanelInner.is-portrait #vpanel-iframe-container{max-height:var(--vp-videoh,none)}
+#vpanelInner.vp-vdrag #vpanel-iframe-container{pointer-events:none}

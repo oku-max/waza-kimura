@@ -2979,6 +2979,39 @@ window.wkVpBigDrag = function (w) {
   return nw;
 };
 
+// ── 縦向き: 動画の下の線を上下に引いて、動画と下の欄の割合を変える（v53.354） ──
+// 決めた高さはこの端末に覚える（localStorage wk_vpVideoH）。元の高さ（幅いっぱいの16:9）まで下げたら覚えを消す。
+(function () {
+  const LS = 'wk_vpVideoH';
+  const inner = document.getElementById('vpanelInner'), bar = document.getElementById('vpanel-row-resizer'), box = document.getElementById('vpanel-iframe-container');
+  if (!inner || !bar || !box) return;
+  let h = 0, y0 = 0, h0 = 0, on = false;
+  const apply = () => { if (h) inner.style.setProperty('--vp-videoh', h + 'px'); else inner.style.removeProperty('--vp-videoh'); };
+  try { h = Number(localStorage.getItem(LS)) || 0; } catch (e) {}
+  apply();
+  // 押せる部品にしておく。そうしないと、指のタッチはすぐ下の「押すと開く帯」（上の段を畳んだとき）に吸われる（実測）
+  bar.addEventListener('click', e => e.stopPropagation());
+  bar.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    on = true; y0 = e.clientY; h0 = box.offsetHeight;
+    try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+    inner.classList.add('vp-vdrag');
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!on) return;
+    const k = Number(window.wkZoomK?.()) || 1, full = box.offsetWidth * 9 / 16;
+    const nh = Math.round(Math.max(Math.min(120, full), Math.min(full, h0 + (e.clientY - y0) / k)));
+    h = nh < full - 6 ? nh : 0;
+    apply();
+  });
+  const end = () => {
+    if (!on) return;
+    on = false; inner.classList.remove('vp-vdrag');
+    try { if (h) localStorage.setItem(LS, h); else localStorage.removeItem(LS); } catch (_) {}
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => bar.addEventListener(t, end));
+})();
+
 function _vpAutoLandscapeRatio() {
   if (_vpBig != null) {   // 大きくしている間は、引いた幅のまま（高さが変わったら収まる所まで）
     const h = _vpShortLandH(), left = document.getElementById('vpanel-left-col');
