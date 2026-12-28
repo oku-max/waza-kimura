@@ -2539,3 +2539,8 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(30)"]{grid-area:4 / 2}
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-60)"]{grid-area:5 / 1}
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(60)"]{grid-area:5 / 2}
+
+/* v53.352 スマホの横向き: スキップの下の空きには何も出さない（次の動画は右の「次の動画」タブで見る） */
+@media (orientation:landscape) and (max-height:500px){
+  #vpanelInner:not(.is-portrait) #vpanel-left-col > #vpanel-blur-area{display:none !important;}
+}
