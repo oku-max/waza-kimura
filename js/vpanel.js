@@ -11693,6 +11693,12 @@ window._opusThemeHtml = function (b) {
   const table = t => !(t && Array.isArray(t.rows) && t.rows.length) ? '' : `<div class="op-tblw"><table class="memo-tbl op-tbl">`
     + (Array.isArray(t.cols) && t.cols.some(c => String(c || '').trim()) ? `<thead><tr>${cells(t.cols).map(c => `<th>${c}</th>`).join('')}</tr></thead>` : '')
     + `<tbody>${t.rows.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // 見出しの★（v53.350・オーナーだけ）。保存は drills.js の hstars（ノートには書かない）。区間はその見出しの最初のループ
+  const hsBtn = (name, t, a, bb) => {
+    if (!window.wkIsOwner?.() || !window.wkHsId || !t || a == null || !b || !b.fid) return '';
+    const key = `n|${b.fid}|${String(name || '').trim()}`, id = window.wkHsId(key), cnt = window.wkHsGet(id);
+    return `<button type="button" class="op-hs${cnt ? ' on' : ''}${cnt > 1 ? ' m' : ''}" contenteditable="false" data-hs="${e(id)}" data-key="${e(key)}" data-vid="${e(t.vid)}" data-a="${Number(a)}" data-b="${bb != null && Number(bb) > Number(a) ? Number(bb) : Number(a) + 30}" data-fid="${e(b.fid)}" data-t="${e(String(name || '').trim())}" title="★を付ける（押すたびに ★1 → ★2 → ★3 → 外す）・★ Picks で見返せます" data-s="${cnt ? '★'.repeat(cnt) : '☆'}" onclick="event.stopPropagation();window.wkHsNoteTap(this)"></button>`;   // 印は CSS で描く（見出しの文字＝目次・名前に混ざらない）
+  };
   const L = [];
   L.push(`<div class="op-h1">🧩 ${e(n.title || 'テーマの解説ノート')}</div>`);
   if (b.theme) L.push(`<div class="op-legend">テーマ：${e(b.theme)}</div>`);
@@ -11730,14 +11736,16 @@ window._opusThemeHtml = function (b) {
       if (c && c !== ch) L.push(`<div class="op-ch">${e(c)}</div>`);
       part = p; ch = c;
       const lk = cs.filter(z => ok.has(z)).map(z => chip(z.k, _fmtSec(z.a), _fmtSec(z.b), (tr(z.k) || {}).title || '', true));
-      L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${paras(x.body)}${table(x.table)}${lk.length ? `<div class="op-chips">${lk[0]}</div>` : ''}${lk.length > 1 ? `<div class="op-more-l">ほかの所の同じ話</div><div class="op-chips">${lk.slice(1).join('')}</div>` : ''}</div>`);
+      const z0 = cs.find(z => ok.has(z)) || cs[0];
+      L.push(`<div class="op-sec"><div class="op-h2">${hsBtn(x.name, z0 && tr(z0.k), z0 && z0.a, z0 && z0.b)}${e(x.name || '')}</div>${paras(x.body)}${table(x.table)}${lk.length ? `<div class="op-chips">${lk[0]}</div>` : ''}${lk.length > 1 ? `<div class="op-more-l">ほかの所の同じ話</div><div class="op-chips">${lk.slice(1).join('')}</div>` : ''}</div>`);
     });
   }
   if (!scene) (Array.isArray(n.sections) ? n.sections : []).forEach(x => {
     if (!x || typeof x !== 'object') return;
     const ps = String(x.body == null ? '' : x.body).split(/\n+/).map(t => t.trim()).filter(Boolean);
     const cs = joinClips(x.clips, paraOf(ps)), at = i => { const h = cs.filter(c => c[4] === i).map(c => chip(c[0], c[1], c[2], c[3])).join(''); return h ? `<div class="op-chips">${h}</div>` : ''; };
-    L.push(`<div class="op-sec"><div class="op-h2">${e(x.name || '')}</div>${ps.map((t, i) => `<div class="op-p">${mark(t)}</div>${at(i)}`).join('')}${table(x.table)}${at(-1)}</div>`);
+    const c0 = cs.find(c => !Array.isArray(c) || c.length < 5 ? false : _opusSec(c[1]) != null);
+    L.push(`<div class="op-sec"><div class="op-h2">${c0 ? hsBtn(x.name, tr(c0[0]), _opusSec(c0[1]), _opusSec(c0[2])) : ''}${e(x.name || '')}</div>${ps.map((t, i) => `<div class="op-p">${mark(t)}</div>${at(i)}`).join('')}${table(x.table)}${at(-1)}</div>`);
   });
   const pits = (!scene && Array.isArray(n.pitfalls) ? n.pitfalls : []).map(x => Array.isArray(x) ? x : [String(x || '')]).filter(x => String(x[0] || '').trim());
   if (pits.length) L.push(`<div class="op-sec op-ng"><div class="op-h2">講師が挙げた失敗</div>${pits.map(x => { const c = joinClips([[x[1], x[2], x[3], '']], null, x)[0]; return `<div class="op-ngl">${mark(x[0])}${c ? chip(c[0], c[1], c[2]) : ''}</div>`; }).join('')}</div>`);
@@ -11748,6 +11756,16 @@ window._opusThemeHtml = function (b) {
   let when = ''; try { when = b.at ? new Date(b.at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '（日本時間）' : ''; } catch (_) {}
   L.push(`<div class="op-ft">${[`モデル ${e(b.model || '不明')}${b.effort ? '・考える量 ' + e(b.effort) : ''}`, when ? `作成 ${e(when)}` : '', '料金 Claude のプランの使用量に含まれます（トークン数・料金はページから分かりません）', b.sec ? `かかった時間 ${Number(b.sec)}秒` : '', b.inChars ? `渡した文 ${Number(b.inChars)}文字・返事 ${Number(b.outChars) || 0}文字` : '', b.truncated ? '返事が長さの上限で途中まで' : '', dropped ? `動画の長さの外などで出さなかった時刻 ${dropped}` : ''].filter(Boolean).join('・')}</div>`);
   return `<div class="op-note op-theme" data-user-text="1">${L.join('')}</div>`;
+};
+// Notes のテーマの解説ノートの見出しの★（v53.350）。押すと ★1 → ★2 → ★3 → 外す。ノートは書き換えず、ボタンの印だけ付け直す
+window.wkHsNoteTap = function (btn) {
+  const d = btn.dataset, n = window.wkHsCycle?.({ key: d.key, src: 'note', vid: d.vid, a: Number(d.a), b: Number(d.b), title: d.t, fid: d.fid });
+  if (n === 1) window.toast?.('★を付けました（★ Picks で見返せます・押すたびに ★2 → ★3 → 外す）');
+  window.wkHsNoteSync();
+};
+window.wkHsNoteSync = function () {
+  document.querySelectorAll('button.op-hs[data-hs]').forEach(b => { const n = window.wkHsGet?.(b.dataset.hs) || 0, t = n ? '★'.repeat(n) : '☆';
+    if (b.dataset.s !== t) b.dataset.s = t; b.classList.toggle('on', n > 0); b.classList.toggle('m', n > 1); });
 };
 // 札を押したとき: その動画を動画パネルで開いて、区間をくり返す（Picks のループを開くのと同じ道）
 window.vpOpusThemeClip = function (vid, a, b, el) {

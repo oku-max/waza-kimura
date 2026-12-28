@@ -2039,6 +2039,15 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vp-memo-sumui>.memo-sum-ch::after,.vp-memo-sumui>.memo-sum-it::after{content:'⋯';position:absolute;right:0;top:0;min-width:26px;height:22px;line-height:22px;text-align:right;color:var(--text3);font-size:13px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
 .vp-memo-sumui>.memo-sum-t::after,.vp-memo-sumui>.memo-sum-dh::after{content:'';position:absolute;right:0;top:.2em;color:var(--text3);font-size:11px;font-weight:600}
 .memo-dv-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+/* 見出しの★（v53.350・オーナーだけ）: メモの外の層に置く（.memo-hs-layer）。▾ の右に並べるので、その分だけ見出しの文字を右へ */
+.vp-memo-sumui.vp-hs>.memo-sum-ch,.vp-memo-sumui.vp-hs>.memo-sum-dh,.vp-memo-sumui.vp-hs .op-note>.op-sec>.op-h2{padding-left:58px}
+.memo-hs-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.memo-hs,.op-hs{width:32px;height:20px;padding:0;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text3);font-size:12px;line-height:18px;text-align:center;cursor:pointer;font-family:inherit;white-space:nowrap;letter-spacing:-1px}
+.memo-hs{position:absolute;pointer-events:auto}
+.memo-hs.on,.op-hs.on{color:#d39e1a;border-color:#e3b64a;background:transparent}
+.memo-hs.m,.op-hs.m{font-size:9.5px}
+.op-hs{vertical-align:2px;margin-right:6px}
+.op-hs::before{content:attr(data-s)}
 /* v53.127（オーナー決定 mock-memo-dv-color.html の A）: ブックマークの仕切りと同じ形。背景なし・下に灰の太い線・ふつうの文字色（前は紫の面） */
 .memo-dv{position:absolute;height:30px;display:flex;align-items:center;gap:8px;padding:0 6px 0 4px;border-radius:0;background:transparent;color:var(--text);font-weight:700;font-size:13px;border-bottom:2px solid var(--text3);pointer-events:auto;box-sizing:border-box;overflow:hidden}
 .memo-dv-f{flex-shrink:0;width:20px;height:20px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text2);font-size:11px;line-height:18px;padding:0;cursor:pointer;font-family:inherit}

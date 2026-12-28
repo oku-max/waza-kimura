@@ -60,14 +60,62 @@
     return grp.filter(j => kind(kids[j]) === 'I' && (k === 'D' ? lvOf(kids[j]) === n : lvOf(kids[j]) === 0)).length;
   }
 
+  // ── 見出しの★（v53.350・オーナーだけ）: 要約の見出し（.memo-sum-ch・.memo-sum-dh）と解説ノートのパートの見出し（.op-note > .op-sec > .op-h2）。
+  // ★はメモの外の層（.memo-hs-layer）に描き、保存は drills.js の hstars（メモの文字には何も書かない）。時刻の無い見出しには付けない（Picks で開けないため）
+  const hsOwner = () => !!window.wkIsOwner?.() && !!window.wkHsId;
+  const hsText = e => (e.textContent || '').replace(/▶\s*[\d:]+/g, '').replace(/\s+/g, ' ').trim();
+  function hsHeads(kids) {
+    if (!hsOwner()) return [];
+    const out = [], id = cur.id;
+    kids.forEach(e => {
+      const k = kind(e);
+      if (k === 'C' || k === 'D') {
+        const r = rangeOf({ e, k }); if (!r) return;
+        const t = hsText(e).replace(/^\d+\s*/, ''), key = `m|${id}|${k}|${Math.round(r.a)}|${t}`;
+        out.push({ e, o: { key, src: 'memo', vid: id, a: r.a, b: r.b, title: t } });
+      }
+      if (e.classList.contains('op-note')) e.querySelectorAll(':scope > .op-sec > .op-h2').forEach(h => {
+        const sec = h.parentElement, c = sec.querySelector('a.ts-link[data-sec]');
+        const a = c ? Number(c.dataset.sec) : Number(sec.dataset.shot); if (!isFinite(a)) return;
+        const b = c && c.dataset.end != null ? Number(c.dataset.end) : NaN, t = hsText(h);
+        out.push({ e: h, o: { key: `o|${id}|${e.dataset.opus || ''}|${t}`, src: 'memo', vid: id, a, b: isFinite(b) && b > a ? b : a + 30, title: t } });
+      });
+    });
+    out.forEach(x => { x.id = window.wkHsId(x.o.key); x.n = window.wkHsGet(x.id); });
+    return out;
+  }
+  function layoutStars(HS) {
+    const L = cur.slayer; if (!L) return;
+    const vis = HS.filter(x => x.e.getClientRects().length);
+    cur.hs = vis;
+    if (!vis.length) { if (L.innerHTML) L.innerHTML = ''; return; }
+    const base = L.getBoundingClientRect(), k = (L.offsetHeight && base.height) ? base.height / L.offsetHeight : 1;
+    const html = vis.map((x, i) => { const r = x.e.getBoundingClientRect();
+      return `<button type="button" class="memo-hs${x.n ? ' on' : ''}${x.n > 1 ? ' m' : ''}" data-i="${i}" title="★を付ける（押すたびに ★1 → ★2 → ★3 → 外す）・★ Picks で見返せます" style="top:${(r.top - base.top) / k + 1}px;left:${(r.left - base.left) / k + 23}px">${x.n ? '★'.repeat(x.n) : '☆'}</button>`; }).join('');
+    if (L.innerHTML !== html) L.innerHTML = html;
+  }
+  function onStar(ev) {
+    const b = ev.target.closest('.memo-hs'); if (!b || !cur) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const x = cur.hs?.[+b.dataset.i]; if (!x) return;
+    const n = window.wkHsCycle(x.o);
+    if (n === 1) window.toast?.('★を付けました（★ Picks で見返せます・押すたびに ★2 → ★3 → 外す）');
+    paint();
+  }
+
   function paint() {
     if (!cur || !cur.el.isConnected) return;
     opLoopMark();
     const kids = [...cur.el.children], hid = new Set(), sel = `#${CSS.escape(cur.el.id)} > :nth-child`;
     let css = '';
+    const HS = hsHeads(kids), starred = new Set(HS.filter(x => x.n).map(x => x.e));
+    cur.el.classList.toggle('vp-hs', HS.length > 0);   // メモ欄そのものに付けるクラス（中身ではない＝保存されない）
+    const starMode = foldLv === 'star' && starred.size > 0, keep = new Set();   // ★を全部外したら、ふだんの形に戻る
+    if (starMode) kids.forEach((e, i) => { if (starred.has(e)) { OPEN.set(e, true); keep.add(i); groupOf(kids, i).forEach(j => keep.add(j)); } else if (kind(e) === 'T') OPEN.set(e, true); });
     kids.forEach((e, i) => {
       const k = kind(e); if (!isHead(k)) return;
       if (!SEEN.has(e)) { SEEN.add(e); if (cur.ready && !OPEN.has(e)) OPEN.set(e, true); if (cur.ready && k === 'T') NEWT.add(e); }
+      if (starMode && k !== 'T' && !starred.has(e)) { if (!keep.has(i)) hid.add(i); groupOf(kids, i).forEach(j => { if (!keep.has(j)) hid.add(j); }); return; }
       if (isOpen(e, k)) return;
       const grp = groupOf(kids, i); grp.forEach(j => hid.add(j));
       const n = itemsCount(kids, i, grp);
@@ -77,7 +125,7 @@
       if (cnt) css += `${sel}(${i + 1}){padding-right:${k === 'C' ? 74 : 48}px}`;   // 件数が長い見出しの文字に重ならないように（v53.267）
     });
     // ── 仕切り: 要約ごとに、ブックマークの見出しを今の仕切りでまとめる ──
-    const v = videoOf(), D = dividers(v), dur = durOf(v), bars = [], indent = new Map();
+    const v = videoOf(), D = starMode ? [] : dividers(v), dur = durOf(v), bars = [], indent = new Map();   // ★だけのときは仕切りでまとめない
     if (D.length) kids.forEach((e, ti) => {
       if (kind(e) !== 'T' || hid.has(ti) || !isOpen(e, 'T')) return;
       let end = ti + 1; while (end < kids.length && !['T', 'O'].includes(kind(kids[end]))) end++;   // この要約の範囲 (ti, end)
@@ -99,12 +147,13 @@
         bars.push({ T: e, key, open, allOpen, cs: cs.map(j => kids[j]), start: x.start, end: x.end, n: cs.length, label: d.label, a: d.t, b: x.k + 1 < D.length ? D[x.k + 1].t : (dur > d.t ? dur : null) });
       });
     });
-    css += opFold(kids, sel);
+    css += opFold(kids, sel, starMode ? starred : null);
     const hide = hid.size ? [...hid].map(j => `${sel}(${j + 1})`).join(',') + '{display:none!important}' : '';
     css += [...indent].map(([j, px]) => `${sel}(${j + 1}){margin-left:${px}px!important}`).join('');
     cur.style.textContent = css + hide;
     layoutBars(kids, hid, bars, css + hide, sel);
     cur.hid = hid; renderFoldAll();
+    layoutStars(HS);
   }
 
   // 解説ノート（Opus）の今の形のブロック（div.op-note・2026-12-12）の開閉。見出し（題＝.op-h1・パート＝.op-sec > .op-h2）の左の ▾ で畳む。
@@ -112,13 +161,18 @@
   // 開いている間に入ったブロック（今入れた・入れ替えた）は開いて出る。
   const opDef = h => h.classList.contains('op-h1');
   const opOpen = h => OPEN.has(h) ? OPEN.get(h) : opDef(h);
-  function opFold(kids, sel) {
+  function opFold(kids, sel, starOnly) {
     let css = '';
     kids.forEach((e, i) => {
       if (!e.classList.contains('op-note')) return;
       const ks = [...e.children], base = `${sel}(${i + 1}) > :nth-child`;
       const seen = h => { if (!SEEN.has(h)) { SEEN.add(h); if (cur.ready && !OPEN.has(h)) OPEN.set(h, true); } };
       const hi = ks.findIndex(x => x.classList.contains('op-h1'));
+      if (starOnly) {   // ★だけ: 題と★の付いたパートだけ（パートは開く）
+        const rest = ks.map((x, j) => { const h = x.querySelector?.(':scope > .op-h2'); if (j === hi) return ''; if (h && starOnly.has(h)) { OPEN.set(h, true); return ''; } return `${base}(${j + 1})`; }).filter(Boolean);
+        if (rest.length) css += rest.join(',') + '{display:none!important}';
+        return;
+      }
       if (hi >= 0) {
         seen(ks[hi]);
         if (!opOpen(ks[hi])) {
@@ -199,7 +253,7 @@
   // ── 一括の開閉（v53.297・オーナー決定 B）: Memo の見出しのボタン1つ。押すたびに 見出しだけ → 全部開く → 題だけ → 見出しだけ…
   // 題だけ＝要約・解説ノートの題を閉じる／見出しだけ＝題と仕切りを開き、見出し（ブックマーク・くわしく・パート）は閉じる（目次のように並ぶ）／全部開く。
   // 状態は画面の中だけ（メモに何も書かない・保存を呼ばない）。最初は「見出しだけ」（題は開いて見出しは閉じて始まる＝オーナー決定 ③ と同じ形）。
-  const FOLD_LV = ['title', 'head', 'all'];
+  const FOLD_LV = ['title', 'head', 'all', 'star'];
   let foldLv = 'head';
   function foldHeads() {
     const kids = [...cur.el.children], T = [], H = [];
@@ -225,7 +279,7 @@
   function foldPopDraw() {
     if (!foldPop) return;
     foldPop.el.innerHTML = '<div class="mfp-q">表示</div><div class="mfp-list">'
-      + FOLD_OPT.map(([lv, t, d]) => `<button type="button" data-lv="${lv}" class="${foldLv === lv ? 'on' : ''}">${t}<small>${d}</small></button>`).join('') + '</div>';
+      + [...FOLD_OPT, ...(cur && hsHeads([...cur.el.children]).some(x => x.n) ? [['star', '★だけ', '★を付けた見出しだけを開いて並べる（オーナーだけ）']] : [])].map(([lv, t, d]) => `<button type="button" data-lv="${lv}" class="${foldLv === lv ? 'on' : ''}">${t}<small>${d}</small></button>`).join('') + '</div>';
   }
   function foldPopOpen(btn) {
     if (foldPop) { foldPopClose(); return; }
@@ -255,6 +309,7 @@
   }
   window.wkMemoFoldLevel = function (lv) {
     if (!cur || !FOLD_LV.includes(lv)) return;
+    if (lv === 'star') { foldLv = lv; paint(); return; }
     const { T, H } = foldHeads();
     T.forEach(e => OPEN.set(e, true)); paint();   // 仕切りの帯は開いた題の中にだけ出るので、いったん題を開いてから帯を決める
     (cur.bars || []).forEach(b => DV_OPEN.get(b.T)?.set(b.key, lv !== 'title'));
@@ -431,7 +486,7 @@
     // Drive の動画でオーナーなら、解説ノート（Opus）のパートの見出しに ⋯（この場面をサムネにする）。クラスはメモ欄そのものに付く（中身ではない＝保存されない）
     { const v = (window.videos || []).find(x => x.id === id); el.classList.toggle('vp-memo-gd', !!(v && v.pt === 'gdrive' && window._vpAiKit?.isOwner?.())); }
     if (cur?.el === el) { paint(); return; }
-    cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove();
+    cur?.mo?.disconnect(); cur?.ro?.disconnect(); cur?.style?.remove(); cur?.layer?.remove(); cur?.slayer?.remove();
     document.getElementById('memo-act-pop')?.remove();
     const style = document.createElement('style'); style.id = 'vp-memo-fold-style';
     document.head.appendChild(style);
@@ -441,7 +496,11 @@
     if (row && getComputedStyle(row).position === 'static') row.style.position = 'relative';
     row?.appendChild(layer);
     layer.addEventListener('click', onBar);
-    cur = { id, el, style, layer, ready: false };
+    const slayer = document.createElement('div'); slayer.className = 'memo-hs-layer';
+    row?.appendChild(slayer);
+    slayer.addEventListener('pointerdown', ev => { if (ev.target.closest('.memo-hs')) ev.preventDefault(); });   // 押してもメモの入力に入らない
+    slayer.addEventListener('click', onStar);
+    cur = { id, el, style, layer, slayer, ready: false };
     foldLv = 'head';
 
     el.classList.add('vp-memo-sumui');

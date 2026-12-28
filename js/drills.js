@@ -31,7 +31,7 @@
   window.WK_DRILL_PILL = PILL;
 
   // ───────── 保存 ─────────
-  let S = { uid: null, items: {}, menus: {}, conf: {} };   // conf: 表示の設定（テーブルの列 cols）。端末をまたいで同じにする
+  let S = { uid: null, items: {}, menus: {}, conf: {}, hstars: {} };   // hstars: メモ・ノートの見出しの★（v53.350・オーナーだけ）   // conf: 表示の設定（テーブルの列 cols）。端末をまたいで同じにする
   (function load() {
     try {
       const o = JSON.parse(localStorage.getItem(LS) || 'null');
@@ -40,6 +40,7 @@
         S.items = o.items && typeof o.items === 'object' ? o.items : {};
         S.menus = o.menus && typeof o.menus === 'object' ? o.menus : {};
         S.conf = o.conf && typeof o.conf === 'object' ? o.conf : {};
+        S.hstars = o.hstars && typeof o.hstars === 'object' ? o.hstars : {};
       }
     } catch (e) {}
   })();
@@ -53,8 +54,12 @@
   const okConf = (e, id) => e && typeof e === 'object' && e.id === id && (
     (id === 'cols' && Array.isArray(e.order) && Array.isArray(e.hide)) ||
     (/^dc_[a-z0-9]+$/.test(id) && (e.del === true || (DC_TYPES.includes(e.type) && typeof e.label === 'string'))));
-  const okOf = kind => kind === 'items' ? okDrill : kind === 'menus' ? okMenu : okConf;
-  const KINDS = ['items', 'menus', 'conf'];
+  // 見出しの★（v53.350・オーナー「メモ内要約の各見出しに★をつけれるように。あとから見返しやすいように」・決定 ★1〜3・メモと Picks の両方で見返す）。
+  // メモ・ノートの中身には書かない（メモの文字を変えると作り直し・手で直したかの判定に響くため）。見出しの名前と時刻から作った id で、ここにだけ持つ
+  const okHs = (e, id) => e && typeof e === 'object' && e.id === id && /^hs_[a-z0-9_]{4,60}$/.test(id) && (e.del === true ||
+    (typeof e.vid === 'string' && isFinite(e.a) && isFinite(e.b) && Number(e.star) >= 1 && Number(e.star) <= 3));
+  const okOf = kind => kind === 'items' ? okDrill : kind === 'menus' ? okMenu : kind === 'hstars' ? okHs : okConf;
+  const KINDS = ['items', 'menus', 'conf', 'hstars'];
   function stamp(kind, entry) {
     entry.at = Math.max(Date.now(), (Number(S[kind][entry.id]?.at) || 0) + 1);
     S[kind][entry.id] = entry;
@@ -71,7 +76,7 @@
     const toPush = [];
     // 別のアカウントの控えなら、そのアカウントの分はこのアカウントへ送らない（クラウドの方で置き換える）
     const foreign = first && S.uid && uid && S.uid !== uid;
-    if (foreign) { S.items = {}; S.menus = {}; S.conf = {}; }
+    if (foreign) { S.items = {}; S.menus = {}; S.conf = {}; S.hstars = {}; }
     for (const kind of KINDS) {
       const c = (cloud && cloud[kind]) || {};
       for (const id of Object.keys(c)) {
@@ -98,23 +103,29 @@
   // id は「bm|動画id|開始の秒」。カスタムのリスト（menus[id].ids）にはこの id で入る。
   // ブックマークの時刻を変えた・★を外した・動画を消したときは、その id は出なくなるだけ（リストの中身は書き換えない）
   const SID = 'bm|';
-  const isStarId = id => typeof id === 'string' && id.startsWith(SID);
+  const HSID = 'hs_';
+  const isStarId = id => typeof id === 'string' && (id.startsWith(SID) || id.startsWith(HSID));
   const starN = b => !b ? 0 : b.star === true ? 1 : Math.max(0, Math.min(3, Math.floor(Number(b.star) || 0)));
   function starItem(v, i) {
     const bm = v.bookmarks[i], a = toSec(bm.time), e = bmEnd(v.id, i);
     return { id: SID + v.id + '|' + Math.round(a), kind: 'star', vid: v.id, title: String(bm.label || bm.title || '').trim() || fmt(a), a, b: e > a ? e : a + 30, star: starN(bm) };
   }
+  // 見出しの★（メモ・ノート）: 付けたときの名前と区間で並べる（元の見出しを直しても・消しても、ここには残る）
+  const hsItem = h => { if (!h || h.del) return null; const v = videoOf(h.vid); if (!v || v.archived) return null;
+    const a = Number(h.a), b = Number(h.b); return { id: h.id, kind: 'star', hs: true, src: h.src, vid: h.vid, title: String(h.title || '').trim() || fmt(a), a, b: b > a ? b : a + 30, star: Math.max(1, Math.min(3, Math.floor(Number(h.star) || 1))) }; };
   function stars() {
     const out = [];
     for (const v of (window.videos || [])) {
       if (!v || v.archived || !Array.isArray(v.bookmarks)) continue;
       v.bookmarks.forEach((bm, i) => { if (starN(bm)) out.push(starItem(v, i)); });
     }
+    Object.values(S.hstars).forEach(h => { const x = hsItem(h); if (x) out.push(x); });
     return out;
   }
   // ループでも★でも、id から一覧の1件を引く
   function item(id) {
     if (!isStarId(id)) return drill(id);
+    if (id.startsWith(HSID)) return hsItem(S.hstars[id]);
     const r = id.slice(SID.length), p = r.lastIndexOf('|'); if (p < 0) return null;
     const v = videoOf(r.slice(0, p)), sec = Number(r.slice(p + 1));
     if (!v || v.archived || !Array.isArray(v.bookmarks)) return null;
@@ -125,7 +136,7 @@
 
   // バックアップ（index.html の書き出し・復元）。復元は足し合わせ（新しい方を採る・今あるドリルは消さない）
   window.wkDrills = {
-    raw: () => ({ items: S.items, menus: S.menus, conf: S.conf }),
+    raw: () => ({ items: S.items, menus: S.menus, conf: S.conf, hstars: S.hstars }),
     importMerge(data) {
       if (!data || typeof data !== 'object') return;
       for (const kind of KINDS) {
@@ -143,6 +154,19 @@
     picks: () => [...drills(), ...stars()],
     item,
   };
+  // 見出しの★の窓口（メモ・ノート）。id は見出しを見分ける文字（key）から作る＝同じ見出しはどの端末でも同じ id
+  const fnv = (t, h) => { for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+  window.wkHsId = key => HSID + fnv(String(key), 2166136261) + '_' + fnv(String(key), 3735928559);
+  window.wkHsGet = id => { const h = S.hstars[id]; return h && !h.del ? Math.max(1, Math.min(3, Math.floor(Number(h.star) || 1))) : 0; };
+  // o: {key, src, vid, a, b, title, fid?}。n=0 で外す（消した印 del を残す＝ほかの端末から戻らない）
+  window.wkHsSet = function (o, n) {
+    const id = window.wkHsId(o.key); n = Math.max(0, Math.min(3, Math.floor(Number(n) || 0)));
+    if (!n) { if (S.hstars[id] && !S.hstars[id].del) put('hstars', { id, del: true }); return 0; }
+    const a = Math.max(0, Number(o.a) || 0), b = Number(o.b) > a ? Number(o.b) : a + 30;
+    put('hstars', { id, key: String(o.key).slice(0, 300), src: o.src || 'memo', vid: String(o.vid), a, b, title: String(o.title || '').trim().slice(0, 120), star: n, ...(o.fid ? { fid: String(o.fid) } : {}) });
+    return n;
+  };
+  window.wkHsCycle = o => window.wkHsSet(o, (window.wkHsGet(window.wkHsId(o.key)) + 1) % 4);
   // この動画のこの時刻から始まるドリルがあるか（前の版の呼び方。今はブックマークの区間で数える wkDrillBmCount）
   window.wkDrillHas = (vid, t) => drills().some(d => d.vid === vid && Math.abs(d.a - t) < 2.5);
 
@@ -887,6 +911,7 @@
   }
   function refreshAll() {
     window.wkLoopsRefresh?.();
+    window.wkMemoSumRepaint?.(); window.wkHsNoteSync?.();   // 見出しの★（ほかの端末から届いたときも）
     window.wkOpLoopMark?.();
     if (document.getElementById('drillsTab')?.classList.contains('active')) {
       if (document.getElementById('drl-body')) renderMain(); else window.renderDrills();
