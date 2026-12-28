@@ -2475,3 +2475,23 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vpd-hh-c{flex:1;padding:6px 0;border:1.5px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:12px;font-family:inherit;white-space:nowrap;cursor:pointer}
 .vpd-hh-c.on{border-color:var(--accent);background:var(--sel-bg)}
 .vpd-hh-d{font-size:11px;color:var(--text3);line-height:1.5;margin-top:4px}
+
+/* ═══ 動画パネルのタブ（v53.349・js/vp-tabs.js） ═══ */
+.vp-tabbar,#vp-tab-left{display:none}
+#vpanelInner.vpt-on #vp-tabbar-r,#vpanelInner.vpt-both #vp-tabbar-l{display:flex;flex-shrink:0;gap:2px;padding:0 4px;background:var(--surface);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:6}
+.vp-tabbar button{flex:1 1 auto;min-width:0;height:38px;padding:0 3px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--text3);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.vp-tabbar button.on{color:var(--text);border-bottom-color:var(--accent)}
+@media (orientation:landscape) and (max-height:500px){.vp-tabbar button{height:32px;font-size:11px;padding:0 1px}}
+#vpanelInner.vpt-both #vp-tab-left{display:block;flex:1;min-height:60px;overflow-y:auto;padding:10px 12px;background:var(--surface);-webkit-overflow-scrolling:touch}
+#vp-tab-left .vp-memo-stickyhead{top:-10px}
+/* 次の動画の一覧: タブで出しているときは欄の中で流し、出していないときは横向きの2列では隠す */
+#vpanelInner.vpt-both #vpanel-left-col > #vpanel-blur-area{display:none}
+#vpanelInner :is(#vp-tab-left,#vpanel-edit-wrap) > #vpanel-blur-area{display:block!important;flex:none;min-height:0;overflow:visible;margin:-10px -12px 0}
+#vpanelInner.vpt-on .vp-next-hd{display:none}
+#vpanelInner.vpt-on:not([data-vpt-r="bm"]) #vpanel-edit-wrap [id^="vp-bm-section-"],
+#vpanelInner.vpt-on:not([data-vpt-r="memo"]) #vpanel-edit-wrap [id^="vp-memo-row-"],
+#vpanelInner.vpt-on:not([data-vpt-r="memo"]) #vpanel-edit-wrap [id^="vp-snap-section-"],
+#vpanelInner.vpt-on:not([data-vpt-r="info"]) #vpanel-edit-wrap #vpanel-edit-area{display:none!important}
+/* 欄ごとの開閉は無くした（YouTube 検索の画面のブックマークは今までどおり） */
+#vpanel .vp-sec-hd .vp-fold{display:none!important}
+#vpanel .vp-fold-hit{pointer-events:none;cursor:default}

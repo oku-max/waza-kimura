@@ -280,16 +280,12 @@ const FAKE_YT = () => {
     await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t').nth(1).click(); await wait(200);
     await pg.evaluate(() => window.vpAbToggleLoop()); await wait(200);
     ck('LP ループのバーの方で止めても、枠の印が消える', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-t.on').count() === 0);
-    // v53.148: 見出しはブックマーク・メモと同じ帯（.vp-sec-hd）と丸い ＋／−
+    // v53.148: 見出しはブックマーク・メモと同じ帯（.vp-sec-hd）。v53.349 からタブになったので ＋／− は無い
     const hd = await pg.evaluate(() => { const h = document.querySelector('#vp-loops-AAAAAAAAAAA .vp-sec-hd'), b = document.querySelector('#vp-bm-section-AAAAAAAAAAA > .vp-sec-hd');
-      return { band: !!h, bg: h && getComputedStyle(h).backgroundColor, bmBg: b && getComputedStyle(b).backgroundColor, btn: h?.querySelector('.vp-fold')?.textContent,
-        x: [h?.querySelector('.vp-fold')?.getBoundingClientRect().left, b?.querySelector('.vp-fold')?.getBoundingClientRect().left].map(Math.round) }; });
-    ck('LP 見出しはブックマークと同じ帯・丸い −・＋／− の左の端がそろう（v53.148）', hd.band && hd.bg === hd.bmBg && hd.btn === '−' && hd.x[0] === hd.x[1], hd);
-    await pg.click('#vp-loops-AAAAAAAAAAA .vp-fold'); await wait(150);
-    ck('LP 畳める（この端末だけに覚える）・畳むと ＋ と「N本」', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === 0 && await pg.evaluate(() => JSON.parse(localStorage.getItem('wk_drillPrefs') || '{}').vpFold) === true
-      && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-fold') === '＋' && await pg.textContent('#vp-loops-AAAAAAAAAAA .vp-loops-n') === mine.length + '本');
-    await pg.click('#vp-loops-AAAAAAAAAAA .vp-loops-lbl'); await wait(150);
-    ck('LP 「↻ ループ」の文字を押しても開く', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
+      return { band: !!h, bg: h && getComputedStyle(h).backgroundColor, bmBg: b && getComputedStyle(b).backgroundColor, btn: !!h?.querySelector('.vp-fold'), n: document.querySelector('#vp-loops-AAAAAAAAAAA .vp-loops-n')?.textContent }; });
+    ck('LP 見出しはブックマークと同じ帯・畳むボタンは無い・本数が出る', hd.band && hd.bg === hd.bmBg && !hd.btn && hd.n.startsWith(mine.length + '本'), hd);
+    await pg.evaluate(() => { const o = JSON.parse(localStorage.getItem('wk_drillPrefs') || '{}'); o.vpFold = true; localStorage.setItem('wk_drillPrefs', JSON.stringify(o)); window.wkLoopsRefresh(); });
+    ck('LP 前に畳んだ記録があっても中身は出る', await pg.locator('#vp-loops-AAAAAAAAAAA .vp-loop-row').count() === mine.length);
     // ⋯ を本物のクリックで押すとメニューが見える所に出て、押せる（v53.153・オーナー「⋯ が反応なし」）
     {
       // マインドマップ／マップの画面から開いた動画パネルは z-index 10000（mindmap.css・flowchart.css）。その上に出ること

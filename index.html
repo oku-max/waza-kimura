@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.347</title>
+<title>WAZA KIMURA v53.349</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -120,6 +120,7 @@ window.wkZoomK = function () { var z = parseFloat(document.body && document.body
 <script src="js/vp-ai.js" defer></script>
 <script src="js/vp-ainote.js" defer></script>
 <script src="js/vp-drawer.js" defer></script>
+<script src="js/vp-tabs.js" defer></script>
 <script src="js/vp-head-hide.js" defer></script>
 <script src="js/vp-memo-sum-ui.js" defer></script>
 <script src="js/vp-bm-mirror.js" defer></script>
@@ -4390,12 +4391,15 @@ document.addEventListener('click', function(e) {
       </div>
       <div id="vpanel-title-area" style="background:var(--surface);border-top:1px solid var(--border)"></div>
       <div id="vpanel-skip-area"></div>
+      <div class="vp-tabbar" id="vp-tabbar-l" role="tablist"></div>
+      <div id="vp-tab-left"></div>
       <div id="vpanel-blur-area"></div>
     </div>
     <!-- ドラッグリサイザー -->
     <div id="vpanel-col-resizer" title="ドラッグで幅を調整"></div>
     <!-- 右カラム: ABバー + タイトル + BM + 編集 -->
     <div id="vpanel-right-col">
+      <div class="vp-tabbar" id="vp-tabbar-r" role="tablist"></div>
       <div id="vpanel-ab-area"></div>
       <div id="vp-drill-slot"></div>
       <div class="vpanel-edit" id="vpanel-edit-wrap" style="flex:1;overflow-y:auto;min-height:0;padding:10px 12px">

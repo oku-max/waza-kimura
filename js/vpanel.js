@@ -1236,31 +1236,22 @@ let _bmNowKey = '';
 // 開いているかどうかはこの端末だけ（localStorage wk_vpFold）。動画のデータには書かない・保存を呼ばない。
 // 隠すのは <style id="vp-fold-style"> だけ（一覧・メモを作り直しても畳んだまま・メモの中身に何も足さない）。
 const _FOLD_KEY = 'wk_vpFold';
-// v53.140: スナップショット・タグも畳む（オーナー「スナップショットもたためるように」「あとタグも」）。ボタンは B「左に丸い ＋／−」（オーナー決定 mock-vp-fold-design.html）
-// v53.141: チャンネル・プレイリストとタグは1つの欄「info」（オーナー「1つの塊のアコーディオンにする」）。見出しは C「薄い帯」（mock-vp-sections.html）
-const _FOLD_KS = ['bm', 'memo', 'snap', 'info', 'note'];   // note＝解説ノート（v53.200・js/vp-ainote.js）
+// v53.349: 動画パネルはタブになったので、欄ごとの開閉（＋／−）は無くした（オーナー「各パーツのアコーディオンは不要になるね」）。
+// 残すのは、タブの無い YouTube 検索の画面のブックマークだけ（#vpanel の中は畳まない）。
+const _FOLD_KS = ['bm'];
 function _foldGet() { let o = {}; try { o = JSON.parse(localStorage.getItem(_FOLD_KEY) || '{}') || {}; } catch (_) {} const f = {}; _FOLD_KS.forEach(k => { f[k] = o[k] === true; }); return f; }
-const _FOLD_TTL = { bm: 'ブックマーク', memo: 'メモ', snap: 'スナップショット', info: 'チャンネル・プレイリスト・タグ', note: '解説' };
-// スナップショット（snapshot-editor.js・ノートでも使う）とタグ（vpanel-v4.js）の見出しには、動画パネルの中でだけボタンを差し込む（部品そのものは変えない・作り直されたら差し直す）
+const _FOLD_TTL = { bm: 'ブックマーク' };
+// スナップショット（snapshot-editor.js・ノートでも使う）の見出しは、動画パネルの中でだけほかの見出しと同じ帯にする（部品そのものは変えない・作り直されたら付け直す）
 function _foldDecorate() {
   const id = window.openVPanelId; if (!id) return;
-  [['snap', document.querySelector(`#vp-snap-section-${CSS.escape(id)} .fsec-title`)]].forEach(([k, t]) => {
-    if (!t || t.querySelector('.vp-fold')) return;
-    t.classList.add('vp-fold-head', 'vp-sec-hd');
-    t.insertAdjacentHTML('afterbegin', _foldBtn(k));
-    const lbl = [...t.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
-    if (lbl) { const sp = document.createElement('span'); sp.className = 'vp-fold-hit vp-fold-lbl'; sp.textContent = lbl.textContent.trim(); sp.onclick = () => window.wkVpFold(k); lbl.replaceWith(sp); }
-  });
+  const t = document.querySelector(`#vp-snap-section-${CSS.escape(id)} .fsec-title`);
+  if (t && !t.classList.contains('vp-sec-hd')) t.classList.add('vp-sec-hd');
 }
 function _foldApply() {
   const f = _foldGet();
   let st = document.getElementById('vp-fold-style');
   if (!st) { st = document.createElement('style'); st.id = 'vp-fold-style'; document.head.appendChild(st); }
-  st.textContent = (f.bm ? '[id^="vp-bm-list-"],[id^="vp-bm-section-"] > .vp-bm-body{display:none!important}' : '')
-    + (f.memo ? '[id^="vp-memo-row-"] > :not(.vp-memo-stickyhead),[id^="vp-memo-row-"] .vp-memo-stickyhead > :not(.vp-lbl){display:none!important}' : '')
-    + (f.snap ? '[id^="vp-snap-section-"] .fsec > :not(.fsec-title){display:none!important}' : '')
-    + (f.note ? '[id^="vp-note-row-"] > .vp-note-body{display:none!important}' : '')
-    + (f.info ? '#vpanel .vp-info-body{display:none!important}' : '');   // ⚙ の「タグ・情報」の中（#vpanel の外）は畳まない
+  st.textContent = f.bm ? '[id^="vp-bm-list-"]:not(#vpanel *),[id^="vp-bm-section-"] > .vp-bm-body:not(#vpanel *){display:none!important}' : '';
   _foldDecorate();
   document.querySelectorAll('.vp-fold[data-fold]').forEach(b => { const c = f[b.dataset.fold]; b.textContent = c ? '＋' : '−'; b.setAttribute('aria-expanded', String(!c)); });
   _foldSum();
@@ -1268,40 +1259,16 @@ function _foldApply() {
 function _foldSum() {
   const id = window.openVPanelId; if (!id) return;
   _foldDecorate();
-  const f = _foldGet();
   const bs = document.getElementById('vp-fold-sum-bm-' + id);
-  if (bs) {
-    let h = '';
-    if (f.bm) {
-      const bms = _getBookmarks(id), t = _getCurrentTime();
-      let cur = null;
-      if (t != null) bms.forEach(b => { if (Number(b.time) <= t && (!cur || Number(b.time) >= Number(cur.time))) cur = b; });
-      h = `<span class="vp-fold-n">${bms.length}件</span>` + (cur ? `<span class="vp-fold-now">▶ ${_fmtSec(Math.floor(Number(cur.time) || 0))} ${_escHtml(cur.label || '')}</span>` : '');
-    }
-    if (bs._h !== h) { bs._h = h; bs.innerHTML = h; }
+  if (!bs) return;
+  let h = '';
+  if (_foldGet().bm && !bs.closest('#vpanel')) {
+    const bms = _getBookmarks(id), t = _getCurrentTime();
+    let cur = null;
+    if (t != null) bms.forEach(b => { if (Number(b.time) <= t && (!cur || Number(b.time) >= Number(cur.time))) cur = b; });
+    h = `<span class="vp-fold-n">${bms.length}件</span>` + (cur ? `<span class="vp-fold-now">▶ ${_fmtSec(Math.floor(Number(cur.time) || 0))} ${_escHtml(cur.label || '')}</span>` : '');
   }
-  const ms = document.getElementById('vp-fold-sum-memo-' + id);
-  if (ms) {
-    let h = '';
-    if (f.memo) {
-      const m = document.getElementById('vp-memo-' + id);
-      const n = m ? [...m.childNodes].filter(x => String(x.textContent || '').trim() || x.querySelector?.('img')).length : 0;
-      h = `<span class="vp-fold-n">${n}行</span>`;
-    }
-    if (ms._h !== h) { ms._h = h; ms.innerHTML = h; }
-  }
-  window.wkAiNoteFoldSum?.(id);   // 解説（js/vp-ainote.js）
-  const ts = document.getElementById('vp-fold-sum-info-' + id);
-  if (ts) {
-    let h = '';
-    if (f.info) {
-      const v = (window.videos || []).find(x => x.id === id);
-      const vals = v && window.tagRegistry?.allTagValues ? [...new Set(window.tagRegistry.allTagValues(v))] : [];
-      const head = [v?.channel, v?.pl || '未分類'].filter(Boolean).map(_escHtml).join(' ／ ');
-      h = `<span class="vp-fold-tags">${head} ／ </span><span class="vp-fold-n">タグ${vals.length}個</span>` + (vals.length ? `<span class="vp-fold-tags">${_escHtml(vals.join('・'))}</span>` : '');
-    }
-    if (ts._h !== h) { ts._h = h; ts.innerHTML = h; }
-  }
+  if (bs._h !== h) { bs._h = h; bs.innerHTML = h; }
 }
 window.wkVpFold = function (k) {
   const f = _foldGet(); f[k] = !f[k];
@@ -1309,7 +1276,7 @@ window.wkVpFold = function (k) {
   _foldApply();
 };
 // メモに何か入れたときは開いて見せる（畳んだまま入れると、入ったのが見えない）
-window.wkVpFoldOpen = function (k) { if (_foldGet()[k]) window.wkVpFold(k); };
+window.wkVpFoldOpen = function (k) { window.wkVpTabs?.show(k); if (_foldGet()[k]) window.wkVpFold(k); };
 const _foldBtn = k => { const c = _foldGet()[k]; return `<button type="button" class="vp-fold" data-fold="${k}" onclick="event.stopPropagation();wkVpFold('${k}')" aria-expanded="${!c}" title="${_FOLD_TTL[k]}を畳む／開く">${c ? '＋' : '−'}</button>`; };
 _foldApply();
 
@@ -2084,7 +2051,7 @@ function _refreshBmList(id, flashIdx) {
   if (!el) el = document.getElementById('vp-bm-list-' + id);
   if (el) {
     // スクロール位置を保持（innerHTML置換でジャンプしないように）
-    const _scrollWrap = document.getElementById('vpanel-edit-wrap');
+    const _scrollWrap = el.closest('#vp-tab-left') || document.getElementById('vpanel-edit-wrap');
     const _savedScroll = _scrollWrap ? _scrollWrap.scrollTop : 0;
     // 足したばかりのブックマークが閉じた区切りに隠れないよう、その区切りを開く
     if (flashIdx != null) { const b = _getBookmarks(id)[flashIdx]; if (b) _divOpenFor(id, b.time); }
@@ -2313,6 +2280,7 @@ export function openVPanel(id) {
   window.wkVpDrawerClose?.(); document.getElementById('vp-more-menu')?.remove();
   const v = (window.videos||[]).find(v => v.id === id);
   if (!v) return;
+  window.wkVpTabs?.reset();   // タブで移した欄を元の場所へ戻してから作り直す（v53.349）
   // カード要素がなければ（Organizeタブ等）ビデオオブジェクトから算出
   const card = document.getElementById('card-' + id);
   let emb, ext, plat;
@@ -2543,13 +2511,13 @@ export function openVPanel(id) {
     const _memoFocusBtn = `<button id="vp-memo-full-${vid}" class="vp-memo-full-btn" onclick="vpMemoFocusToggle()" title="メモを大きく表示（動画はそのまま）">⛶</button>`;
     // 📖 解説（v53.200・オーナー決定 mock-ainote.html の A＋B）。器だけここで作り、中身は js/vp-ainote.js が描く（メモ・ブックマークとは別の保存）
     const _noteRow = `<div class="vp-row" id="vp-note-row-${vid}" style="display:none">
-          <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('note')}<span class="vp-fold-hit" onclick="wkVpFold('note')">📖 解説</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-note-${vid}" onclick="wkVpFold('note')"></span><button id="vp-note-full-${vid}" class="vp-memo-full-btn vp-note-full-btn" onclick="vpNoteFocusToggle()" title="解説を大きく表示（動画はそのまま）">⛶</button></span>
+          <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%"><span>📖 解説</span><button id="vp-note-full-${vid}" class="vp-memo-full-btn vp-note-full-btn" onclick="vpNoteFocusToggle()" title="解説を大きく表示（動画はそのまま）">⛶</button></span>
           <div class="vp-note-body vp-an" id="vp-note-${vid}"></div>
         </div>`;
     bmContainer.innerHTML = _bookmarkSectionHTML(vid) + _noteRow
       + `<div class="vp-row" id="vp-memo-row-${vid}" style="margin-top:8px">
           <div class="vp-memo-stickyhead">
-            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%">${_foldBtn('memo')}<span class="vp-fold-hit" onclick="wkVpFold('memo')">Memo</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-memo-${vid}" onclick="wkVpFold('memo')"></span>${_tsBtn}<button id="vp-loop-btn-${vid}" onclick="vpMemoInsertLoop('${vid}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:4px;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button>${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
+            <span class="vp-lbl vp-sec-hd" style="display:flex;align-items:center;width:100%"><span>Memo</span>${_tsBtn}<button id="vp-loop-btn-${vid}" onclick="vpMemoInsertLoop('${vid}')" title="区間をくり返すループのリンクをメモに入れる" style="margin-left:4px;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #8fd0a8;background:transparent;color:#1d8a4f;font-weight:700;cursor:pointer;vertical-align:middle">↻</button>${_snapBtn}<span id="vp-memo-foldall-${vid}" class="vp-memo-foldall" onclick="event.stopPropagation()"></span>${_memoFzBtns()}${_memoEditBtn(vid)}${_memoFocusBtn}</span>
             ${_memoToolbarHTML(vid)}
           </div>
           <div class="vp-memo" id="vp-memo-${vid}" contenteditable="${_memoEditId === vid}"
@@ -2569,6 +2537,7 @@ export function openVPanel(id) {
   editArea.innerHTML = buildDrawerHTML(id);
 
   panel.classList.add('open');
+  window.wkVpTabs?.sync(true);
   document.body.style.overflow = 'hidden';
   document.querySelector('.main-area')?.classList.add('vpanel-main-blur');
 
@@ -2653,7 +2622,7 @@ function _renderBlurArea(id) {
   if (candidates.length === 0) { area.innerHTML = ''; return; }
 
   area.innerHTML = `
-    <div style="padding:7px 10px 3px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--text3);text-transform:uppercase">次の動画</div>`;
+    <div class="vp-next-hd" style="padding:7px 10px 3px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--text3);text-transform:uppercase">次の動画</div>`;
   _vplLazy(area, candidates, (rv) => {
       const ytId = _extractYtId(rv.emb || '');
       const gdId = (rv.id||'').replace(/^gd-/,'');
@@ -2910,6 +2879,7 @@ export function closeVPanel() {
     // 「外を押したら閉じる」だけに任せない。残すと画面に出ないまま操作を食う。
     window.wkSubOptsClose?.();
     window.wkVpDrawerClose?.(); document.getElementById('vp-more-menu')?.remove();
+    window.wkVpTabs?.reset();
     _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _ab.a = null; _ab.b = null;
     window._vpLoopVisible = false; // ループ再生UIは既定で非表示に戻す
     _stopTimeDisplay();
@@ -2999,6 +2969,7 @@ function _vpUpdateOrientation() {
   const inner = document.getElementById('vpanelInner');
   if (!inner) return;
   inner.classList.toggle('is-portrait', window.innerHeight > window.innerWidth);
+  window.wkVpTabs?.sync();
   if (window.innerWidth > window.innerHeight) {
     setTimeout(_vpAutoLandscapeRatio, 50);
   }
@@ -8087,7 +8058,6 @@ export function buildDrawerHTML(id) {
   // 1つの箱（vp-info-ID）にまとめる: ⚙ の引き出しの「タグ・情報」がこの箱をそのまま中へ移して見せる（v53.138。同じ部品を2つ作らない）
   // v53.141: 動画パネルではチャンネル・プレイリストとタグを1つの欄（見出し .vp-info-hd・中身 .vp-info-body）。⚙ の「タグ・情報」の中では見出しを出さず中身はいつも開く
   return `<div class="vp-info-blk" id="vp-info-${id}">
-    <div class="vp-info-hd vp-sec-hd vp-fold-head">${_foldBtn('info')}<span class="vp-fold-hit vp-fold-lbl" onclick="wkVpFold('info')">チャンネル・プレイリスト・タグ</span><span class="vp-fold-sum vp-fold-hit" id="vp-fold-sum-info-${id}" onclick="wkVpFold('info')"></span></div>
     <div class="vp-info-body">
     <div class="fsec">
       <div class="fsec-title">チャンネル・プレイリスト</div>
@@ -9266,6 +9236,7 @@ function _vpMemoFocus(on) {
   const inner = document.getElementById('vpanelInner');
   if (!inner || inner.classList.contains('vp-memo-focus') === !!on) return;
   inner.classList.toggle('vp-memo-focus', !!on);
+  window.wkVpTabs?.sync(true);   // 大きくする間はタブを外して元の並びに
   const left = document.getElementById('vpanel-left-col');
   if (left) {
     if (on) { _memoFocusPrevW = left.style.width; left.style.width = '40%'; }
@@ -9295,6 +9266,7 @@ function _vpNoteFocus(on) {
   const inner = document.getElementById('vpanelInner');
   if (!inner || inner.classList.contains('vp-note-focus') === !!on) return;
   inner.classList.toggle('vp-note-focus', !!on);
+  window.wkVpTabs?.sync(true);
   const left = document.getElementById('vpanel-left-col');
   if (left) {
     if (on) { _noteFocusPrevW = left.style.width; left.style.width = '40%'; }

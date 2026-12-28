@@ -1,0 +1,129 @@
+// ═══ 動画パネルのタブ（v53.349・オーナー決定 2026-12-28「左右ともタブでいこう」「縦長のときもタブ入れてね」） ═══
+// 横向き（背の高い画面）: 左下と右の2か所にタブ。同じものは両方に出さない（反対側にあるものを選ぶと入れ替わる）。
+// 縦向き・背の低い横向き（スマホの横向き）: 下（右）の1か所にタブ。
+// 部品は作り直さず、今ある要素を移して見せるだけ（同じ id の部品を2つ作ると、押した操作が片方にしか効かない）。
+// 見た目だけ。動画のデータには何も書かず、保存も呼ばない。選んだタブはこの端末だけ（localStorage wk_vpTabs）。
+(function () {
+  const LS = 'wk_vpTabs';
+  const KEYS = ['next', 'bm', 'memo', 'info'];
+  const LABEL = { next: '次の動画', bm: 'ブックマーク', memo: 'メモ', info: 'タグ・情報' };
+  const $ = i => document.getElementById(i);
+
+  // l・r＝横向きの左下と右、p＝1列のとき
+  let st = (function () {
+    let o = {}; try { o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) {}
+    const ok = k => KEYS.includes(k);
+    const s = { l: ok(o.l) ? o.l : 'bm', r: ok(o.r) ? o.r : 'memo', p: ok(o.p) ? o.p : 'bm' };
+    if (s.l === s.r) { s.l = 'bm'; s.r = 'memo'; }
+    return s;
+  })();
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} };
+
+  let moved = [];          // [移した要素, 元の場所の目印]
+  let sig = '';            // 今の並び方（同じなら何も動かさない）
+  let shown = [];          // [[スクロールする欄, 出しているもの]]
+  let pos = {};            // タブごとのスクロール位置（動画を開き直すと忘れる）
+
+  // どの形か。null＝タブを出さない（パネルが閉じている・メモ／解説を大きくしている間）
+  function mode() {
+    const inner = $('vpanelInner');
+    if (!inner || !$('vpanel')?.classList.contains('open') || !window.openVPanelId) return null;
+    if (inner.matches('.vp-memo-focus,.vp-note-focus')) return null;
+    if (window.innerHeight > window.innerWidth) return 'one';
+    return window.innerHeight > 500 ? 'both' : 'one';   // 500 以下の横向きは動画の下に場所が無い
+  }
+
+  function nodesOf(key) {
+    const inner = $('vpanelInner'), id = window.openVPanelId;
+    const q = s => inner.querySelector(s);
+    const by = p => q('#' + CSS.escape(p + id));
+    if (key === 'next') return [q('#vpanel-blur-area')];
+    if (key === 'bm') return [by('vp-bm-section-')];
+    if (key === 'memo') return [by('vp-note-row-'), by('vp-memo-row-'), by('vp-snap-section-')];
+    return [q('#vpanel-edit-area')];
+  }
+
+  function editing() {
+    const e = document.activeElement;
+    if (!e || !$('vpanelInner')?.contains(e)) return null;
+    if (e.isContentEditable || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT') return e;
+    return e.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit)$/.test(e.type) ? e : null;
+  }
+
+  function restore() {
+    while (moved.length) {
+      const [node, ph] = moved.pop();
+      if (ph.isConnected) ph.replaceWith(node); else node.remove();   // 作り直されていたら古い方は捨てる
+    }
+  }
+  function moveTo(node, box) {
+    if (!node || !box) return;
+    const ph = document.createComment('vp-tab'); node.before(ph); box.appendChild(node);
+    moved.push([node, ph]);
+  }
+
+  function bar(el, side, cur) {
+    if (!el) return;
+    el.innerHTML = KEYS.map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}">${LABEL[k]}</button>`).join('');
+    el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if (b) pick(side, b.dataset.k); };
+  }
+
+  // force＝自分で操作したとき。入力中でも並べ替える（先に入力欄から抜ける＝メモは今の場所にあるうちに保存される）。
+  // 自動の並べ替え（画面の大きさの変化）は、入力中はしない。タブレットはキーボードが出ると画面の高さが変わり、
+  // そこで要素を移すと入力欄から抜けてキーボードが閉じる
+  function sync(force) {
+    const inner = $('vpanelInner'); if (!inner) return;
+    const m = mode();
+    const l = m === 'both' ? st.l : '', r = m === 'both' ? st.r : m === 'one' ? st.p : '';
+    const next = m ? [m, window.openVPanelId, l, r].join('|') : '';
+    if (next === sig) return;
+    const ed = editing();
+    if (ed) { if (!force) return; ed.blur(); }
+    shown.forEach(([box, k]) => { pos[box.id + ':' + k] = box.scrollTop; });
+    shown = []; sig = next;
+    restore();
+    inner.classList.toggle('vpt-on', !!m);
+    inner.classList.toggle('vpt-both', m === 'both');
+    if (!m) { delete inner.dataset.vptR; return; }
+    inner.dataset.vptR = r;
+    const left = $('vp-tab-left'), right = $('vpanel-edit-wrap');
+    if (l) { nodesOf(l).forEach(n => moveTo(n, left)); shown.push([left, l]); }
+    if (r === 'next') nodesOf('next').forEach(n => moveTo(n, right));
+    shown.push([right, r]);
+    bar($('vp-tabbar-l'), 'l', l);
+    bar($('vp-tabbar-r'), 'r', r);
+    shown.forEach(([box, k]) => { box.scrollTop = pos[box.id + ':' + k] || 0; });
+    window.wkMemoSumRepaint?.();   // メモの仕切りの帯は幅が変わると位置が動く
+  }
+
+  function pick(side, k) {
+    if (mode() === 'both') {
+      if (side === 'l') { if (k === st.r) st.r = st.l; st.l = k; }
+      else { if (k === st.l) st.l = st.r; st.r = k; }
+    } else st.p = k;
+    save(); sync(true);
+  }
+
+  // 何かを書き込んだ欄が出ていなければ出す（⚙ やショートカットの「メモに時刻」「写真」は、見えないと入ったか分からない）
+  function show(what) {
+    const k = { bm: 'bm', memo: 'memo', snap: 'memo', note: 'memo', info: 'info' }[what], m = mode();
+    if (!k || !m) return;
+    if (m === 'both') { if (st.l !== k && st.r !== k) pick('r', k); }
+    else if (st.p !== k) pick('p', k);
+  }
+
+  // 作り直し・閉じる前に元の場所へ戻す
+  function reset() {
+    editing()?.blur();
+    restore(); sig = ''; shown = []; pos = {};
+    const inner = $('vpanelInner');
+    inner?.classList.remove('vpt-on', 'vpt-both');
+    if (inner) delete inner.dataset.vptR;
+  }
+
+  document.addEventListener('focusout', ev => {
+    if (ev.target.closest?.('#vpanelInner')) setTimeout(() => sync(false), 250);
+  });
+
+  window.wkVpTabs = { sync, reset, show, state: () => ({ ...st, mode: mode() }) };
+})();
