@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
-<title>WAZA KIMURA v53.350</title>
+<title>WAZA KIMURA v53.351</title>
 <script>
 // 設定の「表示の大きさ」（settings.js が body.style.zoom に入れる）。画面に浮かぶ小さなメニュー（position:fixed）を
 // ボタンの位置に置くときは、getBoundingClientRect と innerWidth/innerHeight（拡大後の値）をこれで割り戻す（v53.034。
@@ -4456,7 +4456,7 @@ document.addEventListener('click', function(e) {
 <script>
 // ── Vパネル 左右リサイザー ──
 (function() {
-  let dragging = false, startX = 0, startW = 0;
+  let dragging = false, startX = 0, startW = 0, startCssW = 0;
   let overlay = null;
 
   function bindResizer() {
@@ -4479,6 +4479,7 @@ document.addEventListener('click', function(e) {
     startX = e.touches ? e.touches[0].clientX : e.clientX;
     const left = document.getElementById('vpanel-left-col');
     startW = left ? left.getBoundingClientRect().width : 0;
+    startCssW = left ? left.offsetWidth : 0;
     e.currentTarget.classList.add('dragging');
     overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:col-resize;';
@@ -4497,6 +4498,9 @@ document.addEventListener('click', function(e) {
     const left = document.getElementById('vpanel-left-col');
     const inner = document.getElementById('vpanelInner');
     if (!left || !inner) return;
+    // スマホの横向き: 大きく引くと下の欄が右の「操作」タブへ（v53.351・vpanel.js の wkVpBigDrag）
+    const bw = window.wkVpBigDrag?.(startCssW + dx / (Number(window.wkZoomK?.()) || 1));
+    if (bw != null) { left.style.width = bw + 'px'; return; }
     const minW = 180, maxW = inner.offsetWidth - 220;
     const newW = Math.max(minW, Math.min(maxW, startW + dx));
     left.style.width = newW + 'px';

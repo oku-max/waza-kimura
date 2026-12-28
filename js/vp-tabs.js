@@ -7,7 +7,7 @@
 (function () {
   const LS = 'wk_vpTabs';
   const KEYS = ['next', 'bm', 'memo', 'info'];
-  const LABEL = { next: '次の動画', bm: 'ブックマーク', memo: 'メモ', info: 'タグ・情報' };
+  const LABEL = { ctrl: '操作', next: '次の動画', bm: 'ブックマーク', memo: 'メモ', info: 'タグ・情報' };
   const $ = i => document.getElementById(i);
 
   // l・r＝横向きの左下と右、p＝1列のとき
@@ -25,6 +25,14 @@
   let shown = [];          // [[スクロールする欄, 出しているもの]]
   let pos = {};            // タブごとのスクロール位置（動画を開き直すと忘れる）
   let movedAt = 0;         // 最後に欄を移した時刻
+  // big＝背の低い横向きで、間の線を引いて動画を大きくしている（v53.351・vpanel.js）。下の題名・ボタン・スキップは
+  // 「操作」タブへ移す。bigSel はその間に選んでいるタブ（覚えない）
+  let big = false, bigSel = 'ctrl';
+  function ctrlPane() {
+    let p = $('vp-ctrl-pane');
+    if (!p) { p = document.createElement('div'); p.id = 'vp-ctrl-pane'; $('vpanel-edit-wrap')?.appendChild(p); }
+    return p;
+  }
 
   // どの形か。null＝タブを出さない（パネルが閉じている・メモ／解説を大きくしている間）
   function mode() {
@@ -67,7 +75,7 @@
   // other＝反対側に出ているもの（押せない）
   function bar(el, side, cur, other) {
     if (!el) return;
-    el.innerHTML = KEYS.map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}"${k === other ? ' disabled' : ''}>${LABEL[k]}</button>`).join('');
+    el.innerHTML = (big && side === 'r' ? ['ctrl', ...KEYS] : KEYS).map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}"${k === other ? ' disabled' : ''}>${LABEL[k]}</button>`).join('');
     el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if (b) pick(side, b.dataset.k); };
   }
 
@@ -77,8 +85,8 @@
   function sync(force) {
     const inner = $('vpanelInner'); if (!inner) return;
     const m = mode();
-    const l = m === 'both' ? st.l : '', r = m === 'both' ? st.r : m === 'one' ? st.p : '';
-    const next = m ? [m, window.openVPanelId, l, r].join('|') : '';
+    const l = m === 'both' ? st.l : '', r = m === 'both' ? st.r : m === 'one' ? (big ? bigSel : st.p) : '';
+    const next = m ? [m, window.openVPanelId, l, r, big ? 1 : 0].join('|') : '';
     if (next === sig) return;
     const ed = editing();
     if (ed) { if (!force) return; ed.blur(); }
@@ -92,6 +100,7 @@
     const left = $('vp-tab-left'), right = $('vpanel-edit-wrap');
     if (l) { nodesOf(l).forEach(n => moveTo(n, left)); shown.push([left, l]); }
     if (r === 'next') nodesOf('next').forEach(n => moveTo(n, right));
+    if (big && m === 'one') moveTo($('vpanel-title-area'), ctrlPane());
     shown.push([right, r]);
     bar($('vp-tabbar-l'), 'l', l, r);
     bar($('vp-tabbar-r'), 'r', r, l);
@@ -103,7 +112,8 @@
     if (mode() === 'both') {
       if (k === (side === 'l' ? st.r : st.l)) return;   // 反対側に出ているもの
       st[side] = k;
-    } else st.p = k;
+    } else if (big) { bigSel = k; if (k !== 'ctrl') st.p = k; }
+    else st.p = k;
     save(); sync(true);
   }
 
@@ -112,7 +122,13 @@
     const k = { bm: 'bm', memo: 'memo', snap: 'memo', note: 'memo', info: 'info' }[what], m = mode();
     if (!k || !m) return;
     if (m === 'both') { if (st.l !== k && st.r !== k) pick('r', k); }
-    else if (st.p !== k) pick('p', k);
+    else if ((big ? bigSel : st.p) !== k) pick('p', k);
+  }
+
+  // 大きくしたら「操作」を選んで出す。戻したら、大きくする前（大きい間に選び直したらそれ）のタブ
+  function setBig(on) {
+    if (big === !!on) return;
+    big = !!on; bigSel = 'ctrl'; sync(true);
   }
 
   // 作り直し・閉じる前に元の場所へ戻す
@@ -129,5 +145,5 @@
     if (ev.target.closest?.('#vpanelInner')) setTimeout(() => sync(false), 250);
   });
 
-  window.wkVpTabs = { sync, reset, show, movedAt: () => movedAt, state: () => ({ ...st, mode: mode() }) };
+  window.wkVpTabs = { sync, reset, show, setBig, movedAt: () => movedAt, state: () => ({ ...st, mode: mode() }) };
 })();

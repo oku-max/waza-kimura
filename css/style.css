@@ -2505,3 +2505,37 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 /* 欄ごとの開閉は無くした（YouTube 検索の画面のブックマークは今までどおり） */
 #vpanel .vp-sec-hd .vp-fold{display:none!important}
 #vpanel .vp-fold-hit{pointer-events:none;cursor:default}
+
+/* ── スマホの横向き: 間の線で動画を大きくした形（v53.351・オーナー決定 mock-vp-phone-player.html） ── */
+#vp-ctrl-pane{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  /* 線は細いので、指でつかめる幅を左右に足す（見た目は変えない） */
+  #vpanel-col-resizer{position:relative;touch-action:none}
+  #vpanel-col-resizer::after{content:'';position:absolute;top:0;bottom:0;left:-10px;right:-10px}
+}
+#vpanelInner.vp-vbig #vpanel-left-col{justify-content:center;background:#000}
+#vpanelInner.vp-vbig #vpanel-left-col > #vpanel-blur-area,
+#vpanelInner.vp-vbig #vp-hh-strip{display:none !important}
+#vpanelInner.vp-vbig .vp-tabbar button{font-size:10.5px}
+#vpanelInner[data-vpt-r="ctrl"] #vpanel-edit-wrap{padding:6px !important}
+#vpanelInner[data-vpt-r="ctrl"] #vp-ctrl-pane{display:flex;flex-direction:column;height:100%}
+#vp-ctrl-pane #vpanel-title-area{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;border-top:0 !important;background:none !important}
+/* 上: Back と題名、その下にボタンを4つずつ */
+#vp-ctrl-pane .vp-head{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px !important;padding:0 !important;border:0 !important;align-items:center !important;flex-shrink:0}
+#vp-ctrl-pane .vp-head > .vp-head-title{grid-column:2 / -1}
+#vp-ctrl-pane .vp-head > button,
+#vp-ctrl-pane .vp-head .vp-sc-btn{width:100% !important;height:30px !important;margin:0 !important}
+/* 下: 前後の動画、その下に秒送りを 3秒・10秒・30秒・1分 の順に */
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2{flex:1 0 auto;display:grid !important;align-items:stretch !important;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,minmax(30px,1fr));gap:4px !important;padding:0 !important;overflow:visible !important}
+#vp-ctrl-pane #vpanel-ctrl-row2 > div{display:none}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > .ab-skip-btn{width:auto !important;height:auto !important;margin:0;font-size:14px}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpNav(-1)"]{grid-area:1 / 1}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpNav(1)"]{grid-area:1 / 2}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-3)"]{grid-area:2 / 1}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(3)"]{grid-area:2 / 2}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-10)"]{grid-area:3 / 1}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(10)"]{grid-area:3 / 2}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-30)"]{grid-area:4 / 1}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(30)"]{grid-area:4 / 2}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-60)"]{grid-area:5 / 1}
+#vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(60)"]{grid-area:5 / 2}

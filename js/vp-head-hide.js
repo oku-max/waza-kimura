@@ -27,7 +27,7 @@
   function els() { return [$('vpanel-title-area'), $('vpanel-skip-area')].filter(Boolean); }
   function active() {
     const p = $('vpanel'), i = $('vpanelInner');
-    return !!(p && i && p.classList.contains('open') && !i.classList.contains('vp-memo-focus') && !window._srVpOpen);
+    return !!(p && i && p.classList.contains('open') && !i.classList.contains('vp-memo-focus') && !i.classList.contains('vp-vbig') && !window._srVpOpen);
   }
   function drawerOpen() { const d = document.querySelector('.vp-drawer'); return !!(d && d.getClientRects().length); }
 
@@ -195,6 +195,7 @@
   setInterval(tick, 400);
 
   window.wkHeadHide = {
+    refresh: () => tick(),
     mode: () => { follow(); return mode; },
     hidden: () => hidden,
     set(m) {

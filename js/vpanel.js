@@ -2887,6 +2887,7 @@ export function closeVPanel() {
     // 「外を押したら閉じる」だけに任せない。残すと画面に出ないまま操作を食う。
     window.wkSubOptsClose?.();
     window.wkVpDrawerClose?.(); document.getElementById('vp-more-menu')?.remove();
+    _vpBigCancel();   // 次に開くときは今の画面から
     window.wkVpTabs?.reset();
     _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _ab.a = null; _ab.b = null;
     window._vpLoopVisible = false; // ループ再生UIは既定で非表示に戻す
@@ -2942,7 +2943,53 @@ export function closeVPanel() {
   }
 }
 
+// ── 背の低い横向き（スマホの横向き）: 間の線を右へ引いて動画を大きくする（v53.351・オーナー決定 mock-vp-phone-player.html） ──
+// 「デフォルトは今まで通り。それ以上大きくしたいときにドラッグする」。下の題名・ボタン・スキップが入らない大きさまで引いたら、
+// その欄を右の「操作」タブへ移し（js/vp-tabs.js）、左へ戻すと元に戻る。画面の中だけ（保存しない・閉じると元の画面）。
+let _vpBig = null;   // null＝今の画面。数値＝ドラッグで決めた左の幅（CSS px）
+let _vpRowsH = 0;    // 左にあるときの下の欄の高さ
+// 当てはまる画面なら、見えている高さ（拡大前の px）。それ以外は 0
+function _vpShortLandH() {
+  const inner = document.getElementById('vpanelInner'), vv = window.visualViewport;
+  const vh = Math.min(window.innerHeight, vv ? vv.height : Infinity);
+  if (!inner || vh > 500 || window.innerWidth <= vh) return 0;
+  if (inner.matches('.is-portrait,.vp-memo-focus,.vp-note-focus')) return 0;
+  return vh / (Number(window.wkZoomK?.()) || 1);
+}
+const _vpBigMax = vh => Math.min(vh * 16 / 9, (document.getElementById('vpanelInner')?.offsetWidth || 0) - 236);   // 高さいっぱい・右は236以上残す
+function _vpBigSet(w) {
+  _vpBig = w;
+  const inner = document.getElementById('vpanelInner'), on = w != null;
+  if (!inner || inner.classList.contains('vp-vbig') === on) return;
+  inner.classList.toggle('vp-vbig', on);
+  window.wkHeadHide?.refresh?.();   // 大きくしている間は「上の操作の段を隠す」を休ませる（操作タブの中身が消えないように）
+  window.wkVpTabs?.setBig(on);
+}
+// 大きくしたまま別の形にする前に、下の欄が入る幅へ戻す
+function _vpBigCancel() {
+  if (_vpBig == null) return;
+  const vh = _vpShortLandH(), left = document.getElementById('vpanel-left-col');
+  _vpBigSet(null);
+  if (left) left.style.width = vh && _vpRowsH ? Math.max(180, (vh - _vpRowsH) * 16 / 9) + 'px' : '';
+}
+// 間の線のドラッグ（index.html）が呼ぶ。w＝引いた先の左の幅（CSS px）。使う幅を返す。当てはまらない画面は null（今までどおり）
+window.wkVpBigDrag = function (w) {
+  const vh = _vpShortLandH(); if (!vh) return null;
+  if (_vpBig == null) _vpRowsH = ['vpanel-title-area', 'vpanel-skip-area'].reduce((n, i) => n + (document.getElementById(i)?.scrollHeight || 0), 1);
+  const fit = (vh - _vpRowsH) * 16 / 9;
+  let nw = Math.max(180, Math.min(_vpBigMax(vh), w));
+  if (nw > fit + 12) _vpBigSet(nw);
+  else { if (nw > fit) nw = Math.max(180, fit); _vpBigSet(null); }
+  return nw;
+};
+
 function _vpAutoLandscapeRatio() {
+  if (_vpBig != null) {   // 大きくしている間は、引いた幅のまま（高さが変わったら収まる所まで）
+    const h = _vpShortLandH(), left = document.getElementById('vpanel-left-col');
+    if (h) { if (left) left.style.width = Math.max(180, Math.min(_vpBig, _vpBigMax(h))) + 'px'; return; }
+    _vpBigSet(null);
+    if (left) left.style.width = '';
+  }
   // スマホ横向きのみ（見えている高さ>500 = タブレット以上は除外）
   // v53.142: 結果で確かめる（オーナー「横向きでスキップボタンが見えていたはずが変わっている」）。
   //   見えている高さは visualViewport から読み（アドレスバー・ステータスバーの出し入れで innerHeight と違うことがある）、
@@ -2981,6 +3028,7 @@ function _vpUpdateOrientation() {
   const inner = document.getElementById('vpanelInner');
   if (!inner) return;
   inner.classList.toggle('is-portrait', window.innerHeight > window.innerWidth);
+  if (_vpBig != null && !_vpShortLandH()) { _vpBigSet(null); const left = document.getElementById('vpanel-left-col'); if (left) left.style.width = ''; }
   window.wkVpTabs?.sync();
   if (window.innerWidth > window.innerHeight) {
     setTimeout(_vpAutoLandscapeRatio, 50);
@@ -9246,6 +9294,7 @@ let _memoFocusPrevW = null;
 function _vpMemoFocus(on) {
   const inner = document.getElementById('vpanelInner');
   if (!inner || inner.classList.contains('vp-memo-focus') === !!on) return;
+  if (on) _vpBigCancel();
   inner.classList.toggle('vp-memo-focus', !!on);
   window.wkVpTabs?.sync(true);   // 大きくする間はタブを外して元の並びに
   const left = document.getElementById('vpanel-left-col');
@@ -9276,6 +9325,7 @@ let _noteFocusPrevW = null;
 function _vpNoteFocus(on) {
   const inner = document.getElementById('vpanelInner');
   if (!inner || inner.classList.contains('vp-note-focus') === !!on) return;
+  if (on) _vpBigCancel();
   inner.classList.toggle('vp-note-focus', !!on);
   window.wkVpTabs?.sync(true);
   const left = document.getElementById('vpanel-left-col');
