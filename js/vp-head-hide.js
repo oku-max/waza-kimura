@@ -6,7 +6,7 @@
 //   auto   … 再生中に3秒さわらないと畳む。動画を押すと出し入れ・一時停止すると出る
 //   scroll … メモ等を下へスクロールすると畳み、上へ戻すと出る。畳んでいる間は細い帯（時刻・題名）を残し、押すと出る
 //   manual … 「︿ 畳む」で細い帯に。帯を押すと一時的に開き、操作の後（2.5秒）かスクロールでまた畳む。「📌 開いたまま」で畳まない
-// 縦向きも横向きも使える（v53.349・オーナー「ランドスケープのときもこれ使えるようにしよう」）。メモを大きくしている間は何もしない（出したまま）。
+// 縦向きも横向きも使える（v53.349・オーナー「ランドスケープのときもこれ使えるようにしよう」）。
 // 背の低い横向き（スマホ）は、畳んだぶん動画を大きくする（vpanel.js の _vpAutoLandscapeRatio。'wk-vp-head' を受けて測り直す）。
 // 動画のデータ・クラウドには何も書かない。題名の欄の中身は vpanel.js が作る（ここは外側の高さを絞るだけ・帯とボタンを足すだけ）。
 (function () {
@@ -27,7 +27,7 @@
   function els() { return [$('vpanel-title-area'), $('vpanel-skip-area')].filter(Boolean); }
   function active() {
     const p = $('vpanel'), i = $('vpanelInner');
-    return !!(p && i && p.classList.contains('open') && !i.classList.contains('vp-memo-focus') && !i.classList.contains('vp-vbig') && !window._srVpOpen);
+    return !!(p && i && p.classList.contains('open') && !i.classList.contains('vp-vbig') && !window._srVpOpen);
   }
   function drawerOpen() { const d = document.querySelector('.vp-drawer'); return !!(d && d.getClientRects().length); }
 

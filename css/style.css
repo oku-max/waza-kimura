@@ -912,23 +912,12 @@ body.dark .n-editable [style*="background-color"]{color:#1a1a1a;}
 .vp-memo[contenteditable="false"]{cursor:default}
 .vp-memo-edit-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4;white-space:nowrap}
 .vp-memo-edit-btn.on{border-color:var(--accent);color:var(--accent);background:var(--sel-bg,transparent)}
-.vp-memo-edit-btn + .vp-memo-full-btn{margin-left:6px}
 /* 装飾モード（v53.341）: キーボードを出さずに色・線だけ。ボタンと欄の縁を蛍光ペンの色にして、いま装飾中と分かるように */
 .vp-memo-edit-btn.deco{border-color:#e0b000;color:#a07800;background:#fffbe0}
 body.dark .vp-memo-edit-btn.deco{background:transparent;color:#f0c840;border-color:#c09a20}
 .vp-memo.vp-memo-deco{outline:2px dashed rgba(224,176,0,.55);outline-offset:2px;-webkit-user-select:text;user-select:text;caret-color:transparent}
-/* ⛶ メモを大きく（v53.000・mock-memo-full.html の B）。#vpanelInner に .vp-memo-focus を付けたときだけ効く */
+/* ⛶ 解説を大きく のボタン（メモの ⛶ は v53.353 で無くした） */
 .vp-memo-full-btn{margin-left:auto;font-size:12px;padding:2px 10px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:pointer;vertical-align:middle;font-family:inherit;letter-spacing:0;text-transform:none;line-height:1.4}
-#vpanelInner.vp-memo-focus .vp-memo-full-btn{background:var(--text);border-color:var(--text);color:var(--surface)}
-#vpanelInner.vp-memo-focus #vpanel-ab-area,
-#vpanelInner.vp-memo-focus #vpanel-edit-area,
-#vpanelInner.vp-memo-focus [id^="vp-bm-section-"],
-#vpanelInner.vp-memo-focus [id^="vp-snap-section-"]{display:none !important}
-#vpanelInner.vp-memo-focus [id^="vp-memo-row-"]{margin-top:0 !important}
-#vpanelInner.vp-memo-focus .vp-memo{min-height:calc(var(--zvh-100,100vh) * .55);font-size:calc(14px * var(--mfz,1));line-height:1.8;padding:12px 14px}
-#vpanelInner.vp-memo-focus.is-portrait #vpanel-skip-area,
-#vpanelInner.vp-memo-focus.is-portrait #vpanel-ctrl-row2{display:none !important}
-#vpanelInner.vp-memo-focus.is-portrait #vpanel-iframe-container{aspect-ratio:auto !important;height:min(56.25vw, calc(var(--zvh-100,100vh) * .3)) !important}
 .vp-memo-tb-row{display:flex;align-items:center;gap:3px;flex-wrap:wrap;}
 .vp-memo-tb-btn{padding:2px 7px;border:1px solid var(--border,#ddd);background:var(--surface,#fff);border-radius:4px;font-size:11px;cursor:pointer;color:var(--text,#333);font-family:inherit;line-height:1.4;}
 .vp-memo-tb-btn:hover{background:var(--surface2);}
@@ -2087,10 +2076,10 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd{flex-wrap:wrap;row-gap:4px}
 /* 一括の開閉を足しても見出しの1行に収まるよう、右のボタンどうしの間を詰める（v53.297）。8px の gap に margin が足されて 14px 空いていた */
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd{column-gap:5px}
-#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is(.vp-memo-fz,.vp-memo-edit-btn,.vp-memo-full-btn):not(:first-child){margin-left:0}
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is(.vp-memo-fz,.vp-memo-edit-btn):not(:first-child){margin-left:0}
 #vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > .vp-memo-foldall:empty ~ .vp-memo-fz{margin-left:auto}
-#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is([id^="vp-ts-btn-"],[id^="vp-loop-btn-"],[id^="vp-img-btn-"]){margin-left:0!important;padding-left:5px!important;padding-right:5px!important}   /* v53.341 ↻ を足して ⛶ が2行目に落ちたので、3つとも詰める */
-#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is(.vp-memo-edit-btn,.vp-memo-full-btn){padding-left:8px;padding-right:8px}
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > :is([id^="vp-ts-btn-"],[id^="vp-loop-btn-"],[id^="vp-img-btn-"]){margin-left:0!important;padding-left:5px!important;padding-right:5px!important}   /* v53.341 見出しを1行に収めるため、3つとも詰める */
+#vpanel [id^="vp-memo-row-"] .vp-memo-stickyhead > .vp-sec-hd > .vp-memo-edit-btn{padding-left:8px;padding-right:8px}
 .vp-memo-fol{font-size:11.5px;padding:2px 9px;border-radius:12px 0 0 12px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;font-weight:700;white-space:nowrap;line-height:1.4}
 .vp-memo-fol.on{background:rgba(200,131,26,.13);border-color:#e0a64e;color:#c8831a}
 .vp-memo-fol-opt{font-size:10px;padding:2px 6px;border-radius:0 12px 12px 0;border:1px solid var(--border);border-left:none;background:transparent;color:var(--text2);cursor:pointer;font-family:inherit;line-height:1.6}
@@ -2310,7 +2299,7 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vp-an .an-busy small{flex-basis:100%;font-weight:400;color:var(--text3);font-size:11px}
 .vp-an .an-fail{background:var(--red-soft);border-radius:8px;padding:7px 11px;margin:0 0 8px;font-size:12px;display:flex;flex-direction:column;gap:2px}
 .vp-an .an-fail b{color:var(--red)}
-/* ⛶ 解説を大きく（mock-ainote.html の B）。メモを大きく（.vp-memo-focus）と同じ作り */
+/* ⛶ 解説を大きく（mock-ainote.html の B）。*/
 #vpanelInner.vp-note-focus .vp-note-full-btn{background:var(--text);border-color:var(--text);color:var(--surface)}
 #vpanelInner.vp-note-focus #vpanel-ab-area,
 #vpanelInner.vp-note-focus #vpanel-edit-area,
@@ -2539,3 +2528,8 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(30)"]{grid-area:4 / 2}
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(-60)"]{grid-area:5 / 1}
 #vpanelInner #vp-ctrl-pane #vpanel-ctrl-row2 > [onclick="vpSkip(60)"]{grid-area:5 / 2}
+
+/* v53.352 スマホの横向き: スキップの下の空きには何も出さない（次の動画は右の「次の動画」タブで見る） */
+@media (orientation:landscape) and (max-height:500px){
+  #vpanelInner:not(.is-portrait) #vpanel-left-col > #vpanel-blur-area{display:none !important;}
+}

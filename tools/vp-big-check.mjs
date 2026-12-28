@@ -107,6 +107,7 @@ const state = pg => pg.evaluate(() => {
     where: title.closest('#vp-ctrl-pane') ? 'tab' : title.parentElement.id,
     lw: Math.round(box($('#vpanel-left-col')).width), right: Math.round(box($('#vpanel-right-col')).width),
     video: Math.round(box($('#vpanel-iframe-container')).width) + 'x' + Math.round(box($('#vpanel-iframe-container')).height),
+    nextLeft: !!$('#vpanel-left-col > #vpanel-blur-area')?.getClientRects().length,
     tabs: tabs.map(b => b.textContent).join('|'), on: tabs.filter(b => b.classList.contains('on')).map(b => b.textContent).join(),
     cut: tabs.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent),
     skipHidden: [...document.querySelectorAll('#vpanel-ctrl-row2 button')].filter(e => !seen(e)).map(e => e.getAttribute('onclick')),
@@ -144,6 +145,11 @@ for (const [vw, vh] of SIZES) {
   await drag(P, -600);
   const s4 = await state(pg); await shot(pg, `back-${vw}`);
   ck('⑧ 左へ戻すと下の欄が左に戻り、タブは前のもの', !s4.big && s4.where === 'vpanel-left-col' && s4.on === 'メモ' && s4.memoSeen && !s4.tabs.includes('操作'), s4);
+  ck('⑧b 狭くして下が空いても、左の列に次の動画の一覧は出さない', !s0.nextLeft && !s4.nextLeft, [s0.nextLeft, s4.nextLeft, s4.lw]);
+  await tab(pg, '次の動画'); await wait(600);
+  const nx = await pg.evaluate(() => { const e = document.querySelector('#vpanel-edit-wrap > #vpanel-blur-area'); return e ? e.getBoundingClientRect().height : 0; });
+  ck('⑧c 次の動画は右のタブで見られる', nx > 40, nx);
+  await tab(pg, 'メモ'); await wait(300);
   await drag(P, 500); await tab(pg, 'ブックマーク'); await wait(300);
   const s5 = await state(pg);
   ck('⑨ 大きいまま、ほかのタブへ切り替えられる', s5.big && s5.on === 'ブックマーク' && s5.where === 'tab' && s5.tabs.startsWith('操作|'), s5);
@@ -156,13 +162,6 @@ for (const [vw, vh] of SIZES) {
   const dr = await pg.evaluate(() => { const d = document.querySelector('.vp-drawer'); if (!d || !d.getClientRects().length) return null; const r = d.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
   ck('⑪ 操作タブの ⚙ で引き出しが画面の中に出る', dr && dr.l >= -1 && dr.t >= -1 && dr.r <= dr.w + 1 && dr.b <= dr.h + 1, dr);
   await pg.evaluate(() => window.wkVpDrawerClose?.()); await wait(300);
-  // メモを大きく → 戻る
-  await tab(pg, 'メモ'); await wait(300);
-  await pg.locator('[id^="vp-memo-full-"]').tap(); await wait(500);
-  const s7 = await state(pg);
-  await pg.locator('[id^="vp-memo-full-"]').tap(); await wait(600);
-  const s8 = await state(pg);
-  ck('⑫ メモを大きく → 閉じる で、下の欄が左にある今の画面に戻る', !s7.big && !s8.big && s8.where === 'vpanel-left-col' && !s8.skipHidden.length && s8.on === 'メモ', [s7, s8]);
   // 縦にする → 横に戻す
   await drag(P, 500);
   await pg.setViewportSize({ width: vh, height: vw }); await wait(900);
