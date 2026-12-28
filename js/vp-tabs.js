@@ -23,6 +23,7 @@
   let sig = '';            // 今の並び方（同じなら何も動かさない）
   let shown = [];          // [[スクロールする欄, 出しているもの]]
   let pos = {};            // タブごとのスクロール位置（動画を開き直すと忘れる）
+  let movedAt = 0;         // 最後に欄を移した時刻
 
   // どの形か。null＝タブを出さない（パネルが閉じている・メモ／解説を大きくしている間）
   function mode() {
@@ -80,7 +81,7 @@
     const ed = editing();
     if (ed) { if (!force) return; ed.blur(); }
     shown.forEach(([box, k]) => { pos[box.id + ':' + k] = box.scrollTop; });
-    shown = []; sig = next;
+    shown = []; sig = next; movedAt = Date.now();
     restore();
     inner.classList.toggle('vpt-on', !!m);
     inner.classList.toggle('vpt-both', m === 'both');
@@ -115,6 +116,7 @@
   // 作り直し・閉じる前に元の場所へ戻す
   function reset() {
     editing()?.blur();
+    movedAt = Date.now();
     restore(); sig = ''; shown = []; pos = {};
     const inner = $('vpanelInner');
     inner?.classList.remove('vpt-on', 'vpt-both');
@@ -125,5 +127,5 @@
     if (ev.target.closest?.('#vpanelInner')) setTimeout(() => sync(false), 250);
   });
 
-  window.wkVpTabs = { sync, reset, show, state: () => ({ ...st, mode: mode() }) };
+  window.wkVpTabs = { sync, reset, show, movedAt: () => movedAt, state: () => ({ ...st, mode: mode() }) };
 })();

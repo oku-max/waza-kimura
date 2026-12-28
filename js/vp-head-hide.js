@@ -1,15 +1,16 @@
-// ═══ 縦向きの動画パネルで、上の操作の段（題名・ボタン・スキップ）を隠す（v53.334） ═══
+// ═══ 動画パネルで、上の操作の段（題名・ボタン・スキップ）を隠す（v53.334・v53.349 から横向きも） ═══
 // オーナー（2026-12-19）「縦型で再生中の赤枠部分がもったいない。自動的に隠れてメモなどの表示領域を増やせるようにしたい。
 //   EXCELのリボンみたいなかんじ。それを選べるように」→ 見本 mock-vp-head-hide.html → 決定「1, 2, 7, 4・既定は 1・置き場所は ⚙ の引き出し」。
-// 隠し方（この端末だけ・localStorage wk_vpHeadHide）:
+// 隠し方（この端末だけ。縦向きは localStorage wk_vpHeadHide、横向きは wk_vpHeadHideL＝別々に選べる・v53.349）:
 //   always … 常時表示（既定＝今までと同じ）
 //   auto   … 再生中に3秒さわらないと畳む。動画を押すと出し入れ・一時停止すると出る
 //   scroll … メモ等を下へスクロールすると畳み、上へ戻すと出る。畳んでいる間は細い帯（時刻・題名）を残し、押すと出る
 //   manual … 「︿ 畳む」で細い帯に。帯を押すと一時的に開き、操作の後（2.5秒）かスクロールでまた畳む。「📌 開いたまま」で畳まない
-// 効くのは縦向き（#vpanelInner.is-portrait）だけ。横向き・PC・メモを大きくしている間は何もしない（出したまま）。
+// 縦向きも横向きも使える（v53.349・オーナー「ランドスケープのときもこれ使えるようにしよう」）。メモを大きくしている間は何もしない（出したまま）。
+// 背の低い横向き（スマホ）は、畳んだぶん動画を大きくする（vpanel.js の _vpAutoLandscapeRatio。'wk-vp-head' を受けて測り直す）。
 // 動画のデータ・クラウドには何も書かない。題名の欄の中身は vpanel.js が作る（ここは外側の高さを絞るだけ・帯とボタンを足すだけ）。
 (function () {
-  const LS = 'wk_vpHeadHide';
+  const KEYS = { port: 'wk_vpHeadHide', land: 'wk_vpHeadHideL' };   // 縦向きは今までの名前のまま（選んであった値を引き継ぐ）
   const MODES = [
     ['always', '常時表示', 'いつも出しておきます（今までと同じ）。'],
     ['auto', '自動で隠す', '再生中に3秒さわらないと隠します。動画を押すと出し入れ、一時停止すると出ます。'],
@@ -18,14 +19,15 @@
   ];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function read() { try { const m = localStorage.getItem(LS); if (MODES.some(x => x[0] === m)) return m; } catch (e) {} return 'always'; }
-  let mode = read();
-  let hidden = false, tmp = false, pinned = false, timer = null, lastT = null, playing = false, was = false, acc = 0, lastSt = 0, scroller = null;
+  const orient = () => $('vpanelInner')?.classList.contains('is-portrait') ? 'port' : 'land';
+  function read(o) { try { const m = localStorage.getItem(KEYS[o]); if (MODES.some(x => x[0] === m)) return m; } catch (e) {} return 'always'; }
+  let side = 'port', mode = read(side);
+  let movedAt = 0, hidden = false, tmp = false, pinned = false, timer = null, lastT = null, playing = false, was = false, acc = 0, lastSt = 0, scroller = null;
 
   function els() { return [$('vpanel-title-area'), $('vpanel-skip-area')].filter(Boolean); }
   function active() {
     const p = $('vpanel'), i = $('vpanelInner');
-    return !!(p && i && p.classList.contains('open') && i.classList.contains('is-portrait') && !i.classList.contains('vp-memo-focus') && !window._srVpOpen);
+    return !!(p && i && p.classList.contains('open') && !i.classList.contains('vp-memo-focus') && !window._srVpOpen);
   }
   function drawerOpen() { const d = document.querySelector('.vp-drawer'); return !!(d && d.getClientRects().length); }
 
@@ -59,7 +61,7 @@
   function setHidden(h, anim = true) {
     if (h && drawerOpen()) return;      // ⚙ の引き出しが開いている間は畳まない（⚙ が消えると引き出しの置き場所がずれる）
     if (h === hidden) { syncStrip(); return; }
-    hidden = h;
+    hidden = h; movedAt = Date.now();
     if (h) collapse(anim); else expand(anim);
     syncStrip();
     window.dispatchEvent(new Event('wk-vp-head'));
@@ -125,15 +127,24 @@
     if (b.textContent !== lbl) b.textContent = lbl;
   }
 
-  // 0.4秒ごと: 縦向きか・再生中か（時刻が進んでいるか）を見る
+  // 0.4秒ごと: 再生中か（時刻が進んでいるか）を見る
+  // 向きが変わったら、その向きの選び方に切り替える（いったん全部出してから始める）
+  function follow() {
+    const o = orient(); if (o === side) return;
+    side = o; mode = read(side);
+    tmp = false; pinned = false; acc = 0; was = false; clearTimeout(timer); timer = null;
+    if (hidden) { hidden = false; movedAt = Date.now(); expand(false); window.dispatchEvent(new Event('wk-vp-head')); }
+    syncStrip();
+  }
   function tick() {
+    follow();
     if (!active()) {
       if (hidden) { hidden = false; expand(false); }
       clearTimeout(timer); timer = null; tmp = false; was = false; lastT = null;
       syncStrip();
       return;
     }
-    if (!was) {   // パネルを開いた・縦向きになった
+    if (!was) {   // パネルを開いた・使える形になった
       was = true; tmp = false; acc = 0;
       if (mode === 'manual' && !pinned) setHidden(true, false);
     }
@@ -152,9 +163,11 @@
   // スクロール（メモ・ブックマークの欄）
   function onScroll(ev) {
     const sc = ev.target;
-    if (!sc || sc.id !== 'vpanel-edit-wrap' || !active()) return;
+    if (!sc || (sc.id !== 'vpanel-edit-wrap' && sc.id !== 'vp-tab-left') || !active()) return;   // 横向きは左下の欄も
     const st = sc.scrollTop, d = sc === scroller ? st - lastSt : 0;
     scroller = sc; lastSt = st;
+    // 畳む／出すと欄の高さや幅が変わり、ブラウザがスクロール位置をずらすことがある。それを指の操作と数えない
+    if (Date.now() - movedAt < 450) return;
     if (mode === 'manual') { if (tmp && !pinned && !hidden && Math.abs(d) > 2) { tmp = false; setHidden(true); } return; }
     if (mode !== 'scroll') return;
     if (st < 8) { acc = 0; if (hidden) setHidden(false); return; }
@@ -182,22 +195,23 @@
   setInterval(tick, 400);
 
   window.wkHeadHide = {
-    mode: () => mode,
+    mode: () => { follow(); return mode; },
     hidden: () => hidden,
     set(m) {
       if (!MODES.some(x => x[0] === m)) return;
-      mode = m;
-      try { if (m === 'always') localStorage.removeItem(LS); else localStorage.setItem(LS, m); } catch (e) {}
+      follow();
+      mode = m;   // 今の向きの分だけを変える
+      try { if (m === 'always') localStorage.removeItem(KEYS[side]); else localStorage.setItem(KEYS[side], m); } catch (e) {}
       tmp = false; pinned = false; acc = 0; clearTimeout(timer); timer = null;
       if (hidden) setHidden(false);
       arm(); syncStrip();
     },
   };
-  // ⚙ の引き出しの「再生」のかたまりに入れる行（縦向きのときだけ）
+  // ⚙ の引き出しの「再生」のかたまりに入れる行
   window.wkHeadHideRowHTML = function () {
-    if (!$('vpanelInner')?.classList.contains('is-portrait')) return '';
+    follow();
     const cur = MODES.find(x => x[0] === mode);
-    return `<div class="vpd-hh"><div class="vpd-hh-l">上の操作の段（縦向き）</div><div class="vpd-hh-row">`
+    return `<div class="vpd-hh"><div class="vpd-hh-l">${side === 'port' ? '上の操作の段（縦向き）' : '上の操作の段（横向き）'}</div><div class="vpd-hh-row">`
       + MODES.map(([k, n]) => `<button type="button" class="vpd-hh-c${k === mode ? ' on' : ''}" data-hh="${k}">${esc(n)}</button>`).join('')
       + `</div><div class="vpd-hh-d">${esc(cur[2])}</div></div>`;
   };

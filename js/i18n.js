@@ -194,7 +194,7 @@
   const _JA_RE = /[぀-ヿ一-鿿]/;
 
   const STATIC_AUTO = {
-    '上の操作の段（縦向き）':'Top controls (portrait)', '常時表示':'Always show', '自動で隠す':'Auto hide', '手動で畳む':'Fold manually', 'スクロール':'On scroll',
+    '上の操作の段（縦向き）':'Top controls (portrait)', '上の操作の段（横向き）':'Top controls (landscape)', '常時表示':'Always show', '自動で隠す':'Auto hide', '手動で畳む':'Fold manually', 'スクロール':'On scroll',
     'いつも出しておきます（今までと同じ）。':'Always shown (same as before).',
     '再生中に3秒さわらないと隠します。動画を押すと出し入れ、一時停止すると出ます。':'Hidden after 3 seconds without touching while playing. Tap the video to show/hide; shown when paused.',
     '「︿ 畳む」で細い帯にします。帯を押すと一時的に開き、操作の後かスクロールでまた畳みます。':'"︿ Fold" turns it into a thin bar. Tap the bar to open it for a moment; it folds again after you use it or scroll.',

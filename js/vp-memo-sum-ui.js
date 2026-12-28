@@ -234,12 +234,7 @@
     foldPop = { el };
     foldPopDraw();
     document.body.appendChild(el);
-    const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 表示の大きさで割り戻す（ブックマークの ⚙ と同じ置き方）
-    const vw = window.innerWidth / k, vh = window.innerHeight / k;
-    el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
-    let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
-    el.style.top = top + 'px';
-    el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+    window.wkPopPlace(el, btn);   // ブックマークの ⚙ と同じ置き方
     el.addEventListener('click', e => {
       const b = e.target.closest('button[data-lv]'); if (!b) return;
       e.stopPropagation();

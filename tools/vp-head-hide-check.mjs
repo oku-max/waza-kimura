@@ -1,6 +1,6 @@
 // ═══ 縦向きの動画パネルで、上の操作の段（題名・ボタン・スキップ）を隠す（v53.334・js/vp-head-hide.js） ═══
 // 使い方: node tools/vp-head-hide-check.mjs（SHOT=ディレクトリ で撮る）。本物の index.html を 390×800 で開き、偽の YouTube で再生して:
-//   ① 既定は常時表示 ② ⚙ の引き出しの4つ ③ スクロール ④ 自動で隠す ⑤ 手動で畳む ⑥ 横向きでは隠さない ⑦ 常時表示に戻す ⑧ 動画のデータを変えない
+//   ① 既定は常時表示 ② ⚙ の引き出しの4つ ③ スクロール ④ 自動で隠す ⑤ 手動で畳む ⑥ 横向きは別の設定 ⑦ 常時表示に戻す ⑧ 動画のデータを変えない
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
 setTimeout(() => { console.log('⏱ 打ち切り'); process.exit(3); }, 120000).unref?.();
@@ -63,7 +63,7 @@ const FB_STUB = `(function(){ if (window.firebase) return;
   window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
  })();`;
 await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: FB_STUB }));
-await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done', '1'); localStorage.setItem('wk_hint_ts', String(Date.now())); });
+await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done', '1'); localStorage.setItem('wk_hint_ts', String(Date.now())); localStorage.setItem('wk_vpTabs', JSON.stringify({ l: 'bm', r: 'memo', p: 'memo' })); });   // 長いメモをスクロールする（v53.349 からタブ）
 await ctx.addInitScript(FAKE_YT);
 const pg = await ctx.newPage();
 const errs = [];
@@ -80,7 +80,7 @@ await pg.evaluate(ID => {
   window.openVPanel(ID);
   window.__snapV = JSON.stringify(window.videos);
 }, ID);
-await pg.waitForSelector('#vp-bm-list-' + ID);
+await pg.waitForSelector('#vp-bm-list-' + ID, { state: 'attached' });
 await pg.waitForFunction(() => window._vpDrillKit.now() != null);
 const play = on => pg.evaluate(on => window.__yt.filter(p => !p.__st.dead).forEach(p => on ? p.playVideo() : p.pauseVideo()), on);
 const st = () => pg.evaluate(() => {
@@ -167,11 +167,38 @@ await pg.evaluate(ID => window.openVPanel(ID), ID); await wait(1200);
 const c7 = await st();
 ck('⑤b 手動で畳む: 開き直すと畳んだ帯から始まる', c7.hidden && c7.strip === 'flex', c7);
 
-// ⑥ 横向きでは隠さない（出したまま・帯なし）
-await pg.setViewportSize({ width: 800, height: 390 }); await wait(1200);
-const d1 = await pg.evaluate(() => ({ portrait: document.getElementById('vpanelInner').classList.contains('is-portrait'), mh: document.getElementById('vpanel-title-area').style.maxHeight, strip: getComputedStyle(document.getElementById('vp-hh-strip')).display, fold: !!document.getElementById('vp-hh-fold') }));
-ck('⑥ 横向きでは何も隠さない', !d1.portrait && !d1.mh && d1.strip === 'none' && !d1.fold, d1);
-await pg.setViewportSize({ width: 390, height: 800 }); await wait(1000);
+// ⑥ 横向きは別の設定（v53.349）: 縦向きで「手動で畳む」を選んでいても、横向きは常時表示のまま
+await pg.setViewportSize({ width: 800, height: 390 }); await wait(1400);
+const d1 = await pg.evaluate(() => ({ portrait: document.getElementById('vpanelInner').classList.contains('is-portrait'), mh: document.getElementById('vpanel-title-area').style.maxHeight, strip: getComputedStyle(document.getElementById('vp-hh-strip')).display, fold: !!document.getElementById('vp-hh-fold'), mode: window.wkHeadHide.mode() }));
+ck('⑥ 横向きは別に覚える（縦の「手動で畳む」は持ち込まない）', !d1.portrait && !d1.mh && d1.strip === 'none' && !d1.fold && d1.mode === 'always', d1);
+const vw = () => pg.evaluate(() => Math.round(document.getElementById('vpanel-left-col').getBoundingClientRect().width));
+const w0 = await vw();
+await pg.click('#vp-more-btn'); await wait(300);
+const lbl = await pg.$eval('.vpd-hh-l', x => x.textContent);
+await pg.click('[data-hh="manual"]'); await wait(200);
+await pg.evaluate(() => document.getElementById('vp-more-btn').click()); await wait(400);
+await pg.click('#vp-hh-fold'); await wait(1600);   // 手動で畳むは「︿ 畳む」を押して畳む
+const d2 = await st(), w1 = await vw();
+const keys = await pg.evaluate(() => [localStorage.getItem('wk_vpHeadHide'), localStorage.getItem('wk_vpHeadHideL')]);
+await shot(pg, 'land-hidden');
+ck('⑥ 横向きの引き出しで選ぶと横向きの分だけ変わり、畳んで帯が出る', lbl === '上の操作の段（横向き）' && d2.hidden && d2.ta <= 1 && d2.strip === 'flex' && keys[0] === 'manual' && keys[1] === 'manual', { lbl, d2, keys });
+const bot = await pg.evaluate(() => Math.round(document.getElementById('vp-hh-strip').getBoundingClientRect().bottom));
+ck('⑥ 背の低い横向き: 畳んだぶん動画が大きくなり、帯は画面の中・右の欄は220px以上', w1 > w0 && bot <= 391 && 800 - w1 >= 220, { w0, w1, bot });
+await pg.click('#vp-hh-strip'); await wait(700);
+ck('⑥ 帯を押すと出て、動画は元の幅に戻る', !(await st()).hidden && Math.abs(await vw() - w0) <= 2, [await vw(), w0]);
+await pg.evaluate(() => window.wkHeadHide.set('always')); await wait(600);
+// ⑥b タブレットの横向き: スクロールで畳むと、左下の欄が広がる（左下の欄のスクロールでも効く）
+await pg.setViewportSize({ width: 1000, height: 625 }); await wait(1200);
+await pg.evaluate(ID => { window.videos[0].bookmarks = Array.from({ length: 40 }, (_, i) => ({ time: i * 60, label: '章' + i })); window._vpRefreshBmList(ID); window.__snapV = JSON.stringify(window.videos); window.wkHeadHide.set('scroll'); }, ID); await wait(600);
+const lh = () => pg.evaluate(() => document.getElementById('vp-tab-left').clientHeight);
+const h0 = await lh();
+for (const y of [30, 200, 400]) { await pg.evaluate(y => { document.getElementById('vp-tab-left').scrollTop = y; }, y); await wait(200); }
+await wait(800);
+const e0 = await st(), h1 = await lh();
+ck('⑥b タブレット横: 左下の欄を下へスクロールすると畳み、欄が広がる', e0.hidden && e0.strip === 'flex' && h1 > h0 + 40, { h0, h1, e0 });
+await pg.evaluate(() => window.wkHeadHide.set('always')); await wait(600);
+await pg.setViewportSize({ width: 390, height: 800 }); await wait(1400);
+ck('⑥ 縦向きに戻ると縦の選び方（手動で畳む）のまま', await pg.evaluate(() => window.wkHeadHide.mode() === 'manual' && window.wkHeadHide.hidden()));
 
 // ⑦ 常時表示に戻すと出る・覚えた値を消す
 await setMode('always');

@@ -49,6 +49,7 @@ const FB_STUB = `(function(){ if (window.firebase) return;
   window.firebase={ initializeApp:()=>({}), apps:[], auth, firestore, storage:()=>({ ref:()=>({ put:()=>p(), getDownloadURL:()=>p('') }) }) };
  })();`;
 await ctx.route(/gstatic\.com\/firebasejs/i, r => r.fulfill({ status:200, contentType:'text/javascript', body: FB_STUB }));
+await ctx.addInitScript(() => { localStorage.setItem('wk_vpTabs', JSON.stringify({ l: 'next', r: 'memo', p: 'next' })); });   // 次の動画のタブを開いて確かめる（v53.349 からタブ）
 await ctx.addInitScript(() => { localStorage.setItem('wk_ob_done','1'); localStorage.setItem('wk_hint_ts', String(Date.now())); });
 const pg = await ctx.newPage();
 const errs = [];

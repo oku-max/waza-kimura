@@ -1321,6 +1321,7 @@ let _bmFolSelf = null;   // 自分で動かした欄と位置（その scroll �
 // スクロールバーをつかんで動かすと wheel が来ないので、自分で動かしたのでない scroll も手の操作として数える（v53.090）
 document.addEventListener('scroll', e => {
   const t = e.target; if (!t?.querySelector?.('[id^="vp-bm-list-"]')) return;
+  if (Date.now() - (window.wkVpTabs?.movedAt?.() || 0) < 500) return;   // タブで欄を移したときに起きる scroll は手の操作ではない（v53.349）
   if (_bmFolSelf && _bmFolSelf.box === t && Math.abs(t.scrollTop - _bmFolSelf.top) < 2) return;
   _bmFolUser = Date.now();
 }, { passive: true, capture: true });
@@ -1782,6 +1783,18 @@ function _bmToolsDraw() {
   if (bms.length || _divSorted(id).length) h += `<div class="mfp-q">仕切りの編集</div><div class="mfp-list"><button class="vp-bm-pop-edit" data-k="edit">✎ 仕切りを編集<small>ブックマークをまとめる見出し（仕切り）を足す・名前を変える・並べ替える・消す</small></button></div>`;
   el.innerHTML = h;
 }
+// ボタンの下に出す小さなメニューの置き場所（⚙・▾ 表示・▾ 閲覧 で共通）。下に入りきらなければボタンの上へ（v53.349:
+// ブックマークやメモが左下に出るようになり、下へ入らないメニューがボタンにかぶさっていた）。上下とも足りなければ広い方で中をスクロール
+window.wkPopPlace = function (el, btn) {
+  const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
+  const vw = window.innerWidth / k, vh = window.innerHeight / k;
+  const below = vh - r.bottom / k - 12, above = r.top / k - 12;
+  const up = h > below && above > below;
+  const room = Math.max(40, up ? above : below);
+  el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
+  el.style.top = (up ? Math.max(8, r.top / k - 4 - Math.min(h, room)) : r.bottom / k + 4) + 'px';
+  el.style.maxHeight = room + 'px'; el.style.overflowY = 'auto';
+};
 window.vpBmToolsToggle = function(id, btn) {
   if (_bmPop && _bmPop.id === id) { _bmToolsClose(); return; }
   _bmToolsClose();
@@ -1791,12 +1804,7 @@ window.vpBmToolsToggle = function(id, btn) {
   _bmPop = { id, el, btn };
   _bmToolsDraw();
   document.body.appendChild(el);
-  const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 表示の大きさで割り戻す（v53.034）
-  const vw = window.innerWidth / k, vh = window.innerHeight / k;
-  el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
-  let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
-  el.style.top = top + 'px';
-  el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+  window.wkPopPlace(el, btn);
   el.addEventListener('click', e => {
     const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
     e.stopPropagation();
@@ -2951,15 +2959,19 @@ function _vpAutoLandscapeRatio() {
   if (document.getElementById('vpanelInner')?.matches('.vp-memo-focus,.vp-note-focus')) return;   // メモ・解説を大きくしている間は触らない
   const k = Number(window.wkZoomK?.()) || 1;
   const vhL = vh / k;   // 拡大前の高さ（offsetHeight と同じ物差し）
+  // 上の操作の段を畳んでいる間（js/vp-head-hide.js）は、題名・スキップは高さ 0、代わりに細い帯のぶんを引く（v53.349）
+  const strip = document.getElementById('vp-hh-strip');
+  const hid = !!window.wkHeadHide?.hidden();
   let w = 0;
   for (let i = 0; i < 3; i++) {
     const titleH = titleArea ? titleArea.offsetHeight : 52;
-    const skipH  = skipArea  ? skipArea.offsetHeight  : 0;
+    const skipH  = (skipArea ? skipArea.offsetHeight : 0) + (strip ? strip.offsetHeight : 0);
     w = Math.max(160, (vhL - titleH - skipH) * (16 / 9));
+    if (hid) w = Math.min(w, Math.max(160, window.innerWidth / k - 225));   // 右の欄が読めなくなるほどは広げない
     leftCol.style.width = w + 'px';
     if (!titleArea || titleArea.offsetHeight === titleH) break;
   }
-  const row = document.getElementById('vpanel-ctrl-row2') || titleArea;
+  const row = hid ? strip : (document.getElementById('vpanel-ctrl-row2') || titleArea);
   const top = vv ? vv.offsetTop : 0;
   const over = row ? (row.getBoundingClientRect().bottom - (top + vh)) / k : 0;
   if (over > 1) leftCol.style.width = Math.max(160, w - over * (16 / 9)) + 'px';
@@ -2974,6 +2986,9 @@ function _vpUpdateOrientation() {
     setTimeout(_vpAutoLandscapeRatio, 50);
   }
 }
+
+// 上の操作の段を畳んだ・出したら、動画の幅を測り直す（背の低い横向きだけ効く・v53.349）
+window.addEventListener('wk-vp-head', () => setTimeout(_vpAutoLandscapeRatio, 300));
 
 window.addEventListener('resize', () => {
   if (_gdSubTracks.length) { _gdSubLastHtml = null; _gdSubRenderCues(); }
@@ -9018,11 +9033,7 @@ window.vpMemoModeMenu = function (id, btn) {
   const draw = () => { const cm = _memoModeOf(id); el.innerHTML = '<div class="mfp-q">モード</div><div class="mfp-list">' + _MEMO_MODES.map(([m, t, d]) => `<button type="button" data-m="${m}" class="${cm === m ? 'on' : ''}">${t}<small>${d}</small></button>`).join('') + '</div>'; };
   draw(); document.body.appendChild(el);
   _memoModePop = { el };
-  const k = window.wkZoomK?.() || 1, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;   // 「▾ 表示」と同じ置き方（表示の大きさで割り戻す）
-  const vw = window.innerWidth / k, vh = window.innerHeight / k;
-  el.style.left = Math.max(8, Math.min(r.right / k - w, vw - w - 8)) + 'px';
-  let top = r.bottom / k + 4; if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
-  el.style.top = top + 'px'; el.style.maxHeight = (vh - top - 8) + 'px'; el.style.overflowY = 'auto';
+  window.wkPopPlace(el, btn);
   el.addEventListener('pointerdown', e => e.preventDefault());   // 押してもメモのカーソル・選んだ文字を外さない
   el.addEventListener('click', e => {
     const b = e.target.closest('button[data-m]'); if (!b) return;

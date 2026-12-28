@@ -251,7 +251,7 @@
           const r0 = K.rate();
           html += `<div class="vpd-speed">${rates.map(r => `<button type="button" class="vp-rate-chip${Math.abs(r - r0) < 0.001 ? ' on' : ''}" data-rate="${r}">${esc(K.rateLabel(r))}</button>`).join('')}</div>`;
         }
-        html += window.wkHeadHideRowHTML?.() || '';   // 上の操作の段の隠し方（縦向きだけ・v53.334・js/vp-head-hide.js）
+        html += window.wkHeadHideRowHTML?.() || '';   // 上の操作の段の隠し方（v53.334・js/vp-head-hide.js）
       }
       if (g === 'ai') {
         // 押せない理由・注意（字幕がすでにある・先に字幕生成が必要 等）は今までの AI のメニューと同じ文で出す
