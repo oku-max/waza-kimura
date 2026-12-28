@@ -1250,6 +1250,7 @@
     'テーマ':'Theme',
     'ドット':'Dots',
     'ドラッグで幅を調整':'Drag to resize',
+    'ドラッグで高さを調整':'Drag to change height',
     'ノートを同期':'Sync notes',
     'ハーフ':'Half',
     'バグ・不具合':'Bug report',
