@@ -249,7 +249,7 @@
     const items = (c.items || []).map((it, i) => {
       const del = `<button class="db-x db-ix" data-act="idel" data-i="${i}" title="この項目を消す" aria-label="この項目を消す">✕</button>`;
       const txt = (ph, cls) => `<input class="db-in db-itx${cls ? ' ' + cls : ''}" data-act="itext" data-i="${i}" value="${esc(it.text || '')}" placeholder="${ph}" data-user-text>`;
-      if (it.type === 'text') return `<div class="db-it">${`<textarea class="db-in db-ta${it.big ? ' big' : ''}" data-act="itext" data-i="${i}" placeholder="自由に書く" rows="${it.big ? 2 : 3}" data-user-text>${esc(it.text || '')}</textarea>`}${del}</div>`;
+      if (it.type === 'text') return `<div class="db-it">${`<textarea class="db-in db-ta${it.big ? ' big' : ''}" data-act="itext" data-i="${i}" placeholder="自由に書く" rows="${it.big ? 2 : 3}"${Number(it.h) >= 30 ? ` style="height:${Math.min(2000, Math.round(Number(it.h)))}px"` : ''} data-user-text>${esc(it.text || '')}</textarea>`}${del}</div>`;
       if (it.type === 'check') return `<div class="db-it"><input type="checkbox" data-act="icheck" data-i="${i}"${it.done ? ' checked' : ''} aria-label="済み">${txt('項目', it.done ? 'done' : '')}${del}</div>`;
       if (it.type === 'counter') return `<div class="db-it">${txt('数えるもの')}<button class="db-cb" data-act="icnt" data-d="-1" data-i="${i}" aria-label="1つ減らす">−</button><b class="db-cn">${Number(it.n) || 0}</b><button class="db-cb" data-act="icnt" data-d="1" data-i="${i}" aria-label="1つ増やす">＋</button>${del}</div>`;
       if (it.type === 'star') return `<div class="db-it">${txt('項目')}<span class="db-stars">${[1, 2, 3, 4, 5].map(k => `<button data-act="istar" data-i="${i}" data-v="${k}" class="${k <= (Number(it.n) || 0) ? 'on' : ''}" aria-label="星${k}">★</button>`).join('')}</span>${del}</div>`;
@@ -373,7 +373,27 @@
     }).join('') || `<div class="db-empty" style="grid-column:1/-1">パーツがありません。「✎ 並べ替え」→「＋ パーツ」で足します。</div>`;
     if (keep) { const el = g.querySelector(`.db-w[data-k="${CSS.escape(keep.k || '')}"] [data-act="${keep.act}"]${keep.i != null ? `[data-i="${keep.i}"]` : ''}`); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
     g.querySelectorAll('.db-cal').forEach(c => { c.scrollLeft = c.scrollWidth; });   // カレンダーは狭い画面で入りきらないので、今日（右の端）を見せる
+    taWatch(g);
     setTimeout(autoCheck, 0);
+  }
+  // 自由なパーツの文の欄の高さ（v53.351・オーナー「最後に調節した高さを、どこの端末でも記憶」）。
+  // 右下のつまみで高さを変えたら、その項目の h（px）に入れてパーツと一緒に送る（ほかの端末にも届く）。描いた直後の高さは書かない
+  let taRO = null; const taT = {};
+  function taWatch(g) {
+    if (!window.ResizeObserver) return;
+    taRO?.disconnect();
+    taRO = new ResizeObserver(es => es.forEach(e => {
+      const el = e.target, h = el.offsetHeight; if (!h) return;
+      if (!el.dataset.h0) { el.dataset.h0 = h; return; }
+      if (Math.abs(h - Number(el.dataset.h0)) < 3) return;
+      const k = el.closest('.db-w')?.dataset.k || '', i = +el.dataset.i, key = k + '|' + i;
+      clearTimeout(taT[key]);
+      taT[key] = setTimeout(() => { const c = k.startsWith('free:') && card(k.slice(5)), it = c && c.items && c.items[i];
+        if (!it || it.type !== 'text' || !el.isConnected) return;
+        const nh = Math.round(el.offsetHeight); if (!nh || Math.abs((Number(it.h) || 0) - nh) < 3) return;
+        it.h = nh; el.dataset.h0 = nh; putCard(c); }, 500);
+    }));
+    g.querySelectorAll('textarea.db-ta').forEach(el => taRO.observe(el));
   }
   function drawDrawer() {
     const on = new Set(layout().map(x => x[0]));

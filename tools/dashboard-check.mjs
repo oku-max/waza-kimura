@@ -220,6 +220,21 @@ ck('⑦ 指で画面の上の端まで持っていくと画面が動き、画面
 await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 if (process.env.SHOT) { await pg.screenshot({ path: process.env.SHOT + '/dash-sp.png', fullPage: true }); await pg.setViewportSize({ width: 1400, height: 1000 }); await wait(200); await pg.evaluate(() => scrollTo(0, 0)); await wait(100); await pg.screenshot({ path: process.env.SHOT + '/dash-pc.png' }); }
 
+console.log('── ⑨ 文の欄の高さを覚える（v53.351）──');
+await pg.evaluate(() => { window.__push.length = 0; window.wkDash.applyRemote({ cards: { t9: { id: 't9', title: '目標', items: [{ type: 'text', text: 'a' }], at: Date.now() + 9e9 } } }, 'u1', false); window.renderDashboard(); });
+await wait(300);
+const h0 = await pg.evaluate(() => { const t = document.querySelector('.db-w[data-k="free:t9"] textarea'); t.scrollIntoView(); return t.offsetHeight; });
+await wait(800);
+ck('⑨ 描いただけでは高さを書かない・送らない', await pg.evaluate(() => !window.wkDash.raw().cards.t9.items[0].h && !window.__push.some(x => x[0] === 'cards.t9')));
+const bx = await pg.evaluate(() => { const r = document.querySelector('.db-w[data-k="free:t9"] textarea').getBoundingClientRect(); return { x: r.right - 3, y: r.bottom - 3 }; });
+await pg.mouse.move(bx.x, bx.y); await pg.mouse.down(); await pg.mouse.move(bx.x, bx.y + 120, { steps: 6 }); await pg.mouse.up();
+await wait(1600);
+const r9 = await pg.evaluate(() => ({ h: window.wkDash.raw().cards.t9.items[0].h, push: window.__push.some(x => x[0] === 'cards.t9' && x[1].items[0].h > 0) }));
+ck('⑨ つまみで高さを変えると、その項目の h に入って送られる', r9.h >= h0 + 100 && r9.push, { h0, r9 });
+await pg.evaluate(() => window.renderDashboard()); await wait(200);
+const h2 = await pg.evaluate(() => document.querySelector('.db-w[data-k="free:t9"] textarea').offsetHeight);
+ck('⑨ 描き直しても（ほかの端末で開いても）その高さで出る', Math.abs(h2 - r9.h) <= 2, { h2, r9 });
+
 ck('JSエラーなし', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `✗ ${fail}件` : '✓ Dashboard: 問題なし');
