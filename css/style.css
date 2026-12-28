@@ -2481,6 +2481,7 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 #vpanelInner.vpt-on #vp-tabbar-r,#vpanelInner.vpt-both #vp-tabbar-l{display:flex;flex-shrink:0;gap:2px;padding:0 4px;background:var(--surface);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:6}
 .vp-tabbar button{flex:1 1 auto;min-width:0;height:38px;padding:0 3px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--text3);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .vp-tabbar button.on{color:var(--text);border-bottom-color:var(--accent)}
+.vp-tabbar button:disabled{opacity:.35;cursor:default}
 @media (orientation:landscape) and (max-height:500px){.vp-tabbar button{height:32px;font-size:11px;padding:0 1px}}
 #vpanelInner.vpt-both #vp-tab-left{display:block;flex:1;min-height:60px;overflow-y:auto;padding:10px 12px;background:var(--surface);-webkit-overflow-scrolling:touch}
 #vp-tab-left .vp-memo-stickyhead{top:-10px}

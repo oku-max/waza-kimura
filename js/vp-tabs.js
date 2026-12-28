@@ -1,5 +1,6 @@
 // ═══ 動画パネルのタブ（v53.349・オーナー決定 2026-12-28「左右ともタブでいこう」「縦長のときもタブ入れてね」） ═══
-// 横向き（背の高い画面）: 左下と右の2か所にタブ。同じものは両方に出さない（反対側にあるものを選ぶと入れ替わる）。
+// 横向き（背の高い画面）: 左下と右の2か所にタブ。同じものは両方に出さない（反対側に出ているタブは薄くして押せない。
+// 左右を入れ替える動きは v53.350 で無くした＝オーナー「左右入れ代わりは不要」）。
 // 縦向き・背の低い横向き（スマホの横向き）: 下（右）の1か所にタブ。
 // 部品は作り直さず、今ある要素を移して見せるだけ（同じ id の部品を2つ作ると、押した操作が片方にしか効かない）。
 // 見た目だけ。動画のデータには何も書かず、保存も呼ばない。選んだタブはこの端末だけ（localStorage wk_vpTabs）。
@@ -63,9 +64,10 @@
     moved.push([node, ph]);
   }
 
-  function bar(el, side, cur) {
+  // other＝反対側に出ているもの（押せない）
+  function bar(el, side, cur, other) {
     if (!el) return;
-    el.innerHTML = KEYS.map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}">${LABEL[k]}</button>`).join('');
+    el.innerHTML = KEYS.map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}"${k === other ? ' disabled' : ''}>${LABEL[k]}</button>`).join('');
     el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if (b) pick(side, b.dataset.k); };
   }
 
@@ -91,16 +93,16 @@
     if (l) { nodesOf(l).forEach(n => moveTo(n, left)); shown.push([left, l]); }
     if (r === 'next') nodesOf('next').forEach(n => moveTo(n, right));
     shown.push([right, r]);
-    bar($('vp-tabbar-l'), 'l', l);
-    bar($('vp-tabbar-r'), 'r', r);
+    bar($('vp-tabbar-l'), 'l', l, r);
+    bar($('vp-tabbar-r'), 'r', r, l);
     shown.forEach(([box, k]) => { box.scrollTop = pos[box.id + ':' + k] || 0; });
     window.wkMemoSumRepaint?.();   // メモの仕切りの帯は幅が変わると位置が動く
   }
 
   function pick(side, k) {
     if (mode() === 'both') {
-      if (side === 'l') { if (k === st.r) st.r = st.l; st.l = k; }
-      else { if (k === st.l) st.l = st.r; st.r = k; }
+      if (k === (side === 'l' ? st.r : st.l)) return;   // 反対側に出ているもの
+      st[side] = k;
     } else st.p = k;
     save(); sync(true);
   }

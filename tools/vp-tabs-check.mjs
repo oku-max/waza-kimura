@@ -1,7 +1,7 @@
 // ═══ 動画パネルのタブ（v53.349・オーナー決定「左右ともタブ」「縦長のときもタブ」「アコーディオンは不要」） ═══
 // 使い方: node tools/vp-tabs-check.mjs   （SHOT=ディレクトリ で画面を撮る）
 // 本物の index.html で:
-//   ① 横向き（タブレット）: 左下と右にタブ。最初は左＝ブックマーク・右＝メモ。同じものは両方に出ない（反対側を選ぶと入れ替わる）
+//   ① 横向き（タブレット）: 左下と右にタブ。最初は左＝ブックマーク・右＝メモ。同じものは両方に出ない（反対側に出ているタブは押せない・入れ替わらない）
 //   ② 部品は作り直さず移すだけ（同じ要素・id は1つずつ）。動画のプレーヤーは動かさない。動画のデータを書き換えず保存も呼ばない
 //   ③ メモを打っている途中にタブを替えても、書いた文字は今までどおり v.memo に入る。打っている間に画面の高さが変わっても移さない
 //   ④ 別の動画を開く・閉じるで前の欄が残らない・選んだタブは覚えている
@@ -67,7 +67,7 @@ const S = () => pg.evaluate(() => {
   const where = sel => { const e = document.querySelector('#vpanelInner ' + sel); if (!e) return 'none';
     if (!e.getClientRects().length) return 'hidden';
     return e.closest('#vp-tab-left') ? 'left' : e.closest('#vpanel-right-col') ? 'right' : e.closest('#vpanel-left-col') ? 'under' : '?'; };
-  const tabs = s => [...document.querySelectorAll(s + ' button')].filter(b => b.getClientRects().length).map(b => (b.classList.contains('on') ? '*' : '') + b.dataset.k).join(' ');
+  const tabs = s => [...document.querySelectorAll(s + ' button')].filter(b => b.getClientRects().length).map(b => (b.classList.contains('on') ? '*' : '') + (b.disabled ? '-' : '') + b.dataset.k).join(' ');
   return { bm: where('#vp-bm-section-' + id), memo: where('#vp-memo-row-' + id), info: where('#vp-info-' + id), next: where('#vpanel-blur-area'),
     L: tabs('#vp-tabbar-l'), R: tabs('#vp-tabbar-r'),
     folds: [...document.querySelectorAll('#vpanel .vp-fold')].filter(b => b.getClientRects().length).length,
@@ -78,20 +78,20 @@ const data = () => pg.evaluate(() => JSON.stringify(window.videos.map(v => [v.me
 
 console.log('① 横向き（1000×625）');
 let s = await S(); await shot('t-land');
-ck('左下と右に4つのタブ・最初は左=ブックマーク 右=メモ', s.L === 'next *bm memo info' && s.R === 'next bm *memo info', s);
+ck('左下と右に4つのタブ・最初は左=ブックマーク 右=メモ', s.L === 'next *bm -memo info' && s.R === 'next -bm *memo info', s);
 ck('ブックマークは左・メモは右・ほかは出ない', s.bm === 'left' && s.memo === 'right' && s.info === 'hidden' && s.next === 'hidden', s);
 ck('⑥ 前に畳んだ記録があっても開いていて、＋／− は無い', s.folds === 0 && await pg.evaluate(A => !!document.querySelector('#vp-bm-list-' + A).getClientRects().length && !!document.getElementById('vp-memo-' + A).getClientRects().length, A), s);
 const d0 = await data();
 await pg.evaluate(A => { window.__n = { m: document.getElementById('vp-memo-' + A), f: document.getElementById('vpanel-video-wrap').firstElementChild }; window.__saves = 0; }, A);
-await tap('r', 'bm'); s = await S();
-ck('右でブックマークを選ぶと左右が入れ替わる', s.bm === 'right' && s.memo === 'left' && s.L === 'next bm *memo info' && s.R === 'next *bm memo info', s);
-await tap('l', 'next'); s = await S(); await shot('t-next');
-ck('左=次の動画（一覧に次の動画が出る）', s.next === 'left' && s.bm === 'right' && await pg.locator('#vp-tab-left #vpanel-blur-area').innerText().then(t => t.includes('教則B')), s);
+await pg.evaluate(() => document.querySelector('#vp-tabbar-r button[data-k="bm"]').click()); await pg.waitForTimeout(150); s = await S();
+ck('左に出ているブックマークは右で押せない（左右は入れ替わらない）', s.bm === 'left' && s.memo === 'right', s);
+await tap('l', 'next'); await tap('r', 'bm'); s = await S(); await shot('t-next');
+ck('左=次の動画（一覧に次の動画が出る）・空いたブックマークは右で選べる', s.next === 'left' && s.bm === 'right' && s.R === '-next *bm memo info' && await pg.locator('#vp-tab-left #vpanel-blur-area').innerText().then(t => t.includes('教則B')), s);
 await tap('r', 'info'); await tap('l', 'memo'); s = await S(); await shot('t-info');
 ck('右=タグ・情報 左=メモ', s.info === 'right' && s.memo === 'left' && s.bm === 'hidden', s);
 await tap('r', 'next'); s = await S();
 ck('次の動画は右にも出せる', s.next === 'right' && s.memo === 'left', s);
-await tap('r', 'memo'); await tap('l', 'bm'); s = await S();
+await tap('l', 'bm'); await tap('r', 'memo'); s = await S();
 ck('同じ id の部品は1つずつ', s.dup.every(n => n === 1), s.dup);
 ck('② メモの欄もプレーヤーも同じ要素のまま・データを変えない・保存を呼ばない', await pg.evaluate(A => window.__n.m === document.getElementById('vp-memo-' + A) && window.__n.f === document.getElementById('vpanel-video-wrap').firstElementChild, A) && await data() === d0 && await pg.evaluate(() => window.__saves) === 0);
 // スクロール位置はタブごとに覚える
@@ -108,9 +108,8 @@ await pg.keyboard.type('追記');
 await pg.setViewportSize({ width: 1000, height: 420 }); await pg.waitForTimeout(300);   // キーボードが出て高さが縮んだのと同じ
 ck('打っている間に高さが変わっても欄を移さない（打ち続けられる）', await pg.evaluate(A => document.activeElement === document.getElementById('vp-memo-' + A), A));
 await pg.setViewportSize({ width: 1000, height: 625 }); await pg.waitForTimeout(300);
-await tap('r', 'bm');
+await tap('r', 'info');
 ck('タブを替えても打った文字は v.memo に入る', await pg.evaluate(() => window.videos[0].memo.includes('追記') && window.videos[0].memo.includes('膝を内側')));
-await tap('r', 'info'); await tap('l', 'bm');
 
 console.log('⑧ メモに何か入れる操作');
 await pg.evaluate(A => window.vpMemoInsertTs(A), A); await pg.waitForTimeout(250); s = await S();
@@ -121,12 +120,12 @@ console.log('⑦ メモを大きく');
 await pg.click('#vp-memo-full-' + A); await pg.waitForTimeout(300); s = await S(); await shot('t-focus');
 ck('タブを外してメモだけ', s.L === '' && s.R === '' && s.memo === 'right' && s.bm === 'hidden', s);
 await pg.click('#vp-memo-full-' + A); await pg.waitForTimeout(300); s = await S();
-ck('閉じるとタブに戻る', s.R === 'next bm *memo info' && s.bm === 'left', s);
+ck('閉じるとタブに戻る', s.R === 'next -bm *memo info' && s.bm === 'left', s);
 
 console.log('④ 開き直し');
 await tap('r', 'info');
 await pg.evaluate(() => window.openVPanel('BBBBBBBBBBB')); await pg.waitForTimeout(700); s = await S();
-ck('別の動画でも同じタブ・前の動画の欄は残らない', s.L === 'next *bm memo info' && s.R === 'next bm memo *info' && await pg.evaluate(() => !document.querySelector('[id$="-AAAAAAAAAAA"]:is([id^="vp-bm-section-"],[id^="vp-memo-row-"],[id^="vp-info-"])')), s);
+ck('別の動画でも同じタブ・前の動画の欄は残らない', s.L === 'next *bm memo -info' && s.R === 'next -bm memo *info' && await pg.evaluate(() => !document.querySelector('[id$="-AAAAAAAAAAA"]:is([id^="vp-bm-section-"],[id^="vp-memo-row-"],[id^="vp-info-"])')), s);
 await pg.evaluate(() => window.closeVPanel()); await pg.waitForTimeout(400);
 await pg.evaluate(() => window.openVPanel('AAAAAAAAAAA')); await pg.waitForTimeout(700); s = await S();
 ck('閉じて開き直しても覚えている', s.bm === 'left' && s.info === 'right' && s.dup.every(n => n === 1), s);
