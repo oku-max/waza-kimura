@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>見本：スマホ横向きの「操作」タブ</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0b0b0c;color:#eceae6;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+  button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #note{display:none;padding:12px 14px;font-size:13px;line-height:1.6;color:#b9b6b0}
+  #frame{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:flex;background:#1f1f21;transform-origin:0 0}
+  body.framed #frame{width:866px;height:378px;position:absolute;outline:1px solid #555}
+  body.framed #note{display:block}
+  #video{position:relative;flex:0 0 auto;height:100%;background:#000;display:flex;align-items:center;justify-content:center}
+  #screen{width:100%;aspect-ratio:16/9;max-height:100%;background:linear-gradient(#e9e9ea 0 66%,#4d6fd0 66%);position:relative}
+  #screen b{position:absolute;left:28%;right:28%;top:14%;padding:8px 0;text-align:center;background:#4a55b8;color:#fff;font-size:18px;letter-spacing:2px}
+  #screen i{position:absolute;bottom:12%;width:12%;height:42%;border-radius:40% 40% 10% 10%}
+  #screen i.a{left:33%;background:#f4f2ee;border:1px solid #bbb}
+  #screen i.b{left:56%;background:#2f49b8}
+  #screen span{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,.75);color:#fff;font-size:13px;padding:3px 8px;border-radius:3px}
+  #side{flex:1;min-width:0;display:flex;flex-direction:column;border-left:5px solid #3a3a3d;background:#232325}
+  #tabs{display:flex;flex-shrink:0;border-bottom:2px solid #3a3a3d}
+  #tabs button{flex:1 1 auto;height:32px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:#8f8c86;font-size:10.5px;font-weight:700;white-space:nowrap;padding:0 1px}
+  #tabs button.on{color:#eceae6;border-bottom-color:#d9b36c}
+  .pane{display:none;flex:1;min-height:0;overflow-y:auto;padding:6px}
+  .pane.on{display:flex;flex-direction:column;gap:5px}
+  .k{border:1.5px solid #47474b;background:#2e2e31;border-radius:8px}
+  .k:active{background:#444}
+  #player .row{display:flex;gap:5px;flex-shrink:0}
+  #player .head{align-items:center}
+  #title{flex:1;min-width:0}
+  #title div{font-size:11px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #title small{display:block;font-size:10px;color:#8f8c86;margin-top:1px}
+  .tool{flex:1;height:32px;font-size:13px}
+  #skips{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(34px,1fr);gap:5px}
+  #skips .k{font-size:14px;font-weight:800}
+  #skips .back{border-color:#3f74b5;color:#7fb0ea}
+  #skips .fwd{border-color:#b7802f;color:#e5ad5c}
+  .item{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #3a3a3d;font-size:12px;flex-shrink:0}
+  .item em{font-style:normal;border:1px solid #8f8c86;border-radius:5px;padding:2px 6px;font-size:11px}
+  .item .th{width:48px;height:27px;border-radius:3px;background:#444;flex-shrink:0}
+  .memo{background:#2e2e31;border-radius:8px;padding:8px;font-size:12px;line-height:1.7}
+  .chip{display:inline-block;border:1px solid #47474b;border-radius:12px;padding:3px 9px;font-size:11px;margin:0 4px 4px 0}
+</style>
+</head>
+<body>
+<div id="note">スマホを横向きにすると実物の大きさで見られます。下は横向きの画面を縮めたものです。</div>
+<div id="frame">
+  <div id="video"><div id="screen"><b>ACADEMY</b><i class="a"></i><i class="b"></i><span>字幕がここに出ます（<u id="now">3:56</u>）</span></div></div>
+  <div id="side">
+    <div id="tabs">
+      <button data-p="player" class="on">操作</button>
+      <button data-p="next">次の動画</button>
+      <button data-p="bm">ブックマーク</button>
+      <button data-p="memo">メモ</button>
+      <button data-p="info">タグ・情報</button>
+    </div>
+    <div class="pane on" id="player">
+      <div class="row head">
+        <button class="k" style="height:32px;padding:0 8px;font-size:11px;font-weight:700">←Back</button>
+        <div id="title"><div>教則サンプル 01 ハーフガードからのスイープ</div><small><span id="time">3:56</span>　講師サンプル</small></div>
+      </div>
+      <div class="row">
+        <button class="k tool" title="字幕・再生・残す・AI">⚙</button>
+        <button class="k tool" title="リスト">☰</button>
+        <button class="k tool" title="Journal">📓</button>
+        <button class="k tool" title="使い方">?</button>
+      </div>
+      <div id="skips">
+        <button class="k">⏮</button><button class="k">⏭</button>
+        <button class="k back" data-s="-3">◀ 3s</button><button class="k fwd" data-s="3">3s ▶</button>
+        <button class="k back" data-s="-10">◀ 10s</button><button class="k fwd" data-s="10">10s ▶</button>
+        <button class="k back" data-s="-30">◀ 30s</button><button class="k fwd" data-s="30">30s ▶</button>
+        <button class="k back" data-s="-60">◀ 1m</button><button class="k fwd" data-s="60">1m ▶</button>
+      </div>
+    </div>
+    <div class="pane" id="next">
+      <div class="item"><span class="th"></span>教則サンプル 02</div>
+      <div class="item"><span class="th"></span>教則サンプル 03</div>
+      <div class="item"><span class="th"></span>教則サンプル 04</div>
+    </div>
+    <div class="pane" id="bm">
+      <div class="item"><em>0:00</em>はじめに</div>
+      <div class="item"><em>1:40</em>グリップの作り方</div>
+      <div class="item"><em>3:20</em>膝を内側に入れる</div>
+      <div class="item"><em>5:10</em>下の脚のフック</div>
+    </div>
+    <div class="pane" id="memo"><div class="memo">膝を内側に入れてから、下の脚でフックを作る。<br>相手が立ったら足首を持ち替える。</div></div>
+    <div class="pane" id="info"><div><span class="chip">ボトム</span><span class="chip">ハーフガード</span><span class="chip">スイープ</span></div></div>
+  </div>
+</div>
+<script>
+  const frame = document.getElementById('frame'), video = document.getElementById('video'), note = document.getElementById('note');
+  // スマホの横向きならそのまま全画面。それ以外（縦向き・PC）は横向きの画面を縮めて見せる
+  function fit() {
+    const phone = innerWidth > innerHeight && innerHeight <= 520;
+    document.body.classList.toggle('framed', !phone);
+    if (phone) { frame.style.transform = ''; frame.style.top = '0'; frame.style.left = '0'; }
+    else {
+      const k = Math.min(1.3, (innerWidth - 20) / 866);
+      frame.style.transform = `scale(${k})`;
+      frame.style.left = Math.max(10, (innerWidth - 866 * k) / 2) + 'px';
+      frame.style.top = note.offsetHeight + 8 + 'px';
+    }
+    const h = frame.clientHeight, w = frame.clientWidth;
+    video.style.width = Math.min(Math.round(h * 16 / 9), w - 236) + 'px';   // 高さいっぱい。右は 236 以上残す
+  }
+  addEventListener('resize', fit); fit();
+  document.getElementById('tabs').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+  };
+  let t = 236;
+  document.getElementById('skips').onclick = e => {
+    const s = +e.target.closest('button')?.dataset.s; if (!s) return;
+    t = Math.max(0, t + s);
+    const x = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    document.getElementById('time').textContent = x; document.getElementById('now').textContent = x;
+  };
+</script>
+</body>
+</html>
