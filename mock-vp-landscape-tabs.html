@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1000">
+<title>見本：横向きの左下と右側を切り替える</title>
+<style>body{margin:0;background:#1c1c1e}button{touch-action:manipulation}#r{width:1000px;margin:0 auto}</style>
+</head>
+<body>
+<div id="r"></div>
+<script type="text/plain" id="tpl">
+
+<div style="width:1000px;height:669px;background:#1c1c1e;color:#e5e5e7;font-family:'Hiragino Sans','Noto Sans JP',sans-serif;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:625px;display:flex;min-height:0">
+<div style="width:496px;display:flex;flex-direction:column;min-height:0;background:#2c2c2e">
+<div style="height:279px;flex-shrink:0;background:#c9c7c2;color:#2c2c2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span style="font-size:13px">動画</span><span style="font-size:30px;font-weight:700">{{now}}</span><span style="font-size:12px;height:16px">{{jumped}}</span></div>
+<div style="height:40px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid #48484a">
+<span style="border:1px solid #48484a;border-radius:7px;padding:4px 9px;font-size:11px">←Back</span>
+<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:700;white-space:nowrap">サンプル動画 1</div><div style="font-size:10px;color:#9a9aa0">{{now}} / 1:00:24</div></div>
+<span style="border:1px solid #48484a;border-radius:7px;width:28px;height:26px;display:flex;align-items:center;justify-content:center">⚙</span>
+<span style="border:1px solid #48484a;border-radius:7px;width:28px;height:26px;display:flex;align-items:center;justify-content:center">☰</span>
+</div>
+<div style="height:42px;flex-shrink:0;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid #48484a"><span style="flex:0 0 40px;height:30px;border-radius:7px;border:1px solid #48484a;background:#38383a;color:#ababab;display:flex;align-items:center;justify-content:center;font-size:11px">⏮</span><button onClick="{{p60}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #7ab8e055;background:#1e2530;color:#7ab8e0;font:inherit;font-size:11px;font-weight:700;cursor:pointer">◀1m</button><button onClick="{{p30}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #7ab8e055;background:#1e2530;color:#7ab8e0;font:inherit;font-size:11px;font-weight:700;cursor:pointer">◀30s</button><button onClick="{{p10}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #7ab8e055;background:#1e2530;color:#7ab8e0;font:inherit;font-size:11px;font-weight:700;cursor:pointer">◀10s</button><button onClick="{{p3}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #7ab8e055;background:#1e2530;color:#7ab8e0;font:inherit;font-size:11px;font-weight:700;cursor:pointer">◀3s</button><button onClick="{{n3}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #e0a86055;background:#2e2418;color:#e0a860;font:inherit;font-size:11px;font-weight:700;cursor:pointer">3s▶</button><button onClick="{{n10}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #e0a86055;background:#2e2418;color:#e0a860;font:inherit;font-size:11px;font-weight:700;cursor:pointer">10s▶</button><button onClick="{{n30}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #e0a86055;background:#2e2418;color:#e0a860;font:inherit;font-size:11px;font-weight:700;cursor:pointer">30s▶</button><button onClick="{{n60}}" style="flex:1;height:30px;border-radius:7px;border:1px solid #e0a86055;background:#2e2418;color:#e0a860;font:inherit;font-size:11px;font-weight:700;cursor:pointer">1m▶</button><span style="flex:0 0 40px;height:30px;border-radius:7px;border:1px solid #48484a;background:#38383a;color:#ababab;display:flex;align-items:center;justify-content:center;font-size:11px">⏭</span></div>
+<div style="display:flex;gap:4px;padding:6px 8px 0;border-bottom:2px solid #48484a;flex-shrink:0">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</div>
+<div style="flex:1;min-height:0;overflow-y:auto">
+<sc-if value="{{leftNext}}" hint-placeholder-val="{{true}}">
+<sc-for list="{{next}}" as="v" hint-placeholder-count="4"><div style="display:flex;gap:9px;align-items:center;padding:7px 10px;border-bottom:1px solid #3a3a3c"><span style="width:64px;height:36px;border-radius:4px;background:#111;flex-shrink:0"></span><div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700">{{v.name}}</div><div style="font-size:10px;color:#9a9aa0;margin-top:2px">サンプル講師 ・ サンプル</div></div><span style="font-size:10px;color:#9a9aa0">{{v.dur}}</span></div></sc-for>
+</sc-if>
+<sc-if value="{{leftBm}}" hint-placeholder-val="{{false}}"><div style="display:flex;flex-direction:column">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="6">
+<sc-if value="{{m.isDiv}}" hint-placeholder-val="{{false}}"><div style="padding:8px 10px 4px;border-bottom:2px solid #9a9aa0;font-size:12px;font-weight:700">{{m.label}}</div></sc-if>
+<sc-if value="{{m.isBm}}" hint-placeholder-val="{{true}}"><div style="{{m.row}}"><button onClick="{{m.go}}" style="{{m.btn}}">{{m.time}}</button><span style="flex:1;min-width:0;font-size:11px;line-height:1.4">{{m.label}}</span><span style="color:#d9a400;font-size:11px">{{m.star}}</span><span style="color:#9a9aa0">⋯</span></div></sc-if>
+</sc-for>
+<div style="padding:8px 10px 3px;font-size:11px;font-weight:800;color:#6bc490">↻ ループ</div>
+<sc-for list="{{loops}}" as="l" hint-placeholder-count="2"><div style="display:flex;gap:8px;align-items:center;padding:4px 10px"><button onClick="{{l.go}}" style="height:30px;padding:0 9px;border-radius:6px;border:1px solid #48484a;background:none;color:#6bc490;font:inherit;font-size:11px;cursor:pointer">↻ {{l.time}}</button><span style="font-size:11px">{{l.label}}</span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{leftInfo}}" hint-placeholder-val="{{false}}"><div style="padding:8px 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:11px">
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">チャンネル</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプル講師</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">プレイリスト</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプルのプレイリスト</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="width:76px;color:#9a9aa0">タグ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">ボトム</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">スイープ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">デラヒーバ</span><span style="border:1px dashed #9a9aa0;border-radius:12px;padding:3px 10px;color:#9a9aa0">＋ タグ</span></div>
+</div></sc-if>
+<sc-if value="{{leftMemo}}" hint-placeholder-val="{{false}}"><div style="padding:4px 12px 12px;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.75">
+<div>講師はスイープを、相手のお尻が床についている状態のことだと説明する。足首を触って相手を横に傾け、バランスを崩し、体重を乗せて尻を床につけさせる。</div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手の尻を前に引き出すと、肩が前に出て肘が潰れる</div>
+<div style="height:120px;width:220px;border-radius:8px;background:#48484a;display:flex;align-items:center;justify-content:center;color:#ababab;font-size:11px">場面の写真</div>
+<div>床に手をついて尻を浮かせる相手には、肘に着目する。相手は手のひらで腕を突っ張って体を支えているので、尻が床から浮いている。このフレームがあるうちは倒れない。</div>
+<div><button onClick="{{goMemo}}" style="height:34px;padding:0 14px;border-radius:18px;border:1.5px solid #7ab8e0;background:none;color:#7ab8e0;font:inherit;font-size:12px;font-weight:700;cursor:pointer">▶ 5:42–7:04</button></div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手が何度も手を突く理由と、体重を尻に残させる方法</div>
+<div>手を突かれたら、もう一度肘を見る。尻が浮くたびに前へ引き出し、体重を尻に残させる。</div>
+</div><sc-if value="{{both}}" hint-placeholder-val="{{false}}"><div style="padding:8px 12px 14px;border-top:1px solid #48484a"><div style="font-size:11px;font-weight:800;color:#ababab;margin-bottom:6px">スナップショット</div><div style="display:flex;gap:8px"><span style="width:96px;height:54px;border-radius:6px;background:#48484a"></span><span style="width:96px;height:54px;border-radius:6px;background:#48484a"></span></div></div></sc-if></sc-if>
+</div>
+</div>
+<div style="width:4px;background:#e5c47a;flex-shrink:0"></div>
+<div style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#2c2c2e">
+<sc-if value="{{both}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;gap:4px;padding:6px 8px 0;border-bottom:2px solid #48484a;flex-shrink:0"><sc-for list="{{rtabs}}" as="t" hint-placeholder-count="4"><button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+</sc-if>
+<div style="flex:1;min-height:0;overflow-y:auto">
+<sc-if value="{{rightBm}}" hint-placeholder-val="{{true}}"><div style="position:sticky;top:0;z-index:2;background:#38383a;border-radius:9px;margin:6px 6px 0;padding:0 10px;min-height:36px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;color:#ababab"><span style="width:22px;height:22px;border-radius:50%;border:1.5px solid #48484a;background:#2c2c2e;display:flex;align-items:center;justify-content:center;color:#e5e5e7">−</span>ブックマーク</div><div style="display:flex;flex-direction:column">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="6">
+<sc-if value="{{m.isDiv}}" hint-placeholder-val="{{false}}"><div style="padding:8px 10px 4px;border-bottom:2px solid #9a9aa0;font-size:12px;font-weight:700">{{m.label}}</div></sc-if>
+<sc-if value="{{m.isBm}}" hint-placeholder-val="{{true}}"><div style="{{m.row}}"><button onClick="{{m.go}}" style="{{m.btn}}">{{m.time}}</button><span style="flex:1;min-width:0;font-size:11px;line-height:1.4">{{m.label}}</span><span style="color:#d9a400;font-size:11px">{{m.star}}</span><span style="color:#9a9aa0">⋯</span></div></sc-if>
+</sc-for>
+<div style="padding:8px 10px 3px;font-size:11px;font-weight:800;color:#6bc490">↻ ループ</div>
+<sc-for list="{{loops}}" as="l" hint-placeholder-count="2"><div style="display:flex;gap:8px;align-items:center;padding:4px 10px"><button onClick="{{l.go}}" style="height:30px;padding:0 9px;border-radius:6px;border:1px solid #48484a;background:none;color:#6bc490;font:inherit;font-size:11px;cursor:pointer">↻ {{l.time}}</button><span style="font-size:11px">{{l.label}}</span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{rightMemo}}" hint-placeholder-val="{{true}}"><div style="position:sticky;top:0;z-index:2;background:#38383a;border-radius:9px;margin:6px 6px 0;padding:0 10px;min-height:36px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;color:#ababab"><span style="width:22px;height:22px;border-radius:50%;border:1.5px solid #48484a;background:#2c2c2e;display:flex;align-items:center;justify-content:center;color:#e5e5e7">−</span>MEMO</div><div style="padding:4px 12px 12px;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.75">
+<div>講師はスイープを、相手のお尻が床についている状態のことだと説明する。足首を触って相手を横に傾け、バランスを崩し、体重を乗せて尻を床につけさせる。</div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手の尻を前に引き出すと、肩が前に出て肘が潰れる</div>
+<div style="height:120px;width:220px;border-radius:8px;background:#48484a;display:flex;align-items:center;justify-content:center;color:#ababab;font-size:11px">場面の写真</div>
+<div>床に手をついて尻を浮かせる相手には、肘に着目する。相手は手のひらで腕を突っ張って体を支えているので、尻が床から浮いている。このフレームがあるうちは倒れない。</div>
+<div><button onClick="{{goMemo}}" style="height:34px;padding:0 14px;border-radius:18px;border:1.5px solid #7ab8e0;background:none;color:#7ab8e0;font:inherit;font-size:12px;font-weight:700;cursor:pointer">▶ 5:42–7:04</button></div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手が何度も手を突く理由と、体重を尻に残させる方法</div>
+<div>手を突かれたら、もう一度肘を見る。尻が浮くたびに前へ引き出し、体重を尻に残させる。</div>
+</div></sc-if>
+<sc-if value="{{rightInfo}}" hint-placeholder-val="{{true}}"><div style="position:sticky;top:0;z-index:2;background:#38383a;border-radius:9px;margin:6px 6px 0;padding:0 10px;min-height:36px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;color:#ababab"><span style="width:22px;height:22px;border-radius:50%;border:1.5px solid #48484a;background:#2c2c2e;display:flex;align-items:center;justify-content:center;color:#e5e5e7">−</span>チャンネル・プレイリスト・タグ</div><div style="padding:8px 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:11px">
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">チャンネル</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプル講師</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">プレイリスト</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプルのプレイリスト</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="width:76px;color:#9a9aa0">タグ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">ボトム</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">スイープ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">デラヒーバ</span><span style="border:1px dashed #9a9aa0;border-radius:12px;padding:3px 10px;color:#9a9aa0">＋ タグ</span></div>
+</div></sc-if>
+<sc-if value="{{rNext}}" hint-placeholder-val="{{false}}"><sc-for list="{{next}}" as="v" hint-placeholder-count="4"><div style="display:flex;gap:9px;align-items:center;padding:7px 10px;border-bottom:1px solid #3a3a3c"><span style="width:64px;height:36px;border-radius:4px;background:#111;flex-shrink:0"></span><div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700">{{v.name}}</div><div style="font-size:10px;color:#9a9aa0;margin-top:2px">サンプル講師 ・ サンプル</div></div><span style="font-size:10px;color:#9a9aa0">{{v.dur}}</span></div></sc-for>
+</sc-if>
+<sc-if value="{{rBm}}" hint-placeholder-val="{{false}}"><div style="display:flex;flex-direction:column">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="6">
+<sc-if value="{{m.isDiv}}" hint-placeholder-val="{{false}}"><div style="padding:8px 10px 4px;border-bottom:2px solid #9a9aa0;font-size:12px;font-weight:700">{{m.label}}</div></sc-if>
+<sc-if value="{{m.isBm}}" hint-placeholder-val="{{true}}"><div style="{{m.row}}"><button onClick="{{m.go}}" style="{{m.btn}}">{{m.time}}</button><span style="flex:1;min-width:0;font-size:11px;line-height:1.4">{{m.label}}</span><span style="color:#d9a400;font-size:11px">{{m.star}}</span><span style="color:#9a9aa0">⋯</span></div></sc-if>
+</sc-for>
+<div style="padding:8px 10px 3px;font-size:11px;font-weight:800;color:#6bc490">↻ ループ</div>
+<sc-for list="{{loops}}" as="l" hint-placeholder-count="2"><div style="display:flex;gap:8px;align-items:center;padding:4px 10px"><button onClick="{{l.go}}" style="height:30px;padding:0 9px;border-radius:6px;border:1px solid #48484a;background:none;color:#6bc490;font:inherit;font-size:11px;cursor:pointer">↻ {{l.time}}</button><span style="font-size:11px">{{l.label}}</span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{rMemo}}" hint-placeholder-val="{{false}}"><div style="padding:4px 12px 12px;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.75">
+<div>講師はスイープを、相手のお尻が床についている状態のことだと説明する。足首を触って相手を横に傾け、バランスを崩し、体重を乗せて尻を床につけさせる。</div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手の尻を前に引き出すと、肩が前に出て肘が潰れる</div>
+<div style="height:120px;width:220px;border-radius:8px;background:#48484a;display:flex;align-items:center;justify-content:center;color:#ababab;font-size:11px">場面の写真</div>
+<div>床に手をついて尻を浮かせる相手には、肘に着目する。相手は手のひらで腕を突っ張って体を支えているので、尻が床から浮いている。このフレームがあるうちは倒れない。</div>
+<div><button onClick="{{goMemo}}" style="height:34px;padding:0 14px;border-radius:18px;border:1.5px solid #7ab8e0;background:none;color:#7ab8e0;font:inherit;font-size:12px;font-weight:700;cursor:pointer">▶ 5:42–7:04</button></div>
+<div style="font-weight:700;font-size:13.5px;border-top:1px solid #48484a;padding-top:9px">スイープの原理：相手が何度も手を突く理由と、体重を尻に残させる方法</div>
+<div>手を突かれたら、もう一度肘を見る。尻が浮くたびに前へ引き出し、体重を尻に残させる。</div>
+</div><div style="padding:8px 12px 14px;border-top:1px solid #48484a"><div style="font-size:11px;font-weight:800;color:#ababab;margin-bottom:6px">スナップショット</div><div style="display:flex;gap:8px"><span style="width:96px;height:54px;border-radius:6px;background:#48484a"></span><span style="width:96px;height:54px;border-radius:6px;background:#48484a"></span></div></div></sc-if>
+<sc-if value="{{rInfo}}" hint-placeholder-val="{{false}}"><div style="padding:8px 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:11px">
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">チャンネル</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプル講師</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span style="width:76px;color:#9a9aa0">プレイリスト</span><span style="border:1px solid #48484a;border-radius:12px;padding:3px 10px">サンプルのプレイリスト</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="width:76px;color:#9a9aa0">タグ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">ボトム</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">スイープ</span><span style="border:1px solid #e5c47a;border-radius:12px;padding:3px 10px">デラヒーバ</span><span style="border:1px dashed #9a9aa0;border-radius:12px;padding:3px 10px;color:#9a9aa0">＋ タグ</span></div>
+</div></sc-if>
+</div>
+</div>
+</div>
+<div style="height:44px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 10px;border-top:1px dashed #9a9aa0;font-size:11px;color:#ababab">
+<span>見本だけの切り替え（実物には出ません）：</span>
+<button onClick="{{use3}}" style="{{s3}}">タブ3つ</button>
+<button onClick="{{use4}}" style="{{s4}}">メモもタブに入れる</button>
+<button onClick="{{useBoth}}" style="{{sB}}">左右ともタブ</button>
+</div>
+</div>
+</script>
+<script>
+class DCLogic{constructor(){this.props={}}setState(s){Object.assign(this.state,s);draw()}}
+
+class Component extends DCLogic {
+  state = { tab: 'next', rtab: 'memo', mode: 'three', sec: 427 };
+  fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  renderVals() {
+    const st = this.state;
+    const seek = (s) => () => this.setState({ sec: s, jumped: this.fmt(s) + ' へ飛びました' });
+    const jump = (d) => () => this.setState({ sec: Math.max(0, Math.min(3624, st.sec + d)) });
+    const both = st.mode === 'both';
+    const tabList = [['next', '次の動画'], ['bm', 'ブックマーク'], ['info', 'タグ・情報']];
+    if (st.mode !== 'three') tabList.splice(2, 0, ['memo', 'メモ']);
+    const make = (mine, other) => tabList.map(([k, label]) => ({ label, pick: () => {
+        const up = { [mine]: k };
+        if (both && st[other] === k) up[other] = st[mine];
+        this.setState(up);
+      },
+      style: 'height:34px;padding:0 12px;border:0;border-bottom:3px solid ' + (st[mine] === k ? '#e5c47a' : 'transparent') + ';background:none;color:' + (st[mine] === k ? '#e5e5e7' : '#9a9aa0') + ';font:inherit;font-size:12px;font-weight:700;cursor:pointer' }));
+    const tabs = make('tab', 'rtab');
+    const rtabs = make('rtab', 'tab');
+    const data = [['d', 0, 'スイープの考え方'], ['b', 12, 'スイープとは何か', ''], ['b', 298, '相手が手を使って邪魔をする', ''], ['b', 342, '尻を前に引き出して肘を潰す', '★★'], ['b', 424, '手を突く理由と体重の残し方', '★'], ['d', 0, '実演'], ['b', 518, '足首を取る位置', ''], ['b', 640, '横に傾けてから起き上がる', ''], ['b', 775, '相手が立とうとしたとき', '']];
+    let cur = -1;
+    data.forEach((r, i) => { if (r[0] === 'b' && r[1] <= st.sec) cur = i; });
+    const marks = data.map((r, i) => r[0] === 'd' ? { isDiv: true, isBm: false, label: r[2] } : {
+      isDiv: false, isBm: true, label: r[2], star: r[3], time: this.fmt(r[1]), go: seek(r[1]),
+      row: 'display:flex;gap:8px;align-items:center;padding:4px 10px;border-bottom:1px solid #48484a;border-left:3px solid ' + (i === cur ? '#c8831a' : 'transparent') + ';background:' + (i === cur ? 'rgba(200,131,26,.16)' : 'transparent'),
+      btn: 'flex-shrink:0;width:52px;height:30px;border-radius:6px;border:1.5px solid ' + (i === cur ? '#c8831a' : '#e5c47a') + ';background:none;color:' + (i === cur ? '#c8831a' : '#e5c47a') + ';font:inherit;font-size:12px;cursor:pointer' });
+    const loops = [{ time: '4:58–5:42', label: '手で邪魔される場面', go: seek(298) }, { time: '5:42–7:04', label: '尻を引き出す', go: seek(342) }];
+    const next = [['サンプル動画 3', '33:52'], ['サンプル動画 2', '46:16'], ['サンプル動画 4', '42:06'], ['サンプル動画 6', '39:11'], ['サンプル動画 1', '39:51']].map(([name, dur]) => ({ name, dur }));
+    const pill = (on) => 'height:32px;padding:0 12px;border-radius:16px;border:1.5px solid ' + (on ? '#e5c47a' : '#48484a') + ';background:none;color:#e5e5e7;font:inherit;font-size:11px;cursor:pointer';
+    return { jumped: st.jumped || '', now: this.fmt(st.sec), tabs, marks, loops, next,
+      leftNext: st.tab === 'next', leftBm: st.tab === 'bm', leftInfo: st.tab === 'info', leftMemo: st.tab === 'memo',
+      both, rtabs, rightBm: !both && st.tab !== 'bm', rightMemo: !both && st.tab !== 'memo', rightInfo: !both && st.tab !== 'info',
+      rNext: both && st.rtab === 'next', rBm: both && st.rtab === 'bm', rMemo: both && st.rtab === 'memo', rInfo: both && st.rtab === 'info',
+      goMemo: seek(342), p60: jump(-60), p30: jump(-30), p10: jump(-10), p3: jump(-3), n3: jump(3), n10: jump(10), n30: jump(30), n60: jump(60),
+      use3: () => this.setState({ mode: 'three', tab: st.tab === 'memo' ? 'next' : st.tab }), use4: () => this.setState({ mode: 'four' }),
+      useBoth: () => this.setState({ mode: 'both', tab: 'bm', rtab: 'memo' }),
+      s3: pill(st.mode === 'three'), s4: pill(st.mode === 'four'), sB: pill(both) };
+  }
+}
+
+const C=new Component();
+const get=(s,k)=>k.split('.').reduce((o,x)=>o==null?o:o[x],s);
+const fill=(s,t)=>t.replace(/\{\{\s*([\w.$]+)\s*\}\}/g,(_,k)=>get(s,k)??'');
+function walk(n,s,out){
+  if(n.nodeType===3){out.appendChild(document.createTextNode(fill(s,n.textContent)));return}
+  if(n.nodeType!==1)return;
+  const t=n.tagName.toLowerCase(), hole=a=>n.getAttribute(a).slice(2,-2).trim();
+  if(t==='sc-if'){if(get(s,hole('value')))n.childNodes.forEach(c=>walk(c,s,out));return}
+  if(t==='sc-for'){for(const it of get(s,hole('list')))n.childNodes.forEach(c=>walk(c,{...s,[n.getAttribute('as')]:it},out));return}
+  const e=document.createElement(t);
+  for(const a of n.attributes){
+    if(a.name==='onclick'){e.onclick=get(s,a.value.slice(2,-2).trim());continue}
+    e.setAttribute(a.name,fill(s,a.value));
+  }
+  n.childNodes.forEach(c=>walk(c,s,e));out.appendChild(e);
+}
+const doc=new DOMParser().parseFromString(document.getElementById('tpl').textContent,'text/html');
+// 押すたびに描き直すので、スクロールの位置は残す（タブを替えた側は先頭から）
+function draw(){
+  const r=document.getElementById('r'), sc=()=>[...r.querySelectorAll('*')].filter(e=>/auto/.test(e.style.overflowY));
+  const key=C.state.tab+'|'+C.state.rtab+'|'+C.state.mode, keep=sc().map(e=>e.scrollTop);
+  r.textContent='';const s=C.renderVals();doc.body.childNodes.forEach(n=>walk(n,s,r));
+  if(key===draw.key)sc().forEach((e,i)=>e.scrollTop=keep[i]||0);
+  draw.key=key;
+}
+draw();
+</script>
+</body>
+</html>
