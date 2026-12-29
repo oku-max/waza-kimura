@@ -2480,6 +2480,13 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 .vp-tabbar button{flex:1 1 auto;min-width:0;height:38px;padding:0 3px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--text3);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .vp-tabbar button.on{color:var(--text);border-bottom-color:var(--accent)}
 .vp-tabbar button:disabled{opacity:.35;cursor:default}
+/* 狭いとき（v53.355）: 記号だけ。選んでいるタブは記号＋名前 */
+.vp-tabbar .vpt-i{display:none}
+.vp-tabbar.vpt-ic .vpt-i{display:inline-flex;vertical-align:middle}
+.vp-tabbar.vpt-ic button{flex:1 1 0}
+.vp-tabbar.vpt-ic button.on{flex:0 0 auto;padding:0 3px}
+.vp-tabbar.vpt-ic button:not(.on) span{display:none}
+.vp-tabbar.vpt-ic button.on span{margin-left:3px;vertical-align:middle}
 @media (orientation:landscape) and (max-height:500px){.vp-tabbar button{height:32px;font-size:11px;padding:0 1px}}
 #vpanelInner.vpt-both #vp-tab-left{display:block;flex:1;min-height:60px;overflow-y:auto;padding:10px 12px;background:var(--surface);-webkit-overflow-scrolling:touch}
 #vp-tab-left .vp-memo-stickyhead{top:-10px}
@@ -2505,7 +2512,6 @@ body.dark .ts-link.ts-loop{color:#7fd6a3;background:rgba(80,180,120,.16);border-
 #vpanelInner.vp-vbig #vpanel-left-col{justify-content:center;background:#000}
 #vpanelInner.vp-vbig #vpanel-left-col > #vpanel-blur-area,
 #vpanelInner.vp-vbig #vp-hh-strip{display:none !important}
-#vpanelInner.vp-vbig .vp-tabbar button{font-size:10.5px}
 #vpanelInner[data-vpt-r="ctrl"] #vpanel-edit-wrap{padding:6px !important}
 #vpanelInner[data-vpt-r="ctrl"] #vp-ctrl-pane{display:flex;flex-direction:column;height:100%}
 #vp-ctrl-pane #vpanel-title-area{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;border-top:0 !important;background:none !important}
