@@ -7,6 +7,7 @@
 //           ③ 拡大表示で直した文がメモの行へ写り、保存される
 //           ④ 既存のメモは消えない ／ ⑤ 文字の貼り付けは横取りしない
 //           ⑥ サムネと点線の欄のすき間に書いた文字も写す ／ ⑦ 以前の版で欄の外に書いたメモは開いたとき取り込み、改行の後ろは触らない（v52.946）
+//           ⑫ 🖼 で入れる画像は、押す前にメモのカーソルがあった所に入る（窓・ファイルの選択を挟んでも。v53.356）
 // 使い方: node tools/memo-paste-check.mjs
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process';
 const pw = await import(path.join(execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright','index.mjs'));
@@ -124,6 +125,27 @@ await page.keyboard.press('Enter'); await page.keyboard.type('次の行'); await
 const r11=await page.evaluate(()=>{const el=document.getElementById('vp-memo-pinCap');const caps=[...el.querySelectorAll('.snap-cap[data-snap-id="z1"]')];
  const last=el.lastElementChild;return {caps:caps.length,capText:caps[0]?.textContent.replace(/\u200B/g,''),lastPlain:!!last&&!last.querySelector('.snap-cap,img')&&last.textContent==='次の行',rows:el.children.length};});
 if(process.env.DBG)console.log(JSON.stringify(r11));
+// ⑫ 🖼 の「端末の画像から選ぶ」で入れると、メモの最後ではなく、押す前にカーソルがあった所に入る（v53.356・オーナー「今現在カーソルがある位置に」）。
+//    押すと窓・ファイルの選択を挟むのでカーソルはメモから外れる（ここでは窓を開く前にメモの外の文字を選んで外す）
+const r12={};
+{await page.evaluate(async()=>{const VID='pcar';window.videos=[{id:VID,title:'t',pt:'youtube',ytId:'dQw4w9WgXcQ',memo:'<div>一行目</div><div>二行目</div><div>三行目</div>'}];
+  window.__vp._openPanel(VID,'https://www.youtube.com/embed/x',null,'youtube');
+  for(let i=0;i<50&&!document.getElementById('vp-memo-'+VID);i++)await new Promise(r=>setTimeout(r,100));await new Promise(r=>setTimeout(r,300));
+  const el=document.getElementById('vp-memo-'+VID);window.vpMemoEdit(VID,true);window.wkVpFoldOpen?.('memo');await new Promise(r=>setTimeout(r,300));el.focus();
+  const t=[...el.querySelectorAll('div')].find(d=>d.textContent==='一行目').firstChild;const rg=document.createRange();rg.setStart(t,t.length);rg.collapse(true);getSelection().removeAllRanges();getSelection().addRange(rg);
+  await new Promise(r=>setTimeout(r,50));
+  const out=document.createElement('div');out.id='outside';out.textContent='外の文字';document.body.appendChild(out);const r2=document.createRange();r2.selectNodeContents(out);getSelection().removeAllRanges();getSelection().addRange(r2);
+  // 検査で使う古い型のパネルは「外を押すと閉じる」ので、窓とファイル選択の click を外へ伝えない（本物の動画パネルには無い動き）
+  document.addEventListener('click',e=>{if(e.target.closest?.('#vp-img-ov')||e.target.type==='file')e.stopPropagation()},true);
+  window.vpMemoInsertImage(VID);});
+ const buf=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').fillRect(0,0,160,90);return c.toDataURL('image/png').split(',')[1]}),'base64');
+ const [fc]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.evaluate(()=>document.getElementById('vp-img-pick').onclick())]);
+ await fc.setFiles({name:'s.png',mimeType:'image/png',buffer:buf});
+ await page.waitForFunction(()=>document.querySelector('#vp-memo-pcar img.snap-ref'),null,{timeout:8000}).catch(()=>{});await page.waitForTimeout(300);
+ Object.assign(r12,await page.evaluate(()=>{const el=document.getElementById('vp-memo-pcar');const kids=[...el.children];
+  const iImg=kids.findIndex(k=>k.querySelector?.('img.snap-ref')||k.matches?.('img.snap-ref'));const i1=kids.findIndex(k=>k.textContent.includes('一行目'));const i2=kids.findIndex(k=>k.textContent==='二行目');
+  return {iImg,i1,i2,n:kids.length,html:el.innerHTML.replace(/src="[^"]+"/g,'').slice(0,500)}}));}
+if(process.env.DBG)console.log(JSON.stringify(r12));
 const C=[['① 貼った画像がメモに小さく入る',r.prevented&&r.refs===1&&r.thumb&&r.thumb[0]<=80],
  ['① スナップショットには1枚だけ',r.snapAdd===1&&r.snapsTotal===1],
  ['② 行のメモ → 拡大表示のメモ',r.snapMemo==='腕・脚ともに45度'&&r.lbVal==='腕・脚ともに45度'],
@@ -138,7 +160,8 @@ C.push(['⑨ 狭い列（270px）でも説明は写真のすぐ後ろから始�
  ['⑩ 行の中に混ざったほかの写真は、説明の欄の後ろにすぐ続く（右端へ飛ばない・点線が伸びない）',r9.mix.gapToSecond<120&&r9.mix.capW<90]);
 C.push(['⑧ サムネの直後にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.afterImg.two&&r3.afterImg.top&&r3.afterImg.notInCap&&r3.afterImg.row1Clean],
  ['⑧ 前の画像のメモ欄にカーソルがあっても、次の画像は前の行の外に1行で入る',r3.inCap.two&&r3.inCap.top&&r3.inCap.notInCap&&r3.inCap.row1Clean],
- ['⑧ 前の版で欄の中に入ってしまった行も、見た目は時刻とサムネが1行',r3.oldOneLine]);
+ ['⑧ 前の版で欄の中に入ってしまった行も、見た目は時刻とサムネが1行',r3.oldOneLine],
+ ['⑫ 🖼 で入れた画像は、押す前のカーソルの位置（一行目の後ろ）に入る・最後ではない',r12.iImg>=0&&r12.iImg>r12.i1&&r12.iImg<r12.i2]);
 const bad=errs.filter(e=>/Error/.test(e));
 let f=0;for(const [n,ok] of C){console.log((ok?'✓ ':'✗ ')+n);if(!ok)f++}
 if(bad.length)console.log('✗ JSエラー',bad);

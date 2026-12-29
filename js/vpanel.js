@@ -8890,6 +8890,31 @@ function _shotRowHtml(snapId, sec, thumbDataUrl) {
 // 新しい行がその欄の中に入り、時刻・サムネ・メモ欄が1つずつ改行されていた（オーナーの Android の画面。
 // デスクトップの Chrome では欄の外に分けて入るが、サムネの直後にカーソルがあると欄だけが前の行に残った）。
 // カーソルがメモの外なら、メモの最後に入れる。
+// メモの中の最後のカーソルの位置を覚える（v53.356・オーナー「スクショ挿入はメモの一番下に入る。今カーソルがある位置に」）。
+// 🖼 は窓（撮る／選ぶ）・画面共有の選択・ファイルの選択を挟むので、入れる時点ではカーソルがメモから外れている。
+// 前はその時点で外れていたらメモの最後に入れていた。編集できる状態のメモの中の位置だけを覚える（画面の中だけ・保存しない）。
+document.addEventListener('selectionchange', () => {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const n = sel.anchorNode; if (!n) return;
+  const el = (n.nodeType === 1 ? n : n.parentElement)?.closest?.('[id^="vp-memo-"]');
+  if (!el || el.tagName !== 'DIV' || !el.isContentEditable) return;
+  el._wkCaret = sel.getRangeAt(0).cloneRange();
+});
+// 入れる位置: 今のカーソルがメモの中ならそれ、無ければ最後に覚えた位置（まだ文書にあるもの）。どちらも無ければ null
+function _memoCaretOf(memoEl) {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount && memoEl.contains(sel.anchorNode) && sel.anchorNode !== memoEl) return sel.getRangeAt(0).cloneRange();
+  const r = memoEl._wkCaret;
+  if (r && r.startContainer && r.startContainer.isConnected && memoEl.contains(r.startContainer)) return r.cloneRange();
+  if (sel && sel.rangeCount && sel.anchorNode === memoEl) return sel.getRangeAt(0).cloneRange();
+  return null;
+}
+// 覚えた位置にカーソルを戻す（focus() でカーソルが先頭・最後に動くため、focus の後に呼ぶ）
+function _memoCaretPut(memoEl, r) {
+  if (!r || !r.startContainer?.isConnected || !memoEl.contains(r.startContainer)) return;
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
 function _shotCaretOut(memoEl) {
   const sel = window.getSelection();
   const n = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
@@ -9689,6 +9714,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
   const btn = document.getElementById('vp-img-btn-' + id);
   const orig = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  const at = opts.range || _memoCaretOf(memoEl);   // 縮小・保存を待つ前のカーソルの位置（v53.356）
   try {
     const sec = _getCurrentTime();
     const rows = [];
@@ -9700,10 +9726,7 @@ async function _insertImageFilesToMemo(id, files, opts = {}) {
     }
     if (!rows.length) return;
     memoEl.focus();
-    if (opts.range && memoEl.contains(opts.range.startContainer)) {
-      const sel = window.getSelection();
-      sel.removeAllRanges(); sel.addRange(opts.range);
-    }
+    _memoCaretPut(memoEl, at);
     _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
     _shotInsert(memoEl, rows.map(r => r.html).join(''));
     _bindTsLinks(memoEl);
@@ -9741,6 +9764,7 @@ window.vpMemoSnapNow = async function(id) {
     if (!memoEl) { window.toast?.('メモ欄が見つかりませんでした（パネルを開き直してください）'); return; }
     const label = _fmtSec(sec);
     const tsHtml = _tsLinkHtml(sec, label);
+    const at = _memoCaretOf(memoEl);   // 撮る前（画面共有の選択の前）のカーソルの位置（v53.356）
 
     // GDriveは直接キャプチャ、それ以外はgetDisplayMedia（画面キャプチャ）
     let cap = null;
@@ -9756,6 +9780,7 @@ window.vpMemoSnapNow = async function(id) {
     if (cap?.fullBlob && window.snapAddBlob) {
       const snapId = await window.snapAddBlob(id, cap.fullBlob, sec, '');
       memoEl.focus();
+      _memoCaretPut(memoEl, at);
       _shotCaretOut(memoEl);   // 前の画像の行の中には入れない（v53.120）
       _shotInsert(memoEl, _shotRowHtml(snapId, sec, cap.thumbDataUrl));
       _bindTsLinks(memoEl);
@@ -9767,6 +9792,8 @@ window.vpMemoSnapNow = async function(id) {
     } else {
       // キャプチャ不可（モバイル等）→ タイムスタンプのみ
       memoEl.focus();
+      _memoCaretPut(memoEl, at);
+      _shotCaretOut(memoEl);
       document.execCommand('insertHTML', false, `<span>${tsHtml}&nbsp;</span>`);
       _bindTsLinks(memoEl);
       vpSaveMemo(id);
