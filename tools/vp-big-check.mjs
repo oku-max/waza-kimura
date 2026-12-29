@@ -109,6 +109,8 @@ const state = pg => pg.evaluate(() => {
     video: Math.round(box($('#vpanel-iframe-container')).width) + 'x' + Math.round(box($('#vpanel-iframe-container')).height),
     nextLeft: !!$('#vpanel-left-col > #vpanel-blur-area')?.getClientRects().length,
     tabs: tabs.map(b => b.textContent).join('|'), on: tabs.filter(b => b.classList.contains('on')).map(b => b.textContent).join(),
+    names: tabs.filter(b => b.querySelector('span').getClientRects().length).map(b => b.textContent).join('|'),
+    icons: tabs.filter(b => b.querySelector('svg')?.getClientRects().length).length, minW: Math.round(Math.min(...tabs.map(b => box(b).width))),
     cut: tabs.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent),
     skipHidden: [...document.querySelectorAll('#vpanel-ctrl-row2 button')].filter(e => !seen(e)).map(e => e.getAttribute('onclick')),
     headHidden: [...document.querySelectorAll('#vpanel-title-area .vp-head button')].filter(e => !seen(e)).map(e => e.id || e.textContent),
@@ -131,6 +133,13 @@ for (const [vw, vh] of SIZES) {
   const s2 = await state(pg); await shot(pg, `big-${vw}`);
   ck('③ 右へ引くと動画が大きくなり、下の欄は「操作」タブへ', s2.big && s2.where === 'tab' && s2.on === '操作' && s2.lw > s0.lw + 12 && s2.copies === 1, s2);
   ck('④ タブ5つの名前が切れない・右の幅は236以上', !s2.cut.length && s2.right >= 230 && s2.tabs.startsWith('操作|'), s2);
+  ck('④b 狭いので記号になる（名前が出るのは選んでいるタブだけ・指で押せる幅30以上・v53.355）', s2.icons === 5 && s2.names === '操作' && s2.minW >= 30, s2);
+  ck('④c 幅が足りる今の画面では、今まで通り名前だけ', s0.icons === 0 && s0.names === s0.tabs, s0);
+  for (const n of ['次の動画', 'ブックマーク', 'タグ・情報', 'メモ', '操作']) {
+    await tab(pg, n); await wait(250); const t = await state(pg);
+    ck(`④d 記号の「${n}」を押すと選ばれ、名前が切れずに出る`, t.on === n && t.names === n && !t.cut.length && t.minW >= 30, t);
+    if (vw === 866) await shot(pg, 'ic-' + n);
+  }
   ck('⑤ 操作タブの題名・ボタン・秒送りが全部押せる所にある', !s2.skipHidden.length && !s2.headHidden.length && s2.titleSeen, s2);
   const t0 = await pg.evaluate(() => window._vpDrillKit.now());
   await pg.locator('#vpanel-ctrl-row2 [onclick="vpSkip(60)"]').tap(); await wait(400);

@@ -9,6 +9,14 @@
   const KEYS = ['next', 'bm', 'memo', 'info'];
   const LABEL = { ctrl: '操作', next: '次の動画', bm: 'ブックマーク', memo: 'メモ', info: 'タグ・情報' };
   const $ = i => document.getElementById(i);
+  // 狭くて名前が詰まるときの記号（v53.355・オーナー「字が読みづらいので、記号にしては」）。しおりと札は ⚙ の引き出しと同じ絵
+  const svg = b => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+  const ICON = {
+    ctrl: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
+    next: svg('<path d="M4 6h16M4 12h8M4 18h8"/><path d="M16 11.5v7l5-3.5z"/>'),
+    memo: svg('<path d="M12 4H5v16h14v-7"/><path d="M10 14l1-3.5L18.5 3l2.5 2.5L13.5 13z"/>'),
+  };
+  const icon = k => ICON[k] || window.wkVpdIcon?.(k) || '';
 
   // l・r＝横向きの左下と右、p＝1列のとき
   let st = (function () {
@@ -72,10 +80,21 @@
     moved.push([node, ph]);
   }
 
+  // 名前どうしの間が取れない幅なら記号にする（選んでいるタブだけは名前も出す）。間の線を引いて幅が変わったときも測り直す
+  function fit(el) {
+    const b = [...el.children]; if (!b.length || !el.clientWidth) return;
+    el.classList.remove('vpt-ic');
+    const need = b.reduce((n, x) => n + x.lastElementChild.offsetWidth + 16, 0);
+    el.classList.toggle('vpt-ic', need > el.clientWidth);
+  }
+  const ro = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => fit(e.target))) : null;
+
   // other＝反対側に出ているもの（押せない）
   function bar(el, side, cur, other) {
     if (!el) return;
-    el.innerHTML = (big && side === 'r' ? ['ctrl', ...KEYS] : KEYS).map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}"${k === other ? ' disabled' : ''}>${LABEL[k]}</button>`).join('');
+    el.innerHTML = (big && side === 'r' ? ['ctrl', ...KEYS] : KEYS).map(k => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}"${k === other ? ' disabled' : ''} title="${LABEL[k]}"><i class="vpt-i">${icon(k)}</i><span>${LABEL[k]}</span></button>`).join('');
+    fit(el); setTimeout(() => fit(el), 120);   // 英語表示は、文字が差し替わった後にもう一度測る
+    if (ro && !el._vptRo) { el._vptRo = 1; ro.observe(el); }
     el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if (b) pick(side, b.dataset.k); };
   }
 
