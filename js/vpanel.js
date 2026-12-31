@@ -565,7 +565,26 @@ function _abBarHTML() {
   return _loopSectionHTML();
 }
 
+// いまくり返している区間のリンク（メモの中）に色を付ける（v53.357）。
+// メモには何も書かず、<style> の属性の一致で付ける（vp-oploop-style と同じやり方）
+function _loopLinkMark() {
+  let css = '';
+  if (_ab.loop && _ab.a != null && _ab.b != null) {
+    const keys = new Set([_ab.a + '|' + _ab.b]);
+    document.querySelectorAll('[id^="vp-memo-"] a.ts-link.ts-loop[data-sec][data-end]').forEach(c => {
+      if (Math.abs(parseInt(c.dataset.sec) - _ab.a) < 0.5 && Math.abs(parseFloat(c.dataset.end) - _ab.b) < 0.5) keys.add(c.dataset.sec + '|' + c.dataset.end);
+    });
+    const sel = [...keys].map(k => { const [x, y] = k.split('|'); return `[id^="vp-memo-"] a.ts-link.ts-loop[data-sec="${CSS.escape(x)}"][data-end="${CSS.escape(y)}"]`; });
+    const on = 'color:#fff!important';
+    css = `${sel.join(',')}{background:#1d7a4a!important;border-color:#1d7a4a!important;${on}}\n${sel.flatMap(x => [x + ' *', x + '::after']).join(',')}{${on}}`;
+  }
+  let st = document.getElementById('vp-loopnow-style');
+  if (!st) { if (!css) return; st = document.createElement('style'); st.id = 'vp-loopnow-style'; document.head.appendChild(st); }
+  if (st.textContent !== css) st.textContent = css;
+}
+
 function _abRefresh(id) {
+  _loopLinkMark();
   // ABバーを再描画
   const html = _abBarHTML();
   window.wkLoopsRefresh?.();   // 動画パネルの「ループ」の枠の再生中の印（v53.115）
@@ -2886,6 +2905,7 @@ export function closeVPanel() {
     _vpBigCancel();   // 次に開くときは今の画面から
     window.wkVpTabs?.reset();
     _ab.loop = false; clearInterval(_ab.timer); _ab.timer = null; _ab.a = null; _ab.b = null;
+    _loopLinkMark();
     window._vpLoopVisible = false; // ループ再生UIは既定で非表示に戻す
     _stopTimeDisplay();
     clearInterval(_mirrorProgressTimer); _mirrorProgressTimer = null;
@@ -8843,13 +8863,14 @@ function _bindTsLinks(container) {
     const sec = parseInt(el.dataset.sec);
     if (isNaN(sec)) return;
     el.contentEditable = 'false';
-    // 区間の札（data-end つき・v53.267 解説ノート（Opus））: その区間をくり返す。もう一度押すと止まる
+    // 区間のリンク（data-end つき・v53.267 解説ノート（Opus））: その区間をくり返す。
+    // 何度押しても切れず、押すたびに頭からくり返す（v53.357・オーナー「ループを超えてそのまま先まで再生される」。
+    // 前はもう一度押すと解除＝動画は止まらないので先まで流れ、リンクの見た目も同じで気づけなかった）。やめるのは「🔁 ON」の行
     const end = parseFloat(el.dataset.end);
     if (!isNaN(end) && end > sec) {
       _tapWithoutFocus(el, () => {
-        const K = window._vpDrillKit, ls = K?.loopState?.() || {};
-        if (ls.on && Math.abs(ls.a - sec) < 0.5 && Math.abs(ls.b - end) < 0.5) K.loopStop?.();
-        else if (K?.loop) { K.loop(sec, end); K.play?.(); } else _seekTo(sec);
+        const K = window._vpDrillKit;
+        if (K?.loop) { K.loop(sec, end); K.play?.(); } else _seekTo(sec);
       });
       return;
     }

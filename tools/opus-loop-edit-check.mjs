@@ -2,6 +2,7 @@
 // 使い方: node tools/opus-loop-edit-check.mjs
 // 本物の index.html で、メモに解説ノート（Opus）のブロックを入れて踏む:
 //   ① リンクの真ん中を押すと今までどおり区間をくり返す（メニューは出ない）
+//   ①b 何度押しても切れない・くり返しているリンクだけに色・やめるのは「🔁 ON」の行（v53.357）
 //   ② 右の ⋯ を押すと「区間を直す」「ループに追加」のメニュー
 //   ③ 区間を直す: ループを作るのと同じカード（見出し「解説のループを直す」・今のリンクの区間と名前）→ 保存で押したリンク1つだけが変わる
 //      （data-sec・data-end・時刻と名前の文字・印 data-op-ed）。メモのほかは1文字も同じ・ループには何も書かない
@@ -75,6 +76,18 @@ const chipBox = i => pg.evaluate(({ id, i }) => { const r = document.querySelect
 { const c = await chipBox(0); await pg.mouse.click(c.x + c.w / 2 - 10, c.y + c.h / 2); await pg.waitForTimeout(200);
   const st = await pg.evaluate(() => ({ pop: !!document.getElementById('memo-act-pop'), ls: window._vpDrillKit?.loopState?.() || {} }));
   ck('① 真ん中を押すと区間をくり返す（メニューは出ない）', !st.pop && st.ls.on && Math.abs(st.ls.a - 10) < 0.5 && Math.abs(st.ls.b - 25) < 0.5, st);
+  // ①b 何度押しても切れない・くり返しているリンクだけに色・やめるのは「🔁 ON」の行（v53.357）
+  const look = () => pg.evaluate(id => ({ bg: [...document.querySelectorAll('#vp-memo-' + id + ' .op-note a.op-chip.ts-loop')].map(e => getComputedStyle(e).backgroundColor), on: !!window._vpDrillKit.loopState().on, bar: !!document.querySelector('.ab-status-on') }), ID);
+  const GR = 'rgb(29, 122, 74)', mx = c.x + c.w / 2 - 10, my = c.y + c.h / 2;
+  await pg.mouse.move(5, 5);
+  const l1 = await look();
+  await pg.mouse.click(mx, my); await pg.waitForTimeout(150); const l2 = await look();
+  await pg.mouse.dblclick(mx, my); await pg.waitForTimeout(150); const l3 = await look();
+  ck('①b もう一度押しても・素早く2回押しても、くり返しは切れない', l1.on && l2.on && l3.on && l3.bar, { l1, l2, l3 });
+  ck('①b くり返しているリンクだけに色が付く（メモの中身は変わらない）', [l1, l2, l3].every(l => l.bg[0] === GR && l.bg[1] !== GR) && (await memo()) === memo0
+    && !(await pg.evaluate(id => document.getElementById('vp-memo-' + id).innerHTML.includes('1d7a4a'), ID)), l1);
+  await pg.click('.ab-status-on'); await pg.waitForTimeout(150); const l4 = await look();
+  ck('①b 「🔁 ON」の行を押すとやめる・色も消える', !l4.on && !l4.bar && l4.bg.every(x => x !== GR), l4);
   await pg.evaluate(() => window._vpDrillKit?.loopStop?.()); }
 // ②
 const openMenu = async i => { const c = await chipBox(i); await pg.mouse.click(c.r - 10, c.y + c.h / 2); await pg.waitForTimeout(200);

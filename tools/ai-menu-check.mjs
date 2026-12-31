@@ -257,9 +257,9 @@ const op4 = await pg.evaluate(async id => {
     res.b = { r3, keep: /^元のメモ<br>/.test(v.memo) && /data-sec="30"/.test(v.memo) && /2行目/.test(v.memo), n: (v.memo.match(/data-opus="R1"/g) || []).length };
     res.a.loop = /class="ts-link ts-loop"[^>]*data-sec="36" data-end="45"/.test(v.memo) && /data-sec="116" data-end="122"/.test(v.memo)
       && /class="memo-sum-t" data-opus="R1"/.test(v.memo) && /class="memo-sum-ch"/.test(v.memo) && /class="memo-sum-lb">なぜ/.test(v.memo);
-    // 区間の札を押すとその区間をくり返す・もう一度で止まる
+    // 区間の札を押すとその区間をくり返す・もう一度押しても切れない（v53.357）
     { const K = window._vpDrillKit; K.loopStop?.(); const a = el && el.querySelector('a.ts-loop[data-sec="36"]');
-      a?.click(); const s1 = K.loopState(); a?.click(); const s2 = K.loopState(); res.a.click = { s1, s2, ok: !!a && s1.on && s1.a === 36 && s1.b === 45 && !s2.on }; }
+      a?.click(); const s1 = K.loopState(); a?.click(); const s2 = K.loopState(); res.a.click = { s1, s2, ok: !!a && s1.on && s1.a === 36 && s1.b === 45 && s2.on && s2.a === 36 && s2.b === 45 }; K.loopStop?.(); }
     // 長い段落は1〜2文ずつに分ける・文の中の「1:17〜1:28」もくり返しの札
     { const h = window._vpOpusKit.html({ a: 0, b: 60, note: { title: 'T', sections: [{ name: 'N', why: '一文目です。二文目です（0:40〜0:52）。三文目です。四文目です。' }] } }, 'Z');
       const d = document.createElement('div'); d.innerHTML = h; const tx = [...d.querySelectorAll('.memo-sum-tx')].map(x => x.textContent);
@@ -358,7 +358,7 @@ const op4 = await pg.evaluate(async id => {
 ck('③ 解説ノート（Opus）の結果: 元のメモの最後に足す（元のメモは1文字も変えない）・時刻はリンク・ほかの動画の分は入れない・同じファイルは二度入れない・取り込んだら名前の頭に「取込済_」（v53.266）',
   op4.a.r1.added === 1 && op4.a.r2.added === 0 && op4.a.keep && op4.a.n === 1 && !op4.a.other && op4.a.ts && op4.a.txt && op4.a.el && op4.calls.includes('rename 取込済_WAZA_解説ノート結果_' + ID + '_1.json'), op4);
 ck('③ 解説ノート（Opus）の結果: 前の要約と同じ部品（題・番号の見出し・小見出し）で入り、区間のある行は「↻ はじめ–おわり」のくり返しの札（v53.267）', op4.a.loop, op4.a);
-ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押すと止まる（v53.267）', op4.a.click?.ok, op4.a.click);
+ck('③ 解説ノート（Opus）の結果: くり返しの札を押すとその区間をくり返し、もう一度押しても切れない（v53.267・v53.357）', op4.a.click?.ok, op4.a.click);
 ck('③ 解説ノート（Opus）の結果: 長い段落は1〜2文ずつに分け、文の中の区間もくり返しの札（v53.267）', op4.a.para?.ok, op4.a.para);
 ck('③ 解説ノート（Opus）の結果: 元の見本と同じ形（場面の区間・失敗は1つ・表・全体の共通点）をメモに入れる（v53.271。失敗の一覧・理解チェックは v53.272 で外し v53.275 で戻した）', op4.a.v71?.ok, op4.a.v71);
 ck('③ 解説ノート（Opus）: 前の形の表（「A ｜ B」）と1行に並んだ場面の区間を、文字を変えずに表・1行ずつに直す・解説の外と段落は触らない・2回目は何もしない（2026-12-12）', op4.a.upg?.ok, op4.a.upg);

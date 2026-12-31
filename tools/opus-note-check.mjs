@@ -8,7 +8,7 @@
 //   ④ WAZA のメモ: 今のメモの文字列はそのまま、最後にブロック（div.op-note）1つを足す・描き方の順・時刻の札（動画の長さの外・終わりが前は出さない）
 //   ⑤ 書いた直後は「元に戻す」で入れる前のメモに戻る（その後にメモが変わっていたら戻さない）
 //   ⑥ 作り直し: 前に AI が足したブロック（入れたときのまま）だけを入れ替える・手で書いた行は触らない・手で直したブロックは残して最後に足す
-//   ⑦ 札を押すとその区間をくり返す・もう一度で止まる
+//   ⑦ 札を押すとその区間をくり返す・もう一度押しても切れない（v53.357）
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import { fileURLToPath } from 'url';
 setTimeout(() => { console.log('⏱ 150秒で打ち切り'); process.exit(3); }, 150000).unref?.();
@@ -220,9 +220,9 @@ const imp = await pg.evaluate(async ({ id, orig, resText }) => {
       unk: B.querySelectorAll('.op-unk tbody tr').length, unkT: [...B.querySelectorAll('.op-unk tbody tr')].map(r => r.cells[0].textContent), ft: T('.op-ft')[0], vid: B && B.dataset.opusVid, fp: !!(B && B.dataset.opusFp),
       add: !!B.querySelector('.op-lead span.memo-add') && !/\{\{/.test(B.innerHTML), b: !!B.querySelector('.op-lead b'),
       shown: !!el().querySelector('.op-note'), renamed: names.R1, toast: document.getElementById('toast')?.textContent || '' };
-    // ⑦ 札を押すとくり返す・もう一度で止まる
+    // ⑦ 札を押すとくり返す・もう一度押しても切れない（v53.357）
     { const K = window._vpDrillKit; K.loopStop?.(); const c = el().querySelector('a.ts-loop.op-chip[data-sec="97"]');
-      c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { has: !!c, html: c && c.outerHTML, s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 113 && !s2.on }; }
+      c?.click(); const s1 = K.loopState(); c?.click(); const s2 = K.loopState(); out.click = { has: !!c, html: c && c.outerHTML, s1, s2, ok: !!c && s1.on && s1.a === 97 && s1.b === 113 && s2.on && s2.a === 97 && s2.b === 113 }; K.loopStop?.(); }
     // ⑤ 元に戻す
     const undoBtn = document.querySelector('#vp-ai-dock [data-go="opus"]'); out.undoLabel = undoBtn && undoBtn.textContent; undoBtn?.click();
     out.undo = { back: v.memo === orig, el: el().innerHTML === orig };
@@ -268,7 +268,7 @@ ck('④ 動画の長さの外・終わりが始まりより前の区間は札を
 ck('④ 理解チェックは開くと答えが見える形・字幕で聞き取れていなかった所は表', A.q === 2 && A.qA && A.qA[0] === '深く入っていて抜きにくいから' && A.unk === 4 && JSON.stringify(A.unkT) === JSON.stringify(['0:05', '2:10', '', '冒頭']), A);
 ck('④ 最後に小さく: モデル・作った日時・料金（と時間・文字数）・頼み方の文がファイルと一致', /モデル claude-opus-5-5/.test(A.ft || '') && /作成 .*日本時間/.test(A.ft || '') && /料金/.test(A.ft || '') && /かかった時間/.test(A.ft || '') && /頼み方の文 prompts\/ainote-opus\.txt と一致/.test(A.ft || ''), A.ft);
 ck('④ 入れたファイルは名前の頭に「取込済_」', /^取込済_/.test(A.renamed || ''), A.renamed);
-ck('⑦ 札を押すとその区間をくり返し、もう一度押すと止まる', imp.click && imp.click.ok, imp.click);
+ck('⑦ 札を押すとその区間をくり返し、もう一度押しても切れない', imp.click && imp.click.ok, imp.click);
 ck('⑤ 書いた直後は「元に戻す」で入れる前のメモに戻る（文字列も画面も）', imp.undoLabel === '元に戻す' && imp.undo.back && imp.undo.el, imp.undo);
 ck('⑤ 戻した後に同じ結果をもう一度入れない', imp.again && imp.again.memo, imp.again);
 ck('⑥ 作り直しは前に AI が足したブロックだけ入れ替える（前の行・後に手で書いた行はそのまま・ブロックは1つ）',
