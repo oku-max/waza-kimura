@@ -789,8 +789,9 @@ async function _bulkDriveDead(ahead) {
   } catch (e) { return false; }   // 通信できないだけなら認証切れとは言わない（作業の側が理由を出す）
 }
 // 使えるまで止まる。true＝続けてよい ／ false＝中止された
+// o.force … YouTube の動画でも見る（解説ノートは、YouTube の分も読み込み結果と依頼を Drive に書くため）
 async function _bulkDriveGate(v, o) {
-  if (v && v.pt !== 'gdrive') return true;
+  if (v && v.pt !== 'gdrive' && !o.force) return true;
   while (await _bulkDriveDead(true)) { if (!(await _bulkAuthPause(v, o))) return false; }
   return true;
 }
@@ -1652,7 +1653,7 @@ window._bulkOpusStart = async function () {
   let r;
   try {
     r = await window.vpOpusNoteSendBulk?.(targets.map(v => v.id), { theme: _bulkOpusTheme, makeSub, subLang, srcLang, aborted: () => _bulkAiAbort,
-      gate: v => _bulkDriveGate(v, { count: () => ({ done, total: targets.length }) }), dead: () => _bulkDriveDead(false),   // 認証切れなら止まって待つ（v53.358）
+      gate: v => _bulkDriveGate(v, { force: true, count: () => ({ done, total: targets.length }) }), dead: () => _bulkDriveDead(false),   // 認証切れなら止まって待つ（v53.358）
       onStep: (i, name, what) => { done = i; paint(name, what); } });
   } catch (e) { r = { ok: false, error: e?.message || String(e) }; }
   finally { _bulkAiRunning = false; window.wkAiBusyEnd?.(); }

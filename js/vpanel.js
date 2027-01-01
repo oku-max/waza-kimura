@@ -3763,6 +3763,7 @@ function _gdSubLabelOf(rem) {
 }
 
 // 動画と同じフォルダから「動画名で始まる .srt / .vtt」をすべて探す
+const _gdSubCantRead = () => `Google ドライブを読めなかったので、字幕があるか確かめられませんでした（${_gdSubLastError || '原因不明'}）`;
 async function _gdFindSubtitleFiles(fileId, token) {
   if (_gdSubLookup.has(fileId)) return _gdSubLookup.get(fileId);
   let found = [];
@@ -7176,6 +7177,8 @@ async function _subTranscriptOf(v, gdToken) {
   const fileId = isGd ? (v.id || '').replace(/^gd-/, '') : '';
   const subs = isGd ? await _gdFindSubtitleFiles(fileId, gdToken).catch(() => [])
                     : _ytSubList(await _ytSubFetch(_vYtId(v), true));
+  // 探せなかった（通信の失敗・認証切れ）のを「字幕が無い」と言わない（v53.358。探せたときだけ _gdSubLookup に入る）
+  if (!subs.length && isGd && !_gdSubLookup.has(fileId)) throw new Error(_gdSubCantRead());
   if (!subs.length) { const e = new Error('字幕が見つかりません。先に「AI」の「字幕生成」で字幕を作ってください'); e.noSub = true; throw e; }
   const vtt = isGd ? await _chapGetVtt(fileId, gdToken, subs) : (subs[0]?.srt ? _srtToVtt(subs[0].srt) : '');
   const tr = _vttToTranscript(vtt, CHAP_TR_MAX);
@@ -7346,6 +7349,7 @@ window.vpGenChapters = async function(id, preset) {
       if (via === 'list' && !input) return { ok: false, skipped: true };
       // 「字幕から」と指定されて字幕が無いときは、動画から検出へ倒さず、料金がかかる前にそう返す
       // （まとめて作る bulk.js が、飛ばすか・先に字幕を作るかを決める）
+      if (via === 'sub' && !subs.length && isGd && !_gdSubLookup.has(fileId)) return { ok: false, error: _gdSubCantRead() };   // 探せなかっただけ（「無い」と言わない・v53.358）
       if (via === 'sub' && !subs.length) return { ok: false, skipped: true, noSub: true };
       // 「YouTubeのチャプターから」と指定されて無い（調べられない）ときも、そう返すだけ
       // （Google のログインを出す読み方へは倒さない。bulk.js が字幕からの検出へ回す）
@@ -10674,7 +10678,7 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     const name = v.title || v.id;
     if (!_vYtId(v) && v.pt !== 'gdrive') { skipped.push({ name, why: 'YouTube・Google Drive の動画ではありません' }); continue; }
     // 認証が切れていたら止まって待つ（o.gate＝一括の窓・v53.358）。待った後は新しい鍵を使う
-    if (v.pt === 'gdrive' && o.gate) { step(i, name, 'pack'); if (!(await o.gate(v))) break; gdToken = window.getDriveTokenIfAvailable?.() || null; }
+    if ((v.pt === 'gdrive' || gdToken) && o.gate) { step(i, name, 'pack'); if (!(await o.gate(v))) break; gdToken = window.getDriveTokenIfAvailable?.() || null; }
     if (v.pt === 'gdrive' && !gdToken) { skipped.push({ name, why: 'Google Drive の認証がありません' }); continue; }
     step(i, name, 'pack');
     let pack = null, err = null;
@@ -10691,7 +10695,9 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
         }
       } else err = { message: '字幕を作れませんでした' + (r?.error ? `（${r.error}）` : '') };
     }
-    if (!pack && v.pt === 'gdrive' && o.gate && o.dead && await o.dead()) { i--; continue; }   // 途中で認証が切れた → 止まってから同じ動画をやり直す
+    // 途中で認証が切れた → 止まってから同じ動画をやり直す。字幕は読めたが、講師の上下・読み込み結果の保存の前に切れたときも同じ
+    // （保存できていない＝_opusSaved に無い。そのまま進むと、講師の上下が欠けたまま送れた扱いになる）
+    if (gdToken && o.gate && o.dead && !(pack && _opusSaved.get(pack)) && await o.dead()) { i--; continue; }
     if (!pack) { skipped.push({ name, why: err && err.noSub ? '字幕がありません' : String((err && err.message) || err || '不明') }); continue; }
     delete pack.prompt;   // 頼み方の文は全体に1つだけ入れる
     items.push(pack); metas.push(_opusSaved.get(pack));

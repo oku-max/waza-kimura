@@ -2701,6 +2701,7 @@
     .replace(/^(\d+)時間$/, '$1h')
     .replace(/^(\d+)分$/, '$1 min');
   const AUTO_PATTERNS = [
+    [/^Google ドライブを読めなかったので、字幕があるか確かめられませんでした（(.+)）$/, (m, a) => `Could not read Google Drive, so it is unknown whether subtitles exist (${a})`],
     // Dashboard（v53.328・試験版）。期間の名前・題名はそのまま入れる
     [/^「([\s\S]+)」を削除しますか？ 書いた中身も消えます。$/, (m, a) => `Delete “${a}”? What you wrote will also be deleted.`],
     [/^([\s\S]+) のつぶやき (\d+)件を AI が読んでいます…\s*$/, (m, a, n) => `AI is reading ${n} Journal entries (${a})… `],

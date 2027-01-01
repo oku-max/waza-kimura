@@ -67,6 +67,7 @@ await pg.evaluate((SRT) => {
       window.__drv = (window.__drv || 0) + 1;
       if (au !== 'Bearer ' + window.__live) return J({ error: { code: 401 } }, 401);
       if (u.includes('/about')) return J({ kind: 'drive#about' });
+      if (window.__down) return J({ error: { code: 500 } }, 500);
       if (/upload/.test(u)) { window.__up.push(u); return J({ id: 'S' }); }
       const m = /files\/([A-Z]\d)\b/.exec(u); if (m) return J({ id: m[1], name: m[1] + 'の動画.mp4', parents: ['P'] });
       if (/files\?q=/.test(u)) return J({ files: Object.keys(window.__subs).map(k => ({ id: 'SUB' + k, name: k + 'の動画.ja.srt' })) });
@@ -81,6 +82,8 @@ await pg.evaluate((SRT) => {
     if (u.startsWith('/api/ai-summary')) { const b = JSON.parse(o.body); window.__ai.push(b.source + '|' + b.title);
       if (b.source === 'bmdesc') return J({ summary: JSON.stringify({ points: b.items.map((x, i) => ({ i: i + 1, text: '説明' + (i + 1) })) }), costUsd: 0.01 });
       if (b.source === 'bmlist') return J({ error: 'x' }, 500);
+      if (b.source === 'ainote2') { if (window.__killRole && ('gd-' + b.gdFileId) === window.__killRole) { window.__killRole = null; window.__live = 'dead'; }   // 講師の上下を調べている所で切れる
+        return b.accessToken === window.__live ? J({ json: { instructor: '講師', partner: '相手', segments: [{ t: '0:00', e: '1:00', position: 'top' }] } }) : J({ error: '動画を読めません' }, 500); }
       return J({ summary: JSON.stringify({ items: Array.from({ length: 5 }, (_, i) => ({ title: 'ブックマーク' + (i + 1), summary: '', start: `${i * 3}:00` })) }), costUsd: 0.01 }); }
     return of(u, o);
   };
@@ -167,6 +170,22 @@ await pg.evaluate(() => window.bulkOpusRun()); await pg.waitForSelector('#bulk-o
 ck('⑦ 解説ノート（Opus）へ送る: 止まる', await waitTxt(PAUSE), await txt());
 await pg.click('#bulk-auth-go');
 ck('⑦ 解説ノート（Opus）: 続けると3本とも送る', await waitTxt(END) && /送った動画: 3本/.test(await txt()), await txt());
+
+// 字幕は読めたが、講師の上下を調べている所で切れた: そのまま進むと、講師の上下が欠けたまま「送れた」になる
+await reset({ subs: ['C1', 'C2', 'C3'], vids: ['C1', 'C2', 'C3'] });
+await pg.evaluate(() => { window.__killRole = 'gd-C2'; window.__sent = null; const of = window.fetch; window.fetch = async (u, o) => { const r = await of(u, o); if (/upload/.test(String(u)) && r.ok) { let t = o.body; if (t && t.text) t = await t.text(); const m = /\{"kind":"waza-ainote-request","v":3[\s\S]*\}/.exec(String(t)); if (m) window.__sent = m[0]; } return r; }; });
+await pg.evaluate(() => window.bulkOpusRun()); await pg.waitForSelector('#bulk-opus-go'); await pg.click('#bulk-opus-go');
+ck('⑦ 解説ノート: 字幕を読んだ後で切れても止まる（1 / 3 本）', await waitTxt(PAUSE) && (await st()).n === '1', await txt());
+await pg.click('#bulk-auth-go'); await waitTxt(END);
+const sent = await pg.evaluate(() => { try { return JSON.parse(window.__sent.slice(0, window.__sent.lastIndexOf('}') + 1)).items.map(x => x.title + ':' + x.roles.src); } catch (e) { return String(e) + ' ' + String(window.__sent).slice(-120); } });
+ck('⑦ 解説ノート: 3本とも講師の上下がそろって送られる（2本目も・重ならない）', JSON.stringify(sent) === '["C1:video","C2:video","C3:video"]', sent);
+// 認証は生きているが Drive が答えない: 「字幕が無い」と言わない・字幕を作り直さない（料金をかけない）
+await reset({ vids: ['D1'] }); await pg.evaluate(() => { window.__down = true; });
+await pg.evaluate(() => window.bulkOpusRun()); await pg.waitForSelector('#bulk-opus-go'); await pg.click('#bulk-opus-go'); await waitTxt(END);
+ck('⑦ Drive が答えないだけなら「字幕がありません」と言わない・書き起こしを頼まない', /字幕があるか確かめられませんでした/.test(await txt()) && !/字幕がありません/.test(await txt()) && (await st()).asr === '', await txt());
+await pg.evaluate(() => window.bulkChapRun()); await pg.waitForSelector('#bulk-chap-go'); await pg.click('#bulk-chap-go'); await waitTxt(END);
+ck('⑦ 自動ブックマークも同じ（失敗として理由を出す・「無いので飛ばした」は 0本）', /字幕があるか確かめられませんでした/.test(await txt()) && /字幕が無いので飛ばした: 0本/.test(await txt()), await txt());
+await pg.evaluate(() => { window.__down = false; });
 
 console.log('── ⑧ YouTube だけ ──');
 await reset({ live: 'x', vids: ['AAAAAAAAAAA'] });
