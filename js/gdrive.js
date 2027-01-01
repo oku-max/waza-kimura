@@ -66,6 +66,9 @@ function _silentRefresh() {
           resolve(resp.access_token);
         }
       },
+      // 窓を開けなかった（ブラウザに止められた）ときは callback が呼ばれない。ここで決着させないと、
+      // 呼んだ側（認証のボタン・取り直し）がいつまでも待ち続ける（v53.358）
+      error_callback: (err) => { if (err?.type === 'popup_failed_to_open') reject(new Error(err.type)); },
     });
     client.requestAccessToken({ prompt: '' });
   });
@@ -187,6 +190,18 @@ export function getDriveTokenIfAvailable() {
 // 控え（localStorage）は1時間まで有効と見ているが、Google の側で先に切れることがある（2026-12-18 解説ノートの取り込みが 401 で止まった）
 export async function refreshDriveTokenSilently() {
   try { return await _silentRefresh(); } catch (e) { return null; }
+}
+
+// ── いまの鍵がもうすぐ切れるか（v53.358・一括処理が、次の動画を始める前に見る）──
+// 鍵は約1時間で切れる。50分の自動の取り直しが効いていれば ts が新しくなるので、ここは真にならない。
+// 長い書き起こしの途中で切れると、料金を払った字幕を保存できずに失うため、切れる少し前に止める。
+// いつ取った鍵か分からないとき・控えが別の鍵のときは false（使えるかは呼ぶ側が実際に試す）
+const ENDING_AT = 52 * 60 * 1000;
+export function isDriveTokenEnding() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    return !!(c && c.ts && _token && c.token === _token && (Date.now() - c.ts) >= ENDING_AT);
+  } catch(e) { return false; }
 }
 
 // ── トークンを破棄して再認証を促す ──

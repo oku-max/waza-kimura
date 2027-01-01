@@ -756,7 +756,7 @@ function _bulkAiBusy() { if (!_bulkAiRunning) return false; _bulkAiRestore(); re
 function _bulkAiChip(o) {
   _bulkAiChipLast = o;
   if (!_bulkAiMin) return;
-  window.wkAiJobs?.set('bulk', Object.assign({ onGo: _bulkAiRestore }, o));
+  window.wkAiJobs?.set('bulk', Object.assign({ onGo: _bulkAiRestore, hold: false }, o));
 }
 function _bulkAiRestore() {
   _bulkAiMin = false;
@@ -770,6 +770,75 @@ window._bulkAiMinimize = function () {
 };
 const _BULK_MIN_BTN = `<button onclick="_bulkAiMinimize()" id="bulk-ai-min" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
           background:var(--surface2);color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">閉じて続ける</button>`;
+
+// ── 途中で Google ドライブの認証が切れたら、止まって「続ける」を待つ（v53.358・オーナー「はい、それで直して」）──
+// 認証（鍵）は約1時間で切れる。前は、始めるときに鍵が「あるか」だけを見て、切れていても次々に進み、残り全部が失敗していた
+// （字幕の有無を調べる所は認証切れを「字幕なし」と返すので、「字幕が無いので飛ばした」に数えられることもあった）。
+//   ・Drive の動画を始める前に、鍵が本当に使えるかを試す（読むだけの小さな問い合わせ1回）。もうすぐ切れるときもここで止める
+//   ・失敗した・字幕が無いと言われたときも、認証が切れていないかを確かめる。切れていれば失敗に数えず、同じ動画からやり直す
+//   ・「続ける」は、動画の「再認証して再生」と同じ認証（押した操作の中で Google の窓を開く）。自動では取り直さない
+// 【データ】ここでは何も書かない。できた分はそのまま残る
+let _bulkAuthWait = null;   // 待っている間だけ { res }
+async function _bulkDriveDead(ahead) {
+  const t = window.getDriveTokenIfAvailable?.();
+  if (!t) return true;
+  if (ahead && window.isDriveTokenEnding?.()) return true;
+  try {
+    const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=kind', { headers: { Authorization: 'Bearer ' + t } });
+    return r.status === 401;
+  } catch (e) { return false; }   // 通信できないだけなら認証切れとは言わない（作業の側が理由を出す）
+}
+// 使えるまで止まる。true＝続けてよい ／ false＝中止された
+async function _bulkDriveGate(v, o) {
+  if (v && v.pt !== 'gdrive') return true;
+  while (await _bulkDriveDead(true)) { if (!(await _bulkAuthPause(v, o))) return false; }
+  return true;
+}
+// 1本ぶんの作業を回す。認証切れで失敗したときは、止まってから同じ動画をやり直す
+async function _bulkWithDrive(v, o, work) {
+  for (;;) {
+    if (!(await _bulkDriveGate(v, o))) return { aborted: true };
+    o.paint?.();
+    const r = await work();
+    if (r?.ok || (r?.skipped && !r.noSub) || v.pt !== 'gdrive' || !(await _bulkDriveDead(false))) return r;
+  }
+}
+function _bulkAuthPause(v, o) {
+  return new Promise(res => {
+    _bulkAuthWait = { res };
+    const n = o.count();
+    _bulkAiOverlay(`
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">⏸ Google ドライブの認証が必要です</div>
+      <div style="font-size:12px;margin-bottom:8px"><b>${n.done}</b> / ${n.total} 本</div>
+      <div style="font-size:12px;line-height:1.7">認証は約1時間で切れます。「続ける」を押すと、認証し直してこの動画から再開します。</div>
+      ${v ? `<div style="font-size:11.5px;color:var(--text3);line-height:1.6;word-break:break-all;margin-top:6px" data-user-text="1">${_bulkEsc(v.title || v.id)}</div>` : ''}
+      <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-top:6px">できた分はそのまま残っています。</div>
+      <div id="bulk-auth-msg" style="font-size:11.5px;color:var(--red,#ef4444);line-height:1.6;margin-top:8px;min-height:18px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+        <button id="bulk-auth-stop" onclick="_bulkAuthStop()" style="padding:7px 16px;border-radius:8px;border:1.5px solid var(--red,#ef4444);
+          background:transparent;color:var(--red,#ef4444);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">中止する</button>
+        <button id="bulk-auth-go" onclick="_bulkAuthGo()" style="padding:7px 18px;border-radius:8px;border:1.5px solid var(--accent);
+          background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">続ける</button>
+      </div>`);
+    _bulkAiChip({ phase: 'run', hold: true, head: 'Google ドライブの認証が必要です', label: `${n.done} / ${n.total} 本`, title: '', start: 0, go: '開く' });
+  });
+}
+// 「続ける」: 押した操作の中で認証の窓を開く。窓を閉じてしまったときに押し直せるよう、ボタンは止めない
+window._bulkAuthGo = async function () {
+  const w = _bulkAuthWait; if (!w) return;
+  const say = m => { const e = document.getElementById('bulk-auth-msg'); if (e && _bulkAuthWait === w) e.textContent = m; };
+  say('');
+  window.clearDriveToken?.();
+  let t = null;
+  try { t = await window.ensureDriveToken?.(); } catch (e) {}
+  if (_bulkAuthWait !== w) return;   // もう続いている・中止された
+  if (!t) { say(window.getDriveAuthError?.() || '認証できませんでした。もう一度「続ける」を押してください'); return; }
+  _bulkAuthWait = null; w.res(true);
+};
+window._bulkAuthStop = function () {
+  const w = _bulkAuthWait; if (!w) return;
+  _bulkAuthWait = null; _bulkAiAbort = true; w.res(false);
+};
 
 export async function bulkAiRun() {
   if (_bulkAiBusy()) return;
@@ -883,18 +952,18 @@ window._bulkAiStart = async function() {
   };
   _bulkAiMin = false; _bulkAiChipLast = null;
   const t0 = Date.now();
+  const count = () => ({ done, total: targets.length });
   paint('');
 
   try {
   for (const v of targets) {
     if (_bulkAiAbort) break;
     paint(v.title || v.id);
-    let r = null;
-    try {
-      r = await window.vpGenSubtitle?.(v.id, { subLang, srcLang, silent: true, existing: skipDone ? 'skip' : 'replace' });
-    } catch (e) {
-      r = { ok: false, error: e?.message || String(e) };
-    }
+    const r = await _bulkWithDrive(v, { count, paint: () => paint(v.title || v.id) }, async () => {
+      try { return await window.vpGenSubtitle?.(v.id, { subLang, srcLang, silent: true, existing: skipDone ? 'skip' : 'replace' }); }
+      catch (e) { return { ok: false, error: e?.message || String(e) }; }
+    });
+    if (r?.aborted) break;
     done++;
     if (r?.ok)           { ok++; cost += Number(r.cost) || 0; }
     else if (r?.skipped) { skip++; }
@@ -1275,6 +1344,7 @@ window._bulkChapStart = async function() {
       const name = v.title || v.id;
       const preset = { silent: true, via: 'sub', desc, grain: String(_bulkChapSt ? _bulkChapCountFor(v) : count) };   // 件数は動画ごと
       paint(name);
+      const r = await _bulkWithDrive(v, { count: () => ({ done, total: targets.length }), paint: () => paint(name) }, async () => {
       let r = null;
       try {
         // YouTube のチャプターがある動画はそれを取り込む（v53.181・オーナー決定 A。AI も料金も通らない）。
@@ -1302,6 +1372,9 @@ window._bulkChapStart = async function() {
       } catch (e) {
         r = { ok: false, error: e?.message || String(e) };
       }
+      return r;
+      });
+      if (r?.aborted) break;
       done++;
       if (r?.ok)         { ok++; added += Number(r.added) || 0; cost += Number(r.cost) || 0;
         // 仕切り（v53.184・オーナー「仕切りが作られてないじゃん」）。検出と一緒に付いていればそれを数える。
@@ -1442,10 +1515,11 @@ window._bulkDescStart = async function () {
       const c = window.vpBmDescCount?.(v.id) || { empty: 0, filled: 0 };
       let r;
       if (!all && !c.empty) r = { skipped: true };   // 頼むブックマークが無い動画は AI を呼ばない
-      else {
-        try { r = await window.vpBmDescAuto?.(v.id, { desc, all, silent: true }); }
-        catch (e) { r = { ok: false, error: e?.message || String(e) }; }
-      }
+      else r = await _bulkWithDrive(v, { count: () => ({ done, total: targets.length }), paint: () => paint(name) }, async () => {
+        try { return await window.vpBmDescAuto?.(v.id, { desc, all, silent: true }); }
+        catch (e) { return { ok: false, error: e?.message || String(e) }; }
+      });
+      if (r?.aborted) break;
       done++;
       if (r?.ok) { cost += Number(r.cost) || 0; if (r.n) { ok++; n += r.n; if (r.undo) undos.push(r.undo); } else { ng++; errors.push(`${name}: AI が説明を返しませんでした（ブックマークは変えていません）`); } }
       else if (r?.skipped) none++;
@@ -1578,6 +1652,7 @@ window._bulkOpusStart = async function () {
   let r;
   try {
     r = await window.vpOpusNoteSendBulk?.(targets.map(v => v.id), { theme: _bulkOpusTheme, makeSub, subLang, srcLang, aborted: () => _bulkAiAbort,
+      gate: v => _bulkDriveGate(v, { count: () => ({ done, total: targets.length }) }), dead: () => _bulkDriveDead(false),   // 認証切れなら止まって待つ（v53.358）
       onStep: (i, name, what) => { done = i; paint(name, what); } });
   } catch (e) { r = { ok: false, error: e?.message || String(e) }; }
   finally { _bulkAiRunning = false; window.wkAiBusyEnd?.(); }

@@ -17,7 +17,8 @@
   const ORDER = ['sub', 'chap', 'desc', 'note', 'bulk', 'opus', 'opusph', 'opuserr', 'opuswait'];   // opuserr・opuswait＝解説ノート（Opus）の取り込めなかった理由・取り込み待ち（v53.310）   // opusph＝解説ノート（Opus）の写真（v53.295）   // opus＝解説ノート（Opus）へ送る（スマホ・2026-12-13）   // note＝解説ノート（v53.200・js/vp-ainote.js）   // desc＝ブックマークの説明（v53.199）   // bulk＝まとめて作る（bulk.js・v53.190。窓を閉じて続けるとき）
 
   // ── 作成中の帯（1本） ──
-  // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock }
+  // job: { phase:'run'|'done'|'fail', title, label, start, go, onGo, dock, hold }
+  //   hold … 作業の途中で止まって、押されるのを待っている（一括処理の認証切れ。回る印の代わりに ⏸）
   //   dock … 帯に出すか（窓が開いている間は出さない。数えるのは AI ボタンの件数）
   const jobs = {};
   let listOpen = false, clock = null;
@@ -29,7 +30,7 @@
       if (!dock) { dock = document.createElement('div'); dock.id = 'vp-ai-dock'; dock.className = 'vp-ai-dock'; document.body.appendChild(dock); }
       const row = (k, solo) => {
         const j = jobs[k];
-        const lead = j.phase === 'run' ? '<span class="vp-flow-spin"></span>' : j.phase === 'fail' ? '<span>⚠️</span>' : '<span>✔</span>';
+        const lead = j.hold ? '<span>⏸</span>' : j.phase === 'run' ? '<span class="vp-flow-spin"></span>' : j.phase === 'fail' ? '<span>⚠️</span>' : '<span>✔</span>';
         const el = j.phase === 'run' && j.start ? ` · <span class="vp-ai-el" data-k="${k}">${fmt(Date.now() - j.start)}</span>` : '';
         const sm = [j.label, j.title].filter(Boolean).join(' · ');
         return `<div class="vp-ai-row${solo ? ' solo' : ''}" data-ai-kind="${k}">${lead}<span class="vp-chap-chip-t"><b>${esc(j.head)}</b>${el}<small>${esc(sm)}</small></span>`
