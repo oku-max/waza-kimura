@@ -811,7 +811,7 @@ function _bulkAuthPause(v, o) {
     _bulkAiOverlay(`
       <div style="font-size:14px;font-weight:800;margin-bottom:8px">⏸ Google ドライブの認証が必要です</div>
       <div style="font-size:12px;margin-bottom:8px"><b>${n.done}</b> / ${n.total} 本</div>
-      <div style="font-size:12px;line-height:1.7">認証は約1時間で切れます。「続ける」を押すと、認証し直してこの動画から再開します。</div>
+      <div style="font-size:12px;line-height:1.7">${v ? '認証は約1時間で切れます。「続ける」を押すと、認証し直してこの動画から再開します。' : '認証は約1時間で切れます。「続ける」を押すと、認証し直して、読み終えた分を送ります。'}</div>
       ${v ? `<div style="font-size:11.5px;color:var(--text3);line-height:1.6;word-break:break-all;margin-top:6px" data-user-text="1">${_bulkEsc(v.title || v.id)}</div>` : ''}
       <div style="font-size:11.5px;color:var(--text3);line-height:1.6;margin-top:6px">できた分はそのまま残っています。</div>
       <div id="bulk-auth-msg" style="font-size:11.5px;color:var(--red,#ef4444);line-height:1.6;margin-top:8px;min-height:18px"></div>
@@ -1661,7 +1661,7 @@ window._bulkOpusStart = async function () {
   const sk = r.skipped || [];
   const url = r.url || '';
   _bulkAiOverlay(`
-    <div style="font-size:14px;font-weight:800;margin-bottom:8px">${r.ok ? (r.how === 'drive' ? '✅ 送りました' : '✅ コピーしました') : '⚠️ 送れませんでした'}</div>
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">${r.ok ? (r.how === 'drive' ? '✅ 送りました' : '✅ コピーしました') : r.stopped ? '⏹ 中止しました' : '⚠️ 送れませんでした'}</div>
     <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.9">
       ${r.ok ? `<div>送った動画: <b>${r.n}本</b></div>` : `<div>${_bulkEsc(r.error || '')}</div>`}
       ${r.made ? `<div>字幕を作った動画: ${r.made}本</div>` : ''}

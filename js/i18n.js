@@ -2278,6 +2278,7 @@
     '字幕を一括作成中': 'Creating subtitles in bulk',
     '⏸ Google ドライブの認証が必要です':'⏸ Google Drive sign-in needed','Google ドライブの認証が必要です':'Google Drive sign-in needed','続ける':'Continue',
     '認証は約1時間で切れます。「続ける」を押すと、認証し直してこの動画から再開します。':'Sign-in expires after about an hour. Press “Continue” to sign in again and resume from this video.',
+    '認証は約1時間で切れます。「続ける」を押すと、認証し直して、読み終えた分を送ります。':'Sign-in expires after about an hour. Press “Continue” to sign in again and send what has been read.',
     'できた分はそのまま残っています。':'What has been done so far is kept.','認証できませんでした。もう一度「続ける」を押してください':'Could not sign in. Press “Continue” again',
     '自動ブックマークの一括作成が終わりました': 'Bulk auto bookmarks finished',
     '自動ブックマークの一括作成を中止しました': 'Bulk auto bookmarks stopped',
@@ -2329,6 +2330,7 @@
 
   // 数値テンプレート辞書（数字列を # に正規化したキー → # 入り英文）
   const TEMPLATE_AUTO = {
+    '読み終えた#本も、まだ送っていません':'The # already read have not been sent either',
     '続きを読み込んでいます…（# / #本）':'Loading more… (# / #)',
     ': Google Drive の動画だけ（#本は対象外）':': Google Drive videos only (# excluded)', ': YouTube・Google Drive の動画だけ（#本は対象外）':': YouTube / Google Drive videos only (# excluded)', ': ブックマークの無い動画は対象外（#本）':': videos without bookmarks are excluded (#)', 'AI（選んだ#本）':'AI (# selected)', '（ブックマークの無い動画など #本を除外）':'(# excluded, e.g. no bookmarks)', '説明が空のブックマークが無いので飛ばした: #本':'Skipped, no empty descriptions: #', '（説明 #件）':'(# descriptions)',
     'Google ドライブの返事 #':'Google Drive replied #','解説ノート（Opus）の結果のファイルを#件読めませんでした':'Could not read # Study notes (Opus) result file(s)','解説ノート（Opus）の取り込み待ち #件':'# Study notes (Opus) waiting to import',

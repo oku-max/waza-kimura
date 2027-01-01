@@ -10671,14 +10671,14 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     }
     if (!more.pick || !more.outline || !more.write) return { ok: false, error: '頼み方の文（prompts/ainote-theme-pick.txt・ainote-theme-outline.txt・ainote-theme-write.txt）を読めませんでした。再読み込みしてからもう一度押してください' };
   }
-  const items = [], skipped = [], metas = []; let cost = 0, made = 0;
+  const items = [], skipped = [], metas = []; let cost = 0, made = 0, stopped = false;
   for (let i = 0; i < ids.length; i++) {
     if (o.aborted && o.aborted()) break;
     const v = (window.videos || []).find(x => x.id === ids[i]); if (!v) continue;
     const name = v.title || v.id;
     if (!_vYtId(v) && v.pt !== 'gdrive') { skipped.push({ name, why: 'YouTube・Google Drive の動画ではありません' }); continue; }
     // 認証が切れていたら止まって待つ（o.gate＝一括の窓・v53.358）。待った後は新しい鍵を使う
-    if ((v.pt === 'gdrive' || gdToken) && o.gate) { step(i, name, 'pack'); if (!(await o.gate(v))) break; gdToken = window.getDriveTokenIfAvailable?.() || null; }
+    if ((v.pt === 'gdrive' || gdToken) && o.gate) { step(i, name, 'pack'); if (!(await o.gate(v))) { stopped = true; break; } gdToken = window.getDriveTokenIfAvailable?.() || null; }
     if (v.pt === 'gdrive' && !gdToken) { skipped.push({ name, why: 'Google Drive の認証がありません' }); continue; }
     step(i, name, 'pack');
     let pack = null, err = null;
@@ -10702,8 +10702,11 @@ window.vpOpusNoteSendBulk = async function (ids, o) {
     delete pack.prompt;   // 頼み方の文は全体に1つだけ入れる
     items.push(pack); metas.push(_opusSaved.get(pack));
   }
+  // 認証の窓で「中止する」を押したら、送らずに終わる（もう一度窓を出さない・切れた鍵のまま書きに行かない。前の依頼のファイルもそのまま）
+  const halt = () => ({ ok: false, stopped: true, error: items.length ? `読み終えた${items.length}本も、まだ送っていません` : '', skipped, cost, made });
+  if (stopped) return halt();
   if (!items.length) return { ok: false, error: '送れる動画がありませんでした', skipped, cost, made };
-  if (gdToken && o.gate) { await o.gate(null); gdToken = window.getDriveTokenIfAvailable?.() || gdToken; }   // 依頼のファイルを書く前にも確かめる
+  if (gdToken && o.gate) { if (!(await o.gate(null))) return halt(); gdToken = window.getDriveTokenIfAvailable?.() || gdToken; }   // 依頼のファイルを書く前にも確かめる
   const nextTpl = TH ? '' : await _opusNextTpl();
   const text = JSON.stringify(TH ? { kind: 'waza-ainote-theme-request', v: 2, at: new Date().toISOString(), pick: more.pick, outline: more.outline, write: more.write, items }
     : { kind: 'waza-ainote-request', v: 3, at: new Date().toISOString(), prompt: promptTpl, next: nextTpl || undefined, items });

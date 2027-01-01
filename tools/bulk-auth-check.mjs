@@ -179,6 +179,13 @@ ck('⑦ 解説ノート: 字幕を読んだ後で切れても止まる（1 / 3 �
 await pg.click('#bulk-auth-go'); await waitTxt(END);
 const sent = await pg.evaluate(() => { try { return JSON.parse(window.__sent.slice(0, window.__sent.lastIndexOf('}') + 1)).items.map(x => x.title + ':' + x.roles.src); } catch (e) { return String(e) + ' ' + String(window.__sent).slice(-120); } });
 ck('⑦ 解説ノート: 3本とも講師の上下がそろって送られる（2本目も・重ならない）', JSON.stringify(sent) === '["C1:video","C2:video","C3:video"]', sent);
+// 認証の窓で中止: もう一度同じ窓を出さない・依頼のファイルを書かない・コピーもしない（別のセッションの検証で見つかった）
+await reset({ subs: ['E1', 'E2', 'E3'], vids: ['E1', 'E2', 'E3'] });
+await pg.evaluate(() => { window.__killRole = 'gd-E2'; window.__sent = null; window.__clip = 0; navigator.clipboard.writeText = async () => { window.__clip++; }; });
+await pg.evaluate(() => window.bulkOpusRun()); await pg.waitForSelector('#bulk-opus-go'); await pg.click('#bulk-opus-go'); await waitTxt(PAUSE);
+await pg.click('#bulk-auth-stop'); await pg.waitForTimeout(500);
+ck('⑦ 解説ノート: 中止は1回で終わる・読み終えた1本は送っていないと書く', /⏹ 中止しました/.test(await txt()) && /読み終えた1本も、まだ送っていません/.test(await txt()) && !/認証が必要です/.test(await txt()), await txt());
+ck('⑦ 解説ノート: 中止したら依頼のファイルを書かない・コピーもしない', await pg.evaluate(() => window.__sent === null && window.__clip === 0));
 // 認証は生きているが Drive が答えない: 「字幕が無い」と言わない・字幕を作り直さない（料金をかけない）
 await reset({ vids: ['D1'] }); await pg.evaluate(() => { window.__down = true; });
 await pg.evaluate(() => window.bulkOpusRun()); await pg.waitForSelector('#bulk-opus-go'); await pg.click('#bulk-opus-go'); await waitTxt(END);
