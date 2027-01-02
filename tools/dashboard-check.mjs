@@ -249,10 +249,21 @@ const bef10 = await pg.evaluate(() => JSON.stringify([window.videos, window._cvG
 const L1 = '.db-w[data-k="free:l1"]';
 const addL = async k => { await pg.click(`${L1} [data-act="iadd"][data-t="link"]`); await pg.click(`#db-dl [data-lkk="${k}"]`); await wait(300); };
 await addL('v'); await pg.locator('#uni-popup .uni-vc-row[onclick*="AAAAAAAAAAA"]').first().click(); await wait(400);
-await addL('ch'); await pg.fill('#db-lkq', 'ｃｈ <'); await wait(50);
-ck('⑩ チャンネルは名前で探せる（全角でも）', (await pg.locator('#db-lkl [data-lkn]').count()) === 1);
-await pg.click('#db-lkl [data-lkn]'); await wait(100);
-await addL('pl'); await pg.click('#db-lkl [data-lkn="パス集"]'); await wait(100);
+// v53.361 いつものフィルターの窓で選ぶ（自作の一覧は無い）
+await pg.evaluate(() => { window.filters.channel.add('Ch2'); window.AF(); });
+const fBef = await pg.evaluate(() => JSON.stringify(Object.entries(window.filters).map(([k, v]) => [k, v instanceof Set ? [...v] : v]).filter(x => x[1] && x[1].length)));
+await addL('ch');
+ck('⑩ チャンネルは、いつものフィルターの窓で選ぶ（自作の一覧・ノートに追加・カスタムビューとして保存は出ない）', await pg.evaluate(() => document.getElementById('uni-popup').classList.contains('open') && !document.getElementById('db-lkl') && document.querySelectorAll('#uni-popup .uni-lkadd[data-k="ch"]').length === 2 && !/ノートに追加|手動で選択/.test(document.getElementById('uni-popup').innerText) && [...document.querySelectorAll('#uni-popup .uni-save-modal-btn')].every(x => !x.offsetParent)));
+if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lk-ch.png' });
+await pg.locator('#uni-popup .uni-row[data-k="channel"]', { hasText: 'Ch2' }).locator('.uni-nm').click(); await wait(200);
+ck('⑩ 名前を押すと今までどおり絞り込み（プレイリストの列もそのチャンネルの分だけ）・まだ貼らない', await pg.evaluate(() => document.querySelectorAll('#uni-popup .uni-row[data-k="playlist"]').length === 2 && document.querySelectorAll('#uni-popup .uni-vc-row').length === 2 && window.wkDash.raw().cards.l1.items.length === 2), await pg.evaluate(() => document.getElementById('uni-content').innerText));
+await pg.locator('#uni-popup .uni-row[data-k="channel"]', { hasText: '<b>1</b>' }).locator('.uni-lkadd').click(); await wait(200);
+const fAft = await pg.evaluate(() => JSON.stringify(Object.entries(window.filters).map(([k, v]) => [k, v instanceof Set ? [...v] : v]).filter(x => x[1] && x[1].length)));
+ck('⑩ ＋ で貼ると窓が閉じ、ライブラリの絞り込みは元のまま', fBef.includes('Ch2') && fBef === fAft && await pg.evaluate(() => !document.getElementById('uni-popup').classList.contains('open')), { fBef, fAft });
+await addL('pl'); await pg.locator('#uni-popup .uni-row[data-k="playlist"]', { hasText: 'パス集' }).locator('.uni-lkadd').click(); await wait(200);
+await pg.evaluate(() => window.uniOpen('src', 'lib')); await wait(100);
+ck('⑩ ふだんのフィルターの窓には ＋ も案内も出ない', await pg.evaluate(() => !document.querySelector('#uni-popup .uni-lkadd, #uni-popup .uni-lknote') && !!document.querySelector('#uni-popup .uni-row')));
+await pg.evaluate(() => window.uniClose()); await wait(950);
 await addL('cv'); await pg.locator('#cv-picker-overlay .cv-picker-item', { hasText: '手動リスト' }).click(); await wait(300);
 const it10 = await pg.evaluate(() => window.wkDash.raw().cards.l1.items);
 ck('⑩ 4種類を貼れる・前の項目は残る・クラウドへ送る', it10.map(x => [x.type, x.lk, x.ref].join()).join('|') === 'check,,|link,v,AAAAAAAAAAA|link,ch,Ch <b>1</b>|link,pl,パス集|link,cv,cv1' && await pg.evaluate(() => window.__push.at(-1)?.[1].items.length === 5), it10);
@@ -277,9 +288,16 @@ await pg.evaluate(() => {
   window.switchTab('dashboard'); });
 await wait(200);
 await addL('lp'); await pg.locator('#uni-popup .uni-vc-row', { hasText: 'ループ1' }).click(); await wait(300);
-await addL('pk'); await pg.click('#db-lkl [data-lkn="dm1"]'); await wait(80);
-await addL('nt'); await pg.click('#db-lkl [data-lkn="nn1"]'); await wait(80);
-await addL('tg'); await pg.fill('#db-lkq', 'ハーフ'); await pg.click('#db-lkl [data-lkn="ハーフガード"]'); await wait(80);
+await addL('pk'); ck('⑪ Picks のリストは、いつものリストの窓で選ぶ（すべて・新しく作る・編集は出ない）', await pg.evaluate(() => { const o = document.getElementById('drl-picker-overlay'); return o.style.display === 'flex' && o.querySelectorAll('.cv-picker-item').length === 1 && !o.querySelector('.cv-picker-edit-btn'); }));
+await pg.locator('#drl-picker-overlay .cv-picker-item', { hasText: '毎日のリスト' }).click(); await wait(80);
+ck('⑪ ふだんの Picks のリストの窓は今までどおり', await pg.evaluate(() => { window.wkDrillPicker(); const o = document.getElementById('drl-picker-overlay'), r = o.querySelectorAll('.cv-picker-item').length === 3 && !!o.querySelector('.cv-picker-edit-btn'); window.wkDrillPickerClose(); return r; }));
+const nBef = await pg.evaluate(() => JSON.stringify(window._notesGetRoot()));
+await addL('nt'); ck('⑪ ノートは、いつものノートの一覧で選ぶ', await pg.evaluate(() => document.getElementById('notesVpSheet').classList.contains('vis') && !document.getElementById('notesVpSheet').innerText.includes('新しいノートを作成')));
+await pg.click('#notesVpSheet [data-nid="nn1"]'); await wait(80);
+ck('⑪ ノートには何も書かない・閉じる', nBef === await pg.evaluate(() => JSON.stringify(window._notesGetRoot())) && await pg.evaluate(() => !document.getElementById('notesVpSheet').classList.contains('vis')));
+await pg.evaluate(() => window.tagOptAdd('pos', 'ハーフガード'));
+await addL('tg'); if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '/lk-tg.png' });
+await pg.locator('#uni-popup .uni-row', { hasText: 'ハーフガード' }).locator('.uni-lkadd').first().click(); await wait(200);
 await addL('url'); await pg.fill('#db-lku [name=u]', 'javascript:alert(1)'); await pg.click('#db-lku button'); await wait(50);
 ck('⑪ http 以外の URL は貼れない', (await pg.evaluate(() => window.wkDash.raw().cards.l1.items.length)) === 9);
 await pg.fill('#db-lku [name=u]', 'example.com/a'); await pg.fill('#db-lku [name=t]', '道場'); await pg.click('#db-lku button'); await wait(100);
@@ -297,6 +315,8 @@ await pg.evaluate(() => { const i = window.videos.findIndex(v => v.id === 'AAAAA
 ck('⑩ 無くなったリンク先は知らせるだけ（名前は残る）', await pg.evaluate(S => window.__toasts.some(x => x.includes('リンク先が見つかりません')) && document.querySelector(S + ' .db-lk.gone')?.textContent.includes('教則A'), L1));
 await pg.setViewportSize({ width: 390, height: 844 }); await wait(200);
 ck('⑩ 390px で横にはみ出さない', await pg.evaluate(() => document.documentElement.scrollWidth <= 391));
+for (const k of ['ch', 'pl', 'tg']) { await pg.evaluate(() => window.switchTab('dashboard')); await addL(k); const r = await pg.evaluate(k => { const b = document.querySelector(`#uni-popup .uni-lkadd[data-k="${k}"]`), x = b.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.right), b === document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)]; }, k);
+  ck(`⑩ 390px でも開いた時点で ＋ が画面の中にあって押せる（${k}）`, r[0] >= 0 && r[1] <= 390 && r[2], r); if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/lk-m-${k}.png` }); await pg.evaluate(() => window.uniClose()); await wait(100); }
 
 ck('JSエラーなし', errs.length === 0, errs);
 await b.close(); srv.close();

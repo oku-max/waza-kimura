@@ -40,6 +40,7 @@
     try { vids = _ctxVideos(null); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video'] || !!(_noteQ || '').trim(); } catch (e) { return; }
     try { _noteOnChange(vids, on); } catch (e) { console.warn('[uni] onChange', e); } }
   let _noteOnClose = null;
+  let _linkPick = null;    // 行（チャンネル・プレイリスト・タグ）の ＋ でその行を選んで渡す使い方（Dashboard のリンク・v53.361）。行そのものを押すと今までどおり絞り込み
   let _noteQ = '';         // fresh で開くときの検索語（マインドマップ: 語で作ったリスト。ライブラリの検索語の代わりに使う・v53.162） // 閉じるときに、絞り込んだ動画と条件を渡す（マインドマップの動画の一覧・試作 v53.158）
   let _noteFresh = null;  // 何も絞っていないライブラリから選ぶ（v53.146・マインドマップ）。開く前の絞り込みの控え。閉じたら戻す // ノートに追加モードで、選べる動画をこの配列に限る（v53.114・マインドマップの「カスタムリストから」）
   let _shownNoteVideos = []; // ノートモードで表示中の動画ID一覧（全追加用）
@@ -274,6 +275,11 @@
 @media(max-width:480px){#uni-popup .uni-col-vc{flex:0 0 240px}}
 /* スマホの横向き（背の低い画面）: 上下の余白を詰めて高さを使う（v53.164・オーナー「もう少し高さあってもいいのかな」。inset 32px で中身が約半分になっていた） */
 @media (orientation:landscape) and (max-height:560px){#uni-popup{inset:6px 10px;max-height:none}#uni-popup .uni-topbar{padding:4px 8px}#uni-popup .uni-searchbar{padding:4px 8px}#uni-popup .uni-searchbar input{padding:5px 9px}#uni-popup .uni-ftr{padding:4px 10px;min-height:36px}}
+/* 行の ＋（リンクを貼る・v53.361） */
+#uni-popup .uni-lkadd{flex:none;min-width:34px;min-height:28px;margin:-3px -6px -3px 8px;border:1px solid #05966966;border-radius:7px;background:#05966914;color:#059669;font-size:15px;font-weight:700;line-height:1;cursor:pointer;font-family:inherit}
+#uni-popup .uni-lkadd:hover{background:#059669;color:#fff}
+#uni-popup .uni-row:has(.uni-lkadd) .uni-nm{flex:1;min-width:0}
+#uni-popup .uni-lknote{flex:none;padding:6px 12px;font-size:12px;font-weight:700;color:#059669;background:#05966910;border-bottom:1px solid var(--border)}
 /* ── ノートに追加モード ── */
 :is(#uni-popup,#mm-shelf) .uni-vc-row-nm{border-left:3px solid #059669}
 :is(#uni-popup,#mm-shelf) .uni-vc-row-nm:hover{background:#05966910}
@@ -330,6 +336,8 @@
     _render();
   };
 
+  const _lkKind = o => (o.filterKey === 'channel' ? 'ch' : o.filterKey === 'playlist' ? 'pl' : o.secGid ? 'tg' : '');
+  window.uniLinkPick = function (el) { const fn = _linkPick, d = el.dataset; if (!fn) return; const a = [d.k, d.n, d.g]; window.uniClose(); fn(...a); };
   // ── 列HTMLビルダー ──
   function _colHtml(title, listKey, items, opts) {
     opts = opts || {};
@@ -350,7 +358,8 @@
       `<span class="uni-nm"${r.pin && !r.sel && !r.ex ? ' style="color:var(--text3)"' : ''}>${_esc(r.label || r.name)}</span>` +
       (r.ex ? `<span class="uni-exb">除外</span>` : '') +
       (r.warn ? `<span class="uni-warn" style="font-size:10px;color:#d97706;margin-left:6px;margin-right:auto;white-space:nowrap">⚠ ${_esc(r.warn)}</span>` : '') +
-      `<span class="uni-cnt">${r.cnt}</span></div>`;
+      `<span class="uni-cnt">${r.cnt}</span>` +
+      (_linkPick && !r.pin && _lkKind(opts) ? `<button class="uni-lkadd" data-k="${_lkKind(opts)}" data-n="${_esc(r.name)}" data-g="${_esc(opts.secGid || '')}" onclick="event.stopPropagation();uniLinkPick(this)" title="リンクを貼る" aria-label="リンクを貼る">＋</button>` : '') + `</div>`;
 
     let rows;
     // 「グループ別」（旧テクニックの見出し）は v52.833 で廃止
@@ -473,7 +482,7 @@
     }).join('');
 
     const addableCount = _shownNoteVideos.length;
-    const addAllBtn = isAddMode && !isCvCond && addableCount > 0
+    const addAllBtn = isAddMode && !isCvCond && !_linkPick && addableCount > 0
       ? `<button class="uni-vc-addall-btn" onclick="window._uniAddAllToNote()">📌 手動で選択（${addableCount}件）</button>`
       : '';
     const saveVlBtn = (isVlMode || isCvCond)
@@ -488,7 +497,7 @@
       ? `<div class="uni-vc-notice">条件に一致する動画がありません${saveVlBtn}</div>`
       : `<div class="uni-vc-notice uni-vc-notice-sm"><span>${total}件${durLbl}</span>${addAllBtn}${saveVlBtn}</div>`;
 
-    const colHeader = isVlMode ? '📋 リスト編集' : (isNoteMode ? 'ノートに追加' : (isCvMode ? 'ビューに追加' : '該当動画'));
+    const colHeader = isVlMode ? '📋 リスト編集' : (_linkPick ? '該当動画' : isNoteMode ? 'ノートに追加' : (isCvMode ? 'ビューに追加' : '該当動画'));
     const sortSel = `<span style="display:flex;align-items:center;gap:2px">
       <select onchange="window._uniVcSortKey(this.value)" style="font-size:10px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;background:var(--surface);color:var(--text2);font-family:inherit">
         <option value="addedAt"   ${_vcSort==='addedAt'   ?'selected':''}>追加日</option>
@@ -567,7 +576,7 @@
     const _tagTabVisible = _R0
       ? _R0.slots().some(g => g && (g.store === 'map' || (['tb', 'cat', 'pos', 'tags'].includes(g.store) && _tsTabVis(g.store))))
       : (_tsTabVis('tb') || _tsTabVis('cat') || _tsTabVis('pos') || _tsTabVis('tags'));
-    const _visibleMain = MAIN.filter(m => (m.k !== 'tag' || _tagTabVisible) && !(D && m.k === 'video'));
+    const _visibleMain = MAIN.filter(m => (m.k !== 'tag' || _tagTabVisible) && !(D && m.k === 'video') && !(_linkPick && m.k === 'state'));
     tabsEl.innerHTML = _visibleMain.map(m =>
       `<div class="uni-tab${_tab===m.k?' on':''}" onclick="uniSetTab('${m.k}')">${m.label}${bd[m.k]?`<span class="uni-bdg">${bd[m.k]}</span>`:''}</div>`
     ).join('');
@@ -806,6 +815,7 @@
       window.loadGdriveCardThumbs?.();
     }
 
+    if (_linkPick) content.insertAdjacentHTML('afterbegin', '<div class="uni-lknote">＋ を押すとリンクを貼ります。名前を押すと絞り込みます</div>');
     // ── Pills ──
     const pills = [];
     const _bm    = D ? false : isOrg ? window.orgBmOnly    : window.bmOnly;
@@ -845,7 +855,7 @@
     // CVモード時はフッターの「検索条件を保存」を非表示にし、代替ボタンを表示
     const saveMdBtn = document.getElementById('uni-save-modal-btn') || document.querySelector('.uni-save-modal-btn');
     const cvFtrBtn = document.getElementById('uni-cv-ftr-btn');
-    if (saveMdBtn) saveMdBtn.style.display = (_cvMode || D) ? 'none' : '';
+    if (saveMdBtn) saveMdBtn.style.display = (_cvMode || D || _linkPick) ? 'none' : '';
     if (cvFtrBtn) {
       const isCvCondNow = !!_cvMode && window._cvSelectionMode === 'condition';
       if (_cvMode) {
@@ -927,16 +937,20 @@
     _noteOnClose = opt && typeof opt.onClose === 'function' ? opt.onClose : null;
     _noteOnChange = opt && typeof opt.onChange === 'function' ? opt.onChange : null;
     _noteQ = (opt && opt.fresh && typeof opt.q === 'string') ? opt.q : '';
+    _linkPick = opt && typeof opt.linkPick === 'function' ? opt.linkPick : null;
+    const _lk = _linkPick && opt.linkKind !== 'v' ? opt.linkKind : '';
     _ctx = 'lib';
-    _autoScrolled = false;
+    _autoScrolled = !!_lk;   // チャンネル・プレイリスト・タグを選ぶときは、勝手に動画の列へ動かさない
     _inject();
-    _tab = 'src';
+    _tab = _lk === 'tg' ? 'tag' : 'src';
     document.getElementById('uni-bd').classList.add('open');
     document.getElementById('uni-popup').classList.add('open');
     _syncSearchbar(_tab);
     _render();
-    // 動画追加モードでは並び替え・追加ボタンが見える動画列まで自動スクロール
-    setTimeout(() => _forceScrollToVidCol(), 60);
+    // 動画追加モードでは並び替え・追加ボタンが見える動画列まで自動スクロール。リンクで選ぶ列が決まっていれば、その列へ（狭い画面）
+    setTimeout(() => { if (!_lk) { _forceScrollToVidCol(); return; }
+      const cols = document.querySelector('#uni-popup .uni-cols'), c = cols?.querySelector(`.uni-lkadd[data-k="${_lk}"]`)?.closest('.uni-col');
+      if (c) cols.scrollLeft += (c.getBoundingClientRect().left - cols.getBoundingClientRect().left) / (window.wkZoomK?.() || 1); }, 60);
   };
 
   // ── vidlistブロックの条件編集モード ──
@@ -1019,7 +1033,7 @@
   };
   window.uniOpen = function (tab, ctx) {
     _noteMode = null;
-    _noteScope = null;
+    _noteScope = null; _linkPick = null;
     _ctx = ctx || 'lib';
     _inject();
     if (tab && MAIN.some(m => m.k === tab)) _tab = tab;
@@ -1050,7 +1064,7 @@
       try { vids = _ctxVideos(null); snap = _snapshotFilters(); on = _hasActiveFilters() || !!window.unwOnly || !!window.watchedOnly || !!_queries['video'] || !!(_noteQ || '').trim(); } catch (e) {}
       try { cb(vids, snap, on); } catch (e) { console.warn('[uni] onClose', e); } }
     _noteMode = null;
-    _noteScope = null; _noteQ = '';
+    _noteScope = null; _noteQ = ''; _linkPick = null;
     if (_noteFresh){ const bk = _noteFresh; _restoreFilters(bk); setTimeout(() => { if (_noteFresh === bk) _noteFresh = null; }, 900); } // 戻した後、覚える処理（0.6秒後）が走り終えるまで「編集中」のまま
     if (window._drillUni){ const h = window._drillUni.closeHook; window._drillUni.closeHook = null; window._drillUni.pick = null; if (h) h(); }
     _cvMode = null;

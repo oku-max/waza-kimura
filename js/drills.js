@@ -1441,6 +1441,8 @@
   }
 
   // ── リストの窓（ライブラリの cv-picker-modal と同じ作り） ──
+  let PKF = null;   // 選ぶだけの使い方（Dashboard のリンク・v53.361）。すべて・新しく作る・編集は出さない
+  window.wkDrillPickerFor = fn => { PKF = fn; window.wkDrillPicker(); };
   window.wkDrillPicker = function () {
     let ov = document.getElementById('drl-picker-overlay');
     if (!ov) {
@@ -1450,30 +1452,30 @@
       document.body.appendChild(ov);
     }
     const isM = L.list === 'master';
-    const items = menus().map(m => { const ids = isCond(m) ? listItems(m).map(d => d.id) : menuIdsAlive(m), on = L.list === m.id;
+    const items = menus().map(m => { const ids = isCond(m) ? listItems(m).map(d => d.id) : menuIdsAlive(m), on = !PKF && L.list === m.id;
       return `<div class="cv-picker-item${on ? ' active' : ''}" onclick="wkDrillPick('${esc(m.id)}')">
         <span class="cv-picker-icon">${isCond(m) ? '🔄' : '📌'}</span>
         <span class="cv-picker-info"><span class="cv-picker-name" data-user-text="1">${esc(m.name)}</span><span class="cv-picker-meta">${ids.length}本 · ${fmt(lenOf(ids))}</span></span>
         <span class="cv-picker-check">${on ? '✓' : ''}</span>
-        <button class="cv-picker-edit-btn" onclick="event.stopPropagation();wkDrillMenuEdit('${esc(m.id)}',this)">編集</button></div>`; }).join('');
+        ${PKF ? '' : `<button class="cv-picker-edit-btn" onclick="event.stopPropagation();wkDrillMenuEdit('${esc(m.id)}',this)">編集</button>`}</div>`; }).join('');
     ov.innerHTML = `<div class="cv-picker-modal">
       <div class="cv-picker-header"><span style="font-size:14px;font-weight:700">リスト</span>
         <button onclick="wkDrillPickerClose()" style="border:none;background:var(--surface2);color:var(--text3);border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:14px">✕</button></div>
       <div class="cv-picker-body">
-        <div class="cv-picker-item${isM ? ' active' : ''}" onclick="wkDrillPick('master')"><span class="cv-picker-icon">🏠</span>
+        ${PKF ? '' : `<div class="cv-picker-item${isM ? ' active' : ''}" onclick="wkDrillPick('master')"><span class="cv-picker-icon">🏠</span>
           <span class="cv-picker-info"><span class="cv-picker-name">すべて</span><span class="cv-picker-meta">ループ ${drills().length}本 · ★ ${stars().length}本</span></span>
           <span class="cv-picker-check">${isM ? '✓' : ''}</span></div>
-        <div class="cv-picker-divider"></div>
+        <div class="cv-picker-divider"></div>`}
         <div style="display:flex;align-items:center;gap:6px;padding:8px 16px 4px"><span style="font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.04em;flex:1">自分のリスト</span></div>
         ${items || '<div style="padding:10px 16px;font-size:12px;color:var(--text3)">リストがありません</div>'}
-        <div class="cv-picker-item cv-picker-new" onclick="wkDrillPickerClose();wkDrillNewMenu()">
+        ${PKF ? '' : `<div class="cv-picker-item cv-picker-new" onclick="wkDrillPickerClose();wkDrillNewMenu()">
           <span class="cv-picker-icon" style="color:var(--accent);font-size:18px">＋</span>
-          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいリストを作成</span><span class="cv-picker-meta">手動で選ぶ／条件で自動</span></span></div>
+          <span class="cv-picker-info"><span class="cv-picker-name" style="color:var(--accent)">新しいリストを作成</span><span class="cv-picker-meta">手動で選ぶ／条件で自動</span></span></div>`}
       </div></div>`;
     ov.style.display = 'flex';
   };
-  window.wkDrillPickerClose = () => { const ov = document.getElementById('drl-picker-overlay'); if (ov) ov.style.display = 'none'; document.getElementById('drl-pop')?.remove(); };
-  window.wkDrillPick = id => { L.list = id; sel.clear(); L.sb = false; window.wkDrillPickerClose(); window.renderDrills(); };
+  window.wkDrillPickerClose = () => { PKF = null; const ov = document.getElementById('drl-picker-overlay'); if (ov) ov.style.display = 'none'; document.getElementById('drl-pop')?.remove(); };
+  window.wkDrillPick = id => { if (PKF) { const fn = PKF; window.wkDrillPickerClose(); fn(id); return; } L.list = id; sel.clear(); L.sb = false; window.wkDrillPickerClose(); window.renderDrills(); };
   // 小さなメニュー（リストの窓の「編集」と同じ cv-picker-edit-menu の形）
   function popMenu(btn, items, host) {
     document.getElementById('drl-pop')?.remove();

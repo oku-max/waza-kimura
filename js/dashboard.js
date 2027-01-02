@@ -257,12 +257,10 @@
   // 読むだけ: 動画・リストには何も書かない。選ぶ窓は、動画とリストは今ある窓、チャンネルとプレイリストは Dashboard の引き出しの一覧
   const LINKS = { v: ['▶', '動画'], ch: ['👤', 'チャンネル'], pl: ['📁', 'プレイリスト'], cv: ['📋', 'リスト'],
     lp: ['↻', 'ループ'], pk: ['★', 'Picks のリスト'], nt: ['📓', 'ノート'], tg: ['🏷', 'タグ'], url: ['🔗', 'サイトのURL'] };
-  const nameCounts = f => { const m = new Map(); vids().forEach(v => { const n = v[f]; if (n) m.set(n, (m.get(n) || 0) + 1); }); return m; };
+  const nameCounts = f => { const m = new Map(); vids().forEach(v => { const n = v[f] || (f === 'channel' && v.ch); if (n) m.set(n, (m.get(n) || 0) + 1); }); return m; };
   // ノートの全部（フォルダの中も外も・読むだけ）
   const allNotes = () => { const out = [...(window._notesGetRoot?.() || [])]; const walk = L => (L || []).forEach(f => { out.push(...(f.notes || [])); walk(f.folders || f.children); }); walk(window._notesGetData?.()); return out.filter(n => n && n.id); };
   const picksLists = () => Object.values(window.wkDrills?.raw().menus || {}).filter(m => m && !m.del);
-  const tagCounts = () => { const TR = window.tagRegistry, out = []; if (!TR) return out;
-    TR.groups().forEach(g => { const m = new Map(); vids().forEach(v => TR.valuesOf(v, g.id).forEach(t => m.set(t, (m.get(t) || 0) + 1))); m.forEach((n, t) => out.push({ gid: g.id, g: g.name, t, n })); }); return out; };
   const okUrl = u => { try { const x = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u); return (x.protocol === 'https:' || x.protocol === 'http:') && x.hostname.includes('.') ? x.href : ''; } catch (e) { return ''; } };
   const linkField = k => (k === 'ch' ? 'channel' : 'pl');
   function linkInfo(it) {
@@ -301,37 +299,26 @@
     const c = LK && card(LK.cid); LK = null; $('db-dw').hidden = true; if (!c || !ref) return;
     c.items = [...(c.items || []), { id: uid36(), type: 'link', lk, ref, text: String(text || '').slice(0, 300), ...(more || {}) }]; putCard(c, true); drawBody();
   }
+  // 選ぶ窓は、どれもいつも使っている窓（フィルターの窓・リストの窓・Picks のリストの窓・ノートの一覧）。ここで一覧を作らない（v53.361・オーナー「なんでいつものUI使わねえんだよ」）
   function linkPick(lk) {
-    if (lk === 'v') {
-      if (!window.uniOpenForNote) return; $('db-dw').hidden = true;
+    const close = () => { $('db-dw').hidden = true; };
+    if (lk === 'cv') { close(); window.cvOpenViewPickerFor?.(id => linkAdd('cv', id, (window._cvGetViews?.() || []).find(x => x.id === id)?.label)); }
+    else if (lk === 'lp') { close(); window.wkDrillPickFor?.(d => linkAdd('lp', d.id, d.title)); }
+    else if (lk === 'pk') { close(); window.wkDrillPickerFor?.(id => linkAdd('pk', id, picksLists().find(m => m.id === id)?.name)); }
+    else if (lk === 'nt') { close(); window.notesPickFor?.(id => linkAdd('nt', id, allNotes().find(x => x.id === id)?.name)); }
+    else if (lk === 'url') { LK.k = lk; linkSheet(); }
+    else {   // 動画・チャンネル・プレイリスト・タグ … 同じフィルターの窓。開いた窓の中では、どれでも貼れる
+      close();
       window._notesFcVideoCallback = vd => { window.uniClose?.(); const v = vOf(vd.videoId); linkAdd('v', vd.videoId, v ? v.title : vd.title); };
-      window.uniOpenForNote('__fc__', { fresh: true, onClose: () => { window._notesFcVideoCallback = null; } });
-    } else if (lk === 'cv') {
-      if (!window.cvOpenViewPickerFor) return; $('db-dw').hidden = true;
-      window.cvOpenViewPickerFor(id => linkAdd('cv', id, (window._cvGetViews?.() || []).find(x => x.id === id)?.label));
-    } else if (lk === 'lp') {
-      if (!window.wkDrillPickFor) return; $('db-dw').hidden = true;
-      window.wkDrillPickFor(d => linkAdd('lp', d.id, d.title));
-    } else { LK.k = lk; LK.q = ''; linkSheet(); $('db-lkq')?.focus(); }
-  }
-  function linkRows() {
-    const nm = window._normTag || (x => String(x).toLowerCase()), q = nm(LK.q || '');
-    if (LK.k === 'pk' || LK.k === 'nt' || LK.k === 'tg') {
-      const A = LK.k === 'pk' ? picksLists().map(m => ({ r: m.id, n: m.name || '' })) : LK.k === 'nt' ? allNotes().map(x => ({ r: x.id, n: x.name || '' })) : tagCounts().map(x => ({ r: x.t, n: x.t, gid: x.gid, g: x.g, c: x.n }));
-      const H = A.filter(x => !q || nm(x.n).includes(q)).sort((a, b) => a.n.localeCompare(b.n, 'ja', { numeric: true })), MAX = 50;   // タグは多いので50件まで。続きは名前で探す
-      return H.slice(0, MAX).map(x => `<button class="db-row db-lk" data-lkn="${esc(x.r)}" data-lkt="${esc(x.n)}"${x.gid ? ` data-lkg="${esc(x.gid)}"` : ''}><span class="db-ic">${LINKS[LK.k][0]}</span><span class="db-tx"><span class="db-t" data-user-text>${esc(x.n || '（名前なし）')}</span>${x.g ? `<span class="db-s"><span data-user-text>${esc(x.g)}</span> · <span>${x.c}本</span></span>` : ''}</span></button>`).join('')
-        + (H.length > MAX ? `<div class="db-s" style="padding:8px 0">ほかに ${H.length - MAX}件。名前で探してください</div>` : '') || '<div class="db-empty">見つかりません</div>';
+      window.uniOpenForNote?.('__fc__', { fresh: true, linkKind: lk, linkPick: (k, name, gid) => linkAdd(k, name, name, k === 'tg' ? { gid } : null), onClose: () => { window._notesFcVideoCallback = null; } });
     }
-    const L = [...nameCounts(linkField(LK.k))].filter(([n]) => !q || nm(n).includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'ja', { numeric: true }));
-    return L.map(([n, c]) => `<button class="db-row db-lk" data-lkn="${esc(n)}"><span class="db-ic">${LINKS[LK.k][0]}</span><span class="db-tx"><span class="db-t" data-user-text>${esc(n)}</span><span class="db-s">${c}本</span></span></button>`).join('') || '<div class="db-empty">見つかりません</div>';
   }
   function linkSheet() {
     $('db-dw').hidden = false; $('db-drt').textContent = 'リンクを貼る';
     $('db-dl').innerHTML = `<div class="db-iadd" style="padding:8px 0">${Object.entries(LINKS).map(([k, [ic, n]]) => `<button class="db-btn${LK.k === k ? ' p' : ''}" data-lkk="${k}">${ic} <span>${n}</span></button>`).join('')}</div>`
       + (LK.k === 'url' ? `<form id="db-lku" style="display:grid;gap:8px"><input class="db-in" name="u" placeholder="https://…" inputmode="url" autocomplete="off" data-user-text><input class="db-in" name="t" placeholder="名前（なくてもよい）" autocomplete="off" data-user-text><button class="db-btn p">貼る</button></form>`
-        : LK.k ? `<input class="db-in" id="db-lkq" placeholder="名前で探す" data-user-text><div id="db-lkl">${linkRows()}</div>` : '<div class="db-s">何のリンクを貼るかを選びます</div>');
+        : '<div class="db-s">何のリンクを貼るかを選びます</div>');
     const uf = $('db-lku'); if (uf) { uf.elements.u.focus(); uf.onsubmit = e => { e.preventDefault(); const u = okUrl(uf.elements.u.value.trim()); if (!u) { toast('URL を確かめてください'); return; } linkAdd('url', u, uf.elements.t.value.trim()); }; }
-    const q = $('db-lkq'); if (q) q.oninput = () => { LK.q = q.value; $('db-lkl').innerHTML = linkRows(); };
   }
 
   function freeHTML(c) {
@@ -497,9 +484,8 @@
       + Object.entries(W).map(([k, w]) => `<div class="db-pi"><div class="db-ic">${w.ic}</div><div class="db-tx"><div class="db-t">${w.n} <span class="db-tag ${w.k}">${KIND[w.k]}</span></div><div class="db-s">${w.ds}</div></div>${on.has(k) ? '<span class="db-s">表示中</span>' : `<button class="db-btn p" data-add="${k}">追加</button>`}</div>`).join('');
   }
   function onDrawer(e) {
-    const lk = e.target.closest('[data-lkk]'), ln = e.target.closest('[data-lkn]');
+    const lk = e.target.closest('[data-lkk]');
     if (lk && LK) { linkPick(lk.dataset.lkk); return; }
-    if (ln && LK) { linkAdd(LK.k, ln.dataset.lkn, ln.dataset.lkt || ln.dataset.lkn, ln.dataset.lkg ? { gid: ln.dataset.lkg } : null); return; }
     const a = e.target.closest('[data-add]'), n = e.target.closest('[data-new]'), dl = e.target.closest('[data-cdel]');
     if (a) { const k = a.dataset.add; if (k.startsWith('free:')) { const c = card(k.slice(5)); if (c && c.hidden) { delete c.hidden; putCard(c, true); } }
       setLayout([...layout().filter(x => x[0] !== k), [k, k.startsWith('free:') ? 'M' : W[k].sz]]); drawBody(); drawDrawer(); }
@@ -559,7 +545,7 @@
   function freeAct(c, act, t) {
     if (!c) return; const i = +t.dataset.i;
     if (act === 'lgo') { const it = c.items[i]; if (it) linkGo(it); }
-    else if (act === 'iadd' && t.dataset.t === 'link') { LK = { cid: c.id, k: '', q: '' }; linkSheet(); }
+    else if (act === 'iadd' && t.dataset.t === 'link') { LK = { cid: c.id, k: '' }; linkSheet(); }
     else if (act === 'iadd') { const ty = t.dataset.t; c.items = [...(c.items || []), { id: uid36(), type: ty, text: '', ...(ty === 'counter' || ty === 'star' ? { n: 0 } : {}) }]; putCard(c); drawBody();
       setTimeout(() => { const els = document.querySelectorAll(`.db-w[data-k="free:${c.id}"] [data-act="itext"]`); els[els.length - 1]?.focus(); }, 0); }
     else if (act === 'idel') { const it = c.items[i]; if (it && (it.text || it.n) && !window.confirm('この項目を消しますか？')) return; c.items.splice(i, 1); putCard(c); drawBody(); }

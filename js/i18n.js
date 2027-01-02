@@ -1386,6 +1386,7 @@
     '📋 プレイリストから取り込む':'📋 Import from playlists',
     '📋 プレイリストフィルター':'📋 Playlist filter',
     '📍 ポジションフィルター':'📍 Position filter',
+    '📓 どのノートのリンクを貼りますか？':'📓 Link to which note?','＋ を押すとリンクを貼ります。名前を押すと絞り込みます':'Tap + to add the link. Tap the name to filter.',
     '📓 どのノートに追加しますか？':'📓 Add to which note?',
     '📥 プレイリストを選択':'📥 Choose playlists',
     '📦 削除せず非表示にした動画。いつでも復元できます。':'📦 Hidden (not deleted). You can restore anytime.',

@@ -4536,9 +4536,15 @@ window.notesNew = function(catId = null) {
 };
 
 // ── VPanel integration ──
+// ノートを1つ選ぶだけの使い方（Dashboard のリンク・v53.361）。同じ窓・ノートには何も書かない
+let _nvpsPick = null;
+window.notesPickFor = function(fn) { _nvpsPick = fn; window.notesAddVideo('__pick__'); };
+window._notesVpPick = function(noteId) { const fn = _nvpsPick; window._notesVpSheetClose(); fn?.(noteId); };
 window.notesAddVideo = function(arg) {
   const videoId = typeof arg === 'string' ? arg : arg?.id;
   if (!videoId) return;
+  const pick = videoId === '__pick__' && !!_nvpsPick;
+  if (!pick) _nvpsPick = null;
   const sheet = document.getElementById('notesVpSheet');
   if (!sheet) return;
   const list = document.getElementById('notesVpSheetList');
@@ -4547,7 +4553,7 @@ window.notesAddVideo = function(arg) {
     const dotCls = STATUS_DOT[n.status] || '';
     const statusLbl = STATUS_LABEL[n.status] || '';
     const statusCls = STATUS_CLS[n.status] || '';
-    return `<div class="nvps-note-item" onclick="window._notesVpAddConfirm('${n.id}','${_esc(videoId)}')">
+    return `<div class="nvps-note-item" data-nid="${_esc(n.id)}" onclick="${pick ? `window._notesVpPick('${n.id}')` : `window._notesVpAddConfirm('${n.id}','${_esc(videoId)}')`}">
       <span class="n-note-dot ${dotCls}" style="width:8px;height:8px"></span>
       <span class="nvps-note-name">${_esc(n.name)}</span>
       <span class="n-s-badge ${statusCls}" style="font-size:10px">${statusLbl}</span>
@@ -4563,16 +4569,18 @@ window.notesAddVideo = function(arg) {
     for (const n of cat.notes) h += noteItemHTML(n);
   }
   // その場で新しいノートを作成して追加
-  h += `<div class="nvps-note-item" onclick="window._notesVpCreateAndAdd('${_esc(videoId)}')" style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px">
+  if (!pick) h += `<div class="nvps-note-item" onclick="window._notesVpCreateAndAdd('${_esc(videoId)}')" style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px">
     <span style="font-size:15px;color:var(--accent);width:8px;text-align:center;line-height:1">＋</span>
     <span class="nvps-note-name" style="color:var(--accent);font-weight:700">新しいノートを作成</span>
   </div>`;
   list.innerHTML = h;
+  const ttl = sheet.querySelector('.nvps-title'); if (ttl) ttl.textContent = pick ? '📓 どのノートのリンクを貼りますか？' : '📓 どのノートに追加しますか？';
   document.body.appendChild(sheet); // DOM末尾に移動して確実にVPanel上に表示
   sheet.classList.add('vis');
 };
 
 window._notesVpSheetClose = function() {
+  _nvpsPick = null;
   document.getElementById('notesVpSheet')?.classList.remove('vis');
 };
 
