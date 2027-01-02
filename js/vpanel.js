@@ -1859,6 +1859,7 @@ function _bookmarkSectionHTML(id) {
       </div>
       ${''/* ループの欄はブックマークの下（v53.152・オーナー「ループはブックマークの下に配置」） */}
       <div id="vp-loops-${id}" style="width:100%">${window.wkLoopsBoxHTML?.(id) || ''}</div>
+      <div id="vp-murs-${id}" style="width:100%">${window.wkMurmursBoxHTML?.(id) || ''}</div>
     </div>`;
 }
 

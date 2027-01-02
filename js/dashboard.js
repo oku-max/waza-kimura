@@ -44,7 +44,7 @@
   const SIZES = ['S', 'M', 'L'];
   // v53.332: クラウドには並びを「キー|大きさ」の文字の並びで書く。Firestore は配列の中に配列を持てず、
   // [['today','L'],…] のまま送ると invalid-argument で全部断られていた（オーナーの画面「クラウドに保存できませんでした（invalid-argument）」）
-  const layoutOut = l => ({ list: l.list.map(x => x[0] + '|' + x[1]), at: l.at, ...(l.all ? { all: 1 } : {}) });
+  const layoutOut = l => ({ list: l.list.map(x => x[0] + '|' + x[1]), at: l.at, ...(l.all ? { all: Number(l.all) || 1 } : {}) });
   const layoutIn = l => (l && Array.isArray(l.list) && l.list.every(x => typeof x === 'string'))
     ? { ...l, list: l.list.map(x => { const i = x.lastIndexOf('|'); return [x.slice(0, i), x.slice(i + 1)]; }) } : l;
   const okLayout = l => l && Array.isArray(l.list) && Number(l.at) > 0 && l.list.every(x => Array.isArray(x) && typeof x[0] === 'string' && SIZES.includes(x[1]));
@@ -79,7 +79,7 @@
   // ── 並び ──
   // v53.331: 最初から全部のパーツを出す（オーナー「全部のパーツを出して」）。前の版で並びを保存していた人には、
   // クラウドを読み終えた後に1回だけ足りないパーツを最後に足す（印 all・足すだけ・並び・大きさ・隠したものの判断は前のまま）
-  const DEF = [['today', 'L'], ['aisum', 'L'], ['resume', 'M'], ['top', 'M'], ['murmur', 'M'], ['genre', 'S'], ['recent', 'S'],
+  const DEF = [['today', 'L'], ['aisum', 'L'], ['resume', 'M'], ['top', 'M'], ['murmur', 'M'], ['issues', 'M'], ['genre', 'S'], ['recent', 'S'],
     ['todo', 'S'], ['picks', 'M'], ['counter', 'S'], ['stats', 'M'], ['cal', 'L'], ['buried', 'S'], ['added', 'S'], ['notes', 'S'], ['suggest', 'M']];
   // 自由なパーツは、隠した印（c.hidden）が無ければ出す。並びに入っていなければ最後に足す（v53.331）。
   // 前は並び（layout・端末どうしで新しい方を採る1つの値）に入っているときだけ出したので、ほかの端末の並びが新しいと、
@@ -91,13 +91,15 @@
     return [...base, ...extra];
   };
   function setLayout(list) {
-    S.layout = { list: list.map(x => [x[0], x[1]]), at: now(), ...(!okLayout(S.layout) || S.layout.all ? { all: 1 } : {}) }; saveLocal(); push(['layout'], layoutOut(S.layout));   // 既定（全部）から変えたときも印を付ける
+    S.layout = { list: list.map(x => [x[0], x[1]]), at: now(), ...(!okLayout(S.layout) ? { all: ALL } : S.layout.all ? { all: S.layout.all } : {}) }; saveLocal(); push(['layout'], layoutOut(S.layout));   // 既定（全部）から変えたときも印を付ける
   }
+  // 後から用意したパーツも、印（all）の数が小さい並びに1回だけ足す（v53.360 の「追っている課題」＝2）。隠した後は足さない
+  const ALL = 2, SINCE = { issues: 2 };
   function fillAllOnce() {
-    if (!owner() || !window._dashCloudReady?.() || !okLayout(S.layout) || S.layout.all) return;
+    if (!owner() || !window._dashCloudReady?.() || !okLayout(S.layout) || S.layout.all >= ALL) return;
     const has = new Set(S.layout.list.map(x => x[0]));
-    const add = DEF.filter(([k]) => !has.has(k));
-    S.layout = { list: [...S.layout.list.map(x => [x[0], x[1]]), ...add], at: now(), all: 1 }; saveLocal(); push(['layout'], layoutOut(S.layout));
+    const add = DEF.filter(([k]) => !has.has(k) && (SINCE[k] || 1) > (Number(S.layout.all) || 0));
+    S.layout = { list: [...S.layout.list.map(x => [x[0], x[1]]), ...add], at: now(), all: ALL }; saveLocal(); push(['layout'], layoutOut(S.layout));
   }
   const freq = () => (okConf(S.conf) ? S.conf.freq : 'month');
   function setFreq(f) { S.conf = { freq: f, at: now() }; saveLocal(); push(['conf'], S.conf); }
@@ -145,6 +147,7 @@
 
   // ── つぶやき ──
   const murmurs = () => (window._murmursGetData?.() || []).filter(m => m && !m.deleted && m.body);
+  const own = () => murmurs().filter(m => !m.src);   // AI のまとめに渡す・数えるのは本人が書いたものだけ（まとめの課題から作った記録は除く）
   const kindName = id => (window.wkMurmurKinds?.() || []).find(k => k.id === id)?.name || '';
   const mts = m => Date.parse(m.ts) || 0;
 
@@ -195,8 +198,12 @@
     murmur: { n: '最近のつぶやき', ic: '✎', k: 'now', sz: 'M', ds: 'Journal の新しい順。ここから1行書き足せる（Journal の「書く」と同じ）。',
       r: sz => `<form class="db-mform" data-act="mpost"><input class="db-in" name="b" placeholder="いま思っていること…" autocomplete="off"><button class="db-btn">書く</button></form>`
         + (murmurs().slice(0, LIM[sz] - 1).map(m => `<div class="db-mur"><div class="db-s">${ago(mts(m))}</div><div>${(m.kinds || []).map(kindName).filter(Boolean).map(k => `<span class="db-kind" data-user-text>${esc(k)}</span>`).join('')}<span data-user-text>${esc(m.body)}</span></div></div>`).join('') || empty('まだありません')) },
+    issues: { n: '追っている課題', ic: '🎯', k: 'now', sz: 'M', ds: 'Journal で行き先を「課題として追う」にしたつぶやき。「解決した」を押すまで残る。',
+      r: sz => { const a = (window.wkMurmurIssues?.() || []).slice().sort((x, y) => mts(y) - mts(x)), op = a.filter(m => !m.dest.done);
+        return (op.length ? op.slice(0, LIM[sz]).map(m => `<div class="db-mur db-isr"><div><span data-user-text>${esc(m.body)}</span><div class="db-s">${ago(mts(m))}</div></div><button class="db-btn s" data-act="msolve" data-id="${esc(m.id)}">解決した</button></div>`).join('') : empty('追っている課題はありません'))
+          + `<button class="db-btn s" data-act="missues" style="margin-top:6px">Journal で見る</button>`; } },
     todo: { n: 'やること・課題', ic: '☐', k: 'now', sz: 'S', ds: 'つぶやきの種類が「やること」「課題」のものを新しい順に。',
-      r: sz => { const a = murmurs().filter(m => (m.kinds || []).some(k => k === 'k_todo' || k === 'k_problem'));
+      r: sz => { const a = murmurs().filter(m => (m.kinds || []).some(k => k === 'k_todo' || k === 'k_problem') && !(m.dest && (m.dest.k === 'close' || m.dest.done)));   // 済み・解決したものは出さない
         return a.length ? a.slice(0, LIM[sz]).map(m => `<div class="db-mur"><span class="db-kind" data-user-text>${esc(kindName((m.kinds || []).find(k => k === 'k_todo' || k === 'k_problem')))}</span><span data-user-text>${esc(m.body)}</span><div class="db-s">${ago(mts(m))}</div></div>`).join('') : empty('種類が「やること」「課題」のつぶやきはまだありません'); } },
     buried: { n: '埋もれている動画', ic: '◌', k: 'now', sz: 'S', ds: '前に追加したのに、まだ一度も見ていない動画。古い順。',
       r: sz => { const a = vids().filter(v => !(v.playCount > 0) && v.addedAt).sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
@@ -248,34 +255,51 @@
   // ── リンクの項目（v53.359・オーナー「動画・チャンネル・プレイリスト・カスタムプレイリストのリンクを貼れるように。押すとそれぞれの画面に一気に飛ぶ」）──
   // 項目は {type:'link', lk:'v'|'ch'|'pl'|'cv', ref, text}。ref は動画の id・名前・リストの id、text は貼ったときの名前（今の名前が分からないときだけ出す）。
   // 読むだけ: 動画・リストには何も書かない。選ぶ窓は、動画とリストは今ある窓、チャンネルとプレイリストは Dashboard の引き出しの一覧
-  const LINKS = { v: ['▶', '動画'], ch: ['👤', 'チャンネル'], pl: ['📁', 'プレイリスト'], cv: ['📋', 'リスト'] };
+  const LINKS = { v: ['▶', '動画'], ch: ['👤', 'チャンネル'], pl: ['📁', 'プレイリスト'], cv: ['📋', 'リスト'],
+    lp: ['↻', 'ループ'], pk: ['★', 'Picks のリスト'], nt: ['📓', 'ノート'], tg: ['🏷', 'タグ'], url: ['🔗', 'サイトのURL'] };
   const nameCounts = f => { const m = new Map(); vids().forEach(v => { const n = v[f]; if (n) m.set(n, (m.get(n) || 0) + 1); }); return m; };
+  // ノートの全部（フォルダの中も外も・読むだけ）
+  const allNotes = () => { const out = [...(window._notesGetRoot?.() || [])]; const walk = L => (L || []).forEach(f => { out.push(...(f.notes || [])); walk(f.folders || f.children); }); walk(window._notesGetData?.()); return out.filter(n => n && n.id); };
+  const picksLists = () => Object.values(window.wkDrills?.raw().menus || {}).filter(m => m && !m.del);
+  const tagCounts = () => { const TR = window.tagRegistry, out = []; if (!TR) return out;
+    TR.groups().forEach(g => { const m = new Map(); vids().forEach(v => TR.valuesOf(v, g.id).forEach(t => m.set(t, (m.get(t) || 0) + 1))); m.forEach((n, t) => out.push({ gid: g.id, g: g.name, t, n })); }); return out; };
+  const okUrl = u => { try { const x = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u); return (x.protocol === 'https:' || x.protocol === 'http:') && x.hostname.includes('.') ? x.href : ''; } catch (e) { return ''; } };
   const linkField = k => (k === 'ch' ? 'channel' : 'pl');
   function linkInfo(it) {
     if (it.lk === 'v') { const v = vOf(it.ref); return { name: v ? v.title : it.text, v, gone: !v && vids().length > 0 }; }
     if (it.lk === 'cv') { const L = window._cvGetViews?.() || [], c = L.find(x => x.id === it.ref); return { name: c ? c.label : it.text, gone: !c && L.length > 0 }; }
+    if (it.lk === 'lp') { const d = window.wkDrills?.item?.(it.ref), v = d && vOf(d.vid); return { name: d ? d.title : it.text, v, sub: d ? `${fmt(d.a)}–${fmt(d.b)}` : '', gone: !d }; }
+    if (it.lk === 'pk') { const m = picksLists().find(x => x.id === it.ref); return { name: m ? m.name : it.text, gone: !m }; }
+    if (it.lk === 'nt') { const L = allNotes(), x = L.find(y => y.id === it.ref); return { name: x ? (x.name || '') : it.text, gone: !x && L.length > 0 }; }
+    if (it.lk === 'tg') { const TR = window.tagRegistry, n = TR ? vids().filter(v => TR.valuesOf(v, it.gid).includes(it.ref)).length : 0; return { name: it.ref, n, gone: !n && vids().length > 0 }; }
+    if (it.lk === 'url') { let h = ''; try { h = new URL(it.ref).hostname; } catch (e) {} return { name: it.text || it.ref, sub: h, gone: !okUrl(it.ref || '') }; }
     const n = nameCounts(linkField(it.lk)).get(it.ref) || 0; return { name: it.ref, n, gone: !n && vids().length > 0 };
   }
   function linkHTML(it, i) {
     const o = linkInfo(it), [ic, kn] = LINKS[it.lk] || ['?', ''], th = o.v ? thumbOf(o.v) : '';
-    return `<button class="db-row db-lk${o.gone ? ' gone' : ''}" data-act="lgo" data-i="${i}">${th ? `<img class="db-lkth" src="${esc(th)}" alt="" loading="lazy">` : `<span class="db-ic">${ic}</span>`}<span class="db-tx"><span class="db-t" data-user-text>${esc(o.name || '（名前なし）')}</span><span class="db-s"><span>${kn}</span>${o.n ? ` · <span>${o.n}本</span>` : ''}${o.gone ? ' · <span>今は見つかりません</span>' : ''}</span></span></button>`;
+    return `<button class="db-row db-lk${o.gone ? ' gone' : ''}" data-act="lgo" data-i="${i}">${th ? `<img class="db-lkth" src="${esc(th)}" alt="" loading="lazy">` : `<span class="db-ic">${ic}</span>`}<span class="db-tx"><span class="db-t" data-user-text>${esc(o.name || '（名前なし）')}</span><span class="db-s"><span>${kn}</span>${o.n ? ` · <span>${o.n}本</span>` : ''}${o.sub ? ` · <span data-user-text>${esc(o.sub)}</span>` : ''}${o.gone ? ' · <span>今は見つかりません</span>' : ''}</span></span></button>`;
   }
   function linkGo(it) {
     const o = linkInfo(it);
     if (o.gone) { toast('リンク先が見つかりません（消したか、名前を変えた可能性があります）'); return; }
     if (it.lk === 'v') { if (o.v) window.openVPanel?.(o.v.id); return; }
+    if (it.lk === 'lp') { window.wkDrillOpen?.(it.ref); return; }
+    if (it.lk === 'nt') { window._notesOpenNote?.(it.ref); return; }
+    if (it.lk === 'pk') { window.switchTab?.('drills'); window.wkDrillPick?.(it.ref); return; }
+    if (it.lk === 'url') { window.open(okUrl(it.ref), '_blank', 'noopener,noreferrer'); return; }
     window.switchTab?.('home');
     if (it.lk === 'cv') { window._cvPickerSelect?.(it.ref); return; }
-    // 全部の動画から、そのチャンネル／プレイリストだけ: 開いているリストを閉じ、ほかの絞り込みと検索語を外してから掛ける
+    // 全部の動画から、そのチャンネル／プレイリスト／タグだけ: 開いているリストを閉じ、ほかの絞り込みと検索語を外してから掛ける
     window._cvClearSelection?.(); window.clearAll?.();
-    const f = linkField(it.lk) === 'pl' ? 'playlist' : 'channel';
-    [window.filters, window.orgFilters].forEach(F => { if (!F) return; Object.values(F).forEach(x => { if (x instanceof Set) x.clear(); }); F[f]?.add(it.ref); });
+    const f = it.lk === 'pl' ? 'playlist' : 'channel';
+    [[window.filters, 'lib'], [window.orgFilters, 'org']].forEach(([F, sc]) => { if (!F) return; Object.values(F).forEach(x => { if (x instanceof Set) x.clear(); });
+      if (it.lk === 'tg') window.tagFilter?.setFor(F, it.gid, sc).add(it.ref); else F[f]?.add(it.ref); });
     window.AF?.(); if (window._libViewMode === 'org') window.renderOrg?.();
   }
   let LK = null;   // 貼る先のパーツと、いま選んでいる種類（画面の中だけ）
-  function linkAdd(lk, ref, text) {
+  function linkAdd(lk, ref, text, more) {
     const c = LK && card(LK.cid); LK = null; $('db-dw').hidden = true; if (!c || !ref) return;
-    c.items = [...(c.items || []), { id: uid36(), type: 'link', lk, ref, text: String(text || '').slice(0, 300) }]; putCard(c, true); drawBody();
+    c.items = [...(c.items || []), { id: uid36(), type: 'link', lk, ref, text: String(text || '').slice(0, 300), ...(more || {}) }]; putCard(c, true); drawBody();
   }
   function linkPick(lk) {
     if (lk === 'v') {
@@ -285,17 +309,28 @@
     } else if (lk === 'cv') {
       if (!window.cvOpenViewPickerFor) return; $('db-dw').hidden = true;
       window.cvOpenViewPickerFor(id => linkAdd('cv', id, (window._cvGetViews?.() || []).find(x => x.id === id)?.label));
+    } else if (lk === 'lp') {
+      if (!window.wkDrillPickFor) return; $('db-dw').hidden = true;
+      window.wkDrillPickFor(d => linkAdd('lp', d.id, d.title));
     } else { LK.k = lk; LK.q = ''; linkSheet(); $('db-lkq')?.focus(); }
   }
   function linkRows() {
     const nm = window._normTag || (x => String(x).toLowerCase()), q = nm(LK.q || '');
+    if (LK.k === 'pk' || LK.k === 'nt' || LK.k === 'tg') {
+      const A = LK.k === 'pk' ? picksLists().map(m => ({ r: m.id, n: m.name || '' })) : LK.k === 'nt' ? allNotes().map(x => ({ r: x.id, n: x.name || '' })) : tagCounts().map(x => ({ r: x.t, n: x.t, gid: x.gid, g: x.g, c: x.n }));
+      const H = A.filter(x => !q || nm(x.n).includes(q)).sort((a, b) => a.n.localeCompare(b.n, 'ja', { numeric: true })), MAX = 50;   // タグは多いので50件まで。続きは名前で探す
+      return H.slice(0, MAX).map(x => `<button class="db-row db-lk" data-lkn="${esc(x.r)}" data-lkt="${esc(x.n)}"${x.gid ? ` data-lkg="${esc(x.gid)}"` : ''}><span class="db-ic">${LINKS[LK.k][0]}</span><span class="db-tx"><span class="db-t" data-user-text>${esc(x.n || '（名前なし）')}</span>${x.g ? `<span class="db-s"><span data-user-text>${esc(x.g)}</span> · <span>${x.c}本</span></span>` : ''}</span></button>`).join('')
+        + (H.length > MAX ? `<div class="db-s" style="padding:8px 0">ほかに ${H.length - MAX}件。名前で探してください</div>` : '') || '<div class="db-empty">見つかりません</div>';
+    }
     const L = [...nameCounts(linkField(LK.k))].filter(([n]) => !q || nm(n).includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'ja', { numeric: true }));
     return L.map(([n, c]) => `<button class="db-row db-lk" data-lkn="${esc(n)}"><span class="db-ic">${LINKS[LK.k][0]}</span><span class="db-tx"><span class="db-t" data-user-text>${esc(n)}</span><span class="db-s">${c}本</span></span></button>`).join('') || '<div class="db-empty">見つかりません</div>';
   }
   function linkSheet() {
     $('db-dw').hidden = false; $('db-drt').textContent = 'リンクを貼る';
     $('db-dl').innerHTML = `<div class="db-iadd" style="padding:8px 0">${Object.entries(LINKS).map(([k, [ic, n]]) => `<button class="db-btn${LK.k === k ? ' p' : ''}" data-lkk="${k}">${ic} <span>${n}</span></button>`).join('')}</div>`
-      + (LK.k ? `<input class="db-in" id="db-lkq" placeholder="名前で探す" data-user-text><div id="db-lkl">${linkRows()}</div>` : '<div class="db-s">何のリンクを貼るかを選びます</div>');
+      + (LK.k === 'url' ? `<form id="db-lku" style="display:grid;gap:8px"><input class="db-in" name="u" placeholder="https://…" inputmode="url" autocomplete="off" data-user-text><input class="db-in" name="t" placeholder="名前（なくてもよい）" autocomplete="off" data-user-text><button class="db-btn p">貼る</button></form>`
+        : LK.k ? `<input class="db-in" id="db-lkq" placeholder="名前で探す" data-user-text><div id="db-lkl">${linkRows()}</div>` : '<div class="db-s">何のリンクを貼るかを選びます</div>');
+    const uf = $('db-lku'); if (uf) { uf.elements.u.focus(); uf.onsubmit = e => { e.preventDefault(); const u = okUrl(uf.elements.u.value.trim()); if (!u) { toast('URL を確かめてください'); return; } linkAdd('url', u, uf.elements.t.value.trim()); }; }
     const q = $('db-lkq'); if (q) q.oninput = () => { LK.q = q.value; $('db-lkl').innerHTML = linkRows(); };
   }
 
@@ -317,7 +352,7 @@
   const FREQS = [['month', '月に1回'], ['week', '週に1回'], ['manual', '押したときだけ'], ['count', '20件たまったら']];
   const sums = () => Object.values(S.sums).filter(x => okSum(x, x.id)).sort((a, b) => (b.to || 0) - (a.to || 0) || (b.at || 0) - (a.at || 0));
   const lastUpTo = () => Math.max(0, ...sums().map(x => Number(x.upTo) || 0));
-  const newSince = () => { const u = lastUpTo(); return murmurs().filter(m => mts(m) > u).length; };
+  const newSince = () => { const u = lastUpTo(); return own().filter(m => mts(m) > u).length; };
   let busy = null, failMsg = '', sumIdx = 0, openRef = null;
   const tried = new Set();
   const dstr = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -336,7 +371,7 @@
     if (busy || !owner() || !window._dashCloudReady?.() || !window._murmursIsReady?.()) return;
     const f = freq(); if (f === 'manual') return;
     let p = null;
-    if (f === 'month' || f === 'week') { p = periodOf(f); if (S.sums[p.id]) return; if (!murmurs().some(m => mts(m) >= p.from && mts(m) < p.to)) return; }
+    if (f === 'month' || f === 'week') { p = periodOf(f); if (S.sums[p.id]) return; if (!own().some(m => mts(m) >= p.from && mts(m) < p.to)) return; }
     else if (f === 'count') { if (newSince() < 20) return; p = periodOf('count'); }
     if (!p || tried.has(f + '|' + (f === 'count' ? lastUpTo() : p.id))) return;
     tried.add(f + '|' + (f === 'count' ? lastUpTo() : p.id));
@@ -345,7 +380,7 @@
   async function makeSum(p, mode) {
     const user = window._firebaseCurrentUser?.();
     if (!user || !owner()) { toast('オーナーでログインしているときだけ作れます'); return; }
-    const list = murmurs().filter(m => mts(m) >= p.from && mts(m) < p.to).sort((a, b) => mts(a) - mts(b));
+    const list = own().filter(m => mts(m) >= p.from && mts(m) < p.to).sort((a, b) => mts(a) - mts(b));
     if (!list.length) { toast('この期間のつぶやきがありません'); return; }
     const prev = sums().find(x => (x.to || 0) <= p.from + 1) || sums()[0] || null;
     busy = { start: now(), label: p.label, n: list.length }; failMsg = ''; drawBody();
@@ -379,7 +414,7 @@
     const byId = Object.fromEntries(mm.map(m => [m.id, m]));
     const sec = (key, name, arr) => !arr || !arr.length ? '' : `<div class="db-ai-sec"><div class="db-ai-h">${name}</div>${arr.map((x, i) => {
       const k = `${s.id}|${key}|${i}`, op = openRef === k, refs = (x.refs || []).map(id => byId[id]).filter(Boolean);
-      return `<div class="db-ai-it"><button class="db-ai-tx" data-act="ref" data-k="${esc(k)}"><span data-user-text>${esc(x.text)}</span>${x.refs?.length ? ` <span class="db-ai-n">もと ${x.refs.length}件 ${op ? '▴' : '▾'}</span>` : ''}</button>
+      return `<div class="db-ai-it"><button class="db-ai-tx" data-act="ref" data-k="${esc(k)}"><span data-user-text>${esc(x.text)}</span>${x.refs?.length ? ` <span class="db-ai-n">もと ${x.refs.length}件 ${op ? '▴' : '▾'}</span>` : ''}</button>${key !== 'p' ? '' : window.wkMurmurAiTracked?.(s.id, x.text) ? '<span class="db-s">🎯 <span>追っている</span></span>' : `<button class="db-btn s" data-act="aitrack" data-i="${i}" data-s="${esc(s.id)}">🎯 <span>課題として追う</span></button>`}
         ${op ? `<div class="db-ai-refs">${refs.map(m => `<div class="db-mur"><div class="db-s">${new Date(mts(m)).toLocaleDateString('ja-JP')}</div><span data-user-text>${esc(m.body)}</span></div>`).join('') || '<div class="db-s">もとのつぶやきは消えています</div>'}</div>` : ''}</div>`; }).join('')}</div>`;
     const head = `<div class="db-ai-bar"><label class="db-s">頻度 <select class="db-sel" data-act="freq">${FREQS.map(([k, n]) => `<option value="${k}"${k === f ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <button class="db-btn${canMake ? ' p' : ''}" data-act="make"${canMake ? '' : ' disabled'}>${all.length ? '最近30日でまとめ直す' : '最近30日でまとめる'}</button><span class="db-s">${why}</span></div>`;
@@ -464,7 +499,7 @@
   function onDrawer(e) {
     const lk = e.target.closest('[data-lkk]'), ln = e.target.closest('[data-lkn]');
     if (lk && LK) { linkPick(lk.dataset.lkk); return; }
-    if (ln && LK) { linkAdd(LK.k, ln.dataset.lkn, ln.dataset.lkn); return; }
+    if (ln && LK) { linkAdd(LK.k, ln.dataset.lkn, ln.dataset.lkt || ln.dataset.lkn, ln.dataset.lkg ? { gid: ln.dataset.lkg } : null); return; }
     const a = e.target.closest('[data-add]'), n = e.target.closest('[data-new]'), dl = e.target.closest('[data-cdel]');
     if (a) { const k = a.dataset.add; if (k.startsWith('free:')) { const c = card(k.slice(5)); if (c && c.hidden) { delete c.hidden; putCard(c, true); } }
       setLayout([...layout().filter(x => x[0] !== k), [k, k.startsWith('free:') ? 'M' : W[k].sz]]); drawBody(); drawDrawer(); }
@@ -488,6 +523,9 @@
       else if (act === 'per') { P.topPer = t.dataset.v; saveP(); drawBody(); }
       else if (act === 'make') makeSum(periodOf('manual'), 'manual');
       else if (act === 'sumnav') { sumIdx = Math.max(0, sumIdx + Number(t.dataset.d)); openRef = null; drawBody(); }
+      else if (act === 'msolve') { window.wkMurmurSolve?.(t.dataset.id); drawBody(); }
+      else if (act === 'missues') window.wkMurmurOpenIssues?.();
+      else if (act === 'aitrack') { const x = S.sums[t.dataset.s]?.problems?.[+t.dataset.i]; if (x) { window.wkMurmurTrackAi?.(t.dataset.s, x.text); drawBody(); } }
       else if (act === 'ref') { openRef = openRef === t.dataset.k ? null : t.dataset.k; drawBody(); }
       else if (k.startsWith('free:')) freeAct(card(k.slice(5)), act, t);
     });
@@ -577,5 +615,28 @@
   setInterval(syncNav, 2000); setTimeout(syncNav, 300);
 
   window.renderDashboard = () => { syncNav(); render(); if (owner() && !PL) loadPL(); };
-  window.wkDash = { syncChanged: () => { if (window._dashCloudReady?.()) unsent = 0; syncDraw(); }, applyRemote, playLocal, raw: () => JSON.parse(JSON.stringify(S)), _periodOf: periodOf, _autoCheck: autoCheck, _make: makeSum };
+  // つぶやきの行き先「目標・覚えたいことに入れる」（v53.360・js/murmurs.js から）: 自由なパーツに1項目足すだけ
+  const goalTargets = () => { const L = Object.values(S.cards).filter(c => c && !c.del).sort((a, b) => (a.made || 0) - (b.made || 0)), ts = new Set(L.map(c => c.title));
+    return [...L.map(c => ({ id: c.id, title: c.title || '' })), ...FREE_PRESETS.filter(p => p.title && p.k !== 'word' && !ts.has(p.title)).map(p => ({ preset: p.k, title: p.title, isNew: true }))]; };
+  function goalAdd(t, text) {
+    text = String(text || '').trim(); if (!text) return null;
+    let c = t.id ? card(t.id) : null; const p = FREE_PRESETS.find(x => x.k === t.preset);
+    if (!c && !p) return null;
+    if (!c) { const { text: _x, ...base } = p.items[0]; c = { id: uid36(), made: now(), title: p.title, items: [{ id: uid36(), ...base, text: '' }] }; }
+    const can = x => x && ['text', 'check', 'star'].includes(x.type), last = [...(c.items || [])].reverse().find(can), ty = last ? last.type : 'check';
+    let it = (c.items || []).find(x => can(x) && !String(x.text || '').trim());   // 空の項目があればそこへ
+    if (!it) { it = { id: uid36(), type: ty, text: '', ...(ty === 'star' ? { n: 0 } : {}) }; c.items = [...(c.items || []), it]; }
+    if (!it.id) it.id = uid36();
+    it.text = (it.type === 'text' ? text : text.replace(/\s*\n\s*/g, ' ')).slice(0, 2000);
+    putCard(c, true); if (visible()) drawBody();
+    return { cid: c.id, iid: it.id, name: c.title || '' };
+  }
+  const lastSum = () => { const s = sums()[0]; return s ? { id: s.id, label: s.label || '', problems: (s.problems || []).map(x => ({ text: x.text })) } : null; };
+  // タグの名前を変えた・まとめたら、タグのリンクも新しい名前にする（js/tag-ops.js から）。取り消しは、その後に変えていなければ戻す
+  const renameTag = (gid, from, to) => { const out = [];
+    Object.values(S.cards).forEach(c => { if (!c || c.del) return; let n = 0; (c.items || []).forEach(it => { if (it.type === 'link' && it.lk === 'tg' && it.gid === gid && it.ref === from) { it.ref = to; it.text = to; out.push({ cid: c.id, iid: it.id, from, to }); n++; } }); if (n) putCard(c, true); });
+    return out; };
+  const restoreTag = L => (L || []).forEach(r => { const c = card(r.cid), it = c && (c.items || []).find(x => x.id === r.iid); if (it && it.ref === r.to) { it.ref = r.from; it.text = r.from; putCard(c, true); } });
+  window.wkDash = { goalTargets, goalAdd, lastSum, renameTag, restoreTag, murmurChanged: () => { if (visible() && !D) drawBody(); },
+    syncChanged: () => { if (window._dashCloudReady?.()) unsent = 0; syncDraw(); }, applyRemote, playLocal, raw: () => JSON.parse(JSON.stringify(S)), _periodOf: periodOf, _autoCheck: autoCheck, _make: makeSum };
 })();

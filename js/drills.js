@@ -429,11 +429,29 @@
     const old = MK.id ? drill(MK.id) : null;
     const d = old ? { ...old } : { id: newId('dr'), created: Date.now(), log: [], n: 0 };
     Object.assign(d, { vid: MK.vid, title: title.slice(0, 120), a: Math.round(MK.a * 10) / 10, b: Math.round(MK.b * 10) / 10, mir: !!MK.mir, sp: MK.sp });
+    const onDone = MK.onDone;
     if (!old && MK.src) { d.srcA = MK.src.a; d.srcB = MK.src.b; }   // 解説メモのどのリンクから作ったか（印のため）
     put('items', d);
     toast(old ? 'ループを直しました' : 'ループに保存しました（Loop タブで一覧）');
     closeCard(true);
     refreshBmButtons();
+    if (onDone) { try { onDone({ ...d }); } catch (e) { console.warn('[drills] onDone', e); } }
+  };
+  // ほかの画面から、いつものループを作るカードで1件作る（v53.360・つぶやきの「ループにする」）。動画パネルを開いてからカードを出し、
+  // 保存したときだけ onDone に作ったループを渡す（やめたら何も起きない）。bm = ブックマークの番号（その区間）
+  window.wkDrillNewFor = function (o) {
+    const v = videoOf(o.vid); if (!v) { toast('元の動画がライブラリにありません'); return; }
+    const a = Math.max(0, Number(o.a) || 0);
+    if (window.openVPanelId !== o.vid) (window.vpOpenAt || window.openVPanel)?.(o.vid, a);
+    let n = 0;
+    const iv = setInterval(() => {
+      if (++n > 40) { clearInterval(iv); return; }
+      if (window.openVPanelId !== o.vid || !KIT()) return;
+      clearInterval(iv);
+      setTimeout(() => { if (window.openVPanelId !== o.vid) return;
+        const b = o.bm != null && v.bookmarks?.[o.bm] ? bmEnd(o.vid, o.bm) : a + 30;
+        openCard({ vid: o.vid, title: numberedName(o.vid, o.title || trackName(o.vid, a)), a, b: b > a + 1 ? b : a + 30, from: 'つぶやき', onDone: o.onDone }); }, 600);
+    }, 150);
   };
   function refreshBmButtons() {
     const vid = window.openVPanelId; if (!vid) return;

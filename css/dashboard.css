@@ -105,6 +105,8 @@
 .db-lk .db-tx{display:block;min-width:0;flex:1}.db-lk .db-t,.db-lk .db-s{display:block}
 .db-lk.gone{opacity:.55}
 .db-lkth{width:72px;height:41px;object-fit:cover;border-radius:6px;flex:none;background:var(--surface2)}
+.db-isr{display:flex;gap:10px;align-items:flex-start}.db-isr>div{flex:1;min-width:0;overflow-wrap:anywhere}.db-isr .db-btn{flex:none}
+.db-iadd .db-btn{white-space:nowrap}
 /* パーツを追加 */
 .db-drawer{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:8000}
 .db-dr{position:absolute;right:0;top:0;bottom:0;width:400px;max-width:100%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;color:var(--text)}

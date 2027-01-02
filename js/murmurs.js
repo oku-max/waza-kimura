@@ -11,6 +11,7 @@
 //  既存の videos / notes / settings / カスタムビュー / タグマスターには一切書き込まない。
 //  種類（v53.196）: 記録に kinds: [種類のid…]（付けたときだけ）。種類の一覧は Firestore users/{uid}/data/murmurKinds
 //            と localStorage 'wk_murmur_kinds'。一覧を変えても記録は書き換えない（外した種類の id も記録に残る）。
+//  行き先（v53.360・オーナー決定 mock-murmur-flow.html）: 記録に dest: {k, at, …}（選んだときだけ・無い＝未整理）。下の「行き先」の節。
 //  動画パネルから書いた記録には ref: { vid, t, title }（どの動画の何秒を見ながら書いたか・v53.025）を足す。読むだけで動画には書かない。
 
 // ─────────────────────────────── state
@@ -46,6 +47,7 @@ function _saveView() { try { localStorage.setItem(LS_VIEW, JSON.stringify(_view)
 
 // 絞り込み。画面だけの状態で、保存もクラウド同期もしない（開くたびに全件から始まる）。
 const _flt = { q: '', tag: '', from: '', to: '', star: false, kind: '' };
+let _tab = 'todo';   // 未整理（todo）／追っている課題（issue）／すべて（all）。画面だけの状態（保存しない）
 let _fltOpen = false;
 const _fltNarrow = () => !!(_flt.q || _flt.tag || _flt.from || _flt.to);   // ★のみ を除いた絞り込み数
 const _fltCount = () => [_flt.q, _flt.tag, _flt.from, _flt.to].filter(Boolean).length;
@@ -216,7 +218,7 @@ window._murmursIsReady = () => _ready;  // クラウドの状態を把握でき�
 window.wkMurmurKinds = () => _liveKinds().map(k => ({ id: k.id, name: k.name }));
 window.wkMurmurQuickAdd = function(body) {
   body = String(body || '').trim(); if (!body) return null;
-  const rec = _commit(body, detectTags(body), null, null, []);
+  const rec = _commit(body, detectTags(body).map(v => v.label), null, null, []);   // v53.359 までは辞書の行そのものを入れていて、タグが [object Object] になっていた
   try { renderMurmurs(); } catch (e) {}
   return rec;
 };
@@ -247,7 +249,7 @@ window._murmursLoadFromRemote = function (payload) {
   const tpls = Array.isArray(payload?.tpls) ? payload.tpls : [];
   // リモートが空でローカルに中身があるときは採用しない（消失防止）
   if (!data.length && _data.length) { _ready = true; return; }
-  _data = data;
+  _data = _fixTags(data);
   _tpls = tpls;
   _ready = true;
   _saveLocal();
@@ -263,6 +265,12 @@ window._murmursMarkReady = function () {
   if (_data.length) _save();
 };
 
+// v53.328〜359 に Dashboard から書いた記録は、タグが名前ではなく辞書の行（{label,…}）で入っている。名前に直して読む（次に保存したときに直る・タグは減らさない）
+function _fixTags(list) {
+  list.forEach(m => { if (m && Array.isArray(m.tags) && m.tags.some(t => t && typeof t === 'object')) m.tags = m.tags.map(t => (t && typeof t === 'object') ? t.label : t).filter(Boolean); });
+  return list;
+}
+
 function _loadLocal() {
   try {
     const d = localStorage.getItem(LS_DATA);
@@ -271,6 +279,7 @@ function _loadLocal() {
     _tpls = t ? JSON.parse(t) : [];
   } catch (e) { _data = []; _tpls = []; }
   if (!Array.isArray(_data)) _data = [];
+  _fixTags(_data);
   if (!Array.isArray(_tpls)) _tpls = [];
 }
 
@@ -703,6 +712,157 @@ function _renderDetect() {
   const dv = $m('#mm-det-vids'); if (dv) dv.onclick = () => window._murmursShowRelated(_liveTags());
 }
 
+// ─────────────────────────────── 行き先（v53.360・オーナー「つぶやきがつぶやきでおわってる」→ 見本 mock-murmur-flow.html「この形で進めましょう」）
+// 書いたものは「未整理」に入り、あとで行き先を1つ選ぶ。記録に dest を足すだけ（本文・タグ・種類は変えない）。無い＝未整理。
+//   issue … 課題として追う（done = 解決した時刻）   close … 済み
+//   vid   … 動画の場面に結びつける {vid, t?, title, label?}（動画には書かない・動画パネルが読んで出す）
+//   loop  … ループにする {did, vid, title}（いつものループを作るカードで1件作る。作らずに閉じたら行き先は付かない）
+//   goal  … Dashboard の自由なパーツに1項目足す {cid, iid, name}（Dashboard が出るオーナーだけ）
+// 「元に戻す」は dest を消すだけ。作ったループ・足した項目はそのまま残る。
+const DESTS = [
+  { k: 'issue', ic: '🎯', n: '課題として追う', s: '「解決した」を押すまで、追っている課題に残り続ける' },
+  { k: 'vid',   ic: '🎬', n: '動画・ブックマークに結びつける', s: 'その動画を開くと、ブックマークの下にこのつぶやきが出る' },
+  { k: 'loop',  ic: '↻', n: 'ループにする', s: '練習する区間として Picks に入る' },
+  { k: 'goal',  ic: '⭐', n: '目標・覚えたいことに入れる', s: 'Dashboard の自由なパーツに1項目として足す', own: true },
+  { k: 'close', ic: '✓', n: '済み', s: '書いて気が済んだもの。行き先なしで閉じる（消さない）' },
+];
+const _own = () => !!window.wkIsOwner?.();
+const _dk = m => (m && m.dest && DESTS.some(d => d.k === m.dest.k)) ? m.dest.k : '';
+const _inTab = m => _tab === 'all' ? true : _tab === 'issue' ? _dk(m) === 'issue' : !_dk(m);
+const _md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const _libV = id => (window.videos || []).find(v => v.id === id) || null;
+
+function _destHTML(m) {
+  const k = _dk(m), id = _esc(m.id), b = (act, txt, dim) => `<button class="mm-dc${dim ? ' dim' : ''}" data-mm-d="${act}" data-id="${id}">${txt}</button>`;
+  if (!k) return `<div class="mm-dest">${b('open', '行き先を選ぶ ▸')}${(m.kinds || []).includes('k_problem') ? b('issue', '🎯 <span>課題として追う</span>', 1) : ''}${m.ref && m.ref.vid && _libV(m.ref.vid) ? b('ref', '🎬 <span>この場面に結びつける</span>', 1) : ''}${b('close', '✓ <span>済み</span>', 1)}</div>`;
+  const d = m.dest, back = `<button class="mm-dundo" data-mm-d="undo" data-id="${id}">元に戻す</button>`;
+  if (k === 'issue') return `<div class="mm-dest">${d.done ? `<span class="mm-dt t-done">✓ <span>解決した</span> ${_md(d.done)}</span><button class="mm-dundo" data-mm-d="unsolve" data-id="${id}">まだ追う</button>` : `<span class="mm-dt t-issue">🎯 <span>課題として追っている</span></span>${b('solve', '解決した')}${back}`}</div>`;
+  if (k === 'close') return `<div class="mm-dest"><span class="mm-dt t-close">✓ <span>済み</span></span>${back}</div>`;
+  let txt = '', gone = false;
+  if (k === 'vid') { const v = _libV(d.vid); gone = !v; txt = `${v ? v.title : d.title}${Number.isFinite(d.t) ? ' ' + _fmtSec(d.t) : ''}${d.label ? ' ' + d.label : ''}`; }
+  else if (k === 'loop') { const L = window.wkDrills?.item?.(d.did); gone = !L; txt = L ? L.title : d.title; }
+  else { gone = !_own(); txt = d.name || ''; }
+  return `<div class="mm-dest"><button class="mm-dt t-${k}${gone ? ' gone' : ''}" data-mm-d="go" data-id="${id}">${DESTS.find(x => x.k === k).ic} <span data-user-text>${_esc(txt)}</span></button>${back}</div>`;
+}
+
+// 変えるのは dest だけ。取り消しは、その後に行き先をまた変えていたら戻さない
+function _setDest(id, dest, msg) {
+  const m = _data.find(x => x.id === id); if (!m) return;
+  const before = m.dest ? JSON.parse(JSON.stringify(m.dest)) : null;
+  const put = d => { if (d) m.dest = d; else delete m.dest; m.updatedAt = Date.now(); _save(); _paintList(); window.wkMurmursVpRefresh?.(); window.wkDash?.murmurChanged?.(); };
+  put(dest); const after = JSON.stringify(m.dest || null);
+  if (msg) window.toastUndo?.(msg, () => { if (!_data.includes(m) || JSON.stringify(m.dest || null) !== after) { window.toast?.('戻せませんでした（その後に変わっています）'); return; } put(before); });
+}
+function _destAct(act, id) {
+  const m = _data.find(x => x.id === id); if (!m) return;
+  const now = Date.now();
+  if (act === 'open') _openDest(m);
+  else if (act === 'issue') _setDest(id, { k: 'issue', at: now }, '🎯 課題として追います');
+  else if (act === 'close') _setDest(id, { k: 'close', at: now }, '✓ 済みにしました');
+  else if (act === 'ref') _tieVid(m, _refScene(m));
+  else if (act === 'solve') _setDest(id, { ...m.dest, done: now }, '✓ 解決した課題にしました');
+  else if (act === 'unsolve') { const { done, ...d } = m.dest; _setDest(id, d, '🎯 課題として追います'); }
+  else if (act === 'undo') _setDest(id, null, _dk(m) === 'loop' ? '未整理に戻しました（作ったループは残ります）' : _dk(m) === 'goal' ? '未整理に戻しました（Dashboard に足した項目は残ります）' : '未整理に戻しました');
+  else if (act === 'go') _destGo(m);
+}
+function _destGo(m) {
+  const d = m.dest;
+  if (d.k === 'vid') { if (!_libV(d.vid)) { window.toast?.('この動画はライブラリにありません'); return; }
+    if (Number.isFinite(d.t) && d.t >= 1 && window.vpOpenAt) window.vpOpenAt(d.vid, d.t); else window.openVPanel?.(d.vid); }
+  else if (d.k === 'loop') { if (!window.wkDrills?.item?.(d.did)) { window.toast?.('このループは削除されています'); return; } window.wkDrillOpen?.(d.did); }
+  else if (d.k === 'goal' && _own()) window.switchTab?.('dashboard');
+}
+// 行き先を選ぶ窓（Journal のほかの窓と同じ部品）
+const _optHTML = (i, ic, n, s, user) => `<button class="mm-dopt" data-i="${i}"><i>${ic}</i><span><b${user ? ' data-user-text' : ''}>${_esc(n)}</b>${s ? `<small${user ? ' data-user-text' : ''}>${_esc(s)}</small>` : ''}</span></button>`;
+function _choose(title, m, opts) {   // opts: [{ic, n, s?, user?, fn}]
+  _openModal(title, `<div class="mm-dq" data-user-text>${_esc(m.body)}</div>${opts.map((o, i) => _optHTML(i, o.ic, o.n, o.s, o.user)).join('')}`);
+  $$m('#mm-mbd .mm-dopt').forEach(b => b.onclick = () => { window._murmursCloseModal(); opts[+b.dataset.i].fn(); });
+}
+function _openDest(m) {
+  const now = () => Date.now();
+  const run = { issue: () => _destAct('issue', m.id), close: () => _destAct('close', m.id),
+    vid: () => _pickScene(m, '動画に結びつける', 'この動画全体', s => _tieVid(m, s)),
+    loop: () => _pickScene(m, 'ループにする', '始まりは動画パネルで決める', s => _makeLoop(m, s)),
+    goal: () => { const ts = window.wkDash?.goalTargets?.() || [];
+      _choose('どのパーツに入れますか', m, ts.map(t => ({ ic: '✎', n: t.title || '（題名なし）', s: t.isNew ? '新しく作る' : '', user: !t.isNew, fn: () => {
+        const r = window.wkDash.goalAdd(t, m.body); if (r) _setDest(m.id, { k: 'goal', at: now(), ...r }, '⭐ Dashboard に足しました'); } }))); } };
+  _choose('行き先を選ぶ', m, DESTS.filter(d => !d.own || _own()).map(d => ({ ic: d.ic, n: d.n, s: d.s, fn: run[d.k] })));
+}
+const _refScene = m => ({ vid: m.ref.vid, ...(Number.isFinite(m.ref.t) ? { t: m.ref.t } : {}) });
+// 動画を選ぶ（今あるフィルターの窓）→ その動画のどこか（ブックマークの一覧）。読むだけ
+function _pickScene(m, title, whole, fn) {
+  const scene = vid => {
+    const v = _libV(vid); if (!v) return;
+    const sec = t => typeof t === 'number' ? t : String(t ?? '').split(':').map(Number).reduce((a, b) => a * 60 + (b || 0), 0);
+    const bms = (v.bookmarks || []).map((b, i) => ({ i, t: sec(b.time), n: b.label || '' })).sort((a, b) => a.t - b.t);
+    if (!bms.length) return fn({ vid });
+    _choose(title, m, [{ ic: '🎬', n: whole, s: v.title, fn: () => fn({ vid }) },
+      ...bms.map(b => ({ ic: '🔖', n: `${_fmtSec(b.t)} ${b.n}`, user: true, fn: () => fn({ vid, t: b.t, label: b.n, bm: b.i }) }))]);
+  };
+  const lib = () => {
+    if (!window.uniOpenForNote) return;
+    window._notesFcVideoCallback = vd => { window.uniClose?.(); scene(vd.videoId); };
+    window.uniOpenForNote('__fc__', { fresh: true, onClose: () => { window._notesFcVideoCallback = null; } });
+  };
+  if (!(m.ref && m.ref.vid && _libV(m.ref.vid))) return lib();
+  const L = _vrefLabel(m.ref);
+  _choose(title, m, [{ ic: '🎬', n: `${L.name}${L.at ? ' ' + L.at : ''}`, s: '', user: true, fn: () => fn(_refScene(m)) },
+    { ic: '🔖', n: 'この動画のほかの場面', fn: () => scene(m.ref.vid) }, { ic: '🔍', n: 'ほかの動画を選ぶ', fn: lib }]);
+}
+function _tieVid(m, s) {
+  _setDest(m.id, { k: 'vid', at: Date.now(), vid: s.vid, ...(Number.isFinite(s.t) ? { t: s.t } : {}), title: _libV(s.vid)?.title || '', ...(s.label ? { label: s.label } : {}) }, '🎬 動画に結びつけました');
+}
+function _makeLoop(m, s) {
+  window.wkDrillNewFor?.({ vid: s.vid, a: s.t || 0, bm: s.bm, title: m.body.split('\n')[0].trim().slice(0, 40),
+    onDone: d => _setDest(m.id, { k: 'loop', at: Date.now(), did: d.id, vid: d.vid, title: d.title }) });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-mm-d]'); if (!b) return;
+  e.stopPropagation(); _destAct(b.dataset.mmD, b.dataset.id);
+});
+
+// ── 上の切り替えと、右の「追っている課題」「まとめ（AI）」 ──
+function _paintDest() {
+  const tb = $m('#mm-dtabs'); if (!tb) return;
+  const todo = _data.filter(m => !_dk(m)).length, iss = _data.filter(m => _dk(m) === 'issue'), open = iss.filter(m => !m.dest.done);
+  tb.innerHTML = [['todo', '未整理', todo ? `<b>${todo}</b>` : ''], ['issue', '追っている課題', open.length ? ` <i>${open.length}</i>` : ''], ['all', 'すべて', '']]
+    .map(([k, n, c]) => `<button type="button" data-mm-tab="${k}" aria-pressed="${_tab === k}"><span>${n}</span>${c}</button>`).join('');
+  $$m('#mm-dtabs [data-mm-tab]').forEach(b => b.onclick = () => { _tab = b.dataset.mmTab; _editingId = null; _paintList(); });
+  const kb = $m('#mm-kbar'); if (kb) { kb.outerHTML = _kindBarHTML(); _bindKindBar(); }
+  const sd = $m('#mm-side'); if (!sd) return;
+  sd.classList.toggle('issue', _tab === 'issue');
+  const by = (a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0), done = iss.filter(m => m.dest.done).sort((a, b) => b.dest.done - a.dest.done).slice(0, 3);
+  const S = _own() ? window.wkDash?.lastSum?.() : null;
+  sd.innerHTML = `<div class="mm-scard mm-scard-iss"><h3>追っている課題</h3>${[...open.sort(by), ...done].map(m => `<div class="mm-iss${m.dest.done ? ' ok' : ''}"><div><span data-user-text>${_esc(m.body)}</span><small>${_md(m.ts)}${m.dest.done ? ` → <span>解決した</span> ${_md(m.dest.done)}` : ''}</small></div>${m.dest.done ? '' : `<button class="mm-dc" data-mm-d="solve" data-id="${_esc(m.id)}">解決した</button>`}</div>`).join('') || '<p class="mm-note-s">追っている課題はありません</p>'}</div>`
+    + (S && S.problems.length ? `<div class="mm-scard mm-scard-ai"><h3>つぶやきのまとめ（AI）<small>${_esc(S.label)}</small></h3>${S.problems.map((x, i) => `<div class="mm-iss"><div><span data-user-text>${_esc(x.text)}</span></div>${_aiTracked(S.id, x.text) ? '<span class="mm-dt t-issue">🎯 <span>追っている</span></span>' : `<button class="mm-dc" data-mm-ai="${i}">🎯 <span>課題として追う</span></button>`}</div>`).join('')}</div>` : '');
+  $$m('#mm-side [data-mm-ai]').forEach(b => b.onclick = () => { window.wkMurmurTrackAi(S.id, S.problems[+b.dataset.mmAi].text); });
+}
+// AI のまとめの課題を追う: 課題の記録を1件足す。src を付けて、次の AI のまとめには渡さない（AI が書いた文を本人のつぶやきとして読ませない）
+const _aiTracked = (sid, text) => _data.some(m => m.src && m.src.sum === sid && m.src.text === text && _dk(m) === 'issue');
+window.wkMurmurAiTracked = _aiTracked;
+window.wkMurmurTrackAi = function (sid, text) {
+  if (_aiTracked(sid, text)) return;
+  const tab = _tab;
+  const rec = _commit(text, detectTags(text).map(v => v.label), null, null, _kindOf('k_problem') ? ['k_problem'] : []);
+  rec.src = { sum: sid, text }; rec.dest = { k: 'issue', at: Date.now() };
+  _tab = tab; _save(); _paintList(); window.wkDash?.murmurChanged?.();
+  window.toast?.('🎯 課題として追います');
+};
+// Dashboard の「追っている課題」
+window.wkMurmurIssues = () => _data.filter(m => _dk(m) === 'issue');
+window.wkMurmurOpenIssues = () => { _tab = 'issue'; window.switchTab?.('murmurs'); };
+window.wkMurmurSolve = id => _destAct('solve', id);
+// 動画パネル: この動画に結びつけたつぶやき（ブックマーク・ループの下。無ければ何も出さない・読むだけ）
+window.wkMurmursBoxHTML = function (vid) {
+  const L = _data.filter(m => _dk(m) === 'vid' && m.dest.vid === vid).sort((a, b) => (a.dest.t ?? -1) - (b.dest.t ?? -1));
+  if (!L.length) return '';
+  return `<div class="vp-loops"><div class="vp-sec-hd vp-loops-hd" style="display:flex;align-items:center;width:100%"><span class="vp-lbl vp-loops-lbl">✎ つぶやき</span><span class="vp-fold-sum vp-loops-n"><span class="vp-fold-n">${L.length}件</span></span></div>
+    <div class="vp-loops-body">${L.map(m => `<div class="vp-loop-row vp-mur-row">${Number.isFinite(m.dest.t) ? `<button class="vp-mur-t" onclick="window._vpDrillKit?.seek?.(${Number(m.dest.t)})">▶ ${_fmtSec(m.dest.t)}</button>` : ''}<span class="vp-mur-b" data-user-text="1">${_esc(m.body)}<small>${_esc(_fmtDate(m.ts))}</small></span></div>`).join('')}</div></div>`;
+};
+window.wkMurmursVpRefresh = function () {
+  const vid = window.openVPanelId, el = vid && document.getElementById('vp-murs-' + vid); if (el) el.innerHTML = window.wkMurmursBoxHTML(vid);
+};
+
 // 追加はここ1本に集約する。_data の先頭に足すだけで、既存の要素は書き換えない。
 function _commit(body, tags, from, ref, kinds) {
   const rec = {
@@ -715,6 +875,7 @@ function _commit(body, tags, from, ref, kinds) {
   if (kinds && kinds.length) rec.kinds = kinds.slice();   // 種類（v53.196・付けたときだけ）
   if (ref) rec.ref = { vid: ref.vid, t: ref.t, title: ref.title };   // どの動画を見ながら書いたか（v53.025・新しい記録に足すだけ）
   _data.unshift(rec);
+  if (_tab === 'issue') _tab = 'todo';   // 新しく書いたものは未整理に入るので、見える所へ
   _save();
   return rec;
 }
@@ -779,7 +940,7 @@ function _tagOptions() {
 
 // 絞り込み。_data は読むだけ。並べ替えも複製の上で行う（元配列はそのまま保存されるため触らない）。
 function _filtered() {
-  let list = _data.slice();
+  let list = _data.filter(_inTab);
   if (_flt.star) list = list.filter(m => m.star);
   if (_flt.kind) list = list.filter(m => Array.isArray(m.kinds) && m.kinds.includes(_flt.kind));
   if (_flt.tag)  list = list.filter(m => (m.tags || []).includes(_flt.tag));
@@ -797,7 +958,9 @@ function _filtered() {
     if (!isNaN(t)) list = list.filter(m => (Date.parse(m.ts) || 0) <= t);
   }
   const dir = _view.sort === 'asc' ? 1 : -1;
-  return list.sort((a, b) => ((Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0)) * dir);
+  const top = m => (_tab === 'issue' && m.dest.done ? 1 : 0);   // 「追っている課題」では、解決したものは下
+  list.sort((a, b) => top(a) - top(b) || ((Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0)) * dir);
+  return list;
 }
 
 export function renderMurmurs() {
@@ -817,10 +980,16 @@ export function renderMurmurs() {
         <button class="mm-ghost" id="mm-btn-tpl">⊞ テンプレート</button>
         <button class="mm-ghost" id="mm-btn-pos">⚙ 設定</button>
       </div>
-      ${_inlineHTML()}
-      ${_toolbarHTML()}
-      ${_data.length ? _resurfHTML() : ''}
-      <div id="mm-list"></div>
+      <div class="mm-cols">
+        <div class="mm-col">
+          ${_inlineHTML()}
+          <div class="mm-dtabs" id="mm-dtabs"></div>
+          ${_toolbarHTML()}
+          ${_data.length ? _resurfHTML() : ''}
+          <div id="mm-list"></div>
+        </div>
+        <div class="mm-side" id="mm-side"></div>
+      </div>
     </div>`;
 
   $m('#mm-btn-random').onclick = _randomResurf;
@@ -830,6 +999,7 @@ export function renderMurmurs() {
   _bindToolbar();
   _bindResurf();
   _paintList();
+  window.wkMurmursVpRefresh?.();   // 動画パネルに出しているつぶやきも合わせる
 }
 
 // ── その場で書く欄 ──
@@ -954,19 +1124,22 @@ function _toolbarHTML() {
 function _kindBarHTML() {
   const ks = _liveKinds();
   if (!ks.length) return '';
-  const n = id => _data.filter(m => Array.isArray(m.kinds) && m.kinds.includes(id)).length;
-  return `<div class="mm-kbar" id="mm-kbar">
+  const n = id => _data.filter(m => _inTab(m) && Array.isArray(m.kinds) && m.kinds.includes(id)).length;
+  return `<div class="mm-kbar" id="mm-kbar"><span class="mm-kinds-lbl">種類</span>
     <button type="button" class="mm-kf" data-mm-kf="" aria-pressed="${!_flt.kind}">すべて</button>
     ${ks.map(k => `<button type="button" class="mm-kf" data-mm-kf="${_esc(k.id)}" aria-pressed="${_flt.kind === k.id}">${_kindTxt(k)}<span class="mm-chip-n">${n(k.id)}</span></button>`).join('')}
   </div>`;
 }
 
-function _bindToolbar() {
+function _bindKindBar() {
   $$m('#mm-kbar [data-mm-kf]').forEach(b => b.onclick = () => {
     _flt.kind = b.dataset.mmKf;
     $$m('#mm-kbar [data-mm-kf]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mmKf === _flt.kind)));
     _paintList();
   });
+}
+function _bindToolbar() {
+  _bindKindBar();
   $$m('.mm-bar [data-mm-view]').forEach(b => b.onclick = () => {
     if (_view.mode === b.dataset.mmView) return;
     _view.mode = b.dataset.mmView; _saveView();
@@ -1026,9 +1199,10 @@ function _syncFltUI() {
 function _paintList() {
   const el = document.getElementById('mm-list'); if (!el) return;
   const list = _filtered();
+  _paintDest();
 
-  const cnt = document.getElementById('mm-cnt');
-  if (cnt) cnt.textContent = _fltActive() ? `${list.length} / ${_data.length}` : String(_data.length);
+  const cnt = document.getElementById('mm-cnt'), all = _data.filter(_inTab).length;
+  if (cnt) cnt.textContent = _fltActive() ? `${list.length} / ${all}` : String(all);
   const rf = document.querySelector('.mm-resurf');
   if (rf) rf.hidden = _fltActive();      // 絞り込み中は見返しを引っ込める
   document.querySelector('.mm-wrap')?.classList.toggle('wide', _view.mode === 'sheet');
@@ -1046,11 +1220,16 @@ function _paintList() {
     return;
   }
 
+  if (!list.length && !_fltActive()) {
+    el.innerHTML = `<div class="mm-empty"><p class="mm-empty-t">${_tab === 'issue' ? '追っている課題はありません' : '未整理のつぶやきはありません'}</p></div>`;
+    return;
+  }
+
   if (!list.length) {
     el.innerHTML = `
       <div class="mm-empty">
         <p class="mm-empty-t">この条件に合うものがありません</p>
-        <p class="mm-empty-d">絞り込みを外すと、${_data.length}件すべてが出ます。</p>
+        <p class="mm-empty-d">絞り込みを外すと、${all}件すべてが出ます。</p>
         <button class="mm-btn-go" id="mm-none-clear">絞り込みをクリア</button>
       </div>`;
     $m('#mm-none-clear').onclick = _clearFilters;
@@ -1119,6 +1298,7 @@ function _rowHTML(m) {
     <div class="mm-main">
       ${isEd ? _editHTML(m) : `<div class="mm-body">${_esc(m.body)}</div>`}
       ${meta ? `<div class="mm-meta">${meta}</div>` : ''}
+      ${isEd ? '' : _destHTML(m)}
     </div>
     <div class="mm-acts">${_actsHTML(m, false)}</div>
     <div class="mm-date">${_esc(_fmtDate(m.ts))}</div>
@@ -1156,6 +1336,7 @@ function _cellsHTML(m) {
     <td class="mm-td-b">
       ${isEd ? _editHTML(m) : `<div class="mm-td-txt">${_esc(m.body)}</div>`}
       ${links ? `<div class="mm-td-sub">${links}</div>` : ''}
+      ${isEd ? '' : _destHTML(m)}
     </td>
     <td class="mm-td-d">${_esc(_fmtDateTime(m.ts))}</td>
     <td class="mm-td-k"><div class="mm-td-tags">${_kindBadgesHTML(m)}</div></td>
@@ -1316,7 +1497,7 @@ function _resurfHTML() {
 }
 function _bindResurf() {
   const nb = $m('#mm-rf-note'); if (nb) nb.onclick = () => _toNote(_resurfId);
-  const j = $m('#mm-rf-jump');   if (j) j.onclick = () => _flashRow(_resurfId, true);
+  const j = $m('#mm-rf-jump');   if (j) j.onclick = () => { const m = _data.find(x => x.id === _resurfId); if (m && !_inTab(m)) { _tab = 'all'; _paintList(); } _flashRow(_resurfId, true); };
   const n = $m('#mm-rf-next');   if (n) n.onclick = _randomResurf;
 }
 function _randomResurf() {

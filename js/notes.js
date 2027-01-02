@@ -122,13 +122,7 @@ window._notesGetNote = function(id) {
 // いま開いているノートのID
 window._notesActiveId = () => _activeId;
 
-// 作ったノートを開く
-window._notesOpenNote = function(id) {
-  if (!_findNote(id)) return false;
-  window.switchTab?.('notes');
-  setTimeout(() => { _activeId = id; _renderNote(id); _renderSb(); }, 60);
-  return true;
-};
+// ノートを開く window._notesOpenNote は下の1つだけ（前はここにも同じ名前の関数があり、下に上書きされて効いていなかった・v53.360）
 
 window._notesLoadFromRemote = function(payload) {
   // ローカルに未保存の変更がある間はリモートの上書きをスキップ（競合防止）
@@ -3910,6 +3904,8 @@ window._notesTogCat = function(id, e) {
 window._notesOpenNote = function(id, e) {
   if (e && e.target.closest('.n-note-more')) return;
   if (e) e.stopPropagation();
+  // ほかの画面（Dashboard・Journal・作ったノートを開く）から呼ばれたら、Notes の画面に切り替える
+  if (!e && _findNote(id) && !document.getElementById('notesTab')?.classList.contains('active')) window.switchTab?.('notes');
   _activeId = id;
   _recentIds = [id, ..._recentIds.filter(x => x !== id)].slice(0, 3);
   _renderSb();

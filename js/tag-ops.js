@@ -91,7 +91,7 @@
     // 中のタググループの振り分けと並びも戻す（その後に別の画面で変えた振り分けは上書きしない）
     (rec.sec || []).forEach(x => { if (x.before && R().sectionRestore) R().sectionRestore(x.gid, x.before, x.after); });
     // 名前を変えたときに書き換えたリストの条件も戻す（その後にまた変えたリストは戻さない）
-    if (rec.cond) { window._cvRestoreCond?.(rec.cond.cv); window._notesRestoreCond?.(rec.cond.notes); window._grpRestoreTag?.(rec.cond.grp); }
+    if (rec.cond) { window._cvRestoreCond?.(rec.cond.cv); window._notesRestoreCond?.(rec.cond.notes); window._grpRestoreTag?.(rec.cond.grp); window.wkDash?.restoreTag?.(rec.cond.dash); }
     if (i >= 0) { list.splice(i, 1); _store(list); }
     if (_mem && _mem.id === rec.id) _mem = null;
     _refresh();
@@ -176,7 +176,8 @@
     if (op.condRename) {
       const c = op.condRename;
       rec.cond = { cv: window._cvRenameCond ? window._cvRenameCond(c.gid, c.from, c.to) : [], notes: window._notesRenameCond ? window._notesRenameCond(c.gid, c.from, c.to) : [],
-        grp: window._grpRenameTag ? window._grpRenameTag(c.gid, c.from, c.to) : [] };   // グルーピングの選んだタグも新しい名前に（v53.063）
+        grp: window._grpRenameTag ? window._grpRenameTag(c.gid, c.from, c.to) : [],
+        dash: window.wkDash?.renameTag ? window.wkDash.renameTag(c.gid, c.from, c.to) : [] };   // グルーピングの選んだタグも新しい名前に（v53.063）
       rec.ren = { gid: c.gid, from: c.from, to: c.to };   // 何を何に変えたか（グルーピングが後から読み替えに使う）
       const TF = window.tagFilter;
       if (TF) { TF.renameIn(window.filters, c.gid, 'lib', c.from, c.to); TF.renameIn(window.orgFilters, c.gid, 'org', c.from, c.to); }
