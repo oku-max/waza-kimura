@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見本: つぶやきの行き先</title>
+<meta name="claude:search" content="BJJ 動画管理アプリの Journal（つぶやき）の見本。書いたつぶやきを未整理の一覧に並べ、1件ずつ行き先（課題として追う・動画に結びつける・ループにする・目標に入れる・済み）を決める。追っている課題は解決したら印を付ける。PC とスマホ、明るい表示と暗い表示を切り替えて見られる。">
+<style>
+:root{--bg:#f6f6f4;--sf:#fff;--sf2:#f1f1ef;--ac:#111;--onac:#fff;--gold:#7a6200;--gold-soft:#fdf8e8;--tx:#111;--tx2:#555;--tx3:#70706c;--bd:#e0e0dc;--green:#2d6a4f;--green-soft:#edf5f1;--blue:#1a3a5c;--blue-soft:#edf2f8;--red:#b03020;--red-soft:#fbefed}
+.dark{--bg:#1c1c1e;--sf:#2c2c2e;--sf2:#38383a;--ac:#e5c47a;--onac:#1a1a1a;--gold:#e5c47a;--gold-soft:#2e2a1e;--tx:#e5e5e7;--tx2:#ababab;--tx3:#9a9aa0;--bd:#48484a;--green:#6bc490;--green-soft:#1e2e24;--blue:#7ab8e0;--blue-soft:#1e2530;--red:#ff8a80;--red-soft:#3a2220}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#888;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:50;background:#222;color:#eee;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;gap:4px}
+.seg button{background:#333;color:#ddd;border:1.5px solid #555;border-radius:8px;padding:6px 12px;font-weight:700}
+.seg button.on{border-color:#e5c47a;color:#fff}
+.note{width:100%;color:#bbb;font-size:12px}
+.stage{display:flex;justify-content:center;padding:16px}
+.dev{background:var(--bg);color:var(--tx);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.35);position:relative}
+.dev.pc{width:1180px;max-width:100%;min-height:780px}.dev.sp{width:390px;min-height:820px;border-radius:28px}
+.nav{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--sf);font-size:13px;overflow-x:auto}
+.nav span{padding:5px 10px;border-radius:6px;color:var(--tx2);white-space:nowrap;cursor:pointer}.nav .on{background:var(--ac);color:var(--onac);font-weight:700}
+.sp .nav{order:9;border-top:1px solid var(--bd);border-bottom:0;justify-content:space-between;font-size:11px;padding:8px 6px}
+.body{flex:1;display:flex;gap:16px;padding:14px 16px;overflow:auto}
+.sp .body{flex-direction:column;padding:12px}
+.col{flex:1}.side{width:330px;flex:none}.sp .side{width:auto}
+h1{font-size:18px;margin:0 0 10px}
+.write{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:10px;display:flex;gap:8px;margin-bottom:12px}
+.write input{flex:1;border:1px solid var(--bd);border-radius:8px;padding:8px;background:var(--bg);color:var(--tx);font:inherit}
+.btn{border:1.5px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:8px;padding:6px 12px;font-weight:700}
+.btn.pri{background:var(--ac);color:var(--onac);border-color:var(--ac)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{border:1.5px solid var(--bd);background:var(--sf);color:var(--tx2);border-radius:20px;padding:5px 12px;font-weight:700}
+.tabs button.on{border-color:var(--gold);color:var(--tx)}
+.tabs b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:var(--red);color:#fff;font-size:11px}
+.item{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.item.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.meta{font-size:11px;color:var(--tx3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kind{padding:1px 7px;border-radius:10px;background:var(--sf2);color:var(--tx2);font-weight:700}
+.txt{margin:4px 0 6px}
+.dest{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--bd);background:transparent;color:var(--tx2);border-radius:16px;padding:3px 10px;font-size:12px;font-weight:700}
+.chip:hover{border-color:var(--gold);color:var(--tx)}
+.chip.dim{border-style:dashed}
+.tag{display:inline-flex;gap:4px;align-items:center;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700}
+.t-issue{background:var(--red-soft);color:var(--red)}.t-done{background:var(--green-soft);color:var(--green)}
+.t-vid{background:var(--blue-soft);color:var(--blue)}.t-loop{background:var(--green-soft);color:var(--green)}
+.t-goal{background:var(--gold-soft);color:var(--gold)}.t-close{background:var(--sf2);color:var(--tx3)}
+.undo{border:0;background:none;color:var(--tx3);font-size:11px;text-decoration:underline;padding:0 4px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.card h2 small{color:var(--tx3);font-weight:400;font-size:11px}
+.iss{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--bd)}
+.iss:first-of-type{border-top:0}
+.iss .t{flex:1}.iss .d{font-size:11px;color:var(--tx3)}
+.iss.ok .t{text-decoration:line-through;color:var(--tx3)}
+.pick{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:20}
+.sp .pick{align-items:flex-end}
+.sheet{background:var(--sf);border-radius:14px;padding:14px;width:420px;max-width:100%;max-height:90%;overflow:auto}
+.sp .sheet{border-radius:16px 16px 0 0;width:100%}
+.sheet h3{margin:0 0 4px;font-size:15px}
+.sheet .q{font-size:13px;color:var(--tx2);background:var(--sf2);border-radius:8px;padding:8px;margin-bottom:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1.5px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:10px;padding:9px 10px;margin-bottom:6px}
+.opt:hover{border-color:var(--gold)}
+.opt i{font-style:normal;font-size:18px;width:24px;text-align:center}
+.opt b{display:block}.opt span{font-size:12px;color:var(--tx3)}
+.sub{margin:4px 0 8px 34px;display:none}.sub.on{display:block}
+.sub select,.sub input{width:100%;border:1px solid var(--bd);border-radius:8px;padding:7px;background:var(--bg);color:var(--tx);font:inherit;margin-bottom:6px}
+.empty{color:var(--tx3);font-size:13px;padding:20px;text-align:center;background:var(--sf);border:1px dashed var(--bd);border-radius:10px}
+.aisum .row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd);font-size:13px}
+.aisum .row:first-of-type{border-top:0}
+</style></head>
+<body>
+<div class="top">
+  <b>見本: つぶやきの行き先</b>
+  <div class="seg" id="sz"><button data-v="pc" class="on">PC</button><button data-v="sp">スマホ</button></div>
+  <div class="seg" id="th"><button data-v="light" class="on">明るい</button><button data-v="dark">暗い</button></div>
+  <div class="note">書く手間は今のまま。書いたつぶやきは「未整理」に入り、あとで行き先を1つ選ぶ。行き先の横の「元に戻す」で未整理に戻る。中身は見本のための作り話です。</div>
+</div>
+<div class="stage"><div class="dev pc" id="dev">
+  <div class="nav"><span>Dash</span><span>Library</span><span>Notes</span><span>Picks</span><span class="on">Journal</span><span>Settings</span></div>
+  <div class="body">
+    <div class="col">
+      <h1>Journal</h1>
+      <div class="write"><input id="nw" placeholder="今日の練習で思ったこと…"><button class="btn pri" id="nwb">書く</button></div>
+      <div class="tabs" id="tabs"></div>
+      <div id="list"></div>
+    </div>
+    <div class="side">
+      <div class="card"><h2>追っている課題 <small>Dashboard のパーツにも出る</small></h2><div id="issues"></div></div>
+      <div class="card aisum"><h2>先月のまとめ（AI） <small>課題にも行き先ボタン</small></h2><div id="ai"></div></div>
+    </div>
+  </div>
+  <div class="pick" id="pick" hidden><div class="sheet" id="sheet"></div></div>
+</div></div>
+<script>
+const D = [
+  {id:1,d:'12/28',k:'課題',tags:['ハーフガード'],t:'ハーフの下でアンダーフックを取る前に潰される。肘を床につける前に相手の脇に頭を入れたい'},
+  {id:2,d:'12/28',k:'コツ',tags:['ニースライス'],t:'ニースライスは膝を入れる前に相手の襟を下に引いておくと止まらない',vid:'ニースライスの基本 2:14'},
+  {id:3,d:'12/26',k:'よかったこと',tags:['デラヒーバ'],t:'デラヒーバから後ろに崩すのが2回決まった'},
+  {id:4,d:'12/24',k:'発見',tags:['クローズドガード'],t:'クローズドガードで相手が立った瞬間、足首を取ると簡単に倒れる'},
+  {id:5,d:'12/22',k:'やること',tags:[],t:'来週までにバックテイクの入り方を3つ動画で見返す'},
+  {id:6,d:'12/20',k:'課題',tags:['パスガード'],t:'スパイダーガードのパスで袖を切れずに止まる',dest:{k:'issue'}},
+  {id:7,d:'12/12',k:'課題',tags:['エスケープ'],t:'サイドからのエスケープでブリッジが小さい',dest:{k:'issue',done:'12/27'}},
+];
+const AI = [{t:'ハーフの下で先に潰される（3回書いている）'},{t:'スパイダーのパスで止まる（2回）'}];
+const DEST = [
+  {k:'issue',ic:'🎯',n:'課題として追う',s:'「解決した」の印を付けるまで、追っている課題の一覧と Dashboard に出続ける'},
+  {k:'vid',ic:'🎬',n:'動画・ブックマークに結びつける',s:'その動画の場面を開くと、このつぶやきが出る',sub:'<select><option>ハーフガードの下 完全版 — 4:32 アンダーフック</option><option>ハーフガードの下 完全版 — 11:05 ニーシールド</option><option>ニースライスの基本 — 2:14 襟を引く</option></select>'},
+  {k:'loop',ic:'↻',n:'ループにする',s:'練習する区間として Picks に入る',sub:'<select><option>ハーフガードの下 完全版</option><option>ニースライスの基本</option></select><input value="4:10 – 4:55">'},
+  {k:'goal',ic:'⭐',n:'目標・覚えたいことに入れる',s:'Dashboard の自由なパーツ（目標・覚えたいこと）に1項目として足す',sub:'<select><option>目標</option><option>覚えたいこと</option><option>直近の課題</option></select>'},
+  {k:'close',ic:'✓',n:'済み',s:'書いて気が済んだもの。行き先なしで閉じる（消さない）'},
+];
+let tab='todo', sel=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function destTag(m){const d=m.dest;if(!d)return'';const x=DEST.find(o=>o.k===d.k);
+  if(d.k==='issue')return d.done?`<span class="tag t-done">✓ 解決した ${d.done}</span>`:`<span class="tag t-issue">🎯 課題として追っている</span>`;
+  return `<span class="tag t-${d.k}">${x.ic} ${x.n}${d.v?'：'+esc(d.v):''}</span>`;}
+function draw(){
+  const todo=D.filter(m=>!m.dest), iss=D.filter(m=>m.dest&&m.dest.k==='issue');
+  document.getElementById('tabs').innerHTML=[['todo','未整理',todo.length],['issue','追っている課題',iss.filter(m=>!m.dest.done).length],['all','すべて',0]]
+    .map(([k,n,c])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}${c&&k==='todo'?`<b>${c}</b>`:c?` ${c}`:''}</button>`).join('');
+  const L=tab==='todo'?todo:tab==='issue'?iss:D;
+  document.getElementById('list').innerHTML=L.length?L.map(m=>`<div class="item${sel===m.id?' sel':''}">
+    <div class="meta"><span>${m.d}</span><span class="kind">${m.k}</span>${m.tags.map(t=>'#'+esc(t)).join(' ')}${m.vid?` · 🎬 ${esc(m.vid)}`:''}</div>
+    <div class="txt">${esc(m.t)}</div>
+    ${m.dest?`<div class="dest">${destTag(m)}<button class="undo" data-u="${m.id}">元に戻す</button></div>`
+      :`<div class="dest"><button class="chip" data-o="${m.id}">行き先を選ぶ ▸</button>${m.k==='課題'?`<button class="chip dim" data-q="${m.id}" data-k="issue">🎯 課題として追う</button>`:''}${m.vid?`<button class="chip dim" data-q="${m.id}" data-k="vid" data-v="${esc(m.vid)}">🎬 この場面に結びつける</button>`:''}<button class="chip dim" data-q="${m.id}" data-k="close">✓ 済み</button></div>`}
+  </div>`).join(''):`<div class="empty">${tab==='todo'?'未整理のつぶやきはありません':'まだありません'}</div>`;
+  document.getElementById('issues').innerHTML=iss.length?iss.sort((a,b)=>!!a.dest.done-!!b.dest.done).map(m=>`<div class="iss${m.dest.done?' ok':''}">
+    <div class="t">${esc(m.t)}<div class="d">${m.d} に書いた${m.dest.done?` · ${m.dest.done} に解決`:` · ${m.tags.map(t=>'#'+esc(t)).join(' ')}`}</div></div>
+    ${m.dest.done?`<button class="undo" data-r="${m.id}">戻す</button>`:`<button class="btn" data-s="${m.id}">解決した</button>`}</div>`).join(''):'<div class="empty">追っている課題はありません</div>';
+  document.getElementById('ai').innerHTML=AI.map((a,i)=>`<div class="row"><span>${esc(a.t)}</span>${a.done?'<span class="tag t-issue">🎯 追っている</span>':`<button class="chip" data-ai="${i}">🎯 課題として追う</button>`}</div>`).join('');
+}
+function openPick(id){sel=id;draw();const m=D.find(x=>x.id===id);
+  document.getElementById('sheet').innerHTML=`<h3>行き先を選ぶ</h3><div class="q">${esc(m.t)}</div>`+
+    DEST.map(o=>`<button class="opt" data-p="${o.k}"><i>${o.ic}</i><div><b>${o.n}</b><span>${o.s}</span></div></button>${o.sub?`<div class="sub" id="sub-${o.k}">${o.sub}<button class="btn pri" data-ok="${o.k}">これで決める</button></div>`:''}`).join('')+
+    `<div style="text-align:right;margin-top:6px"><button class="btn" id="pc">あとで</button></div>`;
+  document.getElementById('pick').hidden=false;}
+function setDest(id,k,v){const m=D.find(x=>x.id===id);m.dest={k,v};document.getElementById('pick').hidden=true;sel=null;draw();}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.t){tab=t.dataset.t;draw();}
+  else if(t.dataset.o)openPick(+t.dataset.o);
+  else if(t.dataset.q)setDest(+t.dataset.q,t.dataset.k,t.dataset.v);
+  else if(t.dataset.u){D.find(x=>x.id==t.dataset.u).dest=null;draw();}
+  else if(t.dataset.s){D.find(x=>x.id==t.dataset.s).dest.done='1/2';draw();}
+  else if(t.dataset.r){delete D.find(x=>x.id==t.dataset.r).dest.done;draw();}
+  else if(t.dataset.ai){const a=AI[+t.dataset.ai];a.done=1;D.unshift({id:Date.now(),d:'1/2',k:'課題',tags:[],t:a.t.replace(/（.*）/,''),dest:{k:'issue'}});draw();}
+  else if(t.dataset.p){const k=t.dataset.p,sub=document.getElementById('sub-'+k);
+    if(sub){document.querySelectorAll('.sub').forEach(s=>s.classList.toggle('on',s===sub));}else setDest(sel,k);}
+  else if(t.dataset.ok){const sub=document.getElementById('sub-'+t.dataset.ok);setDest(sel,t.dataset.ok,sub.querySelector('select').selectedOptions[0].text.split(' — ').pop());}
+  else if(t.id==='pc'){document.getElementById('pick').hidden=true;sel=null;draw();}
+  else if(t.id==='nwb'){const i=document.getElementById('nw');if(i.value.trim()){D.unshift({id:Date.now(),d:'1/2',k:'—',tags:[],t:i.value.trim()});i.value='';tab='todo';draw();}}
+  else if(t.closest('#sz')){document.querySelectorAll('#sz button').forEach(b=>b.classList.toggle('on',b===t));document.getElementById('dev').className='dev '+t.dataset.v+(document.getElementById('dev').classList.contains('dark')?' dark':'');}
+  else if(t.closest('#th')){document.querySelectorAll('#th button').forEach(b=>b.classList.toggle('on',b===t));document.getElementById('dev').classList.toggle('dark',t.dataset.v==='dark');}
+});
+document.getElementById('pick').addEventListener('click',e=>{if(e.target.id==='pick'){e.currentTarget.hidden=true;sel=null;draw();}});
+draw();
+</script>
+</body></html>

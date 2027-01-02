@@ -243,7 +243,61 @@
     { k: 'word', n: '自分への一言', ds: '大きめの文', title: '自分への一言', items: [{ type: 'text', text: '', big: true }] },
     { k: 'learn', n: '覚えたいこと', ds: '星（覚えた度合い）つきの項目', title: '覚えたいこと', items: [{ type: 'star', text: '', n: 0 }] },
   ];
-  const ITEM_TYPES = { text: '文', check: 'チェック', counter: 'カウンター', star: '星' };
+  const ITEM_TYPES = { text: '文', check: 'チェック', counter: 'カウンター', star: '星', link: 'リンク' };
+
+  // ── リンクの項目（v53.359・オーナー「動画・チャンネル・プレイリスト・カスタムプレイリストのリンクを貼れるように。押すとそれぞれの画面に一気に飛ぶ」）──
+  // 項目は {type:'link', lk:'v'|'ch'|'pl'|'cv', ref, text}。ref は動画の id・名前・リストの id、text は貼ったときの名前（今の名前が分からないときだけ出す）。
+  // 読むだけ: 動画・リストには何も書かない。選ぶ窓は、動画とリストは今ある窓、チャンネルとプレイリストは Dashboard の引き出しの一覧
+  const LINKS = { v: ['▶', '動画'], ch: ['👤', 'チャンネル'], pl: ['📁', 'プレイリスト'], cv: ['📋', 'リスト'] };
+  const nameCounts = f => { const m = new Map(); vids().forEach(v => { const n = v[f]; if (n) m.set(n, (m.get(n) || 0) + 1); }); return m; };
+  const linkField = k => (k === 'ch' ? 'channel' : 'pl');
+  function linkInfo(it) {
+    if (it.lk === 'v') { const v = vOf(it.ref); return { name: v ? v.title : it.text, v, gone: !v && vids().length > 0 }; }
+    if (it.lk === 'cv') { const L = window._cvGetViews?.() || [], c = L.find(x => x.id === it.ref); return { name: c ? c.label : it.text, gone: !c && L.length > 0 }; }
+    const n = nameCounts(linkField(it.lk)).get(it.ref) || 0; return { name: it.ref, n, gone: !n && vids().length > 0 };
+  }
+  function linkHTML(it, i) {
+    const o = linkInfo(it), [ic, kn] = LINKS[it.lk] || ['?', ''], th = o.v ? thumbOf(o.v) : '';
+    return `<button class="db-row db-lk${o.gone ? ' gone' : ''}" data-act="lgo" data-i="${i}">${th ? `<img class="db-lkth" src="${esc(th)}" alt="" loading="lazy">` : `<span class="db-ic">${ic}</span>`}<span class="db-tx"><span class="db-t" data-user-text>${esc(o.name || '（名前なし）')}</span><span class="db-s"><span>${kn}</span>${o.n ? ` · <span>${o.n}本</span>` : ''}${o.gone ? ' · <span>今は見つかりません</span>' : ''}</span></span></button>`;
+  }
+  function linkGo(it) {
+    const o = linkInfo(it);
+    if (o.gone) { toast('リンク先が見つかりません（消したか、名前を変えた可能性があります）'); return; }
+    if (it.lk === 'v') { if (o.v) window.openVPanel?.(o.v.id); return; }
+    window.switchTab?.('home');
+    if (it.lk === 'cv') { window._cvPickerSelect?.(it.ref); return; }
+    // 全部の動画から、そのチャンネル／プレイリストだけ: 開いているリストを閉じ、ほかの絞り込みと検索語を外してから掛ける
+    window._cvClearSelection?.(); window.clearAll?.();
+    const f = linkField(it.lk) === 'pl' ? 'playlist' : 'channel';
+    [window.filters, window.orgFilters].forEach(F => { if (!F) return; Object.values(F).forEach(x => { if (x instanceof Set) x.clear(); }); F[f]?.add(it.ref); });
+    window.AF?.(); if (window._libViewMode === 'org') window.renderOrg?.();
+  }
+  let LK = null;   // 貼る先のパーツと、いま選んでいる種類（画面の中だけ）
+  function linkAdd(lk, ref, text) {
+    const c = LK && card(LK.cid); LK = null; $('db-dw').hidden = true; if (!c || !ref) return;
+    c.items = [...(c.items || []), { id: uid36(), type: 'link', lk, ref, text: String(text || '').slice(0, 300) }]; putCard(c, true); drawBody();
+  }
+  function linkPick(lk) {
+    if (lk === 'v') {
+      if (!window.uniOpenForNote) return; $('db-dw').hidden = true;
+      window._notesFcVideoCallback = vd => { window.uniClose?.(); const v = vOf(vd.videoId); linkAdd('v', vd.videoId, v ? v.title : vd.title); };
+      window.uniOpenForNote('__fc__', { fresh: true, onClose: () => { window._notesFcVideoCallback = null; } });
+    } else if (lk === 'cv') {
+      if (!window.cvOpenViewPickerFor) return; $('db-dw').hidden = true;
+      window.cvOpenViewPickerFor(id => linkAdd('cv', id, (window._cvGetViews?.() || []).find(x => x.id === id)?.label));
+    } else { LK.k = lk; LK.q = ''; linkSheet(); $('db-lkq')?.focus(); }
+  }
+  function linkRows() {
+    const nm = window._normTag || (x => String(x).toLowerCase()), q = nm(LK.q || '');
+    const L = [...nameCounts(linkField(LK.k))].filter(([n]) => !q || nm(n).includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'ja', { numeric: true }));
+    return L.map(([n, c]) => `<button class="db-row db-lk" data-lkn="${esc(n)}"><span class="db-ic">${LINKS[LK.k][0]}</span><span class="db-tx"><span class="db-t" data-user-text>${esc(n)}</span><span class="db-s">${c}本</span></span></button>`).join('') || '<div class="db-empty">見つかりません</div>';
+  }
+  function linkSheet() {
+    $('db-dw').hidden = false; $('db-drt').textContent = 'リンクを貼る';
+    $('db-dl').innerHTML = `<div class="db-iadd" style="padding:8px 0">${Object.entries(LINKS).map(([k, [ic, n]]) => `<button class="db-btn${LK.k === k ? ' p' : ''}" data-lkk="${k}">${ic} <span>${n}</span></button>`).join('')}</div>`
+      + (LK.k ? `<input class="db-in" id="db-lkq" placeholder="名前で探す" data-user-text><div id="db-lkl">${linkRows()}</div>` : '<div class="db-s">何のリンクを貼るかを選びます</div>');
+    const q = $('db-lkq'); if (q) q.oninput = () => { LK.q = q.value; $('db-lkl').innerHTML = linkRows(); };
+  }
 
   function freeHTML(c) {
     const items = (c.items || []).map((it, i) => {
@@ -253,6 +307,7 @@
       if (it.type === 'check') return `<div class="db-it"><input type="checkbox" data-act="icheck" data-i="${i}"${it.done ? ' checked' : ''} aria-label="済み">${txt('項目', it.done ? 'done' : '')}${del}</div>`;
       if (it.type === 'counter') return `<div class="db-it">${txt('数えるもの')}<button class="db-cb" data-act="icnt" data-d="-1" data-i="${i}" aria-label="1つ減らす">−</button><b class="db-cn">${Number(it.n) || 0}</b><button class="db-cb" data-act="icnt" data-d="1" data-i="${i}" aria-label="1つ増やす">＋</button>${del}</div>`;
       if (it.type === 'star') return `<div class="db-it">${txt('項目')}<span class="db-stars">${[1, 2, 3, 4, 5].map(k => `<button data-act="istar" data-i="${i}" data-v="${k}" class="${k <= (Number(it.n) || 0) ? 'on' : ''}" aria-label="星${k}">★</button>`).join('')}</span>${del}</div>`;
+      if (it.type === 'link') return `<div class="db-it">${linkHTML(it, i)}${del}</div>`;
       return '';
     }).join('');
     return `<div class="db-free">${items || '<div class="db-s">下の「＋」で中身を足します</div>'}<div class="db-iadd">${Object.entries(ITEM_TYPES).map(([k, n]) => `<button class="db-btn s" data-act="iadd" data-t="${k}">＋ ${n}</button>`).join('')}</div></div>`;
@@ -349,7 +404,7 @@
     host.innerHTML = `<div class="db-wrap${edit ? ' edit' : ''}" id="dbw"><div class="db-head"><h1>Dashboard <span class="db-s">試験版</span></h1><span id="db-sync">${syncHTML()}</span>
       <button class="db-btn" id="db-add"${edit ? '' : ' hidden'}>＋ パーツ</button><button class="db-btn${edit ? ' p' : ''}" id="db-ed">${edit ? '✔ 完了' : '✎ 並べ替え'}</button></div>
       <div class="db-grid" id="dbg"></div></div>
-      <div class="db-drawer" id="db-dw" hidden><div class="db-dr" role="dialog" aria-label="パーツを追加"><div class="db-drh"><b>パーツを追加</b><button class="db-x" id="db-dwx" aria-label="閉じる">✕</button></div><div class="db-drl" id="db-dl"></div></div></div>`;
+      <div class="db-drawer" id="db-dw" hidden><div class="db-dr" role="dialog" aria-label="パーツを追加"><div class="db-drh"><b id="db-drt">パーツを追加</b><button class="db-x" id="db-dwx" aria-label="閉じる">✕</button></div><div class="db-drl" id="db-dl"></div></div></div>`;
     $('db-ed').onclick = () => { edit = !edit; render(); };
     $('db-add').onclick = () => { $('db-dw').hidden = false; drawDrawer(); };
     $('db-dwx').onclick = () => { $('db-dw').hidden = true; };
@@ -396,6 +451,7 @@
     g.querySelectorAll('textarea.db-ta').forEach(el => taRO.observe(el));
   }
   function drawDrawer() {
+    LK = null; $('db-drt').textContent = 'パーツを追加';
     const on = new Set(layout().map(x => x[0]));
     const hiddenFree = Object.values(S.cards).filter(c => c && !c.del && (c.hidden || !on.has('free:' + c.id)));
     $('db-dl').innerHTML = `<div class="db-legend">${Object.entries(KIND).map(([k, n]) => `<span class="db-tag ${k}">${n}</span>`).join('')}</div>`
@@ -406,6 +462,9 @@
       + Object.entries(W).map(([k, w]) => `<div class="db-pi"><div class="db-ic">${w.ic}</div><div class="db-tx"><div class="db-t">${w.n} <span class="db-tag ${w.k}">${KIND[w.k]}</span></div><div class="db-s">${w.ds}</div></div>${on.has(k) ? '<span class="db-s">表示中</span>' : `<button class="db-btn p" data-add="${k}">追加</button>`}</div>`).join('');
   }
   function onDrawer(e) {
+    const lk = e.target.closest('[data-lkk]'), ln = e.target.closest('[data-lkn]');
+    if (lk && LK) { linkPick(lk.dataset.lkk); return; }
+    if (ln && LK) { linkAdd(LK.k, ln.dataset.lkn, ln.dataset.lkn); return; }
     const a = e.target.closest('[data-add]'), n = e.target.closest('[data-new]'), dl = e.target.closest('[data-cdel]');
     if (a) { const k = a.dataset.add; if (k.startsWith('free:')) { const c = card(k.slice(5)); if (c && c.hidden) { delete c.hidden; putCard(c, true); } }
       setLayout([...layout().filter(x => x[0] !== k), [k, k.startsWith('free:') ? 'M' : W[k].sz]]); drawBody(); drawDrawer(); }
@@ -461,7 +520,9 @@
   }
   function freeAct(c, act, t) {
     if (!c) return; const i = +t.dataset.i;
-    if (act === 'iadd') { const ty = t.dataset.t; c.items = [...(c.items || []), { id: uid36(), type: ty, text: '', ...(ty === 'counter' || ty === 'star' ? { n: 0 } : {}) }]; putCard(c); drawBody();
+    if (act === 'lgo') { const it = c.items[i]; if (it) linkGo(it); }
+    else if (act === 'iadd' && t.dataset.t === 'link') { LK = { cid: c.id, k: '', q: '' }; linkSheet(); }
+    else if (act === 'iadd') { const ty = t.dataset.t; c.items = [...(c.items || []), { id: uid36(), type: ty, text: '', ...(ty === 'counter' || ty === 'star' ? { n: 0 } : {}) }]; putCard(c); drawBody();
       setTimeout(() => { const els = document.querySelectorAll(`.db-w[data-k="free:${c.id}"] [data-act="itext"]`); els[els.length - 1]?.focus(); }, 0); }
     else if (act === 'idel') { const it = c.items[i]; if (it && (it.text || it.n) && !window.confirm('この項目を消しますか？')) return; c.items.splice(i, 1); putCard(c); drawBody(); }
     else if (act === 'icnt') { const it = c.items[i]; it.n = Math.max(0, (Number(it.n) || 0) + Number(t.dataset.d)); putCard(c); drawBody(); }

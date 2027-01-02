@@ -100,6 +100,11 @@
 .db-stars button.on{color:var(--gold)}
 .db-ix{flex:none;opacity:.5}.db-it:hover .db-ix{opacity:1}
 .db-iadd{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+/* リンクの項目 */
+.db-lk{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;font:inherit;color:var(--text);background:none;border:0;cursor:pointer;padding:5px 0}
+.db-lk .db-tx{display:block;min-width:0;flex:1}.db-lk .db-t,.db-lk .db-s{display:block}
+.db-lk.gone{opacity:.55}
+.db-lkth{width:72px;height:41px;object-fit:cover;border-radius:6px;flex:none;background:var(--surface2)}
 /* パーツを追加 */
 .db-drawer{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:8000}
 .db-dr{position:absolute;right:0;top:0;bottom:0;width:400px;max-width:100%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;color:var(--text)}

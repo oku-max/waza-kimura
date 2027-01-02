@@ -235,6 +235,45 @@ await pg.evaluate(() => window.renderDashboard()); await wait(200);
 const h2 = await pg.evaluate(() => document.querySelector('.db-w[data-k="free:t9"] textarea').offsetHeight);
 ck('⑨ 描き直しても（ほかの端末で開いても）その高さで出る', Math.abs(h2 - r9.h) <= 2, { h2, r9 });
 
+console.log('── ⑩ リンクの項目（v53.359）──');
+await pg.setViewportSize({ width: 1300, height: 900 });
+await pg.evaluate(() => {
+  const A = window.videos.find(v => v.id === 'AAAAAAAAAAA'), B = window.videos.find(v => v.id === 'BBBBBBBBBBB'), C = window.videos.find(v => v.id === 'CCCCCCCCCCC');
+  A.channel = 'Ch <b>1</b>'; A.pl = 'パス集'; B.channel = 'Ch2'; B.pl = 'パス集'; C.channel = 'Ch2'; C.pl = 'ほか';
+  window._cvApplyLoadedViews([{ id: 'cv1', label: '手動リスト', viewType: 'table', saveMode: 'static', videoIds: ['BBBBBBBBBBB'], columns: [], rowData: {} }]);
+  window.__opened = []; window.__ov = window.openVPanel; window.openVPanel = id => window.__opened.push(id);
+  window.__push.length = 0;
+  window.wkDash.applyRemote({ cards: { l1: { id: 'l1', title: 'みるどうが', items: [{ id: 'i0', type: 'check', text: 'のこす' }], at: Date.now() + 9e9 } } }, 'u1', false); window.switchTab('dashboard'); window.renderDashboard(); });
+await wait(300);
+const bef10 = await pg.evaluate(() => JSON.stringify([window.videos, window._cvGetViews().map(v => [v.id, v.label, v.videoIds])]));
+const L1 = '.db-w[data-k="free:l1"]';
+const addL = async k => { await pg.click(`${L1} [data-act="iadd"][data-t="link"]`); await pg.click(`#db-dl [data-lkk="${k}"]`); await wait(300); };
+await addL('v'); await pg.locator('#uni-popup .uni-vc-row[onclick*="AAAAAAAAAAA"]').first().click(); await wait(400);
+await addL('ch'); await pg.fill('#db-lkq', 'ｃｈ <'); await wait(50);
+ck('⑩ チャンネルは名前で探せる（全角でも）', (await pg.locator('#db-lkl [data-lkn]').count()) === 1);
+await pg.click('#db-lkl [data-lkn]'); await wait(100);
+await addL('pl'); await pg.click('#db-lkl [data-lkn="パス集"]'); await wait(100);
+await addL('cv'); await pg.locator('#cv-picker-overlay .cv-picker-item', { hasText: '手動リスト' }).click(); await wait(300);
+const it10 = await pg.evaluate(() => window.wkDash.raw().cards.l1.items);
+ck('⑩ 4種類を貼れる・前の項目は残る・クラウドへ送る', it10.map(x => [x.type, x.lk, x.ref].join()).join('|') === 'check,,|link,v,AAAAAAAAAAA|link,ch,Ch <b>1</b>|link,pl,パス集|link,cv,cv1' && await pg.evaluate(() => window.__push.at(-1)?.[1].items.length === 5), it10);
+ck('⑩ 名前・サムネ・本数が出る・名前の HTML は文字のまま', await pg.evaluate(S => { const e = document.querySelector(S); return !!e.querySelector('.db-lkth') && e.textContent.includes('Ch <b>1</b>') && e.textContent.includes('2本') && e.textContent.includes('手動リスト'); }, L1));
+if (process.env.SHOT) { await pg.locator(L1).screenshot({ path: process.env.SHOT + '/dash-link.png' }); }
+const go = async n => { await pg.evaluate(() => window.switchTab('dashboard')); await wait(200); await pg.locator(`${L1} [data-act="lgo"]`).nth(n).click(); await wait(700); };
+await go(0); ck('⑩ 動画のリンクでその動画が開く', (await pg.evaluate(() => window.__opened.join())) === 'AAAAAAAAAAA');
+const shown = () => pg.evaluate(() => ({ home: document.getElementById('homeTab').classList.contains('active'), cur: window._cvCurId?.() || null, ids: (window._libViewMode === 'org' ? [...document.querySelectorAll('#homeTab [id^="org-row-"]')].map(x => x.id.slice(8)) : [...document.querySelectorAll('#cardList .card-wrap, #cardList .card')].map(x => (x.outerHTML.match(/[ABCD]{11}/) || [])[0])).filter((x, i, a) => x && a.indexOf(x) === i).sort().map(x => x[0]).join('') }));
+for (const mode of ['card', 'org']) {
+  await pg.evaluate(m => { window.switchTab('home'); window._libView(m); window.wkSetSearchWord('zzz'); window.AF(); }, mode);
+  await go(3); const s3 = await shown(); ck(`⑩ リストのリンクでそのリストが開く（${mode}）`, s3.home && s3.cur === 'cv1' && s3.ids === 'B', s3);
+  await go(2); const s2 = await shown(); ck(`⑩ プレイリストのリンク: 開いていたリスト・検索語を外して全部の中から（${mode}）`, s2.home && !s2.cur && s2.ids === 'AB', s2);
+  await pg.evaluate(() => { window.wkSetSearchWord('zzz'); window.AF(); });
+  await go(1); const s1 = await shown(); ck(`⑩ チャンネルのリンク: 前の絞り込みは残らない（${mode}）`, s1.home && !s1.cur && s1.ids === 'A', s1);
+}
+ck('⑩ 動画・リストは1文字も変えない', bef10 === await pg.evaluate(() => JSON.stringify([window.videos, window._cvGetViews().map(v => [v.id, v.label, v.videoIds])])));
+await pg.evaluate(() => { const i = window.videos.findIndex(v => v.id === 'AAAAAAAAAAA'); window.videos.splice(i, 1); window.__toasts.length = 0; }); await go(0);
+ck('⑩ 無くなったリンク先は知らせるだけ（名前は残る）', await pg.evaluate(S => window.__opened.length === 1 && window.__toasts.some(x => x.includes('リンク先が見つかりません')) && document.querySelector(S + ' .db-lk.gone')?.textContent.includes('教則A'), L1));
+await pg.setViewportSize({ width: 390, height: 844 }); await wait(200);
+ck('⑩ 390px で横にはみ出さない', await pg.evaluate(() => document.documentElement.scrollWidth <= 391));
+
 ck('JSエラーなし', errs.length === 0, errs);
 await b.close(); srv.close();
 console.log(fail ? `✗ ${fail}件` : '✓ Dashboard: 問題なし');
